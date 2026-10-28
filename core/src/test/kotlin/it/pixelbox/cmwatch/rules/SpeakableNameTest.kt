@@ -7,7 +7,7 @@ class SpeakableNameTest {
     @Test fun specExamples() {
         assertEquals("atlas shop", SpeakableName.of("pix-atlas-shop-it"))
         assertEquals("ledger api", SpeakableName.of("ledger-api"))
-        assertEquals("cliente-b", SpeakableName.of("pix-cliente-b-it"))
+        assertEquals("orbit", SpeakableName.of("pix-orbit-it"))
     }
 
     @Test fun everyFinalDomainGoes() {
