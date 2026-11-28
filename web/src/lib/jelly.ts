@@ -1,5 +1,12 @@
 // Voce 5 del terzo giro (Jelly slider; app-animazioni-terzo-c-26-11), la gelatina b: le due forme che il filtro dell'originale non
 // serve più a fare, calcolate come sul telefono (JellyRate.kt).
+import type { Molla } from './molla'
+
+/**
+ * Prova 1481 (Franz 28/11 21:47, «segue il dito con troppo ritardo»; app-velocita-sotto-dito-28-11): il pollice tenuto dal dito sta dove lo
+ * mette il dito, senza molla. Meta e posizione uguali e velocità zero: il passo delle molle non lo sposta (come JellySim.pinned).
+ */
+export function pin(s: Molla, x: number): void { s.x = s.t = x; s.v = 0 }
 
 /** L'elastico oltre le estremità, dall'originale: asintoto `d` oltre il bordo, pendenza 0,55. */
 export function rubber(x: number, lo: number, hi: number, d = 18): number {

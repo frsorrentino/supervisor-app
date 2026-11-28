@@ -302,11 +302,14 @@ fun ReadingPill(
         if (lo > hi) 0f else (rd.x0 - home).coerceIn(lo, hi)
     }
     val hideRail = rd != null && shiftTarget == null
-    val railShift by androidx.compose.animation.core.animateFloatAsState(
-        shiftTarget ?: 0f,
-        if (rd != null || off) androidx.compose.animation.core.snap<Float>() else androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = 400f),
-        label = "railShift",
-    )
+    // Mentre il dito trascina la riga sta esattamente lì, senza animazione (prova 1481: il pallino nasce sotto il dito); `glide` la segue
+    // e, dopo il rilascio, la riporta a casa.
+    val glide = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(shiftTarget, off) {
+        if (shiftTarget != null) glide.snapTo(shiftTarget)
+        else if (off) glide.snapTo(0f)
+        else glide.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 400f))
+    }
     val veilSpec: androidx.compose.animation.core.AnimationSpec<Float> = if (off) androidx.compose.animation.core.snap() else tween(160)
     val veilValue by androidx.compose.animation.core.animateFloatAsState(if (shiftTarget != null && shiftTarget < -gapPx) 0f else 1f, veilSpec, label = "veilValue")
     val veilPause by androidx.compose.animation.core.animateFloatAsState(if (shiftTarget != null && shiftTarget > gapPx) 0f else 1f, veilSpec, label = "veilPause")
@@ -338,7 +341,7 @@ fun ReadingPill(
                             onChange = { v -> draft = v; if (overlay != null) overlay.rateTouched = System.currentTimeMillis() else touched = System.currentTimeMillis() },
                             onDone = { it.pixelbox.cmwatch.rules.SpeechRate.snap(draft).let { v -> if (v != rate) onRateLive(v) } },
                             modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
-                                .offset { IntOffset(railShift.roundToInt(), 0) }.graphicsLayer { alpha = if (hideRail) 0f else 1f },
+                                .offset { IntOffset((shiftTarget ?: glide.value).roundToInt(), 0) }.graphicsLayer { alpha = if (hideRail) 0f else 1f },
                         )
                     }
                 } else {
@@ -500,10 +503,15 @@ fun RateSlider(
             val fingerX = finger
             if (!sim.ready && w > 0f) { sim.X.x = rest; sim.X.t = rest; sim.DX.x = rest; sim.DX.t = rest; sim.ready = true }
             val band = with(dens) { 18.dp.toPx() }
-            // Il dito sulla traccia, o quello che trascina dalla pillola: il pollice parte dalla velocità di partenza e segue lo spostamento.
-            sim.X.t = if (ownDrag && fingerX != null) JellySim.rubber(fingerX, rr, w - rr, band)
+            // Prova 1481 (Franz 28/11 21:47, «segue il dito con troppo ritardo»): col dito sulla traccia, o con quello che trascina dalla
+            // pillola (dalla velocità di partenza più lo spostamento), il pollice sta sotto il dito in ogni fotogramma: la sua x si scrive
+            // qui, prima del disegno, senza molla; solo l'elastico oltre le estremità. Le molle restano sulla goccia. Senza dito torna sul
+            // valore con la molla dell'originale, partendo con la velocità del dito.
+            val held = if (ownDrag && fingerX != null) JellySim.rubber(fingerX, rr, w - rr, band)
                 else if (dragging && dragFrom != null) JellySim.rubber(jellyX(r.fraction(dragFrom), w, rr) + dragDx, rr, w - rr, band)
-                else rest
+                else null
+            sim.pinned = held != null
+            if (held != null) { sim.X.x = held; sim.X.t = held } else sim.X.t = rest
             if (showBubble) { sim.X.k = 900f; sim.X.c = 50f } else { sim.X.k = 300f; sim.X.c = 14f }
             sim.DY.t = if (showBubble) -with(dens) { RATE_RISE.toPx() } else 0f
             sim.DS.t = if (showBubble) 1f else 0.5f

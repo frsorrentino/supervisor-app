@@ -54,11 +54,26 @@ internal class JellySim {
     val DS = S(0.5f, 420f, 22f)
     val PS = S(1f, 520f, 16f)
     var ready = false
+    /**
+     * Prova 1481 (Franz 28/11 21:47, «segue il dito con troppo ritardo»): il dito tiene il pollice. La sua x la scrive chi disegna, sotto
+     * il dito in ogni fotogramma; il passo non la muove (niente molla sulla posizione) e ne misura soltanto la velocità, per l'allungamento
+     * e per il rilascio. Le molle restano sulla goccia: salita, collo, inclinazione.
+     */
+    var pinned = false
+    private var lastPin = Float.NaN
     fun step(dt: Float) {
+        if (pinned) {
+            if (dt > 0f && !lastPin.isNaN()) X.v = X.v * 0.6f + (X.x - lastPin) / dt * 0.4f
+            lastPin = X.x
+            X.t = X.x
+        } else lastPin = Float.NaN
         val sub = dt / 4
         repeat(4) {
             DX.t = X.x
-            for (s in arrayOf(X, DX, DY, DS, PS)) { val a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * sub; s.x += s.v * sub }
+            for (s in arrayOf(X, DX, DY, DS, PS)) {
+                if (pinned && s === X) continue
+                val a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * sub; s.x += s.v * sub
+            }
         }
     }
     val still: Boolean get() = arrayOf(X, DX, DY, DS, PS).all { abs(it.x - it.t) < 0.05f && abs(it.v) < 0.05f }
@@ -100,12 +115,16 @@ internal class JellySim {
 @Composable
 internal fun rememberJellyClock(sim: JellySim, running: Boolean, off: Boolean, target: Float): Long {
     var tick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(sim, running, off, target) {
-        var last = 0L
+    // L'ultimo fotogramma resta fra un giro e l'altro: il primo passo di un giro nuovo non è zero.
+    val last = remember { longArrayOf(0L) }
+    // Prova 1481 (Franz 28/11 21:47, «segue il dito con troppo ritardo»): finché gira (il dito trascina) la meta che cambia non fa ripartire
+    // il giro. Prima la meta era una chiave: ogni nuova posizione del dito faceva ripartire il giro, il cui primo passo era zero, così col
+    // dito in movimento pollice e goccia restavano fermi e saltavano sotto il dito solo quando il dito si fermava, mezzo secondo dopo.
+    LaunchedEffect(sim, running, off, if (running) 0f else target) {
         while (true) {
             val more = withFrameNanos { n ->
-                val dt = if (last == 0L) 0f else min((n - last) / 1e9f, 1f / 30f)
-                last = n
+                val dt = if (last[0] == 0L) 0f else min((n - last[0]) / 1e9f, 1f / 30f)
+                last[0] = n
                 if (off) {
                     // Come `tune` dell'originale: pollice e goccia criticamente smorzati.
                     for (s in arrayOf(sim.X, sim.DY, sim.DS)) s.c = 2 * sqrt(s.k)

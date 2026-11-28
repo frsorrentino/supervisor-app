@@ -6,7 +6,7 @@
 <script lang="ts">
   import { locale } from './lang'
   import { molla, motore, ridotto, clamp } from './molla'
-  import { neck, rubber } from './jelly'
+  import { neck, pin, rubber } from './jelly'
   import { RATE_MAX, RATE_MIN, RATE_STEP, rateFraction, rateLabel, snapRate } from './speechRules'
   import { t } from './t'
   // Lo slider della velocità (SpeechRate.kt, approvato da Franz il 07/10 alle 22:06): da 0,5× a 2× a passi di 0,05; `onDone` al
@@ -41,15 +41,25 @@
   const marks = Array.from({ length: Math.round((RATE_MAX - RATE_MIN) / 0.05) + 1 }, (_, i) => ({ v: RATE_MIN + i * 0.05, major: i % 5 === 0 }))
   let ready = false
   $effect(() => { travel = Math.max(0, w - 2 * R) })
+  // Prova 1481 (Franz 28/11 21:47, «segue il dito con troppo ritardo»): col dito sulla traccia, o con quello che trascina dalla pillola (dalla
+  // velocità di partenza più lo spostamento), il pollice sta sotto il dito in ogni fotogramma, senza molla sulla posizione (`pin`): solo
+  // l'elastico oltre le estremità. Prima lo inseguiva la molla 900 50, decine di px indietro nei trascinamenti veloci. Le molle restano sulla
+  // goccia; la velocità del dito, misurata a ogni fotogramma (`spd`), allunga il pollice e al rilascio lo lancia verso il valore.
+  let pinned = false, spd = 0, lastPx = NaN, lastT = 0
   function sync() {
     if (!w) return
     const rest = toX(draft)
     if (!ready) { X.x = X.t = DX.x = DX.t = rest; ready = true }
-    // Il dito sulla traccia, o quello che trascina dalla pillola: il pollice parte dalla velocità di partenza e segue lo spostamento.
     const pull = held || drag != null
-    X.t = held && finger != null ? rubber(finger, R, w - R, 18) : drag ? rubber(toX(drag.from) + drag.dx, R, w - R, 18) : rest
+    const hold = held && finger != null ? rubber(finger, R, w - R, 18) : drag ? rubber(toX(drag.from) + drag.dx, R, w - R, 18) : null
     const tune = (s: typeof X, k: number, c: number) => { s.k = k; s.c = ridotto() ? 2 * Math.sqrt(k) : c }
-    if (pull) tune(X, 900, 50); else if (kbd) tune(X, 420, 34); else tune(X, 300, 14)
+    if (hold != null) pin(X, hold)
+    else {
+      if (pinned) X.v = ridotto() ? 0 : spd
+      X.t = rest
+      if (kbd) tune(X, 420, 34); else tune(X, 300, 14)
+    }
+    pinned = hold != null
     tune(DY, 420, 22); tune(DS, 420, 22)
     DY.t = pull || kbd ? RISE : 0
     DS.t = pull || kbd ? 1 : 0.5
@@ -59,11 +69,14 @@
   function render() {
     DX.t = X.x
     if (!svg) return
+    const now = performance.now()
+    if (pinned) { const dt = (now - lastT) / 1000; if (!Number.isNaN(lastPx) && dt > 0) spd = spd * 0.6 + ((X.x - lastPx) / dt) * 0.4; lastPx = X.x } else { lastPx = NaN; spd = 0 }
+    lastT = now
     const cy = 30
     const x = X.x
     const fill = clamp(x, 0, w) * clamp((x - R) / R, 0, 1)
     svg.querySelector('.fill')?.setAttribute('width', fill.toFixed(2))
-    const st = 1 + Math.min(Math.abs(X.v) / 2400, 0.4), ps = PS.x
+    const st = 1 + Math.min(Math.abs(pinned && !ridotto() ? spd : X.v) / 2400, 0.4), ps = PS.x
     const rx = R * st * ps, ry = R * ps / st
     const th = svg.querySelector('.thumb')
     th?.setAttribute('cx', x.toFixed(2)); th?.setAttribute('rx', rx.toFixed(2)); th?.setAttribute('ry', ry.toFixed(2))
