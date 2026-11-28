@@ -37,4 +37,10 @@ out=$(PAPARAZZI_FAILURES="$dfail" bash tools/golden-esito.sh "$tmp/d/mobile") ||
 grep -q '^::warning title=Golden cambiati::1 immagini diverse dai golden (FlySwipeShotsTest.openingHalfway)' <<< "$out" || fail "delta presente: avviso sbagliato ($out)"
 if out=$(PAPARAZZI_FAILURES="$tmp/nessuna" bash tools/golden-esito.sh "$tmp/d/mobile"); then fail "senza delta è passato ($out)"; fi
 
+# Il confronto che FlySwipeShotsTest fa da sé coi suoi golden (run di c0470bf3): immagine cambiata, senza delta.
+own='<testcase classname="it.pixelbox.cmwatch.mobile.FlySwipeShotsTest" name="closingHalfway"><failure message="java.lang.AssertionError: closingHalfway: diverso dal golden in 0.021613883 dei pixel" type="java.lang.AssertionError">trace</failure></testcase>'
+xml "$tmp/e/mobile/TEST-a.xml" "$ok$own"
+out=$(PAPARAZZI_FAILURES="$tmp/nessuna" bash tools/golden-esito.sh "$tmp/e/mobile") || fail "confronto del test: è uscito con errore ($out)"
+grep -q '^::warning title=Golden cambiati::1 immagini diverse dai golden (FlySwipeShotsTest.closingHalfway)' <<< "$out" || fail "confronto del test: avviso sbagliato ($out)"
+
 echo "ok: golden-esito.sh separa le immagini cambiate dagli errori veri"

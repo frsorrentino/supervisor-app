@@ -21,7 +21,8 @@ def has_delta(cls, name):
     pre = 'delta-%s_%s_%s' % (pkg, short, name)
     return any(f == pre + '.png' or f.startswith(pre + '_') or f.startswith(pre + '.') for f in deltas)
 files = sorted(f for r in roots for f in glob.glob(r + '/**/TEST-*.xml', recursive=True))
-image = re.compile(r'Images differ \(by |differ too much for ')
+# «diverso dal golden in … dei pixel»: il confronto coi golden che FlySwipeShotsTest fa da sé sui fotogrammi del volo (FlySwipeTest.kt).
+image = re.compile(r'Images differ \(by |differ too much for |diverso dal golden in [0-9.]+ dei pixel')
 changed, other = [], []
 for f in files:
     for tc in ET.parse(f).getroot().iter('testcase'):
