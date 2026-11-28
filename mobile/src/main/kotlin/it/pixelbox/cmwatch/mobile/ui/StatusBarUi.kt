@@ -70,8 +70,8 @@ private val LEFT = listOf(SessionTabs.Key.PERTE, SessionTabs.Key.RISULTATI, Sess
  * più grande») e app-barra-senza-capsula-28-11 (Franz 22:04, «ok con riga», variante C di dalla-master/barra-senza-capsula.html): niente
  * capsula, la riga alta 44 ([StatusBar.ROW_H]) sul fondo della pagina o del foglio con la linea sottile sotto, la pillola della scheda aperta
  * unica forma piena. La prima icona sul margine del titolo (la scheda comincia [StatusBar.TAB_PAD] prima), il testo dello stato finisce sul
- * margine (il tocco va [StatusBar.END] oltre). Stato a 15 e 14 sp in Tx, icone da 24 e numeri da 15 più chiari ([StatusBar.ICON_MIX],
- * [StatusBar.GLYPH_MIX], [StatusBar.INK]); prima i numeri, poi i nomi, poi il modello: il nome della scheda aperta si apre solo se ci sta
+ * margine (il tocco va [StatusBar.END] oltre). Prova 1486, a metà strada: stato a 14 e 13 sp, icone da 22, numeri e glifi da 14, i grigi
+ * ([StatusBar.TEXT_MIX], [StatusBar.ICON_MIX], [StatusBar.GLYPH_MIX]); prima i numeri, poi i nomi, poi il modello: il nome della scheda aperta si apre solo se ci sta
  * ([StatusBar.nameRoom]).
  */
 @Composable
@@ -122,10 +122,10 @@ internal fun StatusBarRow(
 /** app-barra-leggibile-28-11: un colore della barra spinto verso il testo principale V3.Tx di [t], in sRGB come color-mix sul web. */
 internal fun barMix(c: Color, t: Float): Color = Color(StatusBar.mix(c.toArgb(), V3.Tx.toArgb(), t))
 
-/** L'ambra e il rosso spinti verso Tx di [StatusBar.INK] (7:1 sul foglio e sulla pagina); il grigio non ha colore suo (null). */
+/** L'ambra e il rosso sono i token (prova 1486: oltre 4,5:1 sul foglio e sulla pagina); il grigio non ha colore suo (null). */
 private fun stateTone(t: StatusBar.Tone): Color? = when (t) {
-    StatusBar.Tone.ALERT -> barMix(V3.Red, StatusBar.INK)
-    StatusBar.Tone.WARN -> barMix(V3.Wait, StatusBar.INK)
+    StatusBar.Tone.ALERT -> V3.Red
+    StatusBar.Tone.WARN -> V3.Wait
     StatusBar.Tone.NEUTRAL -> null
 }
 
@@ -143,6 +143,8 @@ private fun BarState(step: StatusBar.Step, model: String?, effort: String?, used
     val text = StatusBar.modelText(model, effort, step)
     val pcts = step != StatusBar.Step.NO_PCT
     val glyph = barMix(V3.Tx2, StatusBar.GLYPH_MIX)
+    // Prova 1486: il testo Tx al 50 % col grigio; aperto Tx.
+    val ink = if (on) V3.Tx else barMix(V3.Tx2, StatusBar.TEXT_MIX)
     val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier.height(40.dp).clip(shape)
@@ -153,19 +155,19 @@ private fun BarState(step: StatusBar.Step, model: String?, effort: String?, used
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy((if (small) StatusBar.ITEM_GAP_SMALL else StatusBar.ITEM_GAP).dp),
     ) {
-        if (text.isNotEmpty()) Text(text, style = style.copy(color = V3.Tx), maxLines = 1, softWrap = false)
+        if (text.isNotEmpty()) Text(text, style = style.copy(color = ink), maxLines = 1, softWrap = false)
         used?.let { n ->
             val c = stateTone(StatusBar.quotaTone(n))
             Row(Modifier.alpha(if (stale) 0.55f else 1f).testTag("barra-quota"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StatusBar.GLYPH_GAP.dp)) {
                 Icon(Icons.Rounded.Schedule, null, tint = c ?: glyph, modifier = Modifier.size(StatusBar.GLYPH.dp))
-                if (pcts) Text(StatusBar.quotaText(n), style = style.copy(color = c ?: V3.Tx), maxLines = 1, softWrap = false)
+                if (pcts) Text(StatusBar.quotaText(n), style = style.copy(color = c ?: ink), maxLines = 1, softWrap = false)
             }
         }
         ctx?.let { n ->
             val c = stateTone(StatusBar.ringTone(n))
             Row(Modifier.testTag("barra-contesto"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StatusBar.GLYPH_GAP.dp)) {
                 Ring(n, c ?: glyph)
-                if (pcts) Text("$n%", style = style.copy(color = c ?: V3.Tx), maxLines = 1, softWrap = false)
+                if (pcts) Text("$n%", style = style.copy(color = c ?: ink), maxLines = 1, softWrap = false)
             }
         }
     }

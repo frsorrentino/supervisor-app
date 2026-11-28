@@ -83,7 +83,8 @@ data class IconTab(
 private val RowShape = RoundedCornerShape(25.dp)
 private val NameStyle get() = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
 // app-barra-leggibile-28-11: i numeri da 15 (prima 12,5), come la variante C di dalla-master/barra-senza-capsula.html.
-private val CountStyle get() = TextStyle(fontFamily = V3.Mono, fontWeight = FontWeight.Medium, fontSize = 15.sp, fontFeatureSettings = "tnum")
+// app-barra-leggibile-28-11, prova 1486 (Franz 23:08, «un po' troppo, serve via di mezzo»): da 14, a metà strada.
+private val CountStyle get() = TextStyle(fontFamily = V3.Mono, fontWeight = FontWeight.Medium, fontSize = 14.sp, fontFeatureSettings = "tnum")
 
 /**
  * La riga di icone (app-posizioni-sistema-27-11, gruppo 1) con la pillola elastica del Rubber dock (app-dock-elastico-27-11, Franz
@@ -270,7 +271,7 @@ internal fun iconRowRest(tabs: List<IconTab>, tight: Boolean): RowRest {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = LocalDensity.current
     val pad = if (tight) 7f else 11f
-    val icon = 24f
+    val icon = 22f
     return with(density) {
         var fixed = 0f
         var name = 0f
@@ -318,7 +319,8 @@ private fun IconRowTab(
     ) {
         Icon(
             tab.icon, contentDescription = null, tint = color,
-            modifier = Modifier.size(24.dp).graphicsLayer { val s = pop.value; scaleX = s; scaleY = s },
+            // app-barra-leggibile-28-11, prova 1486: da 22, a metà strada fra 20 e 24.
+            modifier = Modifier.size(22.dp).graphicsLayer { val s = pop.value; scaleX = s; scaleY = s },
         )
         Text(tab.label, style = NameStyle, color = color, maxLines = 1, softWrap = false, modifier = Modifier.reveal(gap) { open.value })
         if (badge != null) {
@@ -334,7 +336,8 @@ private fun toneColor(t: IconRowRules.Tone) = when (t) {
     IconRowRules.Tone.WAIT -> V3.Wait
     IconRowRules.Tone.NEW -> V3.Good
     // app-barra-leggibile-28-11: i numeri senza tono in Tx (prima Tx2).
-    IconRowRules.Tone.COUNT -> V3.Tx
+    // Prova 1486: Tx al 50 % col grigio, come il testo dello stato.
+    IconRowRules.Tone.COUNT -> barMix(V3.Tx2, StatusBar.TEXT_MIX)
 }
 
 /** Il nome che si apre: largo quanto la sua parte aperta [f] più lo spazio [gap] davanti, ritagliato; compare dopo un terzo della corsa. */

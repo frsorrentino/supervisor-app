@@ -21,10 +21,12 @@ export const ADV = 0.6
  * grande»): mai sotto 14 (prima 11 e 10, più piccolo delle icone); gli spazi come la variante C di dalla-master/barra-senza-capsula.html
  * (prima 9 e 6).
  */
-export const TEXT = 15
-export const TEXT_SMALL = 14
-export const ITEM_GAP = 16
-export const ITEM_GAP_SMALL = 12
+// app-barra-leggibile-28-11, prova 1486 (Franz 28/11 23:08, «barra notifiche: un po' troppo, serve via di mezzo, leggermente più piccole e grigio poco meno chiaro»): a metà strada fra la 0.2.2477 e la
+// 0.2.2483, il testo a 14 e 13, gli spazi 12 e 8 (sulla griglia di 4).
+export const TEXT = 14
+export const TEXT_SMALL = 13
+export const ITEM_GAP = 12
+export const ITEM_GAP_SMALL = 8
 /**
  * Il tocco dello stato, che apre Dettagli: 6 prima e 6 in fondo. app-barra-senza-capsula-28-11 (Franz 28/11 22:04, «ok con riga», variante C):
  * niente più capsula né separatore (prima 4 di margine, la riga da 1 e 10 dopo).
@@ -32,8 +34,9 @@ export const ITEM_GAP_SMALL = 12
 export const SEP = 6
 export const END = 6
 /** L'orologio della quota e l'anellino del contesto, da 15 come nella variante C (prima 12); fra il glifo e il suo testo 5 (prima 3). */
-export const GLYPH = 15
-export const GLYPH_GAP = 5
+// app-barra-leggibile-28-11, prova 1486: l'orologio e l'anellino da 14, a 4 dal loro testo.
+export const GLYPH = 14
+export const GLYPH_GAP = 4
 /**
  * La riga: i margini del titolo, 12 nelle sessioni (ROW_PAD) e 16 nel foglio della master (SHEET_PAD). app-barra-senza-capsula-28-11: senza
  * capsula la prima icona sta sul margine (la scheda, larga coi suoi 7 per lato, comincia 7 prima, TAB_PAD) e il testo dello stato finisce
@@ -53,15 +56,15 @@ export const SAFE = 2
 
 /**
  * app-barra-leggibile-28-11, app-barra-senza-capsula-28-11: senza capsula la barra sta sul fondo del foglio (--s1) o della pagina (--bg).
- * Il testo dello stato e i numeri sono --tx (16:1), le icone --tx al 70 % col grigio (#D5D5D5, 13:1), i glifi dello stato al 55 % (#C9C9C9,
- * 11:1), come la variante C. L'ambra e il rosso, che restano dal 70 % e dal 90 %, sono spinti verso --tx di INK, come color-mix(in srgb,
- * colore 70 %, --tx): a 7:1 di notte e di giorno, sul foglio e sulla pagina (il più basso, il rosso sulla pagina di giorno, 7,4:1; prima il
- * rosso era 5,8:1 sulla capsula e il grigio 6,4:1).
+ * Prova 1486 (Franz 23:08, «un po' troppo, serve via di mezzo»): i grigi a metà strada fra la 0.2.2477 (tutto --tx2, #9B9B9B) e la 0.2.2483
+ * (testo --tx, icone #D5D5D5, glifi #C9C9C9): il testo dello stato e i numeri --tx al 50 % col grigio --tx2 (TEXT_MIX, #C5C5C5, 10,9:1 sul
+ * foglio), le icone al 35 % (ICON_MIX, #B8B8B8, 9,5:1), i glifi al 30 % (GLYPH_MIX, #B4B4B4, 9,1:1). L'ambra e il rosso, dal 70 % e dal
+ * 90 %, tornano i token, --wait e --red: la soglia ora è 4,5:1 (la richiesta di Franz vince sul 7:1 della scheda), e ci stanno anche di
+ * giorno (il più basso, il rosso sulla pagina di giorno, 4,8:1; di notte il rosso 6,2:1).
  */
-export const INK = 0.3
-/** Le icone delle schede: --tx al 70 % col grigio --tx2 (#D5D5D5 di notte); i glifi dello stato (orologio, anellino) al 55 % (#C9C9C9). */
-export const ICON_MIX = 0.7
-export const GLYPH_MIX = 0.55
+export const TEXT_MIX = 0.5
+export const ICON_MIX = 0.35
+export const GLYPH_MIX = 0.3
 /** Il binario dell'anellino del contesto: --s3 spinto verso --tx2 del 22 % (#3D3D3D di notte, come la variante C). */
 export const TRACK_MIX = 0.22
 
@@ -131,9 +134,9 @@ export const barNeeds = (step: BarStep, tabs: number, p: BarParts, scale = 1, pa
 /**
  * Il passo dello stato nella riga larga `width` (px CSS sul web, dp sul telefono), con le schede larghe `tabs` a riposo col nome più lungo
  * aperto (così il passo non cambia aprendo e chiudendo le schede) e la scala del testo `scale` (sul telefono quella di sistema; sul web 1):
- * il primo che ci sta per intero; se non ci sta niente, l'ultimo. Con «Opus 5 · high», «5h 11%» e «34%» lo stato è largo 282 a tutto, 219
- * senza effort, 202 col testo piccolo, 140 senza modello, 54 coi soli glifi (app-barra-leggibile-28-11 e app-barra-senza-capsula-28-11; prima
- * 214, 168, 153, 111, 51). Nel foglio della master (SHEET_PAD) la riga vuole 8 in più.
+ * il primo che ci sta per intero; se non ci sta niente, l'ultimo. Con «Opus 5 · high», «5h 11%» e «34%» lo stato è largo 257 a tutto, 198
+ * senza effort, 181 col testo piccolo, 126 senza modello, 48 coi soli glifi (app-barra-leggibile-28-11, prova 1486; nella 0.2.2483 282, 219,
+ * 202, 140, 54, nella 0.2.2477 214, 168, 153, 111, 51). Nel foglio della master (SHEET_PAD) la riga vuole 8 in più.
  * app-barra-leggibile-28-11: `tabs` sono le schede chiuse e `name` il nome più lungo con lo spazio davanti. Prima i numeri, poi i nomi, poi
  * il modello: finché lo stato coi numeri ci sta insieme al posto del nome più lungo, il passo più alto così, e il posto resta riservato
  * come prima (il passo non cambia aprendo le schede); se no lo stato senza modello, e il nome della scheda aperta si vede solo se ci sta

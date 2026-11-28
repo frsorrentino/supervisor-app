@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barNeeds, barStep, contrast, GLYPH_MIX, ICON_MIX, INK, mix, modelText, TRACK_MIX, nameRoom, quotaText, quotaTone, ringTone, SHEET_PAD, STEPS, statusWidth, TEXT, TEXT_SMALL, type BarParts } from './statusBar'
+import { barNeeds, barStep, contrast, GLYPH_MIX, ICON_MIX, mix, modelText, TEXT_MIX, TRACK_MIX, nameRoom, quotaText, quotaTone, ringTone, SHEET_PAD, STEPS, statusWidth, TEXT, TEXT_SMALL, type BarParts } from './statusBar'
 
 // app-barra-ibrida-28-11: le regole dello stato nella capsula (H1), uguali a StatusBarTest.kt.
 const tipica: BarParts = { model: 'Opus 5', effort: 'high', used: 11, ctx: 34 }
@@ -34,25 +34,27 @@ describe('stato nella capsula', () => {
   })
 
   // app-barra-leggibile-28-11: il testo dello stato a 15 e 14 (prima 11 e 10), i glifi a 14 (prima 12).
-  it('ogni passo stringe lo stato, nelle larghezze scritte nel commento, e il testo non scende sotto 14', () => {
-    expect([TEXT, TEXT_SMALL]).toEqual([15, 14])
+  // app-barra-leggibile-28-11, prova 1486: a metà strada, il testo a 14 e 13.
+  it('ogni passo stringe lo stato, nelle larghezze scritte nel commento, col testo a 14 e 13', () => {
+    expect([TEXT, TEXT_SMALL]).toEqual([14, 13])
     const w = STEPS.map((s) => Math.round(statusWidth(s, tipica)))
-    expect(w).toEqual([282, 219, 202, 140, 54])
+    expect(w).toEqual([257, 198, 181, 126, 48])
   })
 
   // app-barra-leggibile-28-11, app-barra-senza-capsula-28-11: i token di web/src/v3.css e di V3 sul telefono; senza capsula la barra sta sul
   // foglio (--s1) o sulla pagina (--bg).
-  it('sul foglio e sulla pagina, di notte e di giorno, lo stato si legge a 7:1 e icone e numeri ben oltre 4,5:1', () => {
-    expect([INK, ICON_MIX, GLYPH_MIX]).toEqual([0.3, 0.7, 0.55])
-    expect(mix('#9B9B9B', '#EEEEEE', ICON_MIX)).toBe('#D5D5D5')
-    expect(mix('#9B9B9B', '#EEEEEE', GLYPH_MIX)).toBe('#C9C9C9')
+  // app-barra-leggibile-28-11, prova 1486: la soglia è 4,5:1; i grigi a metà strada, l'ambra e il rosso i token.
+  it('sul foglio e sulla pagina, di notte e di giorno, stato, toni, icone e numeri si leggono oltre 4,5:1', () => {
+    expect([TEXT_MIX, ICON_MIX, GLYPH_MIX]).toEqual([0.5, 0.35, 0.3])
+    expect(mix('#9B9B9B', '#EEEEEE', TEXT_MIX)).toBe('#C5C5C5')
+    expect(mix('#9B9B9B', '#EEEEEE', ICON_MIX)).toBe('#B8B8B8')
+    expect(mix('#9B9B9B', '#EEEEEE', GLYPH_MIX)).toBe('#B4B4B4')
     expect(mix('#222222', '#9B9B9B', TRACK_MIX)).toBe('#3D3D3D')
     const notte = { fondi: ['#111111', '#0B0B0B'], tx: '#EEEEEE', tx2: '#9B9B9B', toni: ['#FFB23F', '#FF5A5F'] }
     const giorno = { fondi: ['#FFFFFF', '#F4F4F4'], tx: '#141414', tx2: '#5B5B5B', toni: ['#9A5700', '#C9302F'] }
     for (const t of [notte, giorno]) for (const f of t.fondi) {
-      expect(contrast(t.tx, f)).toBeGreaterThanOrEqual(7)
-      for (const c of t.toni) expect(contrast(mix(c, t.tx, INK), f)).toBeGreaterThanOrEqual(7)
-      expect(contrast(mix(t.tx2, t.tx, ICON_MIX), f)).toBeGreaterThanOrEqual(4.5)
+      for (const m of [TEXT_MIX, ICON_MIX, GLYPH_MIX]) expect(contrast(mix(t.tx2, t.tx, m), f)).toBeGreaterThanOrEqual(4.5)
+      for (const c of t.toni) expect(contrast(c, f)).toBeGreaterThanOrEqual(4.5)
     }
     // Prima, sulla capsula (#181818): il grigio a 6,4:1 e il rosso a 5,8:1.
     expect(contrast('#9B9B9B', '#181818')).toBeCloseTo(6.39, 2)
@@ -73,25 +75,25 @@ describe('stato nella capsula', () => {
 
   // app-barra-leggibile-28-11: le schede chiuse e il nome più lungo separati; prima i numeri, poi i nomi, poi il modello.
   it('a 360, con le tre schede, lo stato tiene i numeri e lascia al nome il posto che resta; con posto il nome resta riservato', () => {
-    // Le tre schede strette coi numeri, senza capsula: 7 + 24 + 7 e il numero (6 + 9), 2 fra l'una e l'altra (163); Modifiche 59 più 8 (67).
-    expect(barStep(360, 163 + 67, tipica)).toBe('noPct')
-    expect(barStep(360, 163, tipica, 1, undefined, 67)).toBe('noModel')
-    expect(nameRoom(360, 163, tipica, 'noModel')).toBeCloseTo(44.4, 6)
+    // Le tre schede strette coi numeri, senza capsula: 7 + 22 + 7 e il numero (6 + 8,4), 2 fra l'una e l'altra (155); Modifiche 59 più 8 (67).
+    expect(barStep(360, 155 + 67, tipica)).toBe('noPct')
+    expect(barStep(360, 155, tipica, 1, undefined, 67)).toBe('noModel')
+    expect(nameRoom(360, 155, tipica, 'noModel')).toBeCloseTo(65.8, 6)
     // A 407 i numeri ci stanno anche col posto del nome più lungo: resta riservato, e il passo non cambia aprendo le schede.
-    expect(barStep(407, 163, tipica, 1, undefined, 67)).toBe('noModel')
-    expect(nameRoom(407, 163, tipica, 'noModel')).toBeGreaterThanOrEqual(67)
-    // A 380 il modello ci starebbe senza il nome (378), ma prima vengono i nomi: lo stato resta senza modello.
-    expect(barNeeds('small', 163, tipica)).toBeCloseTo(378, 6)
-    expect(barStep(380, 163, tipica, 1, undefined, 67)).toBe('noModel')
+    expect(barStep(407, 155, tipica, 1, undefined, 67)).toBe('noModel')
+    expect(nameRoom(407, 155, tipica, 'noModel')).toBeGreaterThanOrEqual(67)
+    // A 355 il modello ci starebbe senza il nome (349), ma prima vengono i nomi: lo stato resta senza modello.
+    expect(barNeeds('small', 155, tipica)).toBeCloseTo(349, 6)
+    expect(barStep(355, 155, tipica, 1, undefined, 67)).toBe('noModel')
   })
 
   // app-barra-larga-28-11, app-testata-spazi-28-11: nel foglio della master i margini sono 16 per lato, la capsula allineata al titolo.
   it('nel foglio della master, coi margini di 16, la riga vuole 8 in più e lo stato si riduce prima', () => {
     expect(SHEET_PAD).toBe(16)
     expect(barNeeds('noModel', 212, tipica, 1, SHEET_PAD) - barNeeds('noModel', 212, tipica)).toBeCloseTo(8, 6)
-    expect(barStep(373, 212, tipica, 1, SHEET_PAD)).toBe('noModel')
-    expect(barStep(372, 212, tipica, 1, SHEET_PAD)).toBe('noPct')
-    expect(barStep(365, 212, tipica)).toBe('noModel')
+    expect(barStep(360, 212, tipica, 1, SHEET_PAD)).toBe('noModel')
+    expect(barStep(359, 212, tipica, 1, SHEET_PAD)).toBe('noPct')
+    expect(barStep(352, 212, tipica)).toBe('noModel')
   })
 
   it('al passo scelto la riga ci sta per intero, margini compresi', () => {
@@ -107,7 +109,7 @@ describe('stato nella capsula', () => {
   })
 
   it('senza quota né contesto lo stato è il solo modello, e senza niente non c\'è', () => {
-    expect(statusWidth('full', { ...tipica, used: null, ctx: null })).toBeCloseTo(6 + 6 + 13 * 0.6 * 15, 6)
+    expect(statusWidth('full', { ...tipica, used: null, ctx: null })).toBeCloseTo(6 + 6 + 13 * 0.6 * 14, 6)
     expect(statusWidth('noModel', { ...tipica, used: null, ctx: null })).toBe(0)
   })
 })

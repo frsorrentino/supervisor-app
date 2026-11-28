@@ -351,18 +351,20 @@
   /* app-barra-leggibile-28-11: le icone a riposo --tx al 70 % col grigio (#D5D5D5 di notte, 13:1 sul foglio; statusBar.ICON_MIX), da 24
      (prima 22 e 20, --tx2 a 6,4:1); i numeri da 15 in --tx (prima 12,5 in --tx2). */
   .it { position: relative; z-index: 1; display: flex; align-items: center; flex: none; height: 40px; padding: 0 11px; border-radius: 999px;
-    color: color-mix(in srgb, var(--tx) 70%, var(--tx2)); white-space: nowrap; transition: color .25s; }
+    color: color-mix(in srgb, var(--tx) 35%, var(--tx2)); white-space: nowrap; transition: color .25s; }
   .it:global(.on) { color: var(--tx); }
   .it:focus-visible { outline: 2px solid var(--tx2); outline-offset: -2px; }
   .ic { display: flex; flex: none; will-change: transform; }
-  .ic .ms { font-size: 24px; }
-  .ic :global(svg) { width: 24px; height: 24px; }
+  /* app-barra-leggibile-28-11, prova 1486 (Franz 23:08, «un po' troppo, serve via di mezzo»): a metà strada, icone da 22 a --tx al 35 % col
+     grigio (#B8B8B8, 9,5:1, statusBar.ICON_MIX), numeri da 14 a --tx al 50 % (#C5C5C5, statusBar.TEXT_MIX). */
+  .ic .ms { font-size: 22px; }
+  .ic :global(svg) { width: 22px; height: 22px; }
   .nm { display: block; box-sizing: border-box; overflow: hidden; white-space: nowrap; width: 0; opacity: 0; font: 600 15px/40px var(--display); letter-spacing: .005em; }
   .nmi { display: inline-block; }
-  .n { margin-left: 6px; font: 500 15px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--tx); }
+  .n { margin-left: 6px; font: 500 14px/1 var(--mono); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--tx) 50%, var(--tx2)); }
   .n.wait { color: var(--wait); }
   .n.new { color: var(--good); }
-  /* app-barra-leggibile-28-11: stretta, le schede tengono 7 per lato ma le icone restano da 24 (prima 20). */
+  /* app-barra-leggibile-28-11: stretta, le schede tengono 7 per lato e le icone la loro misura (prima 20). */
   @media (max-width: 400px) {
     .it { padding: 0 7px; }
   }

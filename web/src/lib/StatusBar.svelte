@@ -3,7 +3,7 @@
   import IconRow from './IconRow.svelte'
   import { altDigit, type IconTab } from './iconRow'
   import { countOf, TABS, toneOf, type SessionTab, type TabCounts } from './sessionTabs'
-  import { barStep, END, GLYPH, GLYPH_GAP, INK, ITEM_GAP, ITEM_GAP_SMALL, modelText, nameRoom, quotaText, quotaTone, ringTone, ROW_PAD, SHEET_PAD, TAB_PAD, TEXT, TEXT_SMALL, type BarTone } from './statusBar'
+  import { barStep, END, GLYPH, GLYPH_GAP, ITEM_GAP, ITEM_GAP_SMALL, modelText, nameRoom, quotaText, quotaTone, ringTone, ROW_PAD, SHEET_PAD, TAB_PAD, TEXT, TEXT_SMALL, type BarTone } from './statusBar'
   import { t } from './t'
 
   // La barra della sessione (app-barra-ibrida-28-11, H1 di dalla-master/barra-ibrida-28-11.html; prima la barra C sottile): sotto il titolo,
@@ -19,7 +19,8 @@
   // app-barra-leggibile-28-11 (Franz 28/11 21:54, «un po' troppo scuro e difficile da leggere, in particolare nello stato. Meglio anche un po'
   // più grande») e app-barra-senza-capsula-28-11 (Franz 22:04, «ok con riga», variante C di dalla-master/barra-senza-capsula.html): niente
   // capsula, la riga alta 44 sul fondo della pagina o del foglio con la linea sottile sotto, la pillola della scheda aperta unica forma piena;
-  // stato a 15 e 14 in --tx, icone da 24 e numeri da 15 più chiari (statusBar.INK, ICON_MIX, GLYPH_MIX). Prima i numeri, poi i nomi, poi il
+  // prova 1486 (Franz 23:08, «un po' troppo, serve via di mezzo»): stato a 14 e 13, icone da 22, numeri e glifi da 14, i grigi a metà strada
+  // (statusBar.TEXT_MIX, ICON_MIX, GLYPH_MIX), l'ambra e il rosso i token. Prima i numeri, poi i nomi, poi il
   // modello (statusBar.barStep): il nome della scheda aperta si apre solo se ci sta (nameRoom).
   let { counts, active, onPick, onEsc, model, effort, quota, ctx, label, sheet = false, more = null, keyScope = null }: {
     counts: TabCounts
@@ -46,9 +47,8 @@
   const ICONS: Record<string, string> = { perte: 'svg:hand', risultati: 'svg:eye', modifiche: 'svg:diff' }
   const NAMES = $derived<Record<string, string>>({ perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle })
   const tabs = $derived<IconTab[]>(LEFT.map((k) => ({ key: k, icon: ICONS[k], label: NAMES[k], count: countOf(k, counts), tone: toneOf(k) })))
-  // L'ambra e il rosso spinti verso il testo di INK (7:1 sul foglio e sulla pagina); il grigio non ha colore suo: testo --tx, glifi al 55 %.
-  const ink = (v: string) => `color-mix(in srgb, var(${v}) ${Math.round((1 - INK) * 100)}%, var(--tx))`
-  const TONE: Record<BarTone, string> = { neutral: '', warn: ink('--wait'), alert: ink('--red') }
+  // L'ambra e il rosso sono i token (prova 1486: oltre 4,5:1 sul foglio e sulla pagina); il grigio non ha colore suo: lo danno .st e .gly.
+  const TONE: Record<BarTone, string> = { neutral: '', warn: 'var(--wait)', alert: 'var(--red)' }
 
   let width = $state(0)
   let moreW = $state(0)
@@ -132,15 +132,16 @@
   .line { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; box-sizing: content-box; height: 44px; padding: 0 var(--rp, 6px) 0 var(--lp, 5px);
     background: var(--bg); border-bottom: 1px solid var(--line); }
   .line.sheet { background: var(--s1); }
-  /* Lo stato, a destra: il tocco apre Dettagli, alto 40 come le schede, e aperto prende il fondo della pillola. Il testo è --tx (16:1), i glifi
-     --tx al 55 % col grigio (11:1, statusBar.GLYPH_MIX), l'ambra e il rosso spinti verso --tx (7:1, statusBar.INK). */
-  .st { display: flex; align-items: center; gap: var(--gap); height: 40px; padding: 0 6px; border-radius: 999px; color: var(--tx);
+  /* Lo stato, a destra: il tocco apre Dettagli, alto 40 come le schede, e aperto prende il fondo della pillola. Prova 1486 (Franz 23:08, «serve
+     via di mezzo»): il testo --tx al 50 % col grigio (#C5C5C5, 10,9:1, statusBar.TEXT_MIX), i glifi al 30 % (#B4B4B4, GLYPH_MIX), l'ambra e il
+     rosso i token; aperto, il testo --tx. */
+  .st { display: flex; align-items: center; gap: var(--gap); height: 40px; padding: 0 6px; border-radius: 999px; color: color-mix(in srgb, var(--tx) 50%, var(--tx2));
     font: 500 var(--t)/1 var(--mono); white-space: nowrap; }
-  .st.on { background: var(--s3); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 12%, transparent); }
+  .st.on { color: var(--tx); background: var(--s3); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 12%, transparent); }
   .st:focus-visible { outline: 2px solid var(--tx2); outline-offset: -2px; }
-  .gly { display: inline-flex; align-items: center; gap: var(--ggap); color: var(--c, var(--tx)); }
+  .gly { display: inline-flex; align-items: center; gap: var(--ggap); color: var(--c, currentColor); }
   .gly.stale { opacity: .55; }
-  .gly svg { flex: none; color: var(--c, color-mix(in srgb, var(--tx) 55%, var(--tx2))); }
+  .gly svg { flex: none; color: var(--c, color-mix(in srgb, var(--tx) 30%, var(--tx2))); }
   .gly circle { fill: none; stroke: currentColor; }
   .gly circle.trk { stroke: color-mix(in srgb, var(--tx2) 22%, var(--s3)); }
   .mr { flex: none; display: flex; align-items: center; }
