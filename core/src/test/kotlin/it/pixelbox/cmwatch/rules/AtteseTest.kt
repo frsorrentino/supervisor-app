@@ -1,6 +1,7 @@
 package it.pixelbox.cmwatch.rules
 
 import it.pixelbox.cmwatch.contract.ContractJson
+import it.pixelbox.cmwatch.contract.WaitItem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -47,5 +48,15 @@ class AtteseTest {
         assertTrue(Attese.visible(listOf(items[0].copy(state = "approved")), emptySet()).isEmpty())
         val withClosed = ContractJson.decodeState(File("../contract/state-2-idle.json").readText()).let { s -> s.copy(attese = it.pixelbox.cmwatch.contract.AtteseState("x", 0, listOf(it.pixelbox.cmwatch.contract.AtteseClosed("w1", 1)))) }
         assertEquals(listOf("w1"), Attese.closedIds(withClosed))
+    }
+
+    // app-va-dopo-animazione-28-11: una voce toccata resta al suo posto finché la spunta non è finita, poi esce.
+    @Test fun laVoceToccataRestaFinoAllaFineDellaSpunta() {
+        val w = { id: String -> WaitItem(id) }
+        val old = listOf(w("a"), w("b"), w("c"))
+        val page = listOf(w("a"), w("c"))
+        assertEquals(listOf("a", "b", "c"), Attese.withLeaving(old, page, mapOf("b" to 1_800L), 1_000L).map { it.id })
+        assertEquals(listOf("a", "c"), Attese.withLeaving(old, page, mapOf("b" to 1_800L), 1_900L).map { it.id })
+        assertEquals(listOf("a", "c"), Attese.withLeaving(listOf(w("a"), w("c")), page, mapOf("a" to 1_800L), 1_000L).map { it.id })
     }
 }

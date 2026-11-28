@@ -33,4 +33,16 @@ object Attese {
 
     /** Gli id delle voci chiuse da poco, da togliere subito da ogni vista. */
     fun closedIds(s: State): List<String> = s.attese?.closed.orEmpty().map { c -> c.id }
+
+    /**
+     * app-va-dopo-animazione-28-11 (Franz 28/11 20:05: «le righe di Per te scompaiono prima che termina l'animazione del tasto va»): una
+     * voce toccata resta nella lista finché la sua spunta non è finita ([leaving]: id → fino a quando, ms), anche se il PC rilegge la
+     * lista prima; al suo posto. Le voci che la pagina ha ancora non si raddoppiano. Come withLeaving in attese.svelte.ts.
+     */
+    fun withLeaving(old: List<WaitItem>, page: List<WaitItem>, leaving: Map<String, Long>, now: Long): List<WaitItem> {
+        val ids = page.mapTo(HashSet()) { it.id }
+        val out = page.toMutableList()
+        old.forEachIndexed { i, w -> if (w.id !in ids && (leaving[w.id] ?: 0L) > now) out.add(minOf(i, out.size), w) }
+        return out
+    }
 }

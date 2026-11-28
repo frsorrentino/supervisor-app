@@ -29,9 +29,25 @@ export function markAnswered(id: string, on = true) {
  */
 export function answeredLater(id: string, wait: number): { undo: () => void } {
   let off = false
+  if (wait > 0) leaving.set(id, Date.now() + wait)
   const timer = wait > 0 ? setTimeout(() => { if (!off) markAnswered(id) }, wait) : null
   if (!timer) markAnswered(id)
-  return { undo: () => { off = true; if (timer) clearTimeout(timer); markAnswered(id, false) } }
+  return { undo: () => { off = true; leaving.delete(id); if (timer) clearTimeout(timer); markAnswered(id, false) } }
+}
+
+/**
+ * app-va-dopo-animazione-28-11 (Franz 28/11 20:05: «le righe di Per te scompaiono prima che termina l'animazione del tasto va»): una voce
+ * toccata resta nella lista finché la sua spunta non è finita, anche se il PC rilegge la lista prima (la risposta e l'aggiornamento
+ * arrivano in poche centinaia di ms). L'id e fino a quando (ms); [settle] fa aspettare chi chiama il resto di quel tempo.
+ */
+const leaving = new Map<string, number>()
+export const settle = (t0: number, wait: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, wait - (Date.now() - t0))))
+/** Le voci della pagina più quelle ancora in uscita che la pagina non ha più, al loro posto. */
+export function withLeaving(old: WaitItem[], page: WaitItem[], now = Date.now()): WaitItem[] {
+  const ids = new Set(page.map((w) => w.id))
+  const out = [...page]
+  old.forEach((w, i) => { if (!ids.has(w.id) && (leaving.get(w.id) ?? 0) > now) out.splice(Math.min(i, out.length), 0, w) })
+  return out
 }
 
 export function applyClosed(ids: readonly string[]) {
@@ -56,8 +72,12 @@ export const perTeGroups = (): Gruppo[] => groupsOf(waits.items, results.groups,
 export async function readWaits(run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>) {
   const { page } = readPage(await run(newCmd('attese', null)), decodeWaits, null)
   if (!page) return
-  waits.items = page.items
+  // app-va-dopo-animazione-28-11: le voci in uscita restano fino a spunta finita, poi una rilettura le toglie.
+  const now = Date.now()
+  waits.items = withLeaving(waits.items, page.items, now)
   waits.rev = page.rev ?? null
-  const ids = new Set(page.items.map(w => w.id))
+  const until = Math.max(0, ...[...leaving.values()].filter((u) => u > now))
+  if (until > now) setTimeout(() => { waits.items = waits.items.filter((w) => page.items.some((x) => x.id === w.id) || (leaving.get(w.id) ?? 0) > Date.now()) }, until - now + 20)
+  const ids = new Set(waits.items.map(w => w.id))
   if ([...waits.answered].some(i => !ids.has(i))) waits.answered = new Set([...waits.answered].filter(i => ids.has(i)))
 }

@@ -503,11 +503,14 @@ class MainActivity : ComponentActivity() {
         // «Per te» in cima alla chat di una sessione (app-formato-unico-12-11): le richieste aperte si leggono con `attese` quando
         // cambiano nello stato e dopo una risposta partita da una voce; `perTeSent` sono le voci a cui è già partita la risposta.
         val perTeSent = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+        // app-va-dopo-animazione-28-11 (Franz 28/11 20:05): le voci toccate restano nella lista finché la spunta non è finita, anche se le
+        // attese si rileggono prima (Attese.withLeaving); id → fino a quando (ms).
+        val waitLeaving = remember { java.util.concurrent.ConcurrentHashMap<String, Long>() }
         val readWaits: suspend () -> Unit = {
             val id = runCatching { app.repo.command(CmdOp.ATTESE, null, null) }.getOrNull()
             val r = id?.let { x -> kotlinx.coroutines.withTimeoutOrNull(30_000) { app.repo.resultsById.first { m -> m.containsKey(x) }[x] } }
             id?.let { x -> app.repo.forget(x) }
-            r?.takeIf { x -> x.ok }?.let { x -> runCatching { ContractJson.decodeWaits(x.text) }.onSuccess { p -> waitOthers = p.items } }
+            r?.takeIf { x -> x.ok }?.let { x -> runCatching { ContractJson.decodeWaits(x.text) }.onSuccess { p -> waitOthers = it.pixelbox.cmwatch.rules.Attese.withLeaving(waitOthers, p.items, waitLeaving, System.currentTimeMillis()) } }
         }
         val attese = snap.state?.ops?.contains("attese") == true
         // app-riall-1-dati-16-11 (contratto 1.151): la lista si rilegge anche quando `state.attese.rev` cambia, e le voci chiuse altrove
@@ -534,12 +537,18 @@ class MainActivity : ComponentActivity() {
                 // già detto di no, non esce.
                 var settled = false
                 val tap = it.pixelbox.cmwatch.rules.TieniPremuto.placeOf(w, i)?.let { p -> it.pixelbox.cmwatch.rules.TieniPremuto.modeOf(p) == it.pixelbox.cmwatch.rules.TieniPremuto.Mode.TAP } == true
+                val t0 = System.currentTimeMillis()
+                if (tap) waitLeaving[w.id] = t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS
                 if (tap) scope.launch { kotlinx.coroutines.delay(it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS); if (!settled) perTeSent[w.id] = true } else perTeSent[w.id] = true
                 scope.launch {
                     val sentId = runCatching { app.repo.commandOf(a, null) }.getOrNull()
                     val x = sentId?.let { id -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(id) }[id] } }
                     // Chiusa intanto (risposta altrove, sostituita): resta fuori, non torna.
-                    if (x?.ok == true || it.pixelbox.cmwatch.rules.WaitGone.gone(x?.text)) readWaits() else { settled = true; perTeSent.remove(w.id) }
+                    // app-va-dopo-animazione-28-11: la rilettura a spunta finita, non a metà animazione.
+                    if (x?.ok == true || it.pixelbox.cmwatch.rules.WaitGone.gone(x?.text)) {
+                        if (tap) kotlinx.coroutines.delay((t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS - System.currentTimeMillis()).coerceAtLeast(0L))
+                        readWaits()
+                    } else { settled = true; waitLeaving.remove(w.id); perTeSent.remove(w.id) }
                 }
             }
         }
@@ -1820,12 +1829,16 @@ class MainActivity : ComponentActivity() {
                     // app-tieni-premuto-28-11: dopo un ok o un Va a un tocco la riga esce a spunta disegnata (LEAVE_MS), non subito; se il PC ha
                     // già detto di no, non esce.
                     var settled = false
+                    val t0 = System.currentTimeMillis()
+                    if (v.main?.tap == true) v.wait?.let { w -> waitLeaving[w.id] = t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS }
                     if (v.main?.tap == true) scope.launch { kotlinx.coroutines.delay(it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS); if (!settled) perTeSent[v.key] = true } else perTeSent[v.key] = true
                     scope.launch {
                     // Dopo l'esito del PC le attese si rileggono; un rifiuto, o nessuna risposta, rimette la voce.
                     val sentId = runCatching { app.repo.commandOf(a, null) }.getOrNull()
                     val x = sentId?.let { i -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
                     if (x?.ok == true) {
+                        // app-va-dopo-animazione-28-11: la rilettura a spunta finita, non a metà animazione.
+                        if (v.main?.tap == true) kotlinx.coroutines.delay((t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS - System.currentTimeMillis()).coerceAtLeast(0L))
                         readWaits(); v.wait?.let { w -> waitRefresh { o -> o.id == w.id || (w.cardId != null && o.cardId == w.cardId) } }
                         // app-va-riga-riappare-28-11 (Franz 28/11 14:14: dopo un «Va» la riga spariva, tornava e spariva di nuovo): la
                         // voce resta nascosta finché le attese non la tolgono, come sulla web (attese.svelte.ts), così una push o una

@@ -3,7 +3,7 @@
 // subito da ogni vista (attese.svelte.ts); se il PC rifiuta, torna.
 import type { CmdResult, WaitItem } from './contract'
 import { newCmd } from './transport'
-import { answeredLater } from './attese.svelte'
+import { answeredLater, settle } from './attese.svelte'
 import { LEAVE_MS } from './tieniPremuto'
 import { age, cmdOf } from './tiAspetta'
 import { t } from './t'
@@ -36,9 +36,11 @@ export async function actVoce(run: Run, v: Voce, h: { open: (v: Voce) => void; r
 }
 
 async function fire(run: Run, key: string, c: ReturnType<typeof newCmd>, reread: () => void, wait = 0): Promise<boolean> {
+  const t0 = Date.now()
   const out = answeredLater(key, wait)
   const r = await run(c)
-  if (r?.ok) { reread(); return true }
+  // app-va-dopo-animazione-28-11: la rilettura a spunta finita; prima toglieva la riga a metà animazione.
+  if (r?.ok) { await settle(t0, wait); reread(); return true }
   out.undo()
   return false
 }
