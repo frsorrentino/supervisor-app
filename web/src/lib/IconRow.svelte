@@ -16,7 +16,7 @@
   // Moto ridotto: molle critiche, niente salto, e il motore di molla.ts le porta subito alla meta. Le schede non cambiano mai ordine.
   // app-barra-ibrida-28-11 (H1): la stessa capsula porta anche lo stato della sessione (`trailing`), dopo le schede; chi la usa può tenere
   // per sé le scorciatoie (`keys`) e sapere quanto sono larghe le schede a riposo col nome più lungo aperto (`rest`), per ridurre lo stato.
-  let { tabs, active, onPick, onEsc, label, keyScope = null, trailing = null, keys: keysOn = true, rest = $bindable(0), wide = false }: {
+  let { tabs, active, onPick, onEsc, label, keyScope = null, trailing = null, keys: keysOn = true, rest = $bindable(0), names = $bindable(0), wide = false, nameRoom = Infinity }: {
     tabs: IconTab[]
     /** La scheda aperta, con la sua `key`. */
     active: string | null
@@ -32,12 +32,19 @@
     trailing?: Snippet | null
     /** Alt+1…5 ed Esc della riga; false quando li gestisce chi la usa. */
     keys?: boolean
-    /** Le schede a riposo, padding della capsula escluso, col nome più lungo aperto: scritta dalla riga. */
+    /**
+     * Le schede a riposo, padding della capsula escluso: scritta dalla riga. app-barra-leggibile-28-11: chiuse, senza nome; il nome più lungo
+     * con lo spazio davanti è `names`.
+     */
     rest?: number
+    names?: number
+    /** app-barra-leggibile-28-11: il posto per il nome della scheda aperta; se il nome non ci sta resta chiuso, e la pillola sta sull'icona. */
+    nameRoom?: number
     /**
      * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
      * stato a destra»): la capsula larga quanto il posto, le schede a sinistra e `trailing` a destra; lo spazio in mezzo è suo, così il dito
-     * che parte da lì non trascina la pillola, come sul telefono.
+     * che parte da lì non trascina la pillola, come sul telefono. app-barra-senza-capsula-28-11 (variante C): senza capsula, né fondo né
+     * bordo; resta la pillola della scheda aperta.
      */
     wide?: boolean
   } = $props()
@@ -103,7 +110,7 @@
     hl.style.transform = `translate3d(${g.x.toFixed(2)}px, ${(top + g.top).toFixed(2)}px, 0)`
   }
 
-  /** Le schede a riposo col nome più lungo aperto: le parti fisse di ogni scheda, il nome più largo, gli spazi fra le schede. */
+  /** Le schede a riposo: le parti fisse di ogni scheda e gli spazi fra le schede (`rest`), e a parte il nome più largo (`names`). */
   function measureRest() {
     const els = items()
     if (!els.length) return
@@ -112,13 +119,22 @@
       fixed += el.offsetWidth - (el.querySelector<HTMLElement>('.nm')?.offsetWidth ?? 0)
       name = Math.max(name, (el.querySelector<HTMLElement>('.nmi')?.offsetWidth ?? 0) + NAME_GAP)
     }
-    const r = Math.round(fixed + name + 2 * (els.length - 1))
+    const r = Math.round(fixed + 2 * (els.length - 1))
     if (r !== rest) rest = r
+    const n = Math.round(name)
+    if (n !== names) names = n
   }
 
   /** Tutto al suo posto senza moto, alla prima misura. */
+  /** app-barra-leggibile-28-11: il nome della scheda `k` si apre solo se ci sta nel posto che lascia lo stato (`nameRoom`). */
+  function fits(k: string): boolean {
+    if (!Number.isFinite(nameRoom)) return true
+    const el = items().find((e) => e.dataset.k === k)
+    return (el?.querySelector<HTMLElement>('.nmi')?.offsetWidth ?? 0) + NAME_GAP <= nameRoom
+  }
+
   function place() {
-    for (const [k, s] of per) { s.w.x = s.w.t = k === shown ? 1 : 0; s.w.v = 0; s.p.x = s.p.t = 1; s.p.v = 0 }
+    for (const [k, s] of per) { s.w.x = s.w.t = k === shown && fits(k) ? 1 : 0; s.w.v = 0; s.p.x = s.p.t = 1; s.p.v = 0 }
     N.x = N.t = 0
     N.v = 0
     placed = true
@@ -131,7 +147,7 @@
     if (key === shown) return
     const from = indexOf(shown), to = indexOf(key)
     shown = key
-    for (const [k, s] of per) s.w.t = k === key ? 1 : 0
+    for (const [k, s] of per) s.w.t = k === key && fits(k) ? 1 : 0
     if (!placed || !eng) return
     // Da nessuna scheda aperta la pillola nasce dal centro di quella nuova.
     const el = from < 0 ? items()[to] : undefined
@@ -165,6 +181,15 @@
   $effect(() => {
     const a = active
     untrack(() => { if (preview == null) go(a, false) })
+  })
+  // app-barra-leggibile-28-11: il posto per il nome cambia con la riga; il nome della scheda aperta si apre o si chiude con la sua molla.
+  $effect(() => {
+    void nameRoom
+    untrack(() => {
+      if (!placed) return
+      for (const [k, s] of per) s.w.t = k === shown && fits(k) ? 1 : 0
+      eng?.vai()
+    })
   })
 
   // Un numero che cambia, il carattere che arriva, la colonna che si allarga: a molle ferme la pillola si rimette sulla scheda.
@@ -314,6 +339,8 @@
   .ir { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 5px; border-radius: 25px; background: var(--s2);
     box-shadow: inset 0 0 0 1px var(--line); max-width: 100%; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     touch-action: pan-y; }
+  /* app-barra-senza-capsula-28-11 (variante C): nella barra senza capsula, né fondo né bordo; resta la pillola della scheda aperta. */
+  .ir.wide { padding: 0; background: none; box-shadow: none; border-radius: 0; }
   .ir:global(.dragging) { cursor: grabbing; }
   .trail { position: relative; z-index: 1; display: flex; align-items: center; flex: none; }
   /* app-barra-larga-28-11: a tutta larghezza; lo stato in fondo a destra, lo spazio libero fra le schede e lo stato. */
@@ -321,28 +348,28 @@
   .ir.wide .trail { flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
   .hl { position: absolute; left: 0; top: 0; width: 0; height: 40px; border-radius: 999px; background: var(--s3);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 12%, transparent); will-change: transform, width, height; pointer-events: none; }
+  /* app-barra-leggibile-28-11: le icone a riposo --tx al 70 % col grigio (#D5D5D5 di notte, 13:1 sul foglio; statusBar.ICON_MIX), da 24
+     (prima 22 e 20, --tx2 a 6,4:1); i numeri da 15 in --tx (prima 12,5 in --tx2). */
   .it { position: relative; z-index: 1; display: flex; align-items: center; flex: none; height: 40px; padding: 0 11px; border-radius: 999px;
-    color: var(--tx2); white-space: nowrap; transition: color .25s; }
+    color: color-mix(in srgb, var(--tx) 70%, var(--tx2)); white-space: nowrap; transition: color .25s; }
   .it:global(.on) { color: var(--tx); }
   .it:focus-visible { outline: 2px solid var(--tx2); outline-offset: -2px; }
   .ic { display: flex; flex: none; will-change: transform; }
-  .ic .ms { font-size: 22px; }
+  .ic .ms { font-size: 24px; }
+  .ic :global(svg) { width: 24px; height: 24px; }
   .nm { display: block; box-sizing: border-box; overflow: hidden; white-space: nowrap; width: 0; opacity: 0; font: 600 15px/40px var(--display); letter-spacing: .005em; }
   .nmi { display: inline-block; }
-  .n { margin-left: 5px; font: 500 12.5px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--tx2); }
+  .n { margin-left: 6px; font: 500 15px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--tx); }
   .n.wait { color: var(--wait); }
   .n.new { color: var(--good); }
+  /* app-barra-leggibile-28-11: stretta, le schede tengono 7 per lato ma le icone restano da 24 (prima 20). */
   @media (max-width: 400px) {
     .it { padding: 0 7px; }
-    .ic .ms { font-size: 20px; }
-    .ic :global(svg) { width: 20px; height: 20px; }
   }
   /* app-posizioni-sistema-27-11 gruppo 2: stretta anche in una colonna stretta della plancia, non solo sul telefono; la sessione (.chat) è
      il contenitore. Con la misura della finestra, in una colonna da 300 px su uno schermo largo le schede uscivano dalla colonna. */
   @container (max-width: 400px) {
     .it { padding: 0 7px; }
-    .ic .ms { font-size: 20px; }
-    .ic :global(svg) { width: 20px; height: 20px; }
   }
   @media (prefers-reduced-motion: reduce) { .it { transition: none; } }
 </style>

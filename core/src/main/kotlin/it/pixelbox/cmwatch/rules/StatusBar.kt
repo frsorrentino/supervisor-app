@@ -20,32 +20,74 @@ object StatusBar {
     /** Geist Mono: ogni carattere è largo 0,6 della sua altezza (misurato nel browser, uguale a 400 e a 500). */
     const val ADV = 0.6f
 
-    /** Lo stato: 11 sp, e 10 dal passo SMALL; fra modello, quota e anellino 9, poi 6. */
-    const val TEXT = 11f
-    const val TEXT_SMALL = 10f
-    const val ITEM_GAP = 9f
-    const val ITEM_GAP_SMALL = 6f
+    /**
+     * Lo stato: 15 sp, e 14 dal passo SMALL; fra modello, quota e anellino 16, poi 12. app-barra-leggibile-28-11 (Franz 28/11 21:54, «la
+     * barra notifiche, per le icone e lo stato, è un po' troppo scuro e difficile da leggere, in particolare nello stato. Meglio anche un po'
+     * più grande»): mai sotto 14 (prima 11 e 10, più piccolo delle icone); gli spazi come la variante C di dalla-master/barra-senza-capsula.html
+     * (prima 9 e 6).
+     */
+    const val TEXT = 15f
+    const val TEXT_SMALL = 14f
+    const val ITEM_GAP = 16f
+    const val ITEM_GAP_SMALL = 12f
 
-    /** Il separatore prima dello stato: 4 di margine, la riga da 1, 10 dopo; 6 in fondo, prima del bordo della capsula. */
-    const val SEP = 15f
+    /**
+     * Il tocco dello stato, che apre Dettagli: 6 prima e 6 in fondo. app-barra-senza-capsula-28-11 (Franz 28/11 22:04, «ok con riga», variante
+     * C): niente più capsula né separatore (prima 4 di margine, la riga da 1 e 10 dopo).
+     */
+    const val SEP = 6f
     const val END = 6f
 
-    /** L'orologio della quota e l'anellino del contesto, da 12; fra il glifo e il suo testo 3. */
-    const val GLYPH = 12f
-    const val GLYPH_GAP = 3f
+    /** L'orologio della quota e l'anellino del contesto, da 15 come nella variante C (prima 12); fra il glifo e il suo testo 5 (prima 3). */
+    const val GLYPH = 15f
+    const val GLYPH_GAP = 5f
 
-    /** La riga attorno alla capsula: 12 per lato; la capsula: 5 per lato (il bordo da 1 è disegnato dentro). */
+    /**
+     * La riga: i margini del titolo, 12 nelle sessioni ([ROW_PAD]) e 16 nel foglio della master ([SHEET_PAD]). app-barra-senza-capsula-28-11:
+     * senza capsula la prima icona sta sul margine (la scheda, larga coi suoi 7 per lato, comincia 7 prima, [TAB_PAD]) e il testo dello
+     * stato finisce sul margine (il suo tocco va 6 oltre, [END]). La riga è alta 44, la pillola da 40 al centro, e sotto la linea sottile.
+     */
     const val ROW_PAD = 12f
-    const val CAPSULE_PAD = 5f
+    const val TAB_PAD = 7f
+    const val ROW_H = 44f
     /**
      * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
-     * stato a destra»): la capsula è larga quanto la riga meno i margini, le schede a sinistra e lo stato a destra. Nelle sessioni i margini
-     * restano 12, come il campo; app-testata-spazi-28-11: nel foglio della master 16, la capsula allineata al glifo del titolo.
+     * stato a destra»): le schede a sinistra e lo stato a destra, lo spazio libero in mezzo. Nelle sessioni i margini restano 12, come il
+     * campo; app-testata-spazi-28-11: nel foglio della master 16, allineata al glifo del titolo (app-barra-senza-capsula-28-11: la prima icona).
      */
     const val SHEET_PAD = 16f
 
     /** Un margine per gli arrotondamenti del disegno: meglio un passo prima che un testo che tocca il bordo. */
     const val SAFE = 2f
+
+    /**
+     * app-barra-leggibile-28-11, app-barra-senza-capsula-28-11: senza capsula la barra sta sul fondo del foglio (V3.S1) o della pagina (V3.Bg).
+     * Il testo dello stato e i numeri sono V3.Tx (16:1), le icone Tx al 70 % col grigio Tx2 ([ICON_MIX], #D5D5D5, 13:1), i glifi dello stato
+     * al 55 % ([GLYPH_MIX], #C9C9C9, 11:1), come la variante C. L'ambra e il rosso, che restano dal 70 % e dal 90 %, sono spinti verso Tx di
+     * [INK], come color-mix(in srgb, colore 70 %, --tx) sul web: a 7:1 di notte e di giorno, sul foglio e sulla pagina (il più basso, il rosso
+     * sulla pagina di giorno, 7,4:1; prima il rosso era 5,8:1 sulla capsula e il grigio 6,4:1).
+     */
+    const val INK = 0.3f
+    const val ICON_MIX = 0.7f
+    const val GLYPH_MIX = 0.55f
+    /** Il binario dell'anellino del contesto: S3 spinto verso Tx2 del 22 % (#3D3D3D di notte, come la variante C). */
+    const val TRACK_MIX = 0.22f
+
+    /** Il colore [a] (ARGB) spinto verso [b] di [t], in sRGB come color-mix(in srgb) sul web; l'alfa resta quella di [a]. */
+    fun mix(a: Int, b: Int, t: Float): Int {
+        fun ch(x: Int, y: Int): Int = (x * (1f - t) + y * t).roundToInt().coerceIn(0, 255)
+        return (a ushr 24 shl 24) or (ch(a shr 16 and 255, b shr 16 and 255) shl 16) or (ch(a shr 8 and 255, b shr 8 and 255) shl 8) or ch(a and 255, b and 255)
+    }
+
+    private fun channel(v: Int): Double { val c = v / 255.0; return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4) }
+    private fun luminance(c: Int): Double = 0.2126 * channel(c shr 16 and 255) + 0.7152 * channel(c shr 8 and 255) + 0.0722 * channel(c and 255)
+
+    /** Il contrasto WCAG 2 fra due colori (ARGB, alfa ignorata), da 1 a 21. */
+    fun contrast(a: Int, b: Int): Double {
+        val x = luminance(a)
+        val y = luminance(b)
+        return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
+    }
 
     enum class Tone { NEUTRAL, WARN, ALERT }
 
@@ -92,21 +134,31 @@ object StatusBar {
     }
 
     /**
-     * Quanto deve essere larga la riga per il passo [step], con le schede larghe [tabs] (a riposo, col nome più lungo aperto) e i margini
-     * [pad] per lato ([ROW_PAD] nelle sessioni, [SHEET_PAD] nel foglio della master).
+     * Quanto deve essere larga la riga per il passo [step], con le schede larghe [tabs] e i margini del titolo [pad] ([ROW_PAD] nelle
+     * sessioni, [SHEET_PAD] nel foglio della master): la prima scheda comincia [TAB_PAD] prima del margine, il tocco dello stato finisce [END]
+     * dopo.
      */
     fun needs(step: Step, tabs: Float, p: Parts, scale: Float = 1f, pad: Float = ROW_PAD): Float =
-        pad * 2 + CAPSULE_PAD * 2 + tabs + statusWidth(step, p, scale) + SAFE
+        pad - TAB_PAD + pad - END + tabs + statusWidth(step, p, scale) + SAFE
 
     /**
      * Il passo dello stato nella riga larga [width] dp, con le schede larghe [tabs] a riposo col nome più lungo aperto (così il passo non
      * cambia aprendo e chiudendo le schede) e la scala del testo di sistema [scale]: il primo che ci sta per intero; se non ci sta niente,
-     * l'ultimo. Con «Opus 5 · high», «5h 11%» e «34%» lo stato è largo 214 a tutto, 168 senza effort, 153 col testo piccolo, 111 senza
-     * modello, 51 coi soli glifi. Le tre schede a 360 sono larghe 212 col nome più lungo aperto (Modifiche): la riga vuole 359, resta lo
-     * stato senza modello; a 407 il modello col testo piccolo. Nel foglio della master ([SHEET_PAD]) la riga vuole 8 in più.
+     * l'ultimo. Con «Opus 5 · high», «5h 11%» e «34%» lo stato è largo 282 a tutto, 219 senza effort, 202 col testo piccolo, 140 senza
+     * modello, 54 coi soli glifi (app-barra-leggibile-28-11 e app-barra-senza-capsula-28-11; prima 214, 168, 153, 111, 51). Nel foglio della
+     * master ([SHEET_PAD]) la riga vuole 8 in più.
+     * app-barra-leggibile-28-11: [tabs] sono le schede chiuse e [name] il nome più lungo con lo spazio davanti. Prima i numeri, poi i nomi, poi
+     * il modello: finché lo stato coi numeri ci sta insieme al posto del nome più lungo, il passo più alto così, e il posto resta riservato
+     * come prima (il passo non cambia aprendo le schede); se no lo stato senza modello, e il nome della scheda aperta si vede solo se ci sta
+     * ([nameRoom]); se no i soli glifi. Coi numeri da 14 a 360 il posto del nome più lungo, 67, li toglieva anche a tendina chiusa.
      */
-    fun step(width: Float, tabs: Float, p: Parts, scale: Float = 1f, pad: Float = ROW_PAD): Step =
-        Step.entries.firstOrNull { s -> needs(s, tabs, p, scale, pad) <= width } ?: Step.NO_PCT
+    fun step(width: Float, tabs: Float, p: Parts, scale: Float = 1f, pad: Float = ROW_PAD, name: Float = 0f): Step =
+        Step.entries.firstOrNull { s -> s != Step.NO_PCT && needs(s, tabs + name, p, scale, pad) <= width }
+            ?: if (needs(Step.NO_MODEL, tabs, p, scale, pad) <= width) Step.NO_MODEL else Step.NO_PCT
+
+    /** app-barra-leggibile-28-11: quanto resta nella riga, al passo [step], per il nome della scheda aperta (col suo spazio davanti). */
+    fun nameRoom(width: Float, tabs: Float, p: Parts, step: Step, scale: Float = 1f, pad: Float = ROW_PAD): Float =
+        width - needs(step, tabs, p, scale, pad)
 
     /** La quota usata del contratto (in %), per [Parts.used]. */
     fun used(h5: Int?): Int? = h5?.let { (it.toFloat()).roundToInt().coerceIn(0, 100) }

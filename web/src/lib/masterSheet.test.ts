@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchors, band, BAR_BELOW, chevron, CORNER, cues, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
+import { anchors, band, chevron, CORNER, cues, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
 // Il foglio della master (app-posizioni-sistema-27-11 gruppo 4). Gli stessi casi di MasterSheetTest in Kotlin.
@@ -43,14 +43,14 @@ describe('foglio della master', () => {
   })
 
   // app-testata-spazi-28-11: la testata aperta su una griglia di 4, col titolo alto 20 e i tasti da 44 al centro della riga del titolo.
-  it('aperto 16 sopra il titolo, 12 fino alla capsula e 16 sotto, e i tasti da 44 del titolo non toccano la capsula', () => {
+  // app-barra-senza-capsula-28-11: la riga della barra, alta 44 senza capsula, comincia 12 sotto il titolo; la linea le sta subito sotto.
+  it('aperto 16 sopra il titolo e 12 fino alla riga della barra, e i tasti da 44 del titolo non toccano la barra', () => {
     const row = 52, title = 20, tap = 44
     const center = HEAD_TOP - LIFT + tap / 2
     expect(center - title / 2).toBe(16)
     const bar = row - LIFT
     expect(bar - (center + title / 2)).toBe(12)
     expect(center + tap / 2).toBeLessThanOrEqual(bar)
-    expect(BAR_BELOW).toBe(16)
   })
 
   // app-anello-angoli-28-11: niente più angoli che si squadrano all'intera (prima corner(), 0 all'intera e tondi negli ultimi 22 px).

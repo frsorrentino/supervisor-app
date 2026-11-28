@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.pixelbox.cmwatch.rules.IconRowRules
+import it.pixelbox.cmwatch.rules.StatusBar
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
@@ -81,7 +82,8 @@ data class IconTab(
 
 private val RowShape = RoundedCornerShape(25.dp)
 private val NameStyle get() = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-private val CountStyle get() = TextStyle(fontFamily = V3.Mono, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, fontFeatureSettings = "tnum")
+// app-barra-leggibile-28-11: i numeri da 15 (prima 12,5), come la variante C di dalla-master/barra-senza-capsula.html.
+private val CountStyle get() = TextStyle(fontFamily = V3.Mono, fontWeight = FontWeight.Medium, fontSize = 15.sp, fontFeatureSettings = "tnum")
 
 /**
  * La riga di icone (app-posizioni-sistema-27-11, gruppo 1) con la pillola elastica del Rubber dock (app-dock-elastico-27-11, Franz
@@ -95,7 +97,7 @@ private val CountStyle get() = TextStyle(fontFamily = V3.Mono, fontWeight = Font
  * [onPick] arriva a ogni tocco, anche sulla scheda aperta (decide chi chiama: la apre o chiude la tendina), e al rilascio del dito su
  * un'altra scheda. [onEsc]: Esc dalla tastiera, torna alla conversazione. Le schede non cambiano mai ordine né posto.
  *
- * Stretta (spazi di 7 e icone da 20) quando la riga riceve al massimo 400 dp (IconRowRules.tight): la larghezza che le arriva, non lo
+ * Stretta (spazi di 7; app-barra-leggibile-28-11: icone da 24 anche qui, prima 20) quando la riga riceve al massimo 400 dp (IconRowRules.tight): la larghezza che le arriva, non lo
  * schermo, così sta anche nelle colonne strette del tablet (app-posizioni-sistema-27-11 gruppo 6, come la container query della web).
  */
 @Composable
@@ -115,9 +117,15 @@ fun IconRow(
     /**
      * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
      * stato a destra»): la capsula larga quanto il posto, le schede a sinistra e [trailing] a destra; il dito che parte dallo spazio in
-     * mezzo non trascina la pillola (lo tiene già il controllo sulle schede qui sotto).
+     * mezzo non trascina la pillola (lo tiene già il controllo sulle schede qui sotto). app-barra-senza-capsula-28-11 (variante C): senza
+     * capsula, né fondo né bordo; resta la pillola della scheda aperta.
      */
     wide: Boolean = false,
+    /**
+     * app-barra-leggibile-28-11: il posto per il nome della scheda aperta, in dp (StatusBar.nameRoom); se il nome non ci sta resta chiuso e la
+     * pillola sta sull'icona. Senza limite fuori dalla barra.
+     */
+    nameRoom: Float = Float.POSITIVE_INFINITY,
 ) = BoxWithConstraints(modifier) {
     val off = animationsOff()
     val u = LocalDensity.current.density
@@ -181,9 +189,8 @@ fun IconRow(
         Modifier
             .then(if (wide) Modifier.fillMaxWidth() else Modifier)
             .graphicsLayer { translationX = nudge.value }
-            .background(V3.S2, RowShape)
-            .border(1.dp, V3.Line, RowShape)
-            .padding(5.dp)
+            // app-barra-senza-capsula-28-11: nella barra la riga sta sul fondo del foglio o della pagina, senza capsula.
+            .then(if (wide) Modifier else Modifier.background(V3.S2, RowShape).border(1.dp, V3.Line, RowShape).padding(5.dp))
             .drawBehind {
                 val goal = IconRowRules.target(shownNow.value?.let { spans[it] }, extra) ?: return@drawBehind
                 val moving = !off && ready
@@ -227,10 +234,14 @@ fun IconRow(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
         tabs.forEach { tab ->
             androidx.compose.runtime.key(tab.key) {
+                // app-barra-leggibile-28-11: il nome della scheda aperta si apre solo se ci sta nel posto che lascia lo stato.
+                val nameDp = remember(tab.label, u) { measurer.measure(tab.label, NameStyle).size.width / u + IconRowRules.NAME_GAP }
                 IconRowTab(
-                    tab = tab, selected = tab.key == active, shown = tab.key == shown, off = off, tight = tight,
+                    tab = tab, selected = tab.key == active, shown = tab.key == shown, named = tab.key == shown && nameDp <= nameRoom, off = off,
+                    tight = tight,
                     onClick = { pickNow(tab.key) },
                     onSpan = { s -> if (spans[tab.key] != s) spans[tab.key] = s },
                 )
@@ -243,34 +254,44 @@ fun IconRow(
 }
 
 /**
- * app-barra-ibrida-28-11: quanto sono larghe le schede a riposo, in dp, col nome più lungo aperto (padding della capsula escluso): le
- * parti fisse di ogni scheda (icona, margini, numero), il nome più largo con lo spazio davanti, gli spazi fra le schede. Serve a ridurre lo
- * stato che sta nella stessa capsula (StatusBar.step) senza che cambi aprendo e chiudendo le schede. [tight]: come la riga, sotto i 400 dp.
+ * Le schede a riposo, in dp, padding della capsula escluso: [closed] le parti fisse di ogni scheda (icona, margini, numero) e gli spazi fra
+ * le schede; [name] il nome più largo con lo spazio davanti. app-barra-leggibile-28-11: separati, per StatusBar.step (prima un numero solo,
+ * col nome più lungo aperto).
+ */
+internal class RowRest(val closed: Float, val name: Float)
+
+/**
+ * app-barra-ibrida-28-11: quanto sono larghe le schede a riposo, per ridurre lo stato che sta nella stessa riga (StatusBar.step) senza che
+ * cambi aprendo e chiudendo le schede, finché c'è posto. [tight]: come la riga, sotto i 400 dp. app-barra-leggibile-28-11: le icone da 24
+ * anche strette (prima 20 e 22), i numeri da 15 con 6 davanti.
  */
 @Composable
-internal fun iconRowRest(tabs: List<IconTab>, tight: Boolean): Float {
+internal fun iconRowRest(tabs: List<IconTab>, tight: Boolean): RowRest {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = LocalDensity.current
     val pad = if (tight) 7f else 11f
-    val icon = if (tight) 20f else 22f
+    val icon = 24f
     return with(density) {
         var fixed = 0f
         var name = 0f
         tabs.forEach { t ->
-            val count = IconRowRules.badge(t.count, t.tone)?.let { b -> 5f + measurer.measure(b.text, CountStyle).size.width.toDp().value } ?: 0f
+            val count = IconRowRules.badge(t.count, t.tone)?.let { b -> 6f + measurer.measure(b.text, CountStyle).size.width.toDp().value } ?: 0f
             fixed += pad * 2f + icon + count
             name = maxOf(name, measurer.measure(t.label, NameStyle).size.width.toDp().value)
         }
-        fixed + name + IconRowRules.NAME_GAP + 2f * (tabs.size - 1).coerceAtLeast(0)
+        RowRest(fixed + 2f * (tabs.size - 1).coerceAtLeast(0), name + IconRowRules.NAME_GAP)
     }
 }
 
 @Composable
-private fun IconRowTab(tab: IconTab, selected: Boolean, shown: Boolean, off: Boolean, tight: Boolean, onClick: () -> Unit, onSpan: (IconRowRules.Span) -> Unit) {
-    // Il nome, da 0 chiuso a 1 aperto, con la molla 300/26.
-    val open = remember { Animatable(if (shown) 1f else 0f) }
-    LaunchedEffect(shown, off) {
-        val t = if (shown) 1f else 0f
+private fun IconRowTab(
+    tab: IconTab, selected: Boolean, shown: Boolean, named: Boolean, off: Boolean, tight: Boolean, onClick: () -> Unit,
+    onSpan: (IconRowRules.Span) -> Unit,
+) {
+    // Il nome, da 0 chiuso a 1 aperto, con la molla 300/26; app-barra-leggibile-28-11: solo se ci sta ([named]).
+    val open = remember { Animatable(if (named) 1f else 0f) }
+    LaunchedEffect(named, off) {
+        val t = if (named) 1f else 0f
         if (off) open.snapTo(t) else open.animateTo(t, IconRowRules.NAME.spec())
     }
     // Il salto dell'icona quando la pillola arriva: da ferma, con la spinta di dock.js sulla molla 520/16.
@@ -281,7 +302,8 @@ private fun IconRowTab(tab: IconTab, selected: Boolean, shown: Boolean, off: Boo
         was[0] = shown
         if (jump) pop.animateTo(1f, IconRowRules.POP.spec(), initialVelocity = pop.velocity + IconRowRules.PUSH)
     }
-    val color by animateColorAsState(if (shown) V3.Tx else V3.Tx2, if (off) snap() else tween(250), label = "riga-icone-colore")
+    // app-barra-leggibile-28-11: a riposo Tx al 70 % col grigio (#D5D5D5 di notte, 13:1 sul foglio; prima Tx2 a 6,4:1).
+    val color by animateColorAsState(if (shown) V3.Tx else barMix(V3.Tx2, StatusBar.ICON_MIX), if (off) snap() else tween(250), label = "riga-icone-colore")
     val badge = IconRowRules.badge(tab.count, tab.tone)
     val gap = with(LocalDensity.current) { IconRowRules.NAME_GAP.dp.toPx() }
     Row(
@@ -296,11 +318,11 @@ private fun IconRowTab(tab: IconTab, selected: Boolean, shown: Boolean, off: Boo
     ) {
         Icon(
             tab.icon, contentDescription = null, tint = color,
-            modifier = Modifier.size(if (tight) 20.dp else 22.dp).graphicsLayer { val s = pop.value; scaleX = s; scaleY = s },
+            modifier = Modifier.size(24.dp).graphicsLayer { val s = pop.value; scaleX = s; scaleY = s },
         )
         Text(tab.label, style = NameStyle, color = color, maxLines = 1, softWrap = false, modifier = Modifier.reveal(gap) { open.value })
         if (badge != null) {
-            Text(badge.text, style = CountStyle, color = toneColor(badge.tone), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 5.dp))
+            Text(badge.text, style = CountStyle, color = toneColor(badge.tone), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }
@@ -311,7 +333,8 @@ private fun IconRowRules.Spring.spec(): FiniteAnimationSpec<Float> = spring(damp
 private fun toneColor(t: IconRowRules.Tone) = when (t) {
     IconRowRules.Tone.WAIT -> V3.Wait
     IconRowRules.Tone.NEW -> V3.Good
-    IconRowRules.Tone.COUNT -> V3.Tx2
+    // app-barra-leggibile-28-11: i numeri senza tono in Tx (prima Tx2).
+    IconRowRules.Tone.COUNT -> V3.Tx
 }
 
 /** Il nome che si apre: largo quanto la sua parte aperta [f] più lo spazio [gap] davanti, ritagliato; compare dopo un terzo della corsa. */

@@ -181,7 +181,8 @@ class MasterSheetTest {
     }
 
     // app-testata-spazi-28-11: la testata aperta su una griglia di 4, col titolo alto 20 e i tasti da 44 al centro della riga del titolo.
-    @Test fun `aperto 16 sopra il titolo, 12 fino alla capsula e 16 sotto, e i tasti da 44 del titolo non toccano la capsula`() {
+    // app-barra-senza-capsula-28-11: la riga della barra, alta 44 senza capsula, comincia 12 sotto il titolo; la linea le sta subito sotto.
+    @Test fun `aperto 16 sopra il titolo e 12 fino alla riga della barra, e i tasti da 44 del titolo non toccano la barra`() {
         val row = 52f
         val title = 20f
         val tap = 44f
@@ -190,7 +191,6 @@ class MasterSheetTest {
         val bar = row - MasterSheet.LIFT_DP
         assertEquals(12f, bar - (center + title / 2f), 0f)
         assertTrue(center + tap / 2f <= bar)
-        assertEquals(16f, MasterSheet.BAR_BELOW_DP, 0f)
     }
 
     @Test fun `il chevron guarda dove porta un tocco, su alla riga e a metà, giù all'intera, e gira in mezzo`() {

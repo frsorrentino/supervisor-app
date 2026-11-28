@@ -107,14 +107,14 @@ object MasterSheet {
      * app-testata-spazi-28-11 (Franz 28/11 20:02, «l'header della master ancora non mi sembra equilibrato, aggiungiamo un po' di padding?»):
      * 4 invece di 12, su una griglia di 4. La riga resta alta 52 e il suo contenuto, alto 44 come i tasti, comincia [HEAD_TOP_DP] sotto la
      * cima del foglio e aperto sale di 4; la parte che si muove le sale sotto di 4 e la capsula le sta subito sotto. Aperto: 16 sopra il
-     * titolo, 12 fra il titolo e la capsula, 16 sotto la capsula ([BAR_BELOW_DP]); ai lati 16, la capsula allineata al glifo del titolo e
-     * il chevron a 16 dal bordo destro. Alla riga titolo ed esito stanno a 12 dalla cima e dal campo. Prima: 10, 16, 8.
+     * titolo, 12 fra il titolo e la capsula, 16 sotto la capsula; ai lati 16, la capsula allineata al glifo del titolo e il chevron a 16 dal
+     * bordo destro. Alla riga titolo ed esito stanno a 12 dalla cima e dal campo. Prima: 10, 16, 8. app-barra-senza-capsula-28-11
+     * (variante C): senza capsula la riga della barra è alta 44 ([StatusBar.ROW_H]), la pillola da 40 al centro, 12 sotto il titolo, e la
+     * linea sottile subito sotto.
      */
     const val LIFT_DP = 4f
     /** app-testata-spazi-28-11: alla riga il contenuto della riga del titolo, alto 44, comincia 8 sotto la cima del foglio; aperto 4. */
     const val HEAD_TOP_DP = 8f
-    /** app-testata-spazi-28-11: aperto, sotto la capsula 16 fino alla riga sottile (prima 8); sopra niente, la capsula sta sotto la riga del titolo. */
-    const val BAR_BELOW_DP = 16f
 
     /**
      * app-maniglia-28-11 (Franz 17:09, «ok, chevron nella riga del titolo»): al posto della maniglia, in fondo alla riga del titolo, un
