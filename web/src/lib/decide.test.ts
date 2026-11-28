@@ -12,7 +12,8 @@ const A = (x: Partial<Approval> = {}) => ({ task: 't', title: 'T', what: '', whe
 describe('banco_prova', () => {
   it('banco_prova: la fixture si legge e Tutte ok manda gli id mostrati', () => {
     const p: ProvePage = textOf('prove')
-    expect(p.n).toBe(2); expect(allOk(p.groups[0])).toBe('41,42'); expect(p.ko[0].id).toBe(38)
+    // Contratto 1.168: una prova «Non va» aspetta la sessione, non la persona; l'op prove ha sempre ko: [].
+    expect(p.n).toBe(2); expect(allOk(p.groups[0])).toBe('41,42'); expect(p.ko).toEqual([])
   })
   it('banco_prova: solo le schermate conosciute', () => {
     expect(screen(' search ')).toBe('search'); expect(screen('checkout')).toBeNull(); expect(screen(null)).toBeNull()

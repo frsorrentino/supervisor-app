@@ -30,7 +30,8 @@ class DecideTest {
         assertEquals(2, p.n)
         assertEquals("41,42", BancoProva.allOk(p.groups.single()))
         assertEquals("checkout", p.groups.single().prove[0].dove)
-        assertEquals(38L, p.ko.single().id)
+        // Contratto 1.168: una prova «Non va» aspetta la sessione, non la persona; l'op prove ha sempre ko: [].
+        assertEquals(emptyList<Any>(), p.ko)
     }
 
     @Test fun banco_prova_soloLeSchermateConosciute() {
