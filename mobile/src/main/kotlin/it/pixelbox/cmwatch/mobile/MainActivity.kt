@@ -517,7 +517,9 @@ class MainActivity : ComponentActivity() {
         // escono subito da ogni vista. Con un relay senza `state.attese` tutto resta come prima.
         LaunchedEffect(openWids, attese, snap.state?.attese?.rev) { if (attese) readWaits() }
         val closedNow = snap.state?.let { st0 -> it.pixelbox.cmwatch.rules.Attese.closedIds(st0) }.orEmpty()
-        LaunchedEffect(closedNow) { closedNow.forEach { id -> perTeSent[id] = true } }
+        // app-va-dopo-animazione-28-11: una voce chiusa dal PC mentre la sua spunta si disegna esce a spunta finita (il suo tocco la
+        // nasconde allo scadere di LEAVE_MS), non appena arriva lo stato.
+        LaunchedEffect(closedNow) { val now = System.currentTimeMillis(); closedNow.forEach { id -> if ((waitLeaving[id] ?: 0L) <= now) perTeSent[id] = true } }
         val unified = snap.state?.attese != null
         val uItems = if (unified) it.pixelbox.cmwatch.rules.Attese.visible(waitOthers, perTeSent.keys) else null
         // app-carte-stato-vivo-20-11: le carte delle prove nella chat leggono le aperte da qui; quelle che mostrano ancora da fare una prova

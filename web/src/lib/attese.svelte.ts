@@ -51,8 +51,11 @@ export function withLeaving(old: WaitItem[], page: WaitItem[], now = Date.now())
 }
 
 export function applyClosed(ids: readonly string[]) {
-  if (ids.every(i => waits.answered.has(i))) return
-  waits.answered = new Set([...waits.answered, ...ids])
+  // app-va-dopo-animazione-28-11: una voce chiusa dal PC mentre la sua spunta si disegna esce a spunta finita (answeredLater), non subito.
+  const now = Date.now()
+  const take = ids.filter(i => (leaving.get(i) ?? 0) <= now)
+  if (take.every(i => waits.answered.has(i))) return
+  waits.answered = new Set([...waits.answered, ...take])
 }
 
 /**
