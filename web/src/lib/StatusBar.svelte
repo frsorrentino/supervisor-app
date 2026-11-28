@@ -3,7 +3,7 @@
   import IconRow from './IconRow.svelte'
   import { altDigit, type IconTab } from './iconRow'
   import { countOf, TABS, toneOf, type SessionTab, type TabCounts } from './sessionTabs'
-  import { barStep, GLYPH, GLYPH_GAP, ITEM_GAP, ITEM_GAP_SMALL, modelText, quotaText, quotaTone, ringTone, TEXT, TEXT_SMALL, type BarTone } from './statusBar'
+  import { barStep, GLYPH, GLYPH_GAP, ITEM_GAP, ITEM_GAP_SMALL, modelText, quotaText, quotaTone, ringTone, ROW_PAD, SHEET_PAD, TEXT, TEXT_SMALL, type BarTone } from './statusBar'
   import { t } from './t'
 
   // La barra della sessione (app-barra-ibrida-28-11, H1 di dalla-master/barra-ibrida-28-11.html; prima la barra C sottile): sotto il titolo,
@@ -13,6 +13,9 @@
   // (un orologio e «5h 11%», quanto è usato, al posto della batteria) e l'anellino del contesto: un tocco apre Dettagli. Con poco spazio lo
   // stato si riduce a passi (statusBar.barStep); le icone coi numeri restano. Alt+1…5 come prima (Chat · Per te · Risultati · Modifiche ·
   // Dettagli), Esc richiude.
+  // app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
+  // stato a destra»): la capsula è sempre larga quanto la riga meno i margini, nelle sessioni e nel foglio a ogni misura; le schede a
+  // sinistra, lo stato a destra, lo spazio libero in mezzo. Capsula, pillola, molle, passi e tocchi come prima.
   let { counts, active, onPick, onEsc, model, effort, quota, ctx, label, sheet = false, more = null, keyScope = null }: {
     counts: TabCounts
     /** La scheda aperta; `chat` quando la tendina è chiusa. */
@@ -47,7 +50,8 @@
   const parts = $derived({ model, effort, used, ctx })
   // Prima della misura tutto; misurate la riga e le schede a riposo, il primo passo che ci sta.
   // Il ⋮ conta solo finché sta nella riga: preso dalla testata della colonna, la sua ultima misura resterebbe.
-  const step = $derived(width > 0 && rest > 0 ? barStep(width - (more ? moreW : 0), rest, parts) : 'full')
+  // app-testata-spazi-28-11: nel foglio della master i margini sono 16 (SHEET_PAD), nelle sessioni 12.
+  const step = $derived(width > 0 && rest > 0 ? barStep(width - (more ? moreW : 0), rest, parts, 1, sheet ? SHEET_PAD : ROW_PAD) : 'full')
   const small = $derived(step !== 'full' && step !== 'noEffort')
   const pcts = $derived(step !== 'noPct')
   const mtext = $derived(modelText(model, effort, step))
@@ -82,7 +86,7 @@
 
 <div class="sbar line" class:sheet data-step={step} data-testid="barra-stato" bind:clientWidth={width}
   style:--t="{small ? TEXT_SMALL : TEXT}px" style:--gap="{small ? ITEM_GAP_SMALL : ITEM_GAP}px" style:--glyph="{GLYPH}px" style:--ggap="{GLYPH_GAP}px">
-  <IconRow {tabs} {active} onPick={(k) => onPick(k as SessionTab)} {label} keys={false} bind:rest trailing={status} />
+  <IconRow {tabs} {active} onPick={(k) => onPick(k as SessionTab)} {label} keys={false} bind:rest trailing={status} wide />
   {#if more}<span class="mr" bind:offsetWidth={moreW}>{@render more()}</span>{/if}
 </div>
 
@@ -109,10 +113,13 @@
 {/snippet}
 
 <style>
-  /* La riga sotto il titolo: 6 sopra, la capsula da 50, 8 sotto e la riga sottile; la capsula al centro, a 12 dai lati. */
+  /* La riga sotto il titolo: 6 sopra, la capsula da 50, 8 sotto e la riga sottile; app-barra-larga-28-11: la capsula a tutta larghezza, a 12
+     dai lati come il campo (statusBar.ROW_PAD). */
   .line { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 6px 12px 8px; background: var(--bg);
     border-bottom: 1px solid var(--line); }
-  .line.sheet { background: var(--s1); }
+  /* app-testata-spazi-28-11, nel foglio della master: niente sopra (la capsula sta 12 sotto il titolo, masterSheet.LIFT), 16 sotto fino alla riga
+     sottile (masterSheet.BAR_BELOW) e 16 ai lati (statusBar.SHEET_PAD), la capsula allineata al glifo del titolo. */
+  .line.sheet { background: var(--s1); padding: 0 16px 16px; }
   /* Lo stato, nella capsula dopo un separatore: 4 di margine, la riga da 1, 10 dopo, 6 in fondo (statusBar.SEP, END). */
   .st { display: flex; align-items: center; gap: var(--gap); height: 28px; margin-left: 4px; padding: 0 6px 0 10px; border-left: 1px solid var(--line);
     color: var(--tx2); font: 500 var(--t)/1 var(--mono); white-space: nowrap; border-radius: 0 999px 999px 0; }
