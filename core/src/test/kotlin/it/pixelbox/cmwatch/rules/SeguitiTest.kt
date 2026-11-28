@@ -31,10 +31,10 @@ class SeguitiTest {
     }
 
     @Test fun rimasto_indietro_actionsAndOrder() {
-        assertTrue(Seguiti.canResume(item)); assertTrue(Seguiti.canAccept(item)); assertFalse(Seguiti.resumeOpensLavori(item))
-        // app-riprendi-tasto-28-11: con un compito già aperto «Riprendi» resta, e porta a Lavori invece di aprirne un altro.
+        assertTrue(Seguiti.canResume(item)); assertTrue(Seguiti.canAccept(item))
+        // app-riprendi-tasto-28-11: con un compito già aperto «Riprendi» resta; dal contratto 1.166 manda «riprendi» in entrambi i casi.
         assertTrue("con un compito aperto Riprendi resta", Seguiti.canResume(item.copy(task = "allinea-1")))
-        assertTrue(Seguiti.resumeOpensLavori(item.copy(task = "allinea-1")))
+        assertEquals("riprendi", Seguiti.RESUME)
         val fresh = item.copy(key = "f", stale = false, why = null)
         assertFalse(Seguiti.canResume(fresh)); assertFalse(Seguiti.canAccept(fresh))
         val unknown = item.copy(key = "u", stale = null, why = "no_git")

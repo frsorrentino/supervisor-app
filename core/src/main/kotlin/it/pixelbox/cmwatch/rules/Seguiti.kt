@@ -32,11 +32,11 @@ object Seguiti {
     fun ordered(items: List<RimastoItem>): List<RimastoItem> = items.sortedBy { age(it).let { a -> if (a == Age.BEHIND) 0 else if (a == Age.UNKNOWN) 1 else 2 } }
     /**
      * app-riprendi-tasto-28-11 (Franz 28/11 16:38: «non mostra un tasto per accettare la ripresa, ma mostra solo tasto va bene così»):
-     * «Riprendi» sta sempre accanto a «Va bene così», anche con un compito già aperto. Senza compito manda «allinea» (si apre il compito e
-     * la sessione parte); con un compito aperto, finché il relay non ha l'action «riprendi», porta a Lavori, dove c'è il compito.
+     * «Riprendi» sta sempre accanto a «Va bene così», anche con un compito già aperto. Dal contratto 1.166 manda l'action «riprendi»: col
+     * compito aperto il relay lo rimanda alla sua sessione (rilanciata se è chiusa), senza fa come «allinea»; l'esito è il testo del relay.
      */
     fun canResume(i: RimastoItem) = i.stale != false
-    fun resumeOpensLavori(i: RimastoItem) = i.task != null
+    const val RESUME = "riprendi"
     fun canAccept(i: RimastoItem) = i.stale != false
 
     /** «Nessun altro caso» si dice solo a giro completo, senza errori e con qualcosa di controllato. */

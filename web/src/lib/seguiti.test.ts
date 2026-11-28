@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { decodeSeguiti } from './decideDecode'
 import { decodeState } from './contract'
-import { age, canAccept, canResume, changedPaths, clean, fired, ordered, resumeOpensLavori, total, whenText } from './seguiti'
+import { age, canAccept, canResume, changedPaths, clean, fired, ordered, RESUME, total, whenText } from './seguiti'
 import { known } from './suggestions'
 import { STRONG } from './strongAlert'
 import { newCmd } from './transport'
@@ -31,10 +31,9 @@ describe('rimasto_indietro', () => {
   })
   it('rimasto_indietro: tasti e ordine', () => {
     expect(canResume(item) && canAccept(item)).toBe(true)
-    expect(resumeOpensLavori(item)).toBe(false)
-    // app-riprendi-tasto-28-11: con un compito già aperto «Riprendi» resta, e porta a Lavori invece di aprirne un altro.
+    // app-riprendi-tasto-28-11: con un compito già aperto «Riprendi» resta; dal contratto 1.166 manda «riprendi» in entrambi i casi.
     expect(canResume({ ...item, task: 'allinea-1' })).toBe(true)
-    expect(resumeOpensLavori({ ...item, task: 'allinea-1' })).toBe(true)
+    expect(RESUME).toBe('riprendi')
     const fresh = { ...item, key: 'f', stale: false, why: null }
     expect(canResume(fresh) || canAccept(fresh)).toBe(false)
     const u = { ...item, key: 'u', stale: null, why: 'no_git' }

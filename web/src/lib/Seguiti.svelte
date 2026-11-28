@@ -3,7 +3,7 @@
   import { altrove as altroveRow, promemoria as promemoriaRow, rimasto as rimastoRow } from './itemRows'
   import type { CmdResult, RimastoItem, SeguitiPage, SeguitiSummary } from './contract'
   import { decodeSeguiti } from './decideDecode'
-  import { age, canAccept, canResume, changedPaths, clean, fired, ordered, resumeOpensLavori, whenText } from './seguiti'
+  import { age, canAccept, canResume, changedPaths, clean, fired, ordered, RESUME, whenText } from './seguiti'
   import { newCmd } from './transport'
   import { t } from './t'
   import LongText from './LongText.svelte'
@@ -34,7 +34,8 @@
       note = !r ? t.seguitiReadFailed : r.ok && action === 'allinea' ? t.seguitiTaskOpened(r.text) : r.text
       return !!r?.ok
     }
-    if (action === 'allinea') { hooks.pick([id], action); const ok = await send(); if (!ok) hooks.pick([id], null); await load(); return }
+    // «Riprendi» (contratto 1.166, app-riprendi-tasto-28-11) come «allinea»: subito, e la voce resta finché il relay non risponde.
+    if (action === 'allinea' || action === RESUME) { hooks.pick([id], action); const ok = await send(); if (!ok) hooks.pick([id], null); await load(); return }
     if (await leave([id], action, send, hooks)) void load()
   }
   const ageText = (i: RimastoItem) => {
@@ -64,8 +65,8 @@
         {#if i.task}<p class="m">{t.seguitiTask(i.task)}</p>{/if}
         {#if canAccept(i) || canResume(i)}<div class="ac"><span class="sp"></span>
           {#if canAccept(i)}<button class="out" class:done={picked[i.product + i.key] === 'ok'} disabled={!!picked[i.product + i.key]} onclick={() => act('ok', i.product, i.key)}>{#if picked[i.product + i.key] === 'ok'}✓ {/if}{t.seguitiAccept}</button>{/if}
-          <!-- app-riprendi-tasto-28-11: «Riprendi» sempre; con un compito già aperto porta a Lavori (resumeOpensLavori). -->
-          {#if canResume(i)}<button class="tonal" class:done={picked[i.product + i.key] === 'allinea'} disabled={!!picked[i.product + i.key]} onclick={() => resumeOpensLavori(i) ? onLavori() : act('allinea', i.product, i.key)}>{#if picked[i.product + i.key] === 'allinea'}✓ {/if}{t.seguitiAlign}</button>{/if}
+          <!-- app-riprendi-tasto-28-11: «Riprendi» sempre; dal contratto 1.166 l'action «riprendi», con o senza compito aperto. -->
+          {#if canResume(i)}<button class="tonal" class:done={picked[i.product + i.key] === RESUME} disabled={!!picked[i.product + i.key]} onclick={() => act(RESUME, i.product, i.key)}>{#if picked[i.product + i.key] === RESUME}✓ {/if}{t.seguitiAlign}</button>{/if}
         </div>{/if}
       </div>{/if}{/snippet}</ItemList>
     <h3>{t.seguitiAltrove}</h3>
