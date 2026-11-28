@@ -325,11 +325,14 @@ fun PerTeBlock(
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx2, modifier = Modifier.size(16.dp))
             }
         }
-        items.forEachIndexed { i, v ->
+        // app-va-dopo-animazione-28-11 (video di Franz del 28/11 21:58): ogni riga con la sua chiave, così lo stato del tasto (il cerchio
+        // verde e la spunta) resta della sua voce; senza, uscita la riga, la spunta passava alla riga sotto.
+        items.forEachIndexed { i, v -> androidx.compose.runtime.key(v.key) {
             Column(Modifier.stackDrop(i)) {
                 HorizontalDivider(color = V3.Line)
                 VoceItem(v, now, onOpen, onMain)
             }
+        } }
         }
     }
 }
@@ -351,11 +354,12 @@ fun PerTeRows(items: List<PerTe.Voce>, now: Long, onOpen: (PerTe.Voce) -> Unit, 
             Text(stringResource(R.string.per_te_also_master), style = V3.Small.copy(fontSize = 13.sp, color = V3.Tx2), maxLines = 1, softWrap = false)
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx2, modifier = Modifier.size(16.dp))
         }
-        items.forEachIndexed { i, v ->
+        items.forEachIndexed { i, v -> androidx.compose.runtime.key(v.key) {
             Column(Modifier.tendinaRow(first + i)) {
                 if (i > 0 || onMaster != null) HorizontalDivider(color = V3.Line)
                 VoceItem(v, now, onOpen, onMain)
             }
+        } }
         }
     }
 }
@@ -494,10 +498,10 @@ fun PerTeGroupsBody(
             }
             FoldIn(on) {
                 Column {
-                    g.voci.forEach { v ->
+                    g.voci.forEach { v -> androidx.compose.runtime.key(v.key) {
                         HorizontalDivider(color = V3.Line)
                         VoceItem(v, now, onOpen, onMain)
-                    }
+                    } }
                 }
             }
         }
