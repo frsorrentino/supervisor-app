@@ -333,7 +333,6 @@ fun PerTeBlock(
                 VoceItem(v, now, onOpen, onMain)
             }
         } }
-        }
     }
 }
 
@@ -360,7 +359,6 @@ fun PerTeRows(items: List<PerTe.Voce>, now: Long, onOpen: (PerTe.Voce) -> Unit, 
                 VoceItem(v, now, onOpen, onMain)
             }
         } }
-        }
     }
 }
 
