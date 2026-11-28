@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Pagella } from './conti'
-  import { adviceText, modelName, pagellaRows, ratePct } from './conti'
+  import { adviceText, effortText, modelName, pagellaRows, ratePct } from './conti'
   import { locale } from './lang'
   import { t } from './t'
   import LongText from './LongText.svelte'
@@ -18,6 +18,8 @@
       <span class="nm">{modelName(r.model)}</span><span class="k">{t.pagellaKind[r.kind] ?? r.kind}</span>
       <span class="v">{t.pagellaCases(r.n)}{#if ratePct(r) != null}{' · '}<b class:bad={ratePct(r)! >= 20}>{t.pagellaDefects(ratePct(r)!)}</b>{/if}</span>
     </div>
+    <!-- app-pagella-effort-28-11 (contratto 1.167): gli effort della riga coi casi e, da 10 casi in su, i difetti. -->
+    {#if effortText(r, t.pagellaEffortNone)}<p class="eff" data-testid="pagella-effort">{effortText(r, t.pagellaEffortNone)}</p>{/if}
   {/each}
   <!-- app-play-lettura-ovunque-27-11: ogni consiglio col ▶ accanto, se va oltre una riga. -->
   {#each pagella.advice ?? [] as a}<div class="adv"><LongText text={adviceText(a, t)} /></div>{/each}
@@ -35,4 +37,5 @@
   .v b { font-weight: 500; }
   .v b.bad { color: var(--wait); }
   .adv { font-size: 14px; color: var(--wait); padding: 6px 14px 0; }
+  .eff { margin: 0; padding: 0 14px 8px; font-size: 13px; color: var(--tx2); }
 </style>

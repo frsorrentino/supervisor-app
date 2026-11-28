@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { adviceText, decodeConti, modelName, monthName, pagellaRows, ratePct } from './conti'
+import { adviceText, decodeConti, effortText, modelName, monthName, pagellaRows, ratePct, type Pagella } from './conti'
 import { t } from './t'
 
 // app-rendiconti-2-02-11: la pagina dei conti della fixture del relay (contratto 1.103, cmd-result-sample …0913).
@@ -30,4 +30,15 @@ describe('consiglio della pagella', () => {
   it('oggetto coi tassi', () => expect(adviceText(a, t)).toBe('Correzioni: meglio Opus 5.5 (8% con difetti) che Sonnet 5.5 (21%)'))
   it('oggetto senza tassi', () => expect(adviceText({ ...a, rate_better: null }, t)).toBe('Correzioni: meglio Opus 5.5 che Sonnet 5.5'))
   it('una stringa resta com’è', () => expect(adviceText('un consiglio scritto', t)).toBe('un consiglio scritto'))
+})
+
+// app-pagella-effort-28-11: la pagella della fixture del relay (contratto 1.167), con gli effort sotto le righe.
+describe('pagella per effort', () => {
+  const p = (JSON.parse(readFileSync('../contract/conti-pagella-effort.json', 'utf8')) as { pagella: Pagella }).pagella
+  const row = (m: string) => p.rows.find((r) => r.model === m && r.kind === 'fix')!
+  it('i casi per effort, i difetti da 10 casi in su', () => {
+    expect(effortText(row('claude-sonnet-5-5'), t.pagellaEffortNone)).toBe('medium 17 (71%) · senza effort 3')
+    expect(effortText(row('claude-opus-5-5'), t.pagellaEffortNone)).toBe('medium 2 · high 12 (17%)')
+  })
+  it('senza il campo, niente', () => expect(effortText({ ...row('claude-opus-5-5'), by_effort: undefined }, t.pagellaEffortNone)).toBe(''))
 })

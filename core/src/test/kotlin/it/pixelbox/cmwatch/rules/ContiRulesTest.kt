@@ -48,4 +48,15 @@ class ContiRulesTest {
         assertEquals("un consiglio scritto", p.advice[1].text)
         assertEquals(null, ContiRules.pct(null))
     }
+
+    // app-pagella-effort-28-11: la pagella della fixture del relay (contratto 1.167), con gli effort sotto le righe.
+    @Test fun pagella_effortDallaFixture() {
+        val json = ContractJson.json.parseToJsonElement(java.io.File("../contract/conti-pagella-effort.json").readText()).jsonObject.getValue("pagella")
+        val p = ContractJson.json.decodeFromJsonElement(Pagella.serializer(), json)
+        val sonnet = p.rows.first { it.model == "claude-sonnet-5-5" && it.kind == "fix" }
+        assertEquals(listOf(ContiRules.EffortPart("medium", 17, 71), ContiRules.EffortPart(null, 3, null)), ContiRules.effortParts(sonnet))
+        val opus = p.rows.first { it.model == "claude-opus-5-5" && it.kind == "fix" }
+        assertEquals(listOf(ContiRules.EffortPart("medium", 2, null), ContiRules.EffortPart("high", 12, 17)), ContiRules.effortParts(opus))
+        assertEquals("fix", p.advice.single().kind)
+    }
 }

@@ -140,6 +140,15 @@ fun PagellaBody(pagella: Pagella, zone: ZoneId = ZoneId.systemDefault()) {
                 }
                 Text(stringResource(R.string.pagella_cases, r.n) + (pct?.let { p -> " · " + stringResource(R.string.pagella_defects, p) } ?: ""), style = V3.Meter.copy(fontSize = 14.sp, color = if ((pct ?: 0) >= 20) V3.Wait else V3.Tx), textAlign = TextAlign.End)
             }
+            // app-pagella-effort-28-11 (contratto 1.167): sotto la riga gli effort coi casi e, dove un effort ha i suoi 10 casi, i difetti.
+            val parts = ContiRules.effortParts(r)
+            if (parts.isNotEmpty()) {
+                val none = stringResource(R.string.pagella_effort_none)
+                Text(
+                    parts.joinToString(" · ") { e -> "${e.effort ?: none} ${e.n}" + (e.pct?.let { x -> " ($x%)" } ?: "") },
+                    style = V3.Small.copy(fontSize = 13.sp), modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp).testTag("pagella-effort-${r.model}-${r.kind}"),
+                )
+            }
         }
         // app-play-lettura-ovunque-27-11: ogni consiglio col ▶ accanto se va oltre una riga.
         // app-pagella-effort-28-11: il consiglio è un oggetto (contratto 1.103), detto come frase; una stringa vecchia resta com'è.

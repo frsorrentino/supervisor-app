@@ -546,7 +546,11 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
 @Serializable data class PagellaRow(
     val model: String, val kind: String, val n: Int, val enough: Boolean = false, val defects: Int? = null, val rate: Double? = null,
     val efforts: Map<String, Int> = emptyMap(),
+    /** Contratto 1.167 (app-pagella-effort-28-11): la riga divisa per effort, nell'ordine low, medium, high, xhigh, max, altri, null. */
+    @SerialName("by_effort") val byEffort: List<PagellaEffort> = emptyList(),
 )
+/** Un effort di una riga della pagella: `defects` e `rate` (0..1) solo da `min` casi in su, come la riga; `effort` null se non si sa. */
+@Serializable data class PagellaEffort(val effort: String? = null, val n: Int = 0, val enough: Boolean = false, val defects: Int? = null, val rate: Double? = null)
 
 @Serializable data class SeguitiPage(
     val at: Long = 0, val rimasto: List<RimastoItem> = emptyList(), val altrove: List<AltroveRun> = emptyList(), val promemoria: List<Promemoria> = emptyList(),

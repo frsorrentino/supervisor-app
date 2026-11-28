@@ -11,7 +11,9 @@ export type ContiDettaglio = {
   commits: { hash: string; at: number; subject: string }[]; commits_more?: boolean
   releases: { tag: string; at: number }[]; git?: boolean
 }
-export type PagellaRow = { model: string; kind: string; n: number; enough: boolean; defects?: number | null; rate?: number | null; efforts?: Record<string, number> }
+/** Contratto 1.167 (app-pagella-effort-28-11): un effort di una riga; `defects` e `rate` (0..1) solo da `min` casi in su; `effort` null se non si sa. */
+export type PagellaEffort = { effort: string | null; n: number; enough?: boolean; defects?: number | null; rate?: number | null }
+export type PagellaRow = { model: string; kind: string; n: number; enough: boolean; defects?: number | null; rate?: number | null; efforts?: Record<string, number>; by_effort?: PagellaEffort[] }
 /**
  * app-pagella-effort-28-11 (nota di win-supervisor, 28/11): dal contratto 1.103 un consiglio della pagella è un oggetto, cioè per un tipo
  * di lavoro il modello che sbaglia meno e quello che sbaglia di più, coi tassi di difetti da 0 a 1. Una stringa resta testo.
@@ -49,6 +51,12 @@ export function modelName(id: string): string {
 export const ratePct = (r: PagellaRow) => (r.rate == null ? null : Math.round(r.rate * 100))
 const pct = (r: number | null | undefined) => (r == null ? null : Math.round(r * 100))
 type AdviceWords = { pagellaKind: Record<string, string>; pagellaAdvice: (k: string, b: string, rb: number | null, w: string, rw: number | null) => string }
+/**
+ * app-pagella-effort-28-11 (Franz 28/11 15:48, «aggiungi l'effort alla pagella»): sotto una riga gli effort coi casi e, dove un effort ha
+ * i suoi 10 casi, la percentuale di difetti. Senza il campo, niente (come prima).
+ */
+export const effortParts = (r: PagellaRow) => (r.by_effort ?? []).filter((e) => e.n > 0).map((e) => ({ effort: e.effort, n: e.n, pct: e.enough ? pct(e.rate) : null }))
+export const effortText = (r: PagellaRow, none: string) => effortParts(r).map((e) => `${e.effort ?? none} ${e.n}${e.pct != null ? ` (${e.pct}%)` : ''}`).join(' · ')
 /** Un consiglio della pagella detto come frase, nella lingua di [w]; una stringa com'è. */
 export function adviceText(a: PagellaAdvice | string, w: AdviceWords): string {
   if (typeof a === 'string') return a
