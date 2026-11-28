@@ -196,6 +196,9 @@ class FlySwipeTest {
         // più la home. Il riferimento è la home ferma, l'ultimo fotogramma: da quando la home c'è tutta non scende mai sotto il 70 % di
         // quella, cioè la home non sparisce dopo il volo (il difetto del 10/11 che questo test tiene fuori).
         val home = cards.last()
+        // Un minimo assoluto (la master, 28/11): una home sparita del tutto finirebbe vicino a 0 e col solo riferimento passerebbe. Ferma,
+        // la home di questo stato ha 0,086 delle carte; sotto 0,05 non c'è.
+        assertTrue("chiusura: a fine volo la home non c'è (card ${cards})", home > 0.05f)
         val from = cards.indexOfFirst { it >= home * 0.95f }
         assertTrue("chiusura: la home in dissolvenza dopo il volo (card ${cards})", from >= 0 && cards.drop(from).min() > home * 0.7f)
     }
