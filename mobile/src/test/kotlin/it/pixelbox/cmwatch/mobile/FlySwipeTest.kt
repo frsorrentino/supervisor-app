@@ -191,8 +191,11 @@ class FlySwipeTest {
         val (s, cards) = shares(Swipe.Finger(listOf(0.02f, 0.35f), opening = false))
         assertTrue("chiusura: al primo passo la pagina sparisce invece di richiudersi (quote $s)", s[1] > 0.3f)
         assertTrue("chiusura: la pagina resta (${s.last()})", s.last() < 0.05f)
-        val top = cards.indexOf(cards.max())
-        assertTrue("chiusura: la home in dissolvenza dopo il volo (card ${cards})", cards.drop(top).min() > cards.max() * 0.7f)
+        // app-barra-larga-28-11: la capsula della barra della pagina ha il colore delle carte (S2) e ora è larga quanto la riga, così a
+        // pagina ancora in vista faceva il massimo; le carte della home si contano solo a pagina sparita.
+        val after = s.indices.filter { s[it] < 0.05f }.map { cards[it] }
+        val top = after.indexOf(after.max())
+        assertTrue("chiusura: la home in dissolvenza dopo il volo (card ${cards})", after.drop(top).min() > after.max() * 0.7f)
     }
 
     // L'ultimo tratto della chiusura (video di Franz del 10/11 12:35, 0.2.2078): il riquadro arrivava alla misura della card con dentro
