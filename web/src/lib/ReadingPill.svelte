@@ -1,9 +1,10 @@
 <script lang="ts">
   import { locale } from './lang'
-  import { excerpt, nextRate, rateFromDrag, rateLabel, widestRateLabel } from './speechRules'
+  import { tick } from 'svelte'
+  import { excerpt, nextRate, rateFraction, rateFromDrag, rateLabel, widestRateLabel } from './speechRules'
   import { cycleVoice, pause, resume, seek, setRate, speech, stop } from './speech.svelte'
   import ReadingScrub from './ReadingScrub.svelte'
-  import RateSlider from './RateSlider.svelte'
+  import RateSlider, { THUMB } from './RateSlider.svelte'
   import { t } from './t'
   // Il mini-controller della lettura (ReadingPill dell'app): le barrette che si muovono, da dove arriva il testo e la sua
   // prima riga (il clic riporta lì), la velocità, la voce e ■ per fermare. Stretto restano solo i tasti.
@@ -41,15 +42,55 @@
   let drag = $state<{ from: number; x0: number; x: number; y: number } | null>(null)
   // La corsa del pallino, misurata dallo slider: lo spostamento del dito la percorre tutta da 0,5× a 2× (rateFromDrag).
   let travel = $state(0)
+  // Prova 1472 KO (Franz 28/11 20:09, «come nell'esempio»): lo slider nasce col pallino, la velocità di adesso, sotto il dito, e da lì il
+  // pallino segue il dito 1:1. La riga dello slider si sposta di lato quanto serve (`shift`), dentro la pillola; se non basta, il pallino
+  // resta a una distanza fissa dal dito. I vicini che la riga copre si fanno da parte finché il dito trascina (`veil`); al rilascio la riga
+  // torna al suo posto e loro riappaiono.
+  let shift = $state(0)
+  let veil = $state({ val: false, pp: false, stop: false })
+  let rsEl = $state<HTMLElement>()
+  const GAP = 10
+  function placeRail() {
+    if (!drag || !rsEl || !pillEl) return
+    const b = rsEl.getBoundingClientRect(), p = pillEl.getBoundingClientRect()
+    const home = b.left + THUMB + rateFraction(drag.from) * Math.max(0, b.width - 2 * THUMB)
+    const lo = p.left + 8 - b.left, hi = p.right - 8 - b.right
+    shift = lo > hi ? 0 : Math.min(hi, Math.max(lo, drag.x0 - home))
+    veil = { val: shift < -GAP, pp: shift > GAP, stop: shift > GAP + 44 + GAP }
+  }
+  // Il gesto è del dito: finché tiene o trascina niente selezione del testo, niente menu né fumetto del sistema (nella prova 1472 il
+  // trascinamento selezionava il testo della chat sopra).
+  function noDefault(e: Event) { e.preventDefault() }
+  let guarded = false
+  function guard(on: boolean) {
+    if (on === guarded) return
+    guarded = on
+    const st = document.documentElement.style
+    for (const k of ['user-select', '-webkit-user-select', '-webkit-touch-callout']) {
+      if (on) st.setProperty(k, 'none')
+      else st.removeProperty(k)
+    }
+    if (on) {
+      getSelection()?.removeAllRanges()
+      document.addEventListener('selectstart', noDefault, true)
+      addEventListener('contextmenu', noDefault, true)
+      addEventListener('touchmove', noDefault, { capture: true, passive: false })
+    } else {
+      document.removeEventListener('selectstart', noDefault, true)
+      removeEventListener('contextmenu', noDefault, true)
+      removeEventListener('touchmove', noDefault, true)
+    }
+  }
   function holdStart(e: PointerEvent) {
     held = false
     clearTimeout(holdTimer)
     if (e.button !== 0) return
     press = { id: e.pointerId, y: e.clientY, x: e.clientX }
+    guard(true)
     holdTimer = setTimeout(holdFire, 450)
   }
   function holdMove(e: PointerEvent) { if (press && e.pointerId === press.id) press.x = e.clientX }
-  function holdEnd() { clearTimeout(holdTimer); if (!drag) press = null }
+  function holdEnd() { clearTimeout(holdTimer); if (!drag) { press = null; guard(false) } }
   function holdFire() {
     clearTimeout(holdTimer)
     held = true
@@ -58,14 +99,19 @@
     if (!press) return
     // La pillola sparisce sotto il dito: il gesto lo seguono gli ascoltatori della finestra, non lei (la sua cattura andrebbe persa).
     drag = { from: speech.rate, x0: press.x, x: press.x, y: press.y }
+    shift = 0
+    // Dopo che lo slider è nel documento e prima che si veda: la riga al suo posto.
+    tick().then(placeRail)
     addEventListener('pointermove', dragMove, true)
     addEventListener('pointerup', dragEnd, true)
     addEventListener('pointercancel', dragEnd, true)
-    addEventListener('contextmenu', noMenu, true)
   }
   function dragMove(e: PointerEvent) {
     if (!drag || !press || e.pointerId !== press.id) return
-    // Conta lo spostamento da dove era il dito quando lo slider è comparso, non il punto della traccia: il valore non salta.
+    e.preventDefault()
+    const sel = getSelection()
+    if (sel && !sel.isCollapsed) sel.removeAllRanges()
+    // Lo spostamento da dove era il dito quando lo slider è comparso: il pallino lo segue 1:1 e il valore non salta.
     const v = rateFromDrag(drag.from, e.clientX - drag.x0, travel)
     drag = { ...drag, x: e.clientX }
     if (v !== draft) { draft = v; liveRate(v) }
@@ -79,14 +125,15 @@
     if (draft !== speech.rate) setRate(draft)
     touch()
   }
-  function noMenu(e: Event) { e.preventDefault() }
   function stopDrag() {
     removeEventListener('pointermove', dragMove, true)
     removeEventListener('pointerup', dragEnd, true)
     removeEventListener('pointercancel', dragEnd, true)
-    removeEventListener('contextmenu', noMenu, true)
+    guard(false)
     drag = null
     press = null
+    shift = 0
+    veil = { val: false, pp: false, stop: false }
     // Il clic che segue il rilascio, se arriva, non è un tocco sulla pillola.
     setTimeout(() => (held = false))
   }
@@ -103,12 +150,12 @@
 </script>
 
 {#if speech.text && mineHere}
-  <div class="pill" class:open={rateOpen} role="region" aria-label={t.readingNow} style:--row={rowH ? `${rowH}px` : null} bind:this={pillEl}>
+  <div class="pill" class:open={rateOpen} class:dragging={drag != null} role="region" aria-label={t.readingNow} style:--row={rowH ? `${rowH}px` : null} bind:this={pillEl}>
     {#if rateOpen}
-      <button class="chip val" aria-label={t.rateChange(draftLabel)} onclick={() => setOpen(false)}><span class="vw" aria-hidden="true">{widest}</span><span>{draftLabel}</span></button>
-      <!-- La riga alta come da chiusa, la traccia al suo centro: dove il dito ha premuto la pillola. -->
-      <div class="rsbox">
-        <RateSlider value={draft} drag={drag ? { x: drag.x, y: drag.y } : null} bind:travel onInput={(v) => { draft = v; touch(); liveRate(v) }}
+      <button class="chip val" class:veil={veil.val} aria-label={t.rateChange(draftLabel)} onclick={() => setOpen(false)}><span class="vw" aria-hidden="true">{widest}</span><span>{draftLabel}</span></button>
+      <!-- La riga alta come da chiusa, la traccia al suo centro, dove il dito ha premuto la pillola; spostata di lato col pallino sotto il dito. -->
+      <div class="rsbox" bind:this={rsEl} style:translate={shift ? `${shift}px 0` : null}>
+        <RateSlider value={draft} drag={drag ? { from: drag.from, dx: drag.x - drag.x0 } : null} bind:travel onInput={(v) => { draft = v; touch(); liveRate(v) }}
           onDone={(v) => { clearTimeout(live); if (v !== speech.rate) setRate(v); touch() }} />
       </div>
     {:else}
@@ -130,12 +177,12 @@
       {/if}
     {/if}
     {#if speech.paused}
-      <button class="pp play" aria-label={t.readingResume} title={t.readingResume} onclick={resume}><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg></button>
+      <button class="pp play" class:veil={veil.pp} aria-label={t.readingResume} title={t.readingResume} onclick={resume}><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg></button>
     {:else}
-      <button class="pp" aria-label={t.readingPause} title={t.readingPause} onclick={pause}><svg viewBox="0 0 24 24" width="22" height="22"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /></svg></button>
+      <button class="pp" class:veil={veil.pp} aria-label={t.readingPause} title={t.readingPause} onclick={pause}><svg viewBox="0 0 24 24" width="22" height="22"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /></svg></button>
     {/if}
     <!-- Voce 8 del terzo giro: lo scrubber dei pezzi letti, sotto (a capo nella pillola). -->
-    <button class="stop" aria-label={t.stopReading} title={t.stopReading} onclick={stop}><svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg></button>
+    <button class="stop" class:veil={veil.stop} aria-label={t.stopReading} title={t.stopReading} onclick={stop}><svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg></button>
     <!-- Con la velocità aperta la barra dei paragrafi tiene il suo posto, nascosta e senza tocchi: la pillola non cambia altezza. -->
     {#if speech.blocks > 1}<ReadingScrub count={speech.blocks} at={speech.block ?? 0} onSeek={seek} />{/if}
   </div>
@@ -162,6 +209,13 @@
      invisibile e senza tocchi. */
   .rsbox { flex: 1; min-width: 0; height: var(--row, 44px); display: flex; flex-direction: column; justify-content: center; }
   .rsbox > :global(.rs) { flex: none; margin-top: -8px; }
+  /* Prova 1472: al rilascio la riga torna al suo posto scivolando e i vicini riappaiono; mentre il dito trascina niente transizioni, la riga
+     nasce già al posto giusto. Moto ridotto: subito. */
+  .rsbox { transition: translate 280ms cubic-bezier(.2, .8, .2, 1); }
+  .val, .pp, .stop { transition: opacity 160ms ease; }
+  .pill.dragging .rsbox { transition: none; }
+  .veil { opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .rsbox, .val, .pp, .stop { transition: none; } }
   .pill.open > :global(.scrub) { visibility: hidden; }
   /* La pressione lunga e il trascinamento sono del dito, non della pagina: niente scorrimento, selezione o menu del testo. */
   .chip.rate { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
