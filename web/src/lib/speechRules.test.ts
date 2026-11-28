@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { decodeState } from './contract'
-import { chunks, clean, excerpt, rankVoices, nextVoice, nextRate, preferredVoice, question, RATE_DEFAULT, RATE_MAX, RATE_MIN, RATES, rateFraction, rateLabel, rateOf, readBlocks, readItems, itemOf, snapRate, startVoice, voicePosition, widestRateLabel, wordsBefore } from './speechRules'
+import { chunks, clean, excerpt, rankVoices, nextVoice, nextRate, preferredVoice, question, RATE_DEFAULT, RATE_MAX, RATE_MIN, RATES, rateFraction, rateFromDrag, rateLabel, rateOf, readBlocks, readItems, itemOf, snapRate, startVoice, voicePosition, widestRateLabel, wordsBefore } from './speechRules'
 
 // Gli stessi casi di SpeechTextTest, SpeechRateTest, VoiceRulesTest e ReadingBarTest in Kotlin.
 const code = 'segue un blocco di codice'
@@ -43,6 +43,24 @@ describe('velocità', () => {
   it('vicino a 1 si ferma su 1, 1,05 resta raggiungibile', () => { expect(snapRate(1.03)).toBe(1); expect(snapRate(0.97)).toBe(1); expect(snapRate(1.05)).toBe(1.05) })
   it('fuori dalla corsa o rovinato', () => { expect(rateOf(5)).toBe(RATE_MAX); expect(rateOf(0.1)).toBe(RATE_MIN); expect(rateOf(NaN)).toBe(RATE_DEFAULT); expect(rateOf(-1)).toBe(RATE_DEFAULT) })
   it('la corsa va da metà al doppio', () => { expect(RATE_MIN).toBe(0.5); expect(RATE_MAX).toBe(2); expect(rateFraction(1)).toBeCloseTo(1 / 3) })
+})
+// app-velocita-sotto-dito-28-11 (Franz 28/11 17:20), come SpeechRateTest: dalla pressione lunga conta lo spostamento del dito, non il punto.
+describe('trascinamento dalla pressione lunga', () => {
+  it('senza spostamento resta la velocità di partenza: aprendo lo slider il valore non salta', () => {
+    expect(rateFromDrag(1.25, 0, 140)).toBe(1.25); expect(rateFromDrag(1.35, 0, 90)).toBe(1.35); expect(rateFromDrag(0.5, 0, 140)).toBe(0.5)
+  })
+  it('mezza corsa a destra aggiunge metà della corsa delle velocità, a sinistra la toglie', () => {
+    expect(rateFromDrag(1.25, 50, 100)).toBe(2); expect(rateFromDrag(1.25, -50, 100)).toBe(0.5); expect(rateFromDrag(1.5, 20, 100)).toBe(1.8)
+  })
+  it('a passi di 0,05, con lo scatto su 1×', () => {
+    expect(rateFromDrag(1.25, 3, 100)).toBe(1.3); expect(rateFromDrag(1.25, -16, 100)).toBe(1); expect(rateFromDrag(1, 4, 100)).toBe(1.05)
+  })
+  it('oltre i bordi si ferma a 0,5× e a 2×', () => {
+    expect(rateFromDrag(1, -500, 100)).toBe(RATE_MIN); expect(rateFromDrag(1, 500, 100)).toBe(RATE_MAX); expect(rateFromDrag(2, 30, 100)).toBe(RATE_MAX)
+  })
+  it('senza corsa misurata o con uno spostamento rovinato non cambia', () => {
+    expect(rateFromDrag(1.25, 40, 0)).toBe(1.25); expect(rateFromDrag(1.25, NaN, 100)).toBe(1.25); expect(rateFromDrag(1.4, 10, -5)).toBe(1.4)
+  })
 })
 describe('voce', () => {
   const v = ['it-it-x-itb-local', 'it-it-x-itc-local', 'it-it-x-itd-local']

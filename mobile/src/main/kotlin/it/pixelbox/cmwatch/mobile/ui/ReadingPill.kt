@@ -200,6 +200,7 @@ fun ReadingPill(
     blocks: Int = 0, block: Int? = null, onSeek: ((Int) -> Unit)? = null,
 ) {
     val overlay = LocalReadingOverlay.current
+    val density = LocalDensity.current
     var localOpen by remember { mutableStateOf(false) }
     val open = overlay?.rateOpen ?: localOpen
     fun setOpen(v: Boolean) { if (overlay != null) { overlay.rateOpen = v; overlay.rateTouched = System.currentTimeMillis() } else localOpen = v }
@@ -217,6 +218,13 @@ fun ReadingPill(
     val openNow by androidx.compose.runtime.rememberUpdatedState(open)
     // Il dito trascina dalla pressione lunga: il fumetto col valore sta sopra il pallino (variante A, Franz 09/10 09:31).
     var pressDrag by remember { mutableStateOf(false) }
+    // app-velocita-sotto-dito-28-11 (Franz 28/11 17:20): il dito che trascina, in px della finestra (x di adesso, y del punto premuto).
+    // Lo slider ci mette sopra il numero, almeno 48 dp sopra il punto premuto, mai sotto il dito.
+    var dragAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    // L'altezza della riga chiusa: aperta la velocità resta quella, e con lei la pillola e il punto dove il dito ha premuto.
+    var rowPx by remember { mutableIntStateOf(0) }
+    // L'altezza della barra dei paragrafi: con la velocità aperta resta il suo posto, vuoto.
+    var scrubPx by remember { mutableIntStateOf(0) }
     // Mentre si trascina la voce prende la velocità nuova dalla frase dopo (Franz, 08/10 20:51: «in tempo reale»): il motore
     // non la cambia a metà frase, e ripartire dalla frase detta la ripeteva.
     LaunchedEffect(draft, open) {
@@ -241,10 +249,13 @@ fun ReadingPill(
             val pill = pillWin.translate(-barWin.left, -barWin.top)
             if (openNow || pillWin == androidx.compose.ui.geometry.Rect.Zero || !pill.contains(down.position)) return@awaitEachGesture
             down.consume()
+            // Dove sta il dito mentre tiene: quando lo slider compare lo spostamento si conta da lì.
+            var lastX = down.position.x
             val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                 while (true) {
                     val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     e.changes.forEach { it.consume() }
+                    e.changes.firstOrNull { it.id == down.id }?.let { lastX = it.position.x }
                     if (e.changes.none { it.pressed }) return@withTimeoutOrNull true
                 }
                 @Suppress("UNREACHABLE_CODE") false
@@ -254,18 +265,24 @@ fun ReadingPill(
             draft = rateNow
             setOpen(true)
             pressDrag = true
+            // app-velocita-sotto-dito-28-11: lo spostamento relativo, dalla velocità di adesso e dalla x del dito quando lo slider compare
+            // (SpeechRate.fromDrag), non il punto della traccia sotto il dito: il valore non salta. La corsa è quella del pallino.
+            val from = rateNow
+            val x0 = lastX
+            val thumb = 12.dp.toPx()
+            dragAt = androidx.compose.ui.geometry.Offset(barWin.left + x0, barWin.top + down.position.y)
             try { while (true) {
                 val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                val c = e.changes.first()
+                val c = e.changes.firstOrNull { it.id == down.id } ?: e.changes.first()
                 c.consume()
                 if (!c.pressed) break
-                val track = sliderWin.translate(-barWin.left, -barWin.top)
-                if (track.width > 0f) {
-                    val r = it.pixelbox.cmwatch.rules.SpeechRate
-                    draft = r.snap(r.MIN + ((c.position.x - track.left) / track.width).coerceIn(0f, 1f) * (r.MAX - r.MIN))
+                dragAt = androidx.compose.ui.geometry.Offset(barWin.left + c.position.x, barWin.top + down.position.y)
+                val travel = sliderWin.width - 2 * thumb
+                if (travel > 0f) {
+                    draft = it.pixelbox.cmwatch.rules.SpeechRate.fromDrag(from, c.position.x - x0, travel)
                     if (overlay != null) overlay.rateTouched = System.currentTimeMillis() else touched = System.currentTimeMillis()
                 }
-            } } finally { pressDrag = false }
+            } } finally { pressDrag = false; dragAt = null }
             it.pixelbox.cmwatch.rules.SpeechRate.snap(draft).let { v -> if (v != rateNow) liveNow(v) }
         }
     }
@@ -274,19 +291,27 @@ fun ReadingPill(
             // In una colonna stretta del tablet restano i tasti: la riga del testo si vede già nella colonna.
             val roomy = maxWidth >= 300.dp
             Column {
+            // app-velocita-sotto-dito-28-11: aperta la velocità la riga resta alta come da chiusa (la pillola sta ferma sul fondo, e si
+            // accorciava: la riga scendeva sotto il dito).
+            val rowMin = if (open && rowPx > 0) with(density) { rowPx.toDp() }.coerceAtLeast(60.dp) else 60.dp
             Row(
-                Modifier.heightIn(min = 60.dp).padding(start = if (open) 8.dp else 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                Modifier.onSizeChanged { if (!openNow) rowPx = it.height }.heightIn(min = rowMin)
+                    .padding(start = if (open) 8.dp else 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (open) {
                     // La velocità aperta: il valore, lo slider da 0,5× a 2× con il segno di 1×, poi pausa e stop.
                     RateValue(draft, onClick = { setOpen(false) })
-                    RateSlider(
-                        draft, dragging = pressDrag,
-                        onChange = { v -> draft = v; if (overlay != null) overlay.rateTouched = System.currentTimeMillis() else touched = System.currentTimeMillis() },
-                        onDone = { it.pixelbox.cmwatch.rules.SpeechRate.snap(draft).let { v -> if (v != rate) onRateLive(v) } },
-                        modifier = Modifier.weight(1f).onGloballyPositioned { sliderWin = it.boundsInWindow() },
-                    )
+                    // Lo slider in una scatola alta quanto la sua traccia, al centro della riga: la traccia nasce all'altezza del punto
+                    // premuto sulla pillola. Le scritte 0,5× 1× 2× escono sotto la scatola, dentro la riga.
+                    Box(Modifier.weight(1f).height(RATE_TRACK)) {
+                        RateSlider(
+                            draft, dragging = pressDrag, dragAt = dragAt,
+                            onChange = { v -> draft = v; if (overlay != null) overlay.rateTouched = System.currentTimeMillis() else touched = System.currentTimeMillis() },
+                            onDone = { it.pixelbox.cmwatch.rules.SpeechRate.snap(draft).let { v -> if (v != rate) onRateLive(v) } },
+                            modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onGloballyPositioned { sliderWin = it.boundsInWindow() },
+                        )
+                    }
                 } else {
                     Bars(still = paused)
                     val openLabel = source?.let { stringResource(R.string.reading_open, it) }
@@ -312,7 +337,12 @@ fun ReadingPill(
                     Icon(Icons.Rounded.Stop, stringResource(R.string.stop_reading), tint = Cm.actionIcon)
                 }
             }
-            if (!open && blocks > 1 && onSeek != null) ReadingScrub(blocks, block ?: 0, onSeek)
+            // Con la velocità aperta la barra dei paragrafi lascia il suo posto vuoto, senza tocchi: la pillola non cambia altezza
+            // (app-velocita-sotto-dito-28-11). 32 dp è la sua altezza (24 più 8 sotto) se non è ancora stata misurata.
+            if (blocks > 1 && onSeek != null) {
+                if (open) Spacer(Modifier.fillMaxWidth().height(if (scrubPx > 0) with(density) { scrubPx.toDp() } else 32.dp))
+                else Box(Modifier.onSizeChanged { scrubPx = it.height }) { ReadingScrub(blocks, block ?: 0, onSeek) }
+            }
             }
         }
     }
@@ -353,11 +383,22 @@ fun rateLabel(r: Float): String {
 // app-player-grigio-chiaro-28-11: la traccia del cursore della velocità in bianco al 35 % (3,2:1), il pieno e il punto in bianco.
 private val SLIDER_TRACK get() = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f)
 
+/**
+ * Alta la scatola della traccia dello slider; nella barra di lettura la scatola sta al centro della riga, all'altezza del punto premuto
+ * sulla pillola (app-velocita-sotto-dito-28-11).
+ */
+internal val RATE_TRACK = 28.dp
+
 @Composable
 fun RateSlider(
     value: Float, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier,
     /** Un trascinamento cominciato fuori dallo slider (la pressione lunga sulla pillola): mostra anche lui il fumetto. */
     dragging: Boolean = false,
+    /**
+     * app-velocita-sotto-dito-28-11 (Franz 28/11 17:20): il dito di quel trascinamento in px della finestra, x di adesso e y del punto
+     * premuto. Il numero va sopra il dito, non sopra il pallino.
+     */
+    dragAt: androidx.compose.ui.geometry.Offset? = null,
 ) {
     val r = it.pixelbox.cmwatch.rules.SpeechRate
     val label = rateLabel(value)
@@ -367,6 +408,10 @@ fun RateSlider(
     var ownDrag by remember { mutableStateOf(false) }
     // Voce 5 del terzo giro (gelatina, JellyRate.kt): dove sta il dito, per l'elastico oltre le estremità.
     var finger by remember { mutableStateOf<Float?>(null) }
+    // La y del punto premuto sulla traccia, quando il dito trascina lo slider stesso (app-velocita-sotto-dito-28-11).
+    var pressY by remember { mutableStateOf<Float?>(null) }
+    // Dove sta la scatola della traccia nella finestra: il numero si mette sopra il dito in px della finestra.
+    var win by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     val showBubble = dragging || ownDrag
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var last by remember { mutableFloatStateOf(value) }
@@ -381,7 +426,7 @@ fun RateSlider(
         // Disegnato qui, come nel mockup approvato: traccia sottile e pallino tondo. Lo slider di Material 3 Expressive ha
         // una traccia spessa, il cursore a stanghetta e la parte dopo il cursore quasi invisibile sul fondo della barra.
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(28.dp)
+            Modifier.fillMaxWidth().height(RATE_TRACK).onGloballyPositioned { win = it.positionInWindow() }
                 .semantics {
                     contentDescription = desc
                     stateDescription = label
@@ -395,8 +440,9 @@ fun RateSlider(
                 .pointerInput(Unit) {
                     fun at(x: Float) = r.snap(r.MIN + (x / size.width).coerceIn(0f, 1f) * (r.MAX - r.MIN))
                     detectHorizontalDragGestures(
-                        onDragStart = { o -> ownDrag = true; finger = o.x; change(at(o.x)) },
-                        onDragEnd = { ownDrag = false; finger = null; done() }, onDragCancel = { ownDrag = false; finger = null; done() },
+                        onDragStart = { o -> ownDrag = true; finger = o.x; pressY = o.y; change(at(o.x)) },
+                        onDragEnd = { ownDrag = false; finger = null; pressY = null; done() },
+                        onDragCancel = { ownDrag = false; finger = null; pressY = null; done() },
                         onHorizontalDrag = { c, _ -> finger = c.position.x; change(at(c.position.x)) },
                     )
                 },
@@ -418,7 +464,23 @@ fun RateSlider(
             if (!sim.ready && w > 0f) { sim.X.x = rest; sim.X.t = rest; sim.DX.x = rest; sim.DX.t = rest; sim.ready = true }
             sim.X.t = if (ownDrag && fingerX != null) JellySim.rubber(fingerX, rr, w - rr, with(dens) { 18.dp.toPx() }) else rest
             if (showBubble) { sim.X.k = 900f; sim.X.c = 50f } else { sim.X.k = 300f; sim.X.c = 14f }
-            sim.DY.t = if (showBubble) -with(dens) { 38.dp.toPx() } else 0f
+            // app-velocita-sotto-dito-28-11 (Franz 28/11 17:20): con un dito il numero non sta più 38 dp sopra il pallino, sotto il dito.
+            // Sale sopra il dito, col bordo basso 56 dp sopra il punto premuto (almeno 48 anche quando la goccia rimbalza), e lo segue in
+            // orizzontale dentro lo schermo, a 4 dp dal bordo; il collo si stacca e si riattacca quando la goccia torna giù. In px della
+            // finestra: il dito della pillola arriva così, quello dello slider si somma alla sua posizione.
+            val screenDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+            val screen = with(dens) { screenDp.toPx() }
+            val centre = with(dens) { (RATE_TRACK / 2).toPx() }
+            val box = win
+            val fingerWin = if (box == null) null else if (ownDrag) fingerX?.let { box.x + it } else if (dragging) dragAt?.x else null
+            val pressWin = if (box == null) null else if (ownDrag) pressY?.let { box.y + it } else if (dragging) dragAt?.y else null
+            val edge = with(dens) { (18 + 4).dp.toPx() }
+            sim.dropTarget = if (box != null && fingerWin != null) fingerWin.coerceIn(edge, (screen - edge).coerceAtLeast(edge)) - box.x else null
+            sim.DY.t = when {
+                !showBubble -> 0f
+                box != null && fingerWin != null -> minOf((pressWin ?: (box.y + centre)) - (box.y + centre), 0f) - with(dens) { (56 + 18).dp.toPx() }
+                else -> -with(dens) { 38.dp.toPx() }
+            }
             sim.DS.t = if (showBubble) 1f else 0.5f
             sim.PS.t = if (showBubble) 1.16f else 1f
             val tick = rememberJellyClock(sim, showBubble, off, sim.X.t)
@@ -426,7 +488,7 @@ fun RateSlider(
             val fillColor = androidx.compose.ui.graphics.Color.White
             val track = SLIDER_TRACK
             val markOff = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f); val markOn = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f); val majorOff = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f); val majorOn = androidx.compose.ui.graphics.Color.White
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(RATE_TRACK)) {
                 tick
                 val cy = size.height / 2
                 drawRoundRect(track, androidx.compose.ui.geometry.Offset(0f, cy - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
@@ -445,11 +507,15 @@ fun RateSlider(
                 if (!lifted) drawJelly(sim, androidx.compose.ui.geometry.Offset(x, cy), fillColor, Cm.onPrimary, "", measurer, androidx.compose.ui.text.TextStyle.Default, withDrop = false)
             }
             if (lifted) {
-                val lift = with(dens) { 70.dp.roundToPx() }
+                // Il popup è largo quanto la finestra e attaccato al suo bordo sinistro (JellyWindow): pollice e goccia in px della
+                // finestra. Alto abbastanza per la goccia sopra il dito, anche quando la molla la porta più su.
+                val liftDp = 136.dp
+                val lift = with(dens) { liftDp.roundToPx() }
+                val left = box?.x ?: 0f
                 val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontFeatureSettings = CM_TNUM)
-                JellyPopup(lift, maxWidth + 80.dp, 110.dp) {
+                JellyPopup(lift, screenDp, liftDp + 28.dp) {
                     tick
-                    drawJelly(sim, androidx.compose.ui.geometry.Offset(sim.X.x + 40.dp.toPx(), 70.dp.toPx()), fillColor, Cm.onPrimary, label, measurer, labelStyle, withDrop = true)
+                    drawJelly(sim, androidx.compose.ui.geometry.Offset(left + sim.X.x, lift.toFloat()), fillColor, Cm.onPrimary, label, measurer, labelStyle, withDrop = true)
                 }
             }
         }

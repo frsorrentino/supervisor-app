@@ -53,11 +53,16 @@ internal class JellySim {
     val DY = S(0f, 420f, 22f)
     val DS = S(0.5f, 420f, 22f)
     val PS = S(1f, 520f, 16f)
+    /**
+     * app-velocita-sotto-dito-28-11 (Franz 28/11 17:20): dove va la goccia col numero quando un dito trascina, nelle stesse coordinate
+     * del pollice; null = insegue il pollice, come nell'originale.
+     */
+    var dropTarget: Float? = null
     var ready = false
     fun step(dt: Float) {
         val sub = dt / 4
         repeat(4) {
-            DX.t = X.x
+            DX.t = dropTarget ?: X.x
             for (s in arrayOf(X, DX, DY, DS, PS)) { val a = -s.k * (s.x - s.t) - s.c * s.v; s.v += a * sub; s.x += s.v * sub }
         }
     }
@@ -107,8 +112,9 @@ internal fun rememberJellyClock(sim: JellySim, running: Boolean, off: Boolean, t
                 val dt = if (last == 0L) 0f else min((n - last) / 1e9f, 1f / 30f)
                 last = n
                 if (off) {
-                    // Come `tune` dell'originale: pollice e goccia criticamente smorzati.
-                    for (s in arrayOf(sim.X, sim.DY, sim.DS)) s.c = 2 * sqrt(s.k)
+                    // Come `tune` dell'originale: pollice e goccia criticamente smorzati. Anche la corsa della goccia verso il dito e la
+                    // scala del tocco: con le animazioni spente niente rimbalzi (app-velocita-sotto-dito-28-11).
+                    for (s in arrayOf(sim.X, sim.DX, sim.DY, sim.DS, sim.PS)) s.c = 2 * sqrt(s.k)
                 }
                 sim.step(dt)
                 tick = n
@@ -129,21 +135,27 @@ internal fun DrawScope.drawJelly(sim: JellySim, thumb: Offset, color: Color, ink
     drawOval(color, Offset(thumb.x - rx, thumb.y - ry), Size(2 * rx, 2 * ry))
     if (!withDrop) return
     val dr = 18.dp.toPx() * sim.DS.x
-    val drop = Offset(thumb.x + (sim.DX.x - sim.X.x), thumb.y + sim.DY.x)
+    val free = Offset(thumb.x + (sim.DX.x - sim.X.x), thumb.y + sim.DY.x)
+    // Sopra il dito la goccia resta dentro lo schermo anche quando la molla rimbalza: il popup è largo quanto la finestra.
+    val drop = if (sim.dropTarget != null) free.copy(x = free.x.coerceIn(dr, (size.width - dr).coerceAtLeast(dr))) else free
     JellySim.neck(thumb, min(rx, ry).coerceAtLeast(1f), drop, dr, r + dr + 16.dp.toPx())?.let { drawPath(it, color) }
     drawCircle(color, dr, drop)
     val a = ((sim.DS.x - 0.7f) / 0.25f).coerceIn(0f, 1f)
     if (a > 0f) {
-        val tilt = ((sim.DX.x - sim.X.x) * 0.9f / density).coerceIn(-28f, 28f)
+        // L'inclinazione viene dal ritardo della goccia sulla sua meta: il pollice, o il dito quando la goccia sta sopra il dito.
+        val tilt = ((sim.DX.x - (sim.dropTarget ?: sim.X.x)) * 0.9f / density).coerceIn(-28f, 28f)
         val l = measurer.measure(label, style.copy(color = ink.copy(alpha = a)))
         rotate(tilt, drop) { drawText(l, topLeft = Offset(drop.x - l.size.width / 2f, drop.y - l.size.height / 2f)) }
     }
 }
 
-/** Il popup della goccia: largo quanto la finestra sopra lo slider, così collo e goccia non si tagliano al bordo della pillola. */
+/**
+ * Il popup della goccia sopra lo slider, così collo e goccia non si tagliano al bordo della pillola. Largo quanto la finestra e attaccato
+ * al suo bordo sinistro (app-velocita-sotto-dito-28-11): la goccia segue il dito per tutto lo schermo e si disegna in px della finestra.
+ */
 internal class JellyWindow(private val lift: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
-        IntOffset(anchorBounds.left - (popupContentSize.width - anchorBounds.width) / 2, anchorBounds.top + anchorBounds.height / 2 - lift)
+        IntOffset(0, anchorBounds.top + anchorBounds.height / 2 - lift)
 }
 
 @Composable

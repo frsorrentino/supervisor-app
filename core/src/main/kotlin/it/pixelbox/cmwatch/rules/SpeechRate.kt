@@ -43,4 +43,15 @@ object SpeechRate {
 
     /** Dove sta `v` sulla corsa dello slider, da 0 a 1: per il segno di 1×. */
     fun fraction(v: Float): Float = (v - MIN) / (MAX - MIN)
+
+    /**
+     * app-velocita-sotto-dito-28-11 (Franz 28/11 17:20): trascinando dalla pressione lunga la velocità parte da quella di adesso e
+     * cambia con lo spostamento del dito da dove è partito, non con il punto della traccia sotto il dito: quando lo slider compare il
+     * valore non salta. [width] è la corsa del pallino in px; fuori dalla corsa si ferma a 0,5× e a 2×, a passi di 0,05 con lo scatto
+     * su 1× (`snap`). Come rateFromDrag della web.
+     */
+    fun fromDrag(start: Float, dx: Float, width: Float): Float {
+        if (!(width > 0f) || !dx.isFinite()) return snap(start)
+        return snap(start + dx / width * (MAX - MIN))
+    }
 }

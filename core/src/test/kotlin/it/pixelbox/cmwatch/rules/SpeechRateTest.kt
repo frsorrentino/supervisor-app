@@ -49,4 +49,35 @@ class SpeechRateTest {
         assertEquals(0.75f, SpeechRate.next(0.5f))
         assertEquals(1.0f, SpeechRate.next(0.75f))
     }
+
+    // app-velocita-sotto-dito-28-11 (Franz 28/11 17:20): dalla pressione lunga conta lo spostamento del dito, non il punto sotto il dito.
+    @Test fun `senza spostamento resta la velocita di partenza, aprendo lo slider il valore non salta`() {
+        assertEquals(1.25f, SpeechRate.fromDrag(1.25f, 0f, 140f))
+        assertEquals(1.35f, SpeechRate.fromDrag(1.35f, 0f, 90f))
+        assertEquals(0.5f, SpeechRate.fromDrag(0.5f, 0f, 140f))
+    }
+
+    @Test fun `mezza corsa a destra aggiunge meta della corsa delle velocita, a sinistra la toglie`() {
+        assertEquals(2.0f, SpeechRate.fromDrag(1.25f, 50f, 100f))
+        assertEquals(0.5f, SpeechRate.fromDrag(1.25f, -50f, 100f))
+        assertEquals(1.8f, SpeechRate.fromDrag(1.5f, 20f, 100f))
+    }
+
+    @Test fun `a passi di 0,05 con lo scatto su 1x`() {
+        assertEquals(1.3f, SpeechRate.fromDrag(1.25f, 3f, 100f))
+        assertEquals(1.0f, SpeechRate.fromDrag(1.25f, -16f, 100f))
+        assertEquals(1.05f, SpeechRate.fromDrag(1.0f, 4f, 100f))
+    }
+
+    @Test fun `oltre i bordi si ferma a 0,5x e a 2x`() {
+        assertEquals(SpeechRate.MIN, SpeechRate.fromDrag(1.0f, -500f, 100f))
+        assertEquals(SpeechRate.MAX, SpeechRate.fromDrag(1.0f, 500f, 100f))
+        assertEquals(SpeechRate.MAX, SpeechRate.fromDrag(2.0f, 30f, 100f))
+    }
+
+    @Test fun `senza corsa misurata o con uno spostamento rovinato non cambia`() {
+        assertEquals(1.25f, SpeechRate.fromDrag(1.25f, 40f, 0f))
+        assertEquals(1.25f, SpeechRate.fromDrag(1.25f, Float.NaN, 100f))
+        assertEquals(1.4f, SpeechRate.fromDrag(1.4f, 10f, -5f))
+    }
 }
