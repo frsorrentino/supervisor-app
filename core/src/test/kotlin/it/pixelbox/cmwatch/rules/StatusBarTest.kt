@@ -63,6 +63,15 @@ class StatusBarTest {
         assertEquals(Step.NO_EFFORT, StatusBar.step(420f, 212f, tipica))
     }
 
+    // app-barra-larga-28-11, app-testata-spazi-28-11: nel foglio della master i margini sono 16 per lato, la capsula allineata al titolo.
+    @Test fun `nel foglio della master, coi margini di 16, la riga vuole 8 in più e lo stato si riduce prima`() {
+        assertEquals(16f, StatusBar.SHEET_PAD, 0f)
+        assertEquals(8f, StatusBar.needs(Step.NO_MODEL, 212f, tipica, 1f, StatusBar.SHEET_PAD) - StatusBar.needs(Step.NO_MODEL, 212f, tipica), 0.001f)
+        assertEquals(Step.NO_MODEL, StatusBar.step(367f, 212f, tipica, 1f, StatusBar.SHEET_PAD))
+        assertEquals(Step.NO_PCT, StatusBar.step(366f, 212f, tipica, 1f, StatusBar.SHEET_PAD))
+        assertEquals(Step.NO_MODEL, StatusBar.step(360f, 212f, tipica))
+    }
+
     @Test fun `al passo scelto la riga ci sta per intero, margini compresi`() {
         for (x in 260..700 step 9) {
             val s = StatusBar.step(x.toFloat(), 190f, tipica)

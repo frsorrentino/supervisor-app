@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barNeeds, barStep, modelText, quotaText, quotaTone, ringTone, STEPS, statusWidth, type BarParts } from './statusBar'
+import { barNeeds, barStep, modelText, quotaText, quotaTone, ringTone, SHEET_PAD, STEPS, statusWidth, type BarParts } from './statusBar'
 
 // app-barra-ibrida-28-11: le regole dello stato nella capsula (H1), uguali a StatusBarTest.kt.
 const tipica: BarParts = { model: 'Opus 5', effort: 'high', used: 11, ctx: 34 }
@@ -54,6 +54,15 @@ describe('stato nella capsula', () => {
     expect(barStep(360, 212, tipica)).toBe('noModel')
     expect(barStep(407, 212, tipica)).toBe('small')
     expect(barStep(420, 212, tipica)).toBe('noEffort')
+  })
+
+  // app-barra-larga-28-11, app-testata-spazi-28-11: nel foglio della master i margini sono 16 per lato, la capsula allineata al titolo.
+  it('nel foglio della master, coi margini di 16, la riga vuole 8 in più e lo stato si riduce prima', () => {
+    expect(SHEET_PAD).toBe(16)
+    expect(barNeeds('noModel', 212, tipica, 1, SHEET_PAD) - barNeeds('noModel', 212, tipica)).toBe(8)
+    expect(barStep(367, 212, tipica, 1, SHEET_PAD)).toBe('noModel')
+    expect(barStep(366, 212, tipica, 1, SHEET_PAD)).toBe('noPct')
+    expect(barStep(360, 212, tipica)).toBe('noModel')
   })
 
   it('al passo scelto la riga ci sta per intero, margini compresi', () => {

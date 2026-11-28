@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import it.pixelbox.cmwatch.rules.BordoMaster
+import it.pixelbox.cmwatch.rules.MasterSheet
 
 /**
  * Solo per i provini: il raggio fermo in questo punto del giro (il tempo in ms di [BordoMaster.posizione]), anche con le animazioni spente;
@@ -48,11 +49,14 @@ private val BordoLuce: Array<Pair<Float, Color>> = BordoMaster.LUCE.map { (x, a)
  * letto nel disegno: la transizione infinita c'è solo mentre il raggio gira e le animazioni non sono spente, così da ferma la master non
  * tiene lo schermo a 120 Hz. Con le animazioni spente niente giro: mentre lavora l'anello sale al 35 %.
  * app-bordo-foglio-28-11 (Franz, variante B di dalla-master/bordo-foglio-28-11.html): non più sul campo ma attorno a tutto il foglio della
- * master ([MasterSheetBox]), alla riga, a metà e intero: gli angoli in alto tondi di [angolo] px (letto qui, così il percorso segue gli
- * angoli che si squadrano all'intera), il lato di sotto diritto sul bordo dello schermo.
+ * master ([MasterSheetBox]), alla riga, a metà e intero.
+ * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): un rettangolo solo coi
+ * quattro angoli tondi di [MasterSheet.CORNER_DP] a ogni misura, attorno al foglio e al suo piede (il campo, l'avviso delle 5 ore e i pezzi
+ * sopra il campo). Lo disegna il piede ([piedeFoglio]) sopra il foglio che gli sta sopra: [sopra] è l'altezza di adesso del foglio in px,
+ * letta nel disegno, così anello e raggio seguono il foglio nello stesso fotogramma.
  */
 @Composable
-internal fun Modifier.bordoMaster(lavora: Boolean, angolo: () -> Float): Modifier {
+internal fun Modifier.bordoMaster(lavora: Boolean, sopra: () -> Float): Modifier {
     val fermo = LocalBordoFermo.current
     // Nei provini col raggio fermo ([LocalBordoFermo]) il raggio si disegna anche con le animazioni spente, fermo in quel punto.
     val ridotto = animationsOff() && fermo == null
@@ -73,7 +77,7 @@ internal fun Modifier.bordoMaster(lavora: Boolean, angolo: () -> Float): Modifie
     ) else null
     return drawWithCache {
         val w = BordoMaster.SPESSORE_DP.dp.toPx()
-        val bordo = foglio(size, w / 2f, angolo())
+        val bordo = foglio(size, w / 2f, MasterSheet.CORNER_DP.dp.toPx(), sopra())
         val misura = PathMeasure().apply { setPath(bordo, false) }
         val tratto = Stroke(width = w)
         val lungo = BordoMaster.RAGGIO_DP.dp.toPx()
@@ -111,22 +115,25 @@ internal fun Modifier.bordoMaster(lavora: Boolean, angolo: () -> Float): Modifie
 }
 
 /**
- * Il contorno del foglio come percorso chiuso, sulla linea a metà dell'anello ([i] dal bordo): gli angoli in alto tondi di [raggio]
- * all'esterno, quelli in basso diritti. Parte dall'estremo sinistro del lato di sopra e gira in senso orario, come `rect()` in CSS, così
- * [BordoMaster.posizione] è lo stesso punto sul web e qui. Con [raggio] 0 (il foglio intero) è un rettangolo.
+ * Il contorno di foglio e piede come percorso chiuso, sulla linea a metà dell'anello ([i] dal bordo): dalla cima del foglio, [sopra] px
+ * sopra il piede, al fondo del piede ([s] è la misura del piede), coi quattro angoli tondi di [raggio] all'esterno (app-anello-angoli-28-11;
+ * prima quelli in basso erano diritti). Parte dall'estremo sinistro del lato di sopra e gira in senso orario, come `rect()` in CSS, così
+ * [BordoMaster.posizione] è lo stesso punto sul web e qui.
  */
-private fun foglio(s: Size, i: Float, raggio: Float): Path {
-    val r = minOf(raggio - i, (s.height - 2f * i) / 2f, (s.width - 2f * i) / 2f).coerceAtLeast(0f)
+private fun foglio(s: Size, i: Float, raggio: Float, sopra: Float): Path {
     val sx = i
-    val su = i
+    val su = i - sopra
     val dx = s.width - i
     val giu = s.height - i
+    val r = minOf(raggio - i, (giu - su) / 2f, (dx - sx) / 2f).coerceAtLeast(0f)
     return Path().apply {
         moveTo(sx + r, su)
         lineTo(dx - r, su)
         if (r > 0f) arcTo(Rect(dx - 2f * r, su, dx, su + 2f * r), -90f, 90f, false)
-        lineTo(dx, giu)
-        lineTo(sx, giu)
+        lineTo(dx, giu - r)
+        if (r > 0f) arcTo(Rect(dx - 2f * r, giu - 2f * r, dx, giu), 0f, 90f, false)
+        lineTo(sx + r, giu)
+        if (r > 0f) arcTo(Rect(sx, giu - 2f * r, sx + 2f * r, giu), 90f, 90f, false)
         lineTo(sx, su + r)
         if (r > 0f) arcTo(Rect(sx, su, sx + 2f * r, su + 2f * r), 180f, 90f, false)
         close()

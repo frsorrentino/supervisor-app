@@ -29,6 +29,12 @@ export const GLYPH_GAP = 3
 /** La riga attorno alla capsula: 12 per lato; la capsula: 5 per lato (il bordo da 1 è disegnato dentro). */
 export const ROW_PAD = 12
 export const CAPSULE_PAD = 5
+/**
+ * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e stato
+ * a destra»): la capsula è larga quanto la riga meno i margini, le schede a sinistra e lo stato a destra. Nelle sessioni i margini restano
+ * 12, come il campo; app-testata-spazi-28-11: nel foglio della master 16, la capsula allineata al glifo del titolo.
+ */
+export const SHEET_PAD = 16
 /** Un margine per gli arrotondamenti del disegno: meglio un passo prima che un testo che tocca il bordo. */
 export const SAFE = 2
 
@@ -74,8 +80,12 @@ export function statusWidth(step: BarStep, p: BarParts, scale = 1): number {
   return SEP + END + w.reduce((a, b) => a + b, 0) + (w.length - 1) * (small ? ITEM_GAP_SMALL : ITEM_GAP)
 }
 
-/** Quanto deve essere larga la riga per il passo `step`, con le schede larghe `tabs` (a riposo, col nome più lungo aperto). */
-export const barNeeds = (step: BarStep, tabs: number, p: BarParts, scale = 1): number => ROW_PAD * 2 + CAPSULE_PAD * 2 + tabs + statusWidth(step, p, scale) + SAFE
+/**
+ * Quanto deve essere larga la riga per il passo `step`, con le schede larghe `tabs` (a riposo, col nome più lungo aperto) e i margini `pad`
+ * per lato (ROW_PAD nelle sessioni, SHEET_PAD nel foglio della master).
+ */
+export const barNeeds = (step: BarStep, tabs: number, p: BarParts, scale = 1, pad = ROW_PAD): number =>
+  pad * 2 + CAPSULE_PAD * 2 + tabs + statusWidth(step, p, scale) + SAFE
 
 /**
  * Il passo dello stato nella riga larga `width` (px CSS sul web, dp sul telefono), con le schede larghe `tabs` a riposo col nome più lungo
@@ -83,7 +93,8 @@ export const barNeeds = (step: BarStep, tabs: number, p: BarParts, scale = 1): n
  * il primo che ci sta per intero; se non ci sta niente, l'ultimo. Con «Opus 5 · high», «5h 11%» e «34%» lo stato è largo 214 a tutto, 168
  * senza effort, 153 col testo piccolo, 111 senza modello, 51 coi soli glifi. Le tre schede a 360 sono larghe 212 col nome più lungo aperto
  * (Modifiche, misurato sulla web): la riga vuole 359, resta lo stato senza modello; a 407 (una colonna a 1280) il modello col testo piccolo.
+ * Nel foglio della master (SHEET_PAD) la riga vuole 8 in più.
  */
-export function barStep(width: number, tabs: number, p: BarParts, scale = 1): BarStep {
-  return STEPS.find((s) => barNeeds(s, tabs, p, scale) <= width) ?? 'noPct'
+export function barStep(width: number, tabs: number, p: BarParts, scale = 1, pad = ROW_PAD): BarStep {
+  return STEPS.find((s) => barNeeds(s, tabs, p, scale, pad) <= width) ?? 'noPct'
 }

@@ -1919,7 +1919,7 @@
   <!-- app-posizioni-sistema-27-11 gruppo 4: la home con la master come foglio sopra (HomePane, MasterSheet), al telefono a tutta
        larghezza e sulla web larga nella colonna della home, dove la conversazione arriva spostata (una sola, chatHost). Il foglio
        alla riga prende il posto della barra della master; la home tiene il suo contenuto (niente riga di icone né schede). -->
-  <HomePane master={master && !(wide && cols.includes(MASTER)) ? master : null} entries={transcripts[MASTER] ?? []} stop={sheetAt} onStop={setSheet} onSpeak={(x) => toggle(x, MASTER)} inset={wide}>
+  <HomePane master={master && !(wide && cols.includes(MASTER)) ? master : null} entries={transcripts[MASTER] ?? []} stop={sheetAt} onStop={setSheet} onSpeak={(x) => toggle(x, MASTER)}>
     {#snippet head()}<AppBar {st} now={now} openCount={summary.open} onPage={openPage} onFeedback={openFeedback} quota={false} />{/snippet}
     {#snippet list()}
       <div class="list" use:fadeEnd>{@render homeView(null)}</div>
@@ -2064,7 +2064,7 @@
 
 {#snippet deskPage()}{#if page}{@render pageView(page)}{/if}{/snippet}
 <!-- app-posizioni-sistema-27-11 gruppo 4: il foglio della master sulla plancia senza sessioni; la conversazione arriva spostata qui. -->
-{#snippet dashSheet()}{#if master}<MasterSheet {master} entries={transcripts[MASTER] ?? []} stop={sheetAt} onStop={setSheet} onSpeak={(x) => toggle(x, MASTER)} inset bind:rowH={dashRowH}>
+{#snippet dashSheet()}{#if master}<MasterSheet {master} entries={transcripts[MASTER] ?? []} stop={sheetAt} onStop={setSheet} onSpeak={(x) => toggle(x, MASTER)} bind:rowH={dashRowH}>
   {#snippet chat()}<div class="mchat" {@attach chatHost('dash')}></div>{/snippet}
 </MasterSheet>{/if}{/snippet}
 

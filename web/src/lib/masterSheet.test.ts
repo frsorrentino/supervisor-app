@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchors, band, chevron, CORNER, corner, cues, DIM_MAX, freezeAt, GAP_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
+import { anchors, band, BAR_BELOW, chevron, CORNER, cues, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
 // Il foglio della master (app-posizioni-sistema-27-11 gruppo 4). Gli stessi casi di MasterSheetTest in Kotlin.
@@ -31,23 +31,37 @@ describe('foglio della master', () => {
     expect(chevron(basso, basso.full)).toBe(180)
   })
 
-  it('aperto, la riga del titolo si stringe di 12 px; alla riga no, e cresce coi primi 12 px di corsa', () => {
-    expect(LIFT).toBe(12)
+  // app-testata-spazi-28-11: 4 invece di 12.
+  it('aperto, la riga del titolo sale di 4 px; alla riga no, e cresce coi primi 4 px di corsa', () => {
+    expect(LIFT).toBe(4)
     expect(lift(a, a.row)).toBe(0)
     expect(lift(a, a.row - 20)).toBe(0)
-    expect(lift(a, a.row + 5)).toBe(5)
-    expect(lift(a, a.row + 12)).toBe(12)
-    expect(lift(a, a.half)).toBe(12)
-    expect(lift(a, a.full)).toBe(12)
+    expect(lift(a, a.row + 2.5)).toBe(2.5)
+    expect(lift(a, a.row + 4)).toBe(4)
+    expect(lift(a, a.half)).toBe(4)
+    expect(lift(a, a.full)).toBe(4)
   })
 
-  it("all'intera gli angoli in alto sono squadrati, e tornano tondi negli ultimi 22 px", () => {
-    expect(corner(a, a.full)).toBe(0)
-    expect(corner(a, a.full - 11)).toBe(11)
-    expect(corner(a, a.full - CORNER)).toBe(CORNER)
-    expect(corner(a, a.half)).toBe(CORNER)
-    expect(corner(a, a.row)).toBe(CORNER)
-    expect(corner(a, a.full + 30)).toBe(0)
+  // app-testata-spazi-28-11: la testata aperta su una griglia di 4, col titolo alto 20 e i tasti da 44 al centro della riga del titolo.
+  it('aperto 16 sopra il titolo, 12 fino alla capsula e 16 sotto, e i tasti da 44 del titolo non toccano la capsula', () => {
+    const row = 52, title = 20, tap = 44
+    const center = HEAD_TOP - LIFT + tap / 2
+    expect(center - title / 2).toBe(16)
+    const bar = row - LIFT
+    expect(bar - (center + title / 2)).toBe(12)
+    expect(center + tap / 2).toBeLessThanOrEqual(bar)
+    expect(BAR_BELOW).toBe(16)
+  })
+
+  // app-anello-angoli-28-11: niente più angoli che si squadrano all'intera (prima corner(), 0 all'intera e tondi negli ultimi 22 px).
+  it("il foglio sta a 8 px dai lati e dal fondo con i quattro angoli tondi da 22, e all'intera tocca la barra dell'app", () => {
+    expect(INSET_PX).toBe(8)
+    expect(CORNER).toBe(22)
+    // Il posto di 700 px meno gli 8 del fondo: l'intera arriva in cima, alla barra, senza stacco.
+    const dentro = anchors(700 - INSET_PX, 170)
+    expect(dentro.full).toBe(692)
+    expect(dentro.full + INSET_PX).toBe(700)
+    expect(dentro.half).toBeCloseTo(692 * HALF_SHARE, 6)
   })
 
   it('in un posto basso la metà non scende sotto la riga e le misure coincidono', () => {

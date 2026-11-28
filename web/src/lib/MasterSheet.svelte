@@ -4,7 +4,7 @@
   import { locale } from './lang'
   import type { Session } from './contract'
   import { hero as heroOf, type Entry } from './masterHome'
-  import { anchors, chevron, corner, cues, freezeAt, lift, progress, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
+  import { anchors, chevron, CORNER, cues, freezeAt, INSET_PX, lift, progress, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
   import { DRAG_PX, landSpring, velocity } from './gesture'
   import { ridotto } from './molla'
   import { OPENING_MS } from './arrivo'
@@ -34,13 +34,17 @@
   // salendo si allunga col foglio), e i chip delle Azioni le stanno sotto e salgono con lei; da fermo torna alta quanto si vede, e se si era
   // in fondo una corsa breve riporta l'ultimo messaggio appena sopra i chip e il campo. Dietro, la home si vela e arretra con l'avanzamento del foglio (masterSheet.cues), e sopra il
   // bordo c'è un'ombra che sfuma verso il nero; con le animazioni ridotte la home non arretra.
-  let { master, entries, stop, onStop, onSpeak, chat, inset = false, rowH = $bindable(ROW_PX), screen = false, onHeight = null }: {
+  let { master, entries, stop, onStop, onSpeak, chat, flush = false, rowH = $bindable(ROW_PX), screen = false, onHeight = null }: {
     master: Session; entries: Entry[]; stop: Stop; onStop: (s: Stop) => void; onSpeak: (text: string) => void
     /** La conversazione della master (Chat), o il posto dove arriva quella spostata (la web larga ne ha una sola). */
     chat: Snippet
-    /** Sulla colonna della web larga il foglio sta a 8 px dai bordi, come nel mockup. */
-    inset?: boolean
-    /** L'altezza della riga, misurata: chi contiene il foglio la lascia libera sotto la pagina. */
+    /**
+     * app-anello-angoli-28-11: il foglio sta a 8 px dai lati e dal fondo (INSET_PX), con i quattro angoli tondi, al telefono e sulla colonna
+     * della web larga. Dentro Studio no (DockEmbed): il riquadro è alto quanto il foglio e lo tiene a tutta larghezza, gli angoli in basso
+     * diritti sul fondo.
+     */
+    flush?: boolean
+    /** L'altezza della riga, misurata, con lo stacco dal fondo (app-anello-angoli-28-11): chi contiene il foglio la lascia libera sotto la pagina. */
     rowH?: number
     /**
      * app-posizioni-sistema-27-11 gruppo 6, dentro Studio (`/embed?dock=1`): il riquadro cresce e cala col dito, quindi il gesto si misura
@@ -53,6 +57,9 @@
 
   let el = $state<HTMLElement>()
   let grab = $state<HTMLElement>()
+  // app-anello-angoli-28-11: lo stacco del foglio dai lati e dal fondo del posto; le misure stanno dentro, e chi lo contiene lascia sotto la
+  // pagina la riga più lo stacco.
+  const inset = $derived(flush ? 0 : INSET_PX)
   let body = $state<HTMLElement>()
   // La misura a cui il foglio va o sta; `moving` mentre il dito lo tiene o la molla lo porta.
   let shown = $state<Stop>(untrack(() => stop))
@@ -75,7 +82,7 @@
   let cueKey = ''
   let pinRO: ResizeObserver | null = null
   // app-bordo-foglio-28-11 (Franz, variante B): l'anello e il raggio della master attorno a tutto il foglio, alla riga, a metà e intero, con
-  // gli angoli che si squadrano all'intera (il percorso segue --corner). Le regole in bordoMaster.ts: anello di 1,5 px al 12 %; mentre la
+  // gli angoli tondi del foglio (app-anello-angoli-28-11: tutti e quattro, a ogni misura, e il campo dentro). Le regole in bordoMaster.ts: anello di 1,5 px al 12 %; mentre la
   // master lavora (il suo glifo «al lavoro») un raggio di 320 px fa il giro in 15 s verso antiorario, partendo dal punto che dice l'orologio
   // (il ritardo negativo è la parte di giro già fatta), e si accende e si spegne in 240 ms; con «riduci movimento» niente giro, anello al 35 %.
   const lavora = $derived(glyphOf(master) === 'busy')
@@ -104,8 +111,6 @@
     // diventa il riferimento dei suoi menu fissi.
     const k = cues(progress(a, h), ridotto())
     el.style.setProperty('--shade', k.shade.toFixed(3))
-    // app-foglio-master-testata-28-11: all'intera il foglio tocca la barra dell'app e gli angoli in alto si squadrano (masterSheet.corner).
-    el.style.setProperty('--corner', `${corner(a, h).toFixed(1)}px`)
     // app-maniglia-28-11: il chevron in fondo alla riga del titolo guarda dove porta un tocco e gira con l'altezza (masterSheet.chevron).
     el.style.setProperty('--chev', `${chevron(a, h).toFixed(1)}deg`)
     if (host) {
@@ -159,7 +164,7 @@
   // ricorrenti aperte sopra); `--chat-min` è la conversazione senza la lista: sotto quella misura se ne vede solo il fondo.
   function measure() {
     if (!el?.isConnected || !el.parentElement) return
-    avail = el.parentElement.clientHeight
+    avail = Math.max(0, el.parentElement.clientHeight - inset)
     host = el.closest<HTMLElement>('[data-sheet-host]')
     const sec = body?.querySelector<HTMLElement>('section.chat')
     // Prova 1447: fermi in fondo il campo e i suoi pezzi (le ricorrenti aperte, la lettura, la barra dei miei messaggi); i chip delle
@@ -182,7 +187,7 @@
     if (Math.abs(chips - azH) > 0.5) { azH = chips; body?.style.setProperty('--az-h', `${Math.round(chips)}px`) }
     if (Math.abs(bar - barH) > 0.5) { barH = bar; body?.style.setProperty('--bar-h', `${Math.round(bar)}px`) }
     const row = grabH + fieldH
-    if (Math.abs(row - rowH) > 0.5) rowH = row
+    if (Math.abs(row + inset - rowH) > 0.5) rowH = row + inset
     a = anchors(avail, row)
     if (!ready && avail > 0) { ready = true; h = a[shown] }
     if (!drag && !anim) h = a[shown]
@@ -338,7 +343,7 @@
 <svelte:window onkeydown={windowKeys} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="msheet v3" class:inset class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
+<section class="msheet v3" class:flush class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
   <!-- Il dito sulla maniglia e sulla riga; dalla tastiera fa lo stesso il tasto della maniglia. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="grab" bind:this={grab} onpointerdown={down} onpointermove={move} onpointerup={(e) => release(e)} onpointercancel={(e) => release(e, true)}>
@@ -372,8 +377,13 @@
 <style>
   /* Il foglio sta sopra la pagina, ancorato in fondo al posto che lo contiene; cambia altezza, mai posto: niente transform, così i
      menu e la scelta di «Cita» dentro la conversazione restano dove li mette il dito. */
-  .msheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; min-height: 0;
-    height: 170px; background: var(--s1); border-radius: var(--corner, 22px) var(--corner, 22px) 0 0; }
+  /* app-anello-angoli-28-11 (Franz 28/11 17:45): a 8 px dai lati e dal fondo (--inset, masterSheet.INSET_PX) e coi quattro angoli tondi
+     (--corner, CORNER) a ogni misura, anche all'intera, dove tocca la barra dell'app; dentro Studio (`flush`) a tutta larghezza, gli angoli
+     in basso diritti. */
+  .msheet { position: absolute; left: var(--inset, 8px); right: var(--inset, 8px); bottom: var(--inset, 8px); z-index: 6; display: flex;
+    flex-direction: column; min-height: 0; height: 170px; background: var(--s1); border-radius: var(--corner, 22px);
+    --giro: var(--corner, 22px); }
+  .msheet.flush { border-radius: var(--corner, 22px) var(--corner, 22px) 0 0; --giro: var(--corner, 22px) var(--corner, 22px) 0 0; }
   /* app-bordo-foglio-28-11, il bordo della master attorno al foglio (bordo-foglio-28-11.html, variante B; i valori in bordoMaster.ts), al posto
      della riga sottile in cima. L'anello di 1,5 px, sempre acceso e fermo, è l'identità della master: --anello è la sua opacità (12 %, 35 %
      mentre lavora con «riduci movimento»). Il raggio, come Border Beam di Magic UI: una luce di 320 × 24 px che corre su offset-path rect()
@@ -383,7 +393,7 @@
     background: color-mix(in srgb, #93A696 var(--anello, 12%), transparent); transition: background-color 240ms cubic-bezier(.23, 1, .32, 1);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor; mask-composite: exclude; }
-  .bordo i { position: absolute; width: 320px; height: 24px; offset-path: rect(0 auto auto 0 round var(--corner, 22px) var(--corner, 22px) 0 0); offset-anchor: 35% 50%;
+  .bordo i { position: absolute; width: 320px; height: 24px; offset-path: rect(0 auto auto 0 round var(--giro, 22px)); offset-anchor: 35% 50%;
     background: linear-gradient(to right, transparent, color-mix(in srgb, #93A696 22%, transparent) 18%, color-mix(in srgb, #93A696 50%, transparent) 35%,
       color-mix(in srgb, #93A696 22%, transparent) 62%, transparent);
     animation: bordo-giro 15s linear infinite reverse; }
@@ -392,7 +402,6 @@
   .msheet::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; pointer-events: none; border-radius: 22px 22px 0 0;
     background: linear-gradient(to top, rgb(0 0 0 / var(--shade, .3)), rgb(0 0 0 / 0)); }
   :global(html.theme-day) .msheet::before { opacity: .35; }
-  .msheet.inset { left: 8px; right: 8px; }
   /* La maniglia e la riga della master: si trascinano insieme, e un tocco passa alla misura dopo. */
   .grab { flex: none; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   .msheet.moving .grab { cursor: grabbing; }
@@ -403,9 +412,12 @@
   .ib.chev { width: 40px; height: 40px; border-radius: 20px; color: var(--tx2); }
   .chev svg { transform: rotate(var(--chev, 0deg)); }
   .chev:focus-visible { outline: 2px solid var(--tx2); outline-offset: -2px; }
-  /* app-barra-ibrida-28-11 (Franz 16:41): aperto, il contenuto della riga sta negli alti 52 − --ov px, una riga sola al centro («Master», ▶ e
-     ⋮); la riga resta alta 52, così la misura «riga» del foglio non cambia, e la parte che si muove le sale sotto di --ov. */
-  .mh { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 52px; padding: 0 4px var(--ov, 0px) 16px; }
+  /* app-barra-ibrida-28-11 (Franz 16:41): aperto, una riga sola al centro («Master», ▶ e ⋮); la riga resta alta 52, così la misura «riga»
+     del foglio non cambia, e la parte che si muove le sale sotto di --ov.
+     app-testata-spazi-28-11 (Franz 20:02, «aggiungiamo un po' di padding?»): il contenuto della riga è alto 44 come i tasti e comincia 8 sotto
+     la cima (masterSheet.HEAD_TOP), aperto 4 (--ov fino a LIFT): alla riga titolo ed esito a 12 dalla cima e dal campo, aperto il titolo a 16
+     dalla cima e la capsula 12 sotto di lui. A destra 9: il chevron, largo 40 col segno da 26, a 16 dal bordo come la capsula. */
+  .mh { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 52px; padding: calc(8px - var(--ov, 0px)) 9px var(--ov, 0px) 16px; }
   .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .l1 b { font: 700 15.5px/1.2 var(--display); color: var(--tx); }
@@ -433,6 +445,8 @@
      i chip delle Azioni le stanno subito sotto e salgono con lei. Il campo e i suoi pezzi stanno fermi in fondo, opachi, e la coprono; il
      resto lo taglia il bordo. Niente dissolvenze: il foglio è opaco a ogni misura. */
   .sbody { position: relative; flex: 1; min-height: 0; overflow: hidden; margin-top: calc(-1 * var(--ov, 0px)); }
+  /* app-anello-angoli-28-11: il campo e i suoi pezzi, opachi, si tagliano sugli angoli tondi in basso del foglio. */
+  .msheet:not(.flush) .sbody { border-radius: 0 0 var(--corner, 22px) var(--corner, 22px); }
   .sbody :global(section.chat) { position: absolute; inset: 0; height: auto; justify-content: flex-end; background: transparent; }
   /* app-barra-stato-28-11: aperto, la barra di stato sta subito sotto la riga, in cima alla parte che si muove, e la conversazione sotto di
      lei; le tendine scendono dalla barra e restano sotto il campo (la conversazione è un piano suo, sotto il campo). */

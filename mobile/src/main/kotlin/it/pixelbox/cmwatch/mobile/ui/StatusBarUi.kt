@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import it.pixelbox.cmwatch.contract.QuotaAccount
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.IconRowRules
+import it.pixelbox.cmwatch.rules.MasterSheet
 import it.pixelbox.cmwatch.rules.SessionTabs
 import it.pixelbox.cmwatch.rules.StatusBar
 
@@ -60,11 +61,18 @@ private val LEFT = listOf(SessionTabs.Key.PERTE, SessionTabs.Key.RISULTATI, Sess
  * apre Dettagli. Con poco spazio lo stato si riduce a passi ([StatusBar.step], con le schede a riposo col nome più lungo aperto e la scala
  * del testo di sistema); le icone coi numeri restano. La riga: 6 dp sopra, la capsula da 50, 8 sotto e la riga sottile; la testata della
  * sessione a 360 dp è alta circa 108. Alt+1…5 ed Esc li tiene chi la ospita (SessionSheet). [more]: il ⋮ quando la pagina non ne ha uno.
+ * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
+ * stato a destra»): la capsula è sempre larga quanto la riga meno i margini, le schede a sinistra, lo stato a destra e lo spazio libero in
+ * mezzo; capsula, pillola, molle, passi e tocchi come prima. Nelle sessioni i margini restano 12, come il campo.
+ * app-testata-spazi-28-11 (Franz 28/11 20:02): nel foglio della master ([sheet]) niente sopra (la capsula sta 12 sotto il titolo,
+ * MasterSheet.LIFT_DP), 16 sotto fino alla riga sottile ([MasterSheet.BAR_BELOW_DP]) e 16 ai lati ([StatusBar.SHEET_PAD]), la capsula
+ * allineata al glifo del titolo.
  */
 @Composable
 internal fun StatusBarRow(
     counts: SessionTabs.Counts, active: SessionTabs.Key, onPick: (String) -> Unit,
     model: String?, effort: String?, quota: QuotaAccount?, ctx: Int?, bg: Color, more: (@Composable () -> Unit)? = null,
+    sheet: Boolean = false,
 ) {
     val hand = ImageVector.vectorResource(R.drawable.ic_hand)
     val scale = LocalDensity.current.fontScale
@@ -81,14 +89,18 @@ internal fun StatusBarRow(
         used?.let { n -> stringResource(R.string.bar_quota_used, n) },
         ctx?.let { n -> stringResource(R.string.bar_ctx, n) },
     ).joinToString(", ") + ". " + stringResource(R.string.bar_open_details)
+    val pad = if (sheet) StatusBar.SHEET_PAD else StatusBar.ROW_PAD
     Column(Modifier.fillMaxWidth().background(bg).testTag("barra-stato")) {
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            BoxWithConstraints(Modifier.weight(1f).padding(horizontal = StatusBar.ROW_PAD.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = if (sheet) 0.dp else 6.dp, bottom = if (sheet) MasterSheet.BAR_BELOW_DP.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BoxWithConstraints(Modifier.weight(1f).padding(horizontal = pad.dp), contentAlignment = Alignment.Center) {
                 val tight = IconRowRules.tight(maxWidth.value)
                 val rest = iconRowRest(tabs, tight)
                 val parts = StatusBar.Parts(model, effort, used, ctx)
-                val step = StatusBar.step(maxWidth.value + StatusBar.ROW_PAD * 2f, rest, parts, scale)
-                IconRow(tabs, active.id, onPick, keys = false, trailing = {
+                val step = StatusBar.step(maxWidth.value + pad * 2f, rest, parts, scale, pad)
+                IconRow(tabs, active.id, onPick, keys = false, wide = true, trailing = {
                     BarState(step, model, effort, used, quota?.stale == true, ctx, on = active == SessionTabs.Key.DETTAGLI, desc = stateDesc) {
                         onPick(SessionTabs.Key.DETTAGLI.id)
                     }

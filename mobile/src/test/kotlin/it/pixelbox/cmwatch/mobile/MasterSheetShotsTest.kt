@@ -67,11 +67,13 @@ class MasterSheetShotsTest {
 
     @Test fun riga() = paparazzi.snapshot { home(MasterSheet.Stop.ROW) }
     @Test fun meta() = paparazzi.snapshot { home(MasterSheet.Stop.HALF) }
-    // app-foglio-master-testata-28-11: all'intera il foglio tocca la barra dell'app, con gli angoli in alto squadrati; app-barra-stato-28-11:
-    // aperto, sotto la riga la barra di stato al posto dell'ultimo esito.
+    // app-foglio-master-testata-28-11: all'intera il foglio tocca la barra dell'app; app-anello-angoli-28-11: con gli angoli in alto tondi, a
+    // 8 dp dai lati, e l'anello che chiude in fondo il campo; app-barra-stato-28-11: aperto, sotto la riga la barra di stato al posto
+    // dell'ultimo esito.
     @Test fun intera() = paparazzi.snapshot { home(MasterSheet.Stop.FULL) }
 
-    // app-bordo-foglio-28-11 (variante B): l'anello e il raggio della master attorno a tutto il foglio, qui a metà sopra la home, a 360 dp.
+    // app-bordo-foglio-28-11 (variante B): l'anello e il raggio della master attorno a tutto il foglio, qui a metà sopra la home, a 360 dp;
+    // app-anello-angoli-28-11: un rettangolo solo coi quattro angoli tondi, attorno al foglio e al campo sotto di lui.
     // Da ferma l'anello di 1,5 dp; al lavoro il raggio fermo a 12 s del giro (LocalBordoFermo: un quinto del bordo da dove comincia, verso
     // antiorario), così l'immagine non dipende dall'ora. Il campo è la pillola delle sessioni. Il giro vero si vede dal vivo.
     private fun foglio(lavora: Boolean) {

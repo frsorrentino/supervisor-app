@@ -158,24 +158,39 @@ class MasterSheetTest {
         assertTrue(abs(MasterSheet.settleAt(-300f, still.velocity, ws, 0.5f).x) < 3f)
     }
 
-    @Test fun `all'intera gli angoli in alto sono squadrati, e tornano tondi negli ultimi 22 px`() {
-        val c = MasterSheet.CORNER_DP
-        assertEquals(0f, MasterSheet.corner(a, a.full, c), 0f)
-        assertEquals(11f, MasterSheet.corner(a, a.full - 11f, c), 0.001f)
-        assertEquals(c, MasterSheet.corner(a, a.full - c, c), 0.001f)
-        assertEquals(c, MasterSheet.corner(a, a.half, c), 0f)
-        assertEquals(c, MasterSheet.corner(a, a.row, c), 0f)
-        assertEquals(0f, MasterSheet.corner(a, a.full + 30f, c), 0f)
+    // app-anello-angoli-28-11: niente più angoli che si squadrano all'intera (prima corner(), 0 all'intera e tondi negli ultimi 22 dp).
+    @Test fun `il foglio sta a 8 dp dai lati e dal fondo con i quattro angoli tondi da 22, e all'intera tocca la barra dell'app`() {
+        assertEquals(8f, MasterSheet.INSET_DP, 0f)
+        assertEquals(22f, MasterSheet.CORNER_DP, 0f)
+        // Il posto di 700 dp meno gli 8 del fondo: l'intera arriva in cima, alla barra, senza stacco.
+        val dentro = MasterSheet.anchors(700f - MasterSheet.INSET_DP, 170f)
+        assertEquals(692f, dentro.full, 0f)
+        assertEquals(700f, dentro.full + MasterSheet.INSET_DP, 0f)
+        assertEquals(692f * MasterSheet.HALF_SHARE, dentro.half, 0.001f)
     }
 
-    @Test fun `aperto, la riga del titolo si stringe di 12, alla riga no, e cresce coi primi 12 di corsa`() {
+    // app-testata-spazi-28-11: 4 invece di 12.
+    @Test fun `aperto, la riga del titolo sale di 4, alla riga no, e cresce coi primi 4 di corsa`() {
         val m = MasterSheet.LIFT_DP
-        assertEquals(12f, m, 0f)
+        assertEquals(4f, m, 0f)
         assertEquals(0f, MasterSheet.lift(a, a.row, m), 0f)
         assertEquals(0f, MasterSheet.lift(a, a.row - 20f, m), 0f)
-        assertEquals(5f, MasterSheet.lift(a, a.row + 5f, m), 0.001f)
-        assertEquals(12f, MasterSheet.lift(a, a.half, m), 0f)
-        assertEquals(12f, MasterSheet.lift(a, a.full, m), 0f)
+        assertEquals(2.5f, MasterSheet.lift(a, a.row + 2.5f, m), 0.001f)
+        assertEquals(4f, MasterSheet.lift(a, a.half, m), 0f)
+        assertEquals(4f, MasterSheet.lift(a, a.full, m), 0f)
+    }
+
+    // app-testata-spazi-28-11: la testata aperta su una griglia di 4, col titolo alto 20 e i tasti da 44 al centro della riga del titolo.
+    @Test fun `aperto 16 sopra il titolo, 12 fino alla capsula e 16 sotto, e i tasti da 44 del titolo non toccano la capsula`() {
+        val row = 52f
+        val title = 20f
+        val tap = 44f
+        val center = MasterSheet.HEAD_TOP_DP - MasterSheet.LIFT_DP + tap / 2f
+        assertEquals(16f, center - title / 2f, 0f)
+        val bar = row - MasterSheet.LIFT_DP
+        assertEquals(12f, bar - (center + title / 2f), 0f)
+        assertTrue(center + tap / 2f <= bar)
+        assertEquals(16f, MasterSheet.BAR_BELOW_DP, 0f)
     }
 
     @Test fun `il chevron guarda dove porta un tocco, su alla riga e a metà, giù all'intera, e gira in mezzo`() {

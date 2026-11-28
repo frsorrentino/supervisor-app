@@ -17,8 +17,15 @@ export const ROW_PX = 146
  * all'intera il foglio arriva alla barra dell'app, senza stacco; prima restavano 8 px e sotto si vedeva una riga della home.
  */
 export const GAP_PX = 0
-/** Il raggio degli angoli in alto del foglio. */
+/** Il raggio dei quattro angoli del foglio, a ogni misura (app-anello-angoli-28-11: anche all'intera, e anche in basso). */
 export const CORNER = 22
+/**
+ * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 px dai
+ * lati e dal fondo del posto che lo contiene (la zona sicura in fondo la toglie già #app), così i quattro angoli tondi si vedono a ogni
+ * misura e l'anello della master li gira tutti, attorno al campo. In alto niente stacco (GAP_PX): all'intera il foglio tocca la barra
+ * dell'app e negli angoli tondi si vede quello che c'è sotto la barra, come ai lati.
+ */
+export const INSET_PX = 8
 /**
  * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
  * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 px, e al
@@ -85,17 +92,20 @@ export const readStop = (raw: string | null | undefined): Stop => (raw === 'half
 // foglio è un blocco solo, testata e conversazione insieme; la home dietro si vela e arretra mentre lui sale, e sopra il bordo c'è un'ombra.
 
 /**
- * app-foglio-master-testata-28-11: gli angoli in alto, tondi (CORNER), si squadrano negli ultimi CORNER px prima dell'intera: lì il foglio
- * tocca la barra dell'app e dietro un angolo tondo si vedrebbe la home.
- */
-export const corner = (a: Anchors, h: number): number => Math.min(CORNER, Math.max(0, a.full - h))
-
-/**
  * app-barra-ibrida-28-11 (Franz 16:41, «non dispone in modo centrato il titolo o non stringe in altezza l'header per sfruttare lo spazio
  * avanzato»): aperto, senza l'ultimo esito, la riga del titolo si stringe di LIFT px («Master», ▶ e ⋮ al centro di una riga sola) e la
  * capsula sale sotto di lei. Cresce coi primi LIFT px di corsa dalla riga, così niente salta; la misura «riga» del foglio non cambia.
+ * app-testata-spazi-28-11 (Franz 28/11 20:02, «l'header della master ancora non mi sembra equilibrato, aggiungiamo un po' di padding?»):
+ * 4 invece di 12, su una griglia di 4. La riga resta alta 52 e il suo contenuto, alto 44 come i tasti, comincia HEAD_TOP sotto la cima del
+ * foglio e aperto sale di 4; la parte che si muove le sale sotto di 4 e la capsula le sta subito sotto. Aperto: 16 sopra il titolo, 12 fra
+ * il titolo e la capsula, 16 sotto la capsula (BAR_BELOW); ai lati 16, la capsula allineata al glifo del titolo e il chevron a 16 dal
+ * bordo destro. Alla riga titolo ed esito stanno a 12 dalla cima e dal campo. Prima: 10, 16, 8.
  */
-export const LIFT = 12
+export const LIFT = 4
+/** app-testata-spazi-28-11: alla riga il contenuto della riga del titolo, alto 44, comincia 8 sotto la cima del foglio; aperto 4. */
+export const HEAD_TOP = 8
+/** app-testata-spazi-28-11: aperto, sotto la capsula 16 fino alla riga sottile (prima 8); sopra niente, la capsula sta sotto la riga del titolo. */
+export const BAR_BELOW = 16
 /**
  * app-maniglia-28-11 (Franz 17:09, «ok, chevron nella riga del titolo»): al posto della maniglia, in fondo alla riga del titolo, un chevron
  * che guarda dove porta un tocco: su alla riga e a metà, giù all'intera; mentre il foglio si muove gira con l'altezza, di 180 gradi fra la

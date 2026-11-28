@@ -16,7 +16,7 @@
   // Moto ridotto: molle critiche, niente salto, e il motore di molla.ts le porta subito alla meta. Le schede non cambiano mai ordine.
   // app-barra-ibrida-28-11 (H1): la stessa capsula porta anche lo stato della sessione (`trailing`), dopo le schede; chi la usa può tenere
   // per sé le scorciatoie (`keys`) e sapere quanto sono larghe le schede a riposo col nome più lungo aperto (`rest`), per ridurre lo stato.
-  let { tabs, active, onPick, onEsc, label, keyScope = null, trailing = null, keys: keysOn = true, rest = $bindable(0) }: {
+  let { tabs, active, onPick, onEsc, label, keyScope = null, trailing = null, keys: keysOn = true, rest = $bindable(0), wide = false }: {
     tabs: IconTab[]
     /** La scheda aperta, con la sua `key`. */
     active: string | null
@@ -34,6 +34,12 @@
     keys?: boolean
     /** Le schede a riposo, padding della capsula escluso, col nome più lungo aperto: scritta dalla riga. */
     rest?: number
+    /**
+     * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
+     * stato a destra»): la capsula larga quanto il posto, le schede a sinistra e `trailing` a destra; lo spazio in mezzo è suo, così il dito
+     * che parte da lì non trascina la pillola, come sul telefono.
+     */
+    wide?: boolean
   } = $props()
 
   let root = $state<HTMLElement>()
@@ -288,7 +294,7 @@
   })
 </script>
 
-<div class="ir" role="tablist" aria-label={label} bind:this={root} data-testid="riga-icone">
+<div class="ir" class:wide role="tablist" aria-label={label} bind:this={root} data-testid="riga-icone">
   <span class="hl" bind:this={hl} aria-hidden="true"></span>
   {#each tabs as tab, i (tab.key)}
     {@const on = tab.key === active}
@@ -310,6 +316,9 @@
     touch-action: pan-y; }
   .ir:global(.dragging) { cursor: grabbing; }
   .trail { position: relative; z-index: 1; display: flex; align-items: center; flex: none; }
+  /* app-barra-larga-28-11: a tutta larghezza; lo stato in fondo a destra, lo spazio libero fra le schede e lo stato. */
+  .ir.wide { display: flex; flex: 1 1 auto; min-width: 0; }
+  .ir.wide .trail { flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
   .hl { position: absolute; left: 0; top: 0; width: 0; height: 40px; border-radius: 999px; background: var(--s3);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 12%, transparent); will-change: transform, width, height; pointer-events: none; }
   .it { position: relative; z-index: 1; display: flex; align-items: center; flex: none; height: 40px; padding: 0 11px; border-radius: 999px;

@@ -37,6 +37,12 @@ object StatusBar {
     /** La riga attorno alla capsula: 12 per lato; la capsula: 5 per lato (il bordo da 1 è disegnato dentro). */
     const val ROW_PAD = 12f
     const val CAPSULE_PAD = 5f
+    /**
+     * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
+     * stato a destra»): la capsula è larga quanto la riga meno i margini, le schede a sinistra e lo stato a destra. Nelle sessioni i margini
+     * restano 12, come il campo; app-testata-spazi-28-11: nel foglio della master 16, la capsula allineata al glifo del titolo.
+     */
+    const val SHEET_PAD = 16f
 
     /** Un margine per gli arrotondamenti del disegno: meglio un passo prima che un testo che tocca il bordo. */
     const val SAFE = 2f
@@ -85,19 +91,22 @@ object StatusBar {
         return SEP + END + w.sum() + (w.size - 1) * (if (small) ITEM_GAP_SMALL else ITEM_GAP)
     }
 
-    /** Quanto deve essere larga la riga per il passo [step], con le schede larghe [tabs] (a riposo, col nome più lungo aperto). */
-    fun needs(step: Step, tabs: Float, p: Parts, scale: Float = 1f): Float =
-        ROW_PAD * 2 + CAPSULE_PAD * 2 + tabs + statusWidth(step, p, scale) + SAFE
+    /**
+     * Quanto deve essere larga la riga per il passo [step], con le schede larghe [tabs] (a riposo, col nome più lungo aperto) e i margini
+     * [pad] per lato ([ROW_PAD] nelle sessioni, [SHEET_PAD] nel foglio della master).
+     */
+    fun needs(step: Step, tabs: Float, p: Parts, scale: Float = 1f, pad: Float = ROW_PAD): Float =
+        pad * 2 + CAPSULE_PAD * 2 + tabs + statusWidth(step, p, scale) + SAFE
 
     /**
      * Il passo dello stato nella riga larga [width] dp, con le schede larghe [tabs] a riposo col nome più lungo aperto (così il passo non
      * cambia aprendo e chiudendo le schede) e la scala del testo di sistema [scale]: il primo che ci sta per intero; se non ci sta niente,
      * l'ultimo. Con «Opus 5 · high», «5h 11%» e «34%» lo stato è largo 214 a tutto, 168 senza effort, 153 col testo piccolo, 111 senza
      * modello, 51 coi soli glifi. Le tre schede a 360 sono larghe 212 col nome più lungo aperto (Modifiche): la riga vuole 359, resta lo
-     * stato senza modello; a 407 il modello col testo piccolo.
+     * stato senza modello; a 407 il modello col testo piccolo. Nel foglio della master ([SHEET_PAD]) la riga vuole 8 in più.
      */
-    fun step(width: Float, tabs: Float, p: Parts, scale: Float = 1f): Step =
-        Step.entries.firstOrNull { s -> needs(s, tabs, p, scale) <= width } ?: Step.NO_PCT
+    fun step(width: Float, tabs: Float, p: Parts, scale: Float = 1f, pad: Float = ROW_PAD): Step =
+        Step.entries.firstOrNull { s -> needs(s, tabs, p, scale, pad) <= width } ?: Step.NO_PCT
 
     /** La quota usata del contratto (in %), per [Parts.used]. */
     fun used(h5: Int?): Int? = h5?.let { (it.toFloat()).roundToInt().coerceIn(0, 100) }

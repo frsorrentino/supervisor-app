@@ -26,8 +26,15 @@ object MasterSheet {
      */
     const val GAP_DP = 0f
 
-    /** Il raggio degli angoli in alto del foglio. */
+    /** Il raggio dei quattro angoli del foglio, a ogni misura (app-anello-angoli-28-11: anche all'intera, e anche in basso). */
     const val CORNER_DP = 22f
+    /**
+     * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 dp
+     * dai lati e dal fondo, campo e avviso delle 5 ore compresi, così i quattro angoli tondi si vedono a ogni misura e l'anello della master
+     * li gira tutti. In alto niente stacco ([GAP_DP]): all'intera il foglio tocca la barra dell'app e negli angoli tondi si vede quello che
+     * c'è sotto la barra, come ai lati.
+     */
+    const val INSET_DP = 8f
     /**
      * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
      * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 dp, e
@@ -94,17 +101,20 @@ object MasterSheet {
     // foglio è un blocco solo, testata e conversazione insieme; la home dietro si vela e arretra mentre lui sale, e sopra il bordo c'è un'ombra.
 
     /**
-     * app-foglio-master-testata-28-11: gli angoli in alto, tondi ([max], CORNER_DP), si squadrano negli ultimi [max] prima dell'intera: lì
-     * il foglio tocca la barra dell'app e dietro un angolo tondo si vedrebbe la home. In px come [h].
-     */
-    fun corner(a: Anchors, h: Float, max: Float): Float = (a.full - h).coerceIn(0f, max)
-
-    /**
      * app-barra-ibrida-28-11 (Franz 16:41, «non dispone in modo centrato il titolo o non stringe in altezza l'header per sfruttare lo
      * spazio avanzato»): aperto, senza l'ultimo esito, la riga del titolo si stringe di [max] («Master», ▶ e ⋮ al centro di una riga sola)
      * e la capsula sale sotto di lei. Cresce coi primi [max] di corsa dalla riga, così niente salta; la misura «riga» non cambia. In px.
+     * app-testata-spazi-28-11 (Franz 28/11 20:02, «l'header della master ancora non mi sembra equilibrato, aggiungiamo un po' di padding?»):
+     * 4 invece di 12, su una griglia di 4. La riga resta alta 52 e il suo contenuto, alto 44 come i tasti, comincia [HEAD_TOP_DP] sotto la
+     * cima del foglio e aperto sale di 4; la parte che si muove le sale sotto di 4 e la capsula le sta subito sotto. Aperto: 16 sopra il
+     * titolo, 12 fra il titolo e la capsula, 16 sotto la capsula ([BAR_BELOW_DP]); ai lati 16, la capsula allineata al glifo del titolo e
+     * il chevron a 16 dal bordo destro. Alla riga titolo ed esito stanno a 12 dalla cima e dal campo. Prima: 10, 16, 8.
      */
-    const val LIFT_DP = 12f
+    const val LIFT_DP = 4f
+    /** app-testata-spazi-28-11: alla riga il contenuto della riga del titolo, alto 44, comincia 8 sotto la cima del foglio; aperto 4. */
+    const val HEAD_TOP_DP = 8f
+    /** app-testata-spazi-28-11: aperto, sotto la capsula 16 fino alla riga sottile (prima 8); sopra niente, la capsula sta sotto la riga del titolo. */
+    const val BAR_BELOW_DP = 16f
 
     /**
      * app-maniglia-28-11 (Franz 17:09, «ok, chevron nella riga del titolo»): al posto della maniglia, in fondo alla riga del titolo, un

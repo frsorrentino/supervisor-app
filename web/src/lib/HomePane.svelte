@@ -8,17 +8,17 @@
   // La home come sul telefono (summaryPage di MainActivity), con la master sopra come foglio (app-posizioni-sistema-27-11 gruppo 4,
   // B «Foglio»): la testata della home in cima, sotto la lista; il foglio (MasterSheet) sale dal fondo fino alla riga, a metà o
   // intero, sopra la lista e sotto la testata, e la lista non si sposta mai: sotto lascia solo lo spazio della riga. Sul telefono a
-  // tutta larghezza, sulla web larga nella colonna della home (400 px, 440 da 1680), a 8 px dai bordi.
+  // tutta larghezza, sulla web larga nella colonna della home (400 px, 440 da 1680); app-anello-angoli-28-11: ovunque a 8 px dai lati
+  // e dal fondo, coi quattro angoli tondi.
   // Decisione (gruppo 4): la home tiene il contenuto di oggi (il tabellone con Sessioni dentro, i blocchi fissati, le sezioni); niente
   // riga di icone della home (Per te · Sessioni · Risultati · Lavori) né schede al posto delle sezioni: servono l'ok di Franz.
-  let { master, entries, stop, onStop, onSpeak, head, list, chat, inset = false }: {
+  let { master, entries, stop, onStop, onSpeak, head, list, chat }: {
     master: Session | null; entries: Entry[]; stop: Stop; onStop: (s: Stop) => void; onSpeak: (text: string) => void
     /** La testata della home (AppBar): resta sopra il foglio anche a tutta altezza. */
     head?: Snippet
     list: Snippet
     /** La conversazione della master, o il posto dove arriva quella spostata (web larga). */
     chat: Snippet
-    inset?: boolean
   } = $props()
   let rowH = $state(ROW_PX)
 </script>
@@ -27,7 +27,7 @@
   {@render head?.()}
   <div class="host" data-sheet-host>
     <div class="under" style:padding-bottom={master ? `${rowH}px` : null}>{@render list()}</div>
-    {#if master}<MasterSheet {master} {entries} {stop} {onStop} {onSpeak} {chat} {inset} bind:rowH />{/if}
+    {#if master}<MasterSheet {master} {entries} {stop} {onStop} {onSpeak} {chat} bind:rowH />{/if}
   </div>
 </div>
 

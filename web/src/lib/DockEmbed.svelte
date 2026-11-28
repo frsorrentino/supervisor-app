@@ -76,7 +76,8 @@
 {:else if master}
   <!-- Il posto del foglio, in fondo al riquadro: sopra il foglio la pagina è trasparente e si vede Studio. -->
   <div class="host v3" style:height="{space}px">
-    <MasterSheet {master} {entries} {stop} onStop={(s) => (stop = s)} {onSpeak} {chat} screen={inStudio} {onHeight} />
+    <!-- app-anello-angoli-28-11: qui il foglio resta a tutta larghezza e sul fondo (`flush`): il riquadro di Studio è alto quanto lui. -->
+    <MasterSheet {master} {entries} {stop} onStop={(s) => (stop = s)} {onSpeak} {chat} screen={inStudio} {onHeight} flush />
   </div>
 {/if}
 

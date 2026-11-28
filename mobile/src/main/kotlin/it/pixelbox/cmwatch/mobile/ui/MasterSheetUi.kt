@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -149,16 +150,21 @@ fun MasterSheetHead(master: Session, hero: MasterHome.Hero?, onSpeak: (String) -
     val chevron = LocalSheetChevron.current
     Row(
         // app-foglio-master-testata-28-11: il titolo e l'ultimo esito a 16 dp dal bordo, come le schede dell'app; a destra ▶ e ⋮ coi loro 44 dp.
-        // app-barra-ibrida-28-11 (Franz 16:41): aperto, senza l'ultimo esito, il contenuto sta negli alti 52 dp meno la stretta del foglio
-        // (LocalSheetLift), una riga sola al centro; la riga resta alta 52, così la misura «riga» del foglio non cambia.
+        // app-barra-ibrida-28-11 (Franz 16:41): aperto, senza l'ultimo esito, una riga sola al centro; la riga resta alta 52, così la misura
+        // «riga» del foglio non cambia.
+        // app-testata-spazi-28-11 (Franz 20:02, «aggiungiamo un po' di padding?»): il contenuto è alto 44 come i tasti e comincia
+        // MasterSheet.HEAD_TOP_DP sotto la cima, aperto LIFT_DP più su (LocalSheetLift): alla riga titolo ed esito a 12 dalla cima e dal campo,
+        // aperto il titolo a 16 dalla cima e la capsula 12 sotto di lui. A destra 9: il chevron, largo 40 col segno da 26, a 16 dal bordo come
+        // la capsula.
         Modifier.fillMaxWidth().height(52.dp)
             .layout { m, c ->
                 val l = lift?.invoke()?.roundToInt() ?: 0
-                val h = (c.maxHeight - l).coerceAtLeast(0)
+                val head = MasterSheet.HEAD_TOP_DP.dp.roundToPx()
+                val h = (c.maxHeight - head).coerceAtLeast(0)
                 val p = m.measure(c.copy(minHeight = h, maxHeight = h))
-                layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
+                layout(c.maxWidth, c.maxHeight) { p.place(0, (head - l).coerceAtLeast(0)) }
             }
-            .padding(start = 16.dp, end = 4.dp),
+            .padding(start = 16.dp, end = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         StateGlyph(Rail.glyph(master), master.context, size = 20.dp, square = !Accounts.personal(master.account, master.accountKind), label = label)
@@ -212,6 +218,9 @@ fun MasterSheetHead(master: Session, hero: MasterHome.Hero?, onSpeak: (String) -
  * l'ultimo messaggio sopra il campo con una corsa breve. Dietro, la home si vela e arretra con l'avanzamento ([MasterSheet.cues]); sopra il
  * bordo un'ombra sfuma verso il nero. Con le animazioni spente la home non arretra, resta il velo; sulla plancia del tablet, dove sotto
  * c'è una lista vuota, si vela solo la colonna sotto il foglio.
+ * app-anello-angoli-28-11 (Franz 28/11 17:45): il foglio sta a [MasterSheet.INSET_DP] dai lati, con gli angoli in alto tondi a ogni
+ * misura, anche all'intera, dove tocca la barra dell'app; sotto continua nel suo piede ([piedeFoglio]: il campo e l'avviso delle 5 ore),
+ * che disegna l'anello della master attorno a tutti e due e legge da [anello] l'altezza di adesso del foglio.
  */
 @Composable
 internal fun MasterSheetBox(
@@ -223,8 +232,8 @@ internal fun MasterSheetBox(
     body: @Composable ColumnScope.() -> Unit,
     /** A foglio fermo dopo un movimento: l'ultimo messaggio appena sopra il campo, con una corsa breve, se la si seguiva (prova 1447). */
     onSettled: () -> Unit = {},
-    /** La master al lavoro (il suo glifo): il raggio del suo bordo gira attorno al foglio (app-bordo-foglio-28-11). */
-    lavora: Boolean = false,
+    /** Dove il piede legge l'altezza del foglio, per l'anello attorno a foglio e piede (app-anello-angoli-28-11); null senza piede. */
+    anello: AnelloFoglio? = null,
 ) {
     val density = LocalDensity.current
     val off = animationsOff()
@@ -274,6 +283,8 @@ internal fun MasterSheetBox(
         }
         // L'altezza di adesso, letta solo dove si misura e si disegna.
         val px: () -> Float = { (pullNow?.let { p -> aNow.row + (aNow.full - aNow.row) * p.coerceIn(0f, 1f) } ?: height.value).coerceIn(0f, boxNow) }
+        // app-anello-angoli-28-11: il piede legge l'altezza del foglio come la misura qui sotto, in px interi, nel suo disegno.
+        if (anello != null) anello.alto = { px().roundToInt().toFloat() }
         val release: (Float) -> Unit = { v ->
             held[0] = false
             val to = MasterSheet.snap(aNow, height.value, v)
@@ -303,6 +314,9 @@ internal fun MasterSheetBox(
         // Prova 1447: il velo, l'arretramento della home e l'ombra sopra il bordo, dall'avanzamento del foglio (MasterSheet.cues).
         val cuesNow: () -> MasterSheet.Cues = { MasterSheet.cues(MasterSheet.progress(aNow, px()), reduced = off) }
         val shadePx = with(density) { MasterSheet.SHADE_DP.dp.toPx() }
+        // app-anello-angoli-28-11: il foglio sta a 8 dp dai lati; l'ombra sopra il bordo è larga quanto lui.
+        val insetDp = MasterSheet.INSET_DP.dp
+        val insetPx = with(density) { insetDp.toPx() }
         // La home, ferma: in fondo lascia il posto della riga; mentre il foglio sale arretra dal centro in alto.
         Column(
             Modifier.fillMaxSize().padding(bottom = rowDp).graphicsLayer {
@@ -319,35 +333,30 @@ internal fun MasterSheetBox(
                 val top = size.height - px()
                 drawRect(
                     Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = k.shade), startY = top - shadePx, endY = top),
-                    topLeft = Offset(0f, top - shadePx), size = Size(size.width, shadePx),
+                    topLeft = Offset(insetPx, top - shadePx), size = Size((size.width - 2f * insetPx).coerceAtLeast(0f), shadePx),
                 )
             },
         )
         val bodyOn by remember { derivedStateOf { pullNow != null || height.value > aNow.row + 0.5f } }
-        // app-foglio-master-testata-28-11: all'intera il foglio tocca la barra dell'app e gli angoli in alto si squadrano (MasterSheet.corner).
-        // Un valore derivato: chi lo legge nel disegno (la forma, il bordo della master) si ridisegna solo quando l'angolo cambia.
-        val cornerPx = with(density) { MasterSheet.CORNER_DP.dp.toPx() }
-        val cornerNow by remember(cornerPx) { derivedStateOf { MasterSheet.corner(aNow, px(), cornerPx) } }
+        // app-anello-angoli-28-11 (Franz 28/11 17:45): gli angoli in alto restano tondi a ogni misura, anche all'intera, dove il foglio tocca la
+        // barra dell'app (prima si squadravano negli ultimi 22 dp); in basso il foglio continua nel suo piede.
+        val sheetShape = remember { RoundedCornerShape(topStart = MasterSheet.CORNER_DP.dp, topEnd = MasterSheet.CORNER_DP.dp) }
         // app-barra-ibrida-28-11: quanto si stringe la riga del titolo col foglio aperto (MasterSheet.lift), letto nella misura.
         val liftMax = with(density) { MasterSheet.LIFT_DP.dp.toPx() }
         val liftNow: () -> Float = { MasterSheet.lift(aNow, px(), liftMax) }
         // app-maniglia-28-11: l'angolo del chevron della riga del titolo, letto nel disegno.
         val chevNow: () -> Float = { MasterSheet.chevron(aNow, px()) }
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = insetDp)
                 .layout { m, c ->
                     val h = px().roundToInt().coerceIn(0, c.maxHeight)
                     val p = m.measure(c.copy(minHeight = h, maxHeight = h))
                     layout(p.width, h) { p.place(0, 0) }
                 }
-                .graphicsLayer {
-                    val r = cornerNow
-                    shape = RoundedCornerShape(topStart = r, topEnd = r)
-                    clip = true
-                }
+                .clip(sheetShape)
                 .background(MasterHigh)
-                // app-bordo-foglio-28-11: l'anello e il raggio della master attorno a tutto il foglio, sopra il suo contenuto.
-                .bordoMaster(lavora) { cornerNow }
+                // app-bordo-foglio-28-11: l'anello e il raggio della master attorno a tutto il foglio, sopra il suo contenuto; da
+                // app-anello-angoli-28-11 li disegna il piede ([piedeFoglio]), attorno al foglio e al piede insieme.
                 .testTag("foglio-master")
                 .then(if (sheetTop != null) Modifier.onGloballyPositioned { c -> sheetTop(c.boundsInRoot().top) } else Modifier),
         ) {
@@ -383,4 +392,31 @@ internal fun MasterSheetBox(
             )
         }
     }
+}
+
+/**
+ * app-anello-angoli-28-11: come il piede del foglio ([piedeFoglio]) legge l'altezza del foglio che gli sta sopra. [MasterSheetBox] ci mette
+ * la sua altezza di adesso in px; il piede la legge nel disegno, così l'anello segue il foglio nello stesso fotogramma. Senza foglio 0.
+ */
+internal class AnelloFoglio {
+    var alto: () -> Float = { 0f }
+}
+
+/**
+ * app-anello-angoli-28-11 (Franz 28/11 17:45, «vorrei che quando la master è ingrandita, mantenesse le rotondità degli angoli»; l'anello
+ * arriva in fondo e chiude il campo e l'avviso): il piede del foglio della master, sotto [MasterSheetBox], cioè il campo con l'avviso
+ * delle 5 ore e i pezzi sopra il campo (le ricorrenti aperte, il posto del controller della lettura). Sta a [MasterSheet.INSET_DP] dai
+ * lati e dal fondo come il foglio, e sopra la tastiera quando c'è; ha lo sfondo del foglio e gli angoli in basso tondi di
+ * [MasterSheet.CORNER_DP]. Disegna l'anello e il raggio della master ([bordoMaster]) attorno a foglio e piede insieme: un rettangolo solo
+ * coi quattro angoli tondi, dalla cima del foglio ([anello]) al fondo del piede. Prima del taglio, così l'anello passa anche sopra il foglio.
+ */
+@Composable
+internal fun Modifier.piedeFoglio(anello: AnelloFoglio, lavora: Boolean): Modifier {
+    val r = MasterSheet.CORNER_DP.dp
+    val inset = MasterSheet.INSET_DP.dp
+    val shape = remember { RoundedCornerShape(bottomStart = r, bottomEnd = r) }
+    return this.fillMaxWidth().imePadding().padding(start = inset, end = inset, bottom = inset)
+        .bordoMaster(lavora) { anello.alto() }
+        .clip(shape)
+        .background(MasterHigh)
 }

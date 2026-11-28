@@ -12,6 +12,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -110,6 +112,12 @@ fun IconRow(
      * pillola; i suoi tocchi sono suoi.
      */
     trailing: (@Composable () -> Unit)? = null,
+    /**
+     * app-barra-larga-28-11 (Franz 28/11 19:43, «la barra delle notifiche facciamola sempre width 100% con allineamento icone a sinistra e
+     * stato a destra»): la capsula larga quanto il posto, le schede a sinistra e [trailing] a destra; il dito che parte dallo spazio in
+     * mezzo non trascina la pillola (lo tiene già il controllo sulle schede qui sotto).
+     */
+    wide: Boolean = false,
 ) = BoxWithConstraints(modifier) {
     val off = animationsOff()
     val u = LocalDensity.current.density
@@ -171,6 +179,7 @@ fun IconRow(
     val rimColor = V3.Tx.copy(alpha = 0.12f)
     Row(
         Modifier
+            .then(if (wide) Modifier.fillMaxWidth() else Modifier)
             .graphicsLayer { translationX = nudge.value }
             .background(V3.S2, RowShape)
             .border(1.dp, V3.Line, RowShape)
@@ -227,6 +236,8 @@ fun IconRow(
                 )
             }
         }
+        // app-barra-larga-28-11: a tutta larghezza lo stato va in fondo a destra.
+        if (wide && trailing != null) Spacer(Modifier.weight(1f))
         trailing?.invoke()
     }
 }

@@ -613,6 +613,8 @@ fun SessionSheet(
                 tabCounts, tab, pickTab, model = ModelText.short(model) ?: stringResource(R.string.model_title), effort = effort, quota = accountQuota,
                 ctx = s.context?.takeIf { s.state != SessionState.GONE }, bg = if (inSheet) MasterHigh else LocalPageBg.current ?: Cm.bg,
                 more = if (appBar == null) moreMenu else null,
+                // app-testata-spazi-28-11: nel foglio della master i margini e gli spazi della sua testata.
+                sheet = inSheet,
             )
             else if (header && !inSheet) androidx.compose.animation.AnimatedVisibility(
                 visible = home == null || follow,
@@ -918,6 +920,9 @@ fun SessionSheet(
             }
             }
         } }
+        // app-anello-angoli-28-11: dove il piede del foglio della master legge l'altezza del foglio, per l'anello attorno a tutti e due.
+        val anello = remember { AnelloFoglio() }
+        val masterLavora = it.pixelbox.cmwatch.rules.Rail.glyph(s) == it.pixelbox.cmwatch.rules.Rail.Glyph.BUSY
         if (home == null) { chatArea(); dock?.invoke() } else {
             // app-posizioni-sistema-27-11 gruppo 4 (B «Foglio»): la master è un foglio sopra la home (MasterSheetBox), riga · metà · intera;
             // alla riga prende il posto della barra di prima con la sua riga (`dock`), e il campo qui sotto resta fermo, con la bozza. La home
@@ -939,13 +944,18 @@ fun SessionSheet(
                 // app-posizioni-sistema-27-11, prova 1447: a foglio fermo l'ultimo messaggio torna appena sopra il campo con una corsa breve,
                 // se la si seguiva.
                 onSettled = { if (follow) jumpScope.launch { list.scrollToEnd(animate = true) } },
-                // app-bordo-foglio-28-11: il raggio del bordo gira attorno al foglio mentre la master lavora (il suo glifo «al lavoro»).
-                lavora = it.pixelbox.cmwatch.rules.Rail.glyph(s) == it.pixelbox.cmwatch.rules.Rail.Glyph.BUSY,
+                // app-bordo-foglio-28-11: il raggio del bordo gira attorno al foglio mentre la master lavora (il suo glifo «al lavoro»);
+                // app-anello-angoli-28-11: lo disegna il piede qui sotto, attorno al foglio e al piede insieme.
+                anello = anello,
             )
         }
         // Il posto del mini-controller sopra il campo, come il mini-player delle app di musica (Franz, 03/10 23:00); il
         // controller lo disegna `ReadingOverlayHost` sopra tutte le pagine. Con la tastiera aperta no: il campo ha la precedenza.
         val imeOpen = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+        // app-anello-angoli-28-11 (Franz 28/11 17:45): con la master come foglio, da qui al campo (le ricorrenti, il posto del controller della
+        // lettura, il campo con l'avviso delle 5 ore) è il piede del foglio: a 8 dp dai lati e dal fondo, gli angoli in basso tondi, e l'anello
+        // della master gira attorno a foglio e piede insieme (piedeFoglio). Fuori dalla home niente: i pezzi stanno nella pagina come prima.
+        Column(if (home != null) Modifier.piedeFoglio(anello, masterLavora) else Modifier) {
         // Le azioni ricorrenti della master (Franz, 04/10 20:24; contratto 1.33). Chiuse non occupano righe: le apre il tasto
         // ⟳ nel campo (Franz, 04/10 23:55), e il pannello sta sopra il campo con gli stessi gesti dei Prossimi; si chiude
         // dall'intestazione o scegliendo un'azione. Una che aspetta un pezzo (`param`) va nel campo col cursore in fondo.
@@ -979,6 +989,7 @@ fun SessionSheet(
             onMine = if (stops.isNotEmpty() && feed != null) ({ jumping = true; jumpAt = null; jump(-1) }) else null,
             oneLine = bottomOn,
         )
+        }
     }
     // Contratto 1.72: la vista «Modifiche» sopra la sessione: sul telefono ne prende la pagina, sul tablet la colonna.
     val loadChanges = actions.changes
