@@ -125,6 +125,19 @@ object MasterSheet {
         if (a.full <= a.half) (if (h >= a.full) 180f else 0f) else 180f * ((h - a.half) / (a.full - a.half)).coerceIn(0f, 1f)
     fun lift(a: Anchors, h: Float, max: Float): Float = (h - a.row).coerceIn(0f, max)
 
+    /**
+     * app-tastiera-foglio-28-11 (Franz 28/11 22:00, «la chiusura della tastiera abbassa anche la master per un momento»): la tastiera non muove
+     * il foglio. Le misure si contano sul posto senza tastiera (il posto di adesso più la tastiera, [ime]), che non cambia mentre lei si apre e
+     * si chiude; il foglio, alto [h] su quel posto, con la tastiera aperta è alto [h] meno [ime]: la sua cima resta dov'è e solo il campo,
+     * sotto, segue la tastiera. Mai sotto la riga, che sta sopra il campo: alla riga il foglio sale e scende col campo. Sotto la riga
+     * (l'elastico del dito) resta com'è. Prima le misure seguivano il posto a ogni fotogramma della tastiera e la molla le rincorreva:
+     * all'intera la cima scendeva sotto la barra dell'app e tornava su.
+     */
+    fun withIme(h: Float, ime: Float, row: Float): Float = maxOf(minOf(h, row), h - maxOf(0f, ime))
+
+    /** app-tastiera-foglio-28-11: la cima del foglio dall'alto del posto [box] di adesso, con la tastiera aperta di [ime] sotto il piede. */
+    fun top(box: Float, ime: Float, h: Float, row: Float): Float = box - withIme(h, ime, row)
+
     /** Quanto è salito il foglio: 0 alla riga, 1 all'intera. Guida il velo, l'arretramento della home e l'ombra sopra il bordo. */
     fun progress(a: Anchors, h: Float): Float = if (a.full <= a.row) 0f else ((h - a.row) / (a.full - a.row)).coerceIn(0f, 1f)
 

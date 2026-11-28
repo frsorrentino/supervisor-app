@@ -169,6 +169,26 @@ class MasterSheetTest {
         assertEquals(692f * MasterSheet.HALF_SHARE, dentro.half, 0.001f)
     }
 
+    // app-tastiera-foglio-28-11: la tastiera si chiude, l'inset va da 300 a 0 e il posto del foglio cresce di 300; le misure sul posto senza
+    // tastiera (700).
+    @Test fun `chiudendo la tastiera la cima del foglio resta dov'è a metà e intero, e alla riga la riga resta sopra il campo`() {
+        val senza = 700f
+        val b = MasterSheet.anchors(senza, 52f)
+        for (stop in listOf(MasterSheet.Stop.HALF, MasterSheet.Stop.FULL)) {
+            val h = b.of(stop)
+            val cima = MasterSheet.top(senza, 0f, h, b.row)
+            for (ime in 300 downTo 0 step 10) assertEquals(cima, MasterSheet.top(senza - ime, ime.toFloat(), h, b.row), 0.001f)
+        }
+        // All'intera la cima è la barra dell'app, con la tastiera aperta o chiusa.
+        assertEquals(0f, MasterSheet.top(senza - 300f, 300f, b.full, b.row), 0.001f)
+        // Alla riga la riga sta sopra il campo, che segue la tastiera.
+        for (ime in 300 downTo 0 step 10) assertEquals(senza - ime - b.row, MasterSheet.top(senza - ime, ime.toFloat(), b.row, b.row), 0.001f)
+        // Mai sotto la riga; sotto la riga, col dito, la tastiera non cambia niente; senza tastiera il foglio è alto quanto la sua misura.
+        assertEquals(52f, MasterSheet.withIme(200f, 300f, 52f), 0f)
+        assertEquals(30f, MasterSheet.withIme(30f, 200f, 52f), 0f)
+        assertEquals(434f, MasterSheet.withIme(434f, 0f, 52f), 0f)
+    }
+
     // app-testata-spazi-28-11: 4 invece di 12.
     @Test fun `aperto, la riga del titolo sale di 4, alla riga no, e cresce coi primi 4 di corsa`() {
         val m = MasterSheet.LIFT_DP

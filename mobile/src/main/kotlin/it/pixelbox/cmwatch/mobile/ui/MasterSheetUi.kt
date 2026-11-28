@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -241,10 +244,16 @@ internal fun MasterSheetBox(
     androidx.compose.runtime.DisposableEffect(sheetTop) { onDispose { sheetTop?.invoke(null) } }
     BoxWithConstraints(modifier.clipToBounds()) {
         val boxPx = constraints.maxHeight.toFloat()
+        // app-tastiera-foglio-28-11 (Franz 28/11 22:00, «la chiusura della tastiera abbassa anche la master per un momento»): sotto il piede
+        // del foglio la tastiera apre il suo imePadding, oltre la barra di navigazione che la pagina toglie già (AppShell), e questo posto si
+        // accorcia a ogni suo fotogramma. La finestra non cambia (enableEdgeToEdge): cambiava il posto, e con lui le misure, che la molla
+        // rincorreva; all'intera la cima scendeva sotto la barra dell'app e tornava su. Le misure si contano sul posto senza tastiera, che
+        // non cambia, e il foglio ([MasterSheet.withIme]) tiene ferma la sua cima: solo il piede segue la tastiera.
+        val imePx = (WindowInsets.ime.getBottom(density) - WindowInsets.navigationBars.getBottom(density)).coerceAtLeast(0).toFloat()
         var headPx by remember { mutableIntStateOf(0) }
         // Prima della misura, la riga di [MasterSheetHead]: 52 dp (app-maniglia-28-11: senza più la fascia della maniglia, 24 in meno).
         val rowPx = if (headPx > 0) headPx.toFloat() else with(density) { 52.dp.toPx() }
-        val a = MasterSheet.anchors(boxPx, rowPx, with(density) { MasterSheet.GAP_DP.dp.toPx() })
+        val a = MasterSheet.anchors(boxPx + imePx, rowPx, with(density) { MasterSheet.GAP_DP.dp.toPx() })
         val target = a.of(stop)
         val height = remember { Animatable(target) }
         // Il dito tiene il foglio; la velocità del rilascio per la molla; un rilascio sulla stessa misura rifà comunque la corsa.
@@ -258,14 +267,18 @@ internal fun MasterSheetBox(
         val onStopNow by rememberUpdatedState(onStop)
         val onSettledNow by rememberUpdatedState(onSettled)
         val boxNow by rememberUpdatedState(boxPx)
+        val imeNow by rememberUpdatedState(imePx)
         val pullNow by rememberUpdatedState(pull)
         // Prova 1447: l'altezza ferma della conversazione durante il movimento, in px (-1 da fermo), e la misura da cui è partito. Si ferma
         // all'inizio ([MasterSheet.freezeAt]) e non si accorcia finché il foglio non si ferma; se il foglio la supera, si allunga con lui.
         // Le usano anche i gesti, che tengono le funzioni della prima composizione: dentro solo stati e cose ricordate.
         val frozen = remember { mutableFloatStateOf(-1f) }
         val base = remember { arrayOf(stop) }
-        val freeze: (MasterSheet.Stop?) -> Unit = { to -> frozen.floatValue = maxOf(frozen.floatValue, MasterSheet.freezeAt(aNow, height.value, base[0], to)) }
-        val grow: (Float) -> Unit = { h -> if (frozen.floatValue >= 0f) frozen.floatValue = maxOf(frozen.floatValue, h - aNow.row) }
+        // app-tastiera-foglio-28-11: la conversazione che si vede, con la tastiera aperta, è più bassa di lei.
+        val freeze: (MasterSheet.Stop?) -> Unit = { to ->
+            frozen.floatValue = maxOf(frozen.floatValue, (MasterSheet.freezeAt(aNow, height.value, base[0], to) - imeNow).coerceAtLeast(0f))
+        }
+        val grow: (Float) -> Unit = { h -> if (frozen.floatValue >= 0f) frozen.floatValue = maxOf(frozen.floatValue, h - aNow.row - imeNow) }
         LaunchedEffect(target, off, settled, pull, headPx > 0) {
             if (held[0]) return@LaunchedEffect
             // Prima della misura vera della riga, con le animazioni spente e nei provini: subito alla misura.
@@ -281,8 +294,10 @@ internal fun MasterSheetBox(
             base[0] = stop
             if (frozen.floatValue >= 0f) { frozen.floatValue = -1f; onSettledNow() }
         }
-        // L'altezza di adesso, letta solo dove si misura e si disegna.
-        val px: () -> Float = { (pullNow?.let { p -> aNow.row + (aNow.full - aNow.row) * p.coerceIn(0f, 1f) } ?: height.value).coerceIn(0f, boxNow) }
+        // L'altezza di adesso, letta solo dove si misura e si disegna: [raw] sul posto senza tastiera (le misure, il chevron, il velo), [px]
+        // quella del foglio, con la tastiera aperta più bassa della tastiera (app-tastiera-foglio-28-11).
+        val raw: () -> Float = { pullNow?.let { p -> aNow.row + (aNow.full - aNow.row) * p.coerceIn(0f, 1f) } ?: height.value }
+        val px: () -> Float = { MasterSheet.withIme(raw(), imeNow, aNow.row).coerceIn(0f, boxNow) }
         // app-anello-angoli-28-11: il piede legge l'altezza del foglio come la misura qui sotto, in px interi, nel suo disegno.
         if (anello != null) anello.alto = { px().roundToInt().toFloat() }
         val release: (Float) -> Unit = { v ->
@@ -312,7 +327,7 @@ internal fun MasterSheetBox(
         }
         val rowDp = with(density) { rowPx.toDp() }
         // Prova 1447: il velo, l'arretramento della home e l'ombra sopra il bordo, dall'avanzamento del foglio (MasterSheet.cues).
-        val cuesNow: () -> MasterSheet.Cues = { MasterSheet.cues(MasterSheet.progress(aNow, px()), reduced = off) }
+        val cuesNow: () -> MasterSheet.Cues = { MasterSheet.cues(MasterSheet.progress(aNow, raw()), reduced = off) }
         val shadePx = with(density) { MasterSheet.SHADE_DP.dp.toPx() }
         // app-anello-angoli-28-11: il foglio sta a 8 dp dai lati; l'ombra sopra il bordo è larga quanto lui.
         val insetDp = MasterSheet.INSET_DP.dp
@@ -343,9 +358,9 @@ internal fun MasterSheetBox(
         val sheetShape = remember { RoundedCornerShape(topStart = MasterSheet.CORNER_DP.dp, topEnd = MasterSheet.CORNER_DP.dp) }
         // app-barra-ibrida-28-11: quanto si stringe la riga del titolo col foglio aperto (MasterSheet.lift), letto nella misura.
         val liftMax = with(density) { MasterSheet.LIFT_DP.dp.toPx() }
-        val liftNow: () -> Float = { MasterSheet.lift(aNow, px(), liftMax) }
+        val liftNow: () -> Float = { MasterSheet.lift(aNow, raw(), liftMax) }
         // app-maniglia-28-11: l'angolo del chevron della riga del titolo, letto nel disegno.
-        val chevNow: () -> Float = { MasterSheet.chevron(aNow, px()) }
+        val chevNow: () -> Float = { MasterSheet.chevron(aNow, raw()) }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = insetDp)
                 .layout { m, c ->
