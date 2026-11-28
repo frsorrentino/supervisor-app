@@ -27,4 +27,14 @@ xml "$tmp/c/mobile/TEST-a.xml" "$ok"
 if out=$(bash tools/golden-esito.sh "$tmp/c/mobile"); then fail "senza test falliti è passato ($out)"; fi
 grep -q '^::error title=Golden::la verifica è fallita senza test falliti' <<< "$out" || fail "senza test falliti: messaggio sbagliato ($out)"
 
+# Un test fallito senza «Images differ» nel messaggio ma con la sua immagine delta fra le differenze: immagine cambiata (FlySwipe, 7d94fddf).
+fly='<testcase classname="it.pixelbox.cmwatch.mobile.FlySwipeShotsTest" name="openingHalfway"><failure message="java.lang.AssertionError: 2 snapshots failed" type="java.lang.AssertionError">trace</failure></testcase>'
+xml "$tmp/d/mobile/TEST-a.xml" "$ok$fly"
+mkdir -p "$tmp/d/fail" && : > "$tmp/d/fail/delta-it.pixelbox.cmwatch.mobile_FlySwipeShotsTest_openingHalfway_1.png"
+# Su win la variabile resta un percorso POSIX che il Python di Windows non apre: cygpath lo traduce; sulla CI non serve.
+dfail=$(cygpath -m "$tmp/d/fail" 2>/dev/null || echo "$tmp/d/fail")
+out=$(PAPARAZZI_FAILURES="$dfail" bash tools/golden-esito.sh "$tmp/d/mobile") || fail "delta presente: è uscito con errore ($out)"
+grep -q '^::warning title=Golden cambiati::1 immagini diverse dai golden (FlySwipeShotsTest.openingHalfway)' <<< "$out" || fail "delta presente: avviso sbagliato ($out)"
+if out=$(PAPARAZZI_FAILURES="$tmp/nessuna" bash tools/golden-esito.sh "$tmp/d/mobile"); then fail "senza delta è passato ($out)"; fi
+
 echo "ok: golden-esito.sh separa le immagini cambiate dagli errori veri"

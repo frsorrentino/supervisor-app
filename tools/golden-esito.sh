@@ -4,11 +4,22 @@
 # Se tutti i test falliti sono differenze d'immagine di Paparazzi, cioè «Images differ (by …%)» o «… differ too much for …» (in
 # Paparazzi 2.0.0-alpha02 anche un golden che manca finisce lì), scrive un ::warning:: col numero ed esce con 0. Se uno è fallito per
 # altro, o non si trova nessun test fallito, scrive un ::error:: ed esce con 1: compilazione e test veri restano bloccanti.
+# Run di 7d94fddf: quattro FlySwipeShotsTest falliti per le immagini non dicevano «Images differ» nel risultato JUnit. Conta come
+# immagine cambiata anche un test fallito che ha la sua «delta-<pacchetto>_<classe>_<test>…png» fra le differenze di Paparazzi
+# (PAPARAZZI_FAILURES, default build/paparazzi/failures di wear e mobile): un errore vero quell'immagine non la lascia.
 set -euo pipefail
 PYTHONIOENCODING=utf-8 "${PYTHON:-python3}" - "$@" <<'PY'
 import glob, re, sys
 import xml.etree.ElementTree as ET
 roots = sys.argv[1:] or ['wear/build/test-results', 'mobile/build/test-results']
+import os
+env = os.environ.get('PAPARAZZI_FAILURES')
+fdirs = [d for d in env.split(os.pathsep) if d] if env else ['wear/build/paparazzi/failures', 'mobile/build/paparazzi/failures']
+deltas = [f for d in fdirs if os.path.isdir(d) for f in os.listdir(d) if f.startswith('delta-')]
+def has_delta(cls, name):
+    pkg, _, short = cls.rpartition('.')
+    pre = 'delta-%s_%s_%s' % (pkg, short, name)
+    return any(f == pre + '.png' or f.startswith(pre + '_') or f.startswith(pre + '.') for f in deltas)
 files = sorted(f for r in roots for f in glob.glob(r + '/**/TEST-*.xml', recursive=True))
 image = re.compile(r'Images differ \(by |differ too much for ')
 changed, other = [], []
@@ -20,7 +31,8 @@ for f in files:
         if bad is None:
             continue
         name = tc.get('classname', '').rsplit('.', 1)[-1] + '.' + tc.get('name', '')
-        (changed if image.search((bad.get('message') or '') + '\n' + (bad.text or '')) else other).append(name)
+        img = image.search((bad.get('message') or '') + '\n' + (bad.text or '')) or has_delta(tc.get('classname', ''), tc.get('name', ''))
+        (changed if img else other).append(name)
 if other:
     print('::error title=Golden::%d test falliti non per le immagini: %s' % (len(other), ', '.join(other[:12])))
     sys.exit(1)
