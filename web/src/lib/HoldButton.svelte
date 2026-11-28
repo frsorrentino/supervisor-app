@@ -58,9 +58,11 @@
     btn.style.clipPath = cut > 0.05 ? `inset(0 ${cut.toFixed(2)}px round ${(h / 2).toFixed(1)}px)` : ''
     btn.style.transform = Math.abs(sh.x) > 0.01 || Math.abs(sc.x - 1) > 1e-4 ? `translateX(${sh.x.toFixed(2)}px) scale(${sc.x.toFixed(4)})` : ''
     if (fill && top) {
-      const fw = Math.max(0, Math.min(1, p.x)) * w
+      const f = Math.max(0, Math.min(1, p.x)), fw = f * w
       fill.style.width = `${fw.toFixed(2)}px`
-      top.style.clipPath = `inset(0 ${Math.max(0, w - fw).toFixed(2)}px 0 0)`
+      // In percentuale, non in px: con una larghezza misurata a 0 (prima del layout, o in una colonna che cambia misura) il ritaglio in
+      // px valeva 0 e la scritta scura del pieno si vedeva tutta sopra quella ambra (barra-larga-360-web-28-11, colonna a 1280).
+      top.style.clipPath = `inset(0 ${((1 - f) * 100).toFixed(3)}% 0 0)`
     }
   }
   function loop(now: number) {
