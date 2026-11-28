@@ -2187,8 +2187,8 @@
     "en": "Useful after a release, so the rest isn't left behind."
    },
    "how": {
-    "it": "Dice cosa è indietro e perché. «Allinea» apre un compito alla sessione giusta, «Va bene così» segna allineata questa versione.",
-    "en": "It says what is behind and why. Align opens a task for the right session; It's fine marks this version as aligned."
+    "it": "Dice cosa è indietro e perché. «Riprendi» fa ripartire il lavoro: rimanda alla sua sessione il compito aperto, riaprendola se è chiusa, o ne apre uno nuovo; «Va bene così» segna allineata questa versione.",
+    "en": "It says what is behind and why. Resume restarts the work: it sends the open task back to its session, reopening it if closed, or opens a new one; It's fine marks this version as aligned."
    },
    "route": "seguiti",
    "section": "seguiti",
@@ -2198,7 +2198,7 @@
    },
    "web": {
     "file": "web/src/lib/Seguiti.svelte",
-    "needle": "act('allinea'"
+    "needle": "act(RESUME"
    },
    "image": "rimasto_indietro.webp"
   },
