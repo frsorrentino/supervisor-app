@@ -19,8 +19,8 @@ describe('il silenzio assenso', () => {
     expect(silenceOffer(yes, ops)).toBe(true)
     expect(silenceOffer({ ...item('prova'), silence_ok: true }, ops)).toBe(true)
     expect(silenceOffer({ ...item('ok'), silence_ok: false }, ops)).toBe(false)
-    // Un relay prima della 1.160 non ha il campo: niente tasto (la fixture ha «pubblica 1.4 sul Play Store»).
-    expect(list.filter(w => silenceOffer(w, ops))).toEqual([])
+    // La fixture rigenerata col contratto 1.165 ha il campo: silence_ok vero sulla prova, falso su «ok»; il tasto solo sulla prova.
+    expect(list.filter(w => silenceOffer(w, ops)).map(w => w.kind)).toEqual(['prova'])
     expect(silenceOffer(yes, ['attese'])).toBe(false)
   })
   it('mai su una carta chiusa o senza compito', () => {

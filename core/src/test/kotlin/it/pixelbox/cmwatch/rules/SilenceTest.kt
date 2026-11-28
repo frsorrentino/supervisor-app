@@ -27,8 +27,8 @@ class SilenceTest {
         assertTrue(Silence.offer(yes, ops))
         assertTrue(Silence.offer(item("prova").copy(silenceOk = true), ops))
         assertFalse(Silence.offer(item("ok").copy(silenceOk = false), ops))
-        // Un relay prima della 1.160 non ha il campo: niente tasto (la fixture ha «pubblica 1.4 sul Play Store»).
-        assertEquals(emptyList<String>(), list.filter { Silence.offer(it, ops) }.map { it.kind })
+        // La fixture rigenerata col contratto 1.165 ha il campo: silence_ok vero sulla prova, falso su «ok»; il tasto solo sulla prova.
+        assertEquals(listOf("prova"), list.filter { Silence.offer(it, ops) }.map { it.kind })
         // Senza l'op il relay non sa farlo: niente tasto.
         assertFalse(Silence.offer(yes, listOf("attese")))
     }
