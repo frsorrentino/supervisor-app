@@ -11,14 +11,14 @@ describe('bordo della master', () => {
     expect(RAGGIO_PX).toBe(320)
     expect(GIRO_MS).toBe(15_000)
     expect(SFUMA_MS).toBe(240)
-    expect([ANELLO_FERMO, ANELLO_RIDOTTO]).toEqual([0.12, 0.35])
+    expect([ANELLO_FERMO, ANELLO_RIDOTTO]).toEqual([0.3, 0.5]) // app-anello-visibile-28-11
   })
 
   it("l'anello al 12 % sempre, al 35 % mentre lavora con «riduci movimento»", () => {
-    expect(anello(false, false)).toBe(0.12)
-    expect(anello(true, false)).toBe(0.12)
-    expect(anello(false, true)).toBe(0.12)
-    expect(anello(true, true)).toBe(0.35)
+    expect(anello(false, false)).toBe(0.3)
+    expect(anello(true, false)).toBe(0.3)
+    expect(anello(false, true)).toBe(0.3)
+    expect(anello(true, true)).toBe(0.5)
   })
 
   it('il raggio gira solo mentre la master lavora e il movimento non è ridotto', () => {

@@ -24,10 +24,11 @@ class BordoMasterTest {
     }
 
     @Test fun `l'anello al 12 per cento sempre, al 35 mentre lavora con le animazioni ridotte`() {
-        assertEquals(0.12f, BordoMaster.anello(lavora = false, ridotto = false), 0f)
-        assertEquals(0.12f, BordoMaster.anello(lavora = true, ridotto = false), 0f)
-        assertEquals(0.12f, BordoMaster.anello(lavora = false, ridotto = true), 0f)
-        assertEquals(0.35f, BordoMaster.anello(lavora = true, ridotto = true), 0f)
+        // app-anello-visibile-28-11: da fermo il 30 %, al lavoro con le animazioni ridotte il 50 %.
+        assertEquals(0.30f, BordoMaster.anello(lavora = false, ridotto = false), 0f)
+        assertEquals(0.30f, BordoMaster.anello(lavora = true, ridotto = false), 0f)
+        assertEquals(0.30f, BordoMaster.anello(lavora = false, ridotto = true), 0f)
+        assertEquals(0.50f, BordoMaster.anello(lavora = true, ridotto = true), 0f)
     }
 
     @Test fun `il raggio gira solo mentre la master lavora e il movimento non è ridotto`() {

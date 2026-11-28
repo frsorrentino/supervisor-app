@@ -1,8 +1,8 @@
 // Il bordo della master (app-bordo-master-27-11; Franz 27/11 22:21: un Border Beam come quello di Magic UI, «Reverse», che distingua la
 // master dalle sessioni; dei tre posti proposti la master ha consigliato A, il campo di testo: dalla-master/bordo-master-2026-11-27/
-// bordo-master.html, con tutti i valori nella nota). Sul campo della master un anello fermo di 1,5 px di #93A696, al 12 % sempre; mentre
+// bordo-master.html, con tutti i valori nella nota). Sul campo della master un anello fermo di 1,5 px di #93A696, al 12 % sempre (dal 28/11 il 30 %, app-anello-visibile-28-11); mentre
 // la master lavora (lo stesso «al lavoro» del suo glifo, rail.glyphOf) un raggio di 220 px corre lungo il bordo, un giro ogni 15 s, lineare,
-// verso antiorario, e si accende e si spegne in 240 ms. Con «riduci movimento» niente giro: mentre lavora l'anello sale al 35 %. Le stesse
+// verso antiorario, e si accende e si spegne in 240 ms. Con «riduci movimento» niente giro: mentre lavora l'anello sale al 35 % (dal 28/11 il 50 %). Le stesse
 // regole in Kotlin (rules/BordoMaster.kt).
 // app-bordo-foglio-28-11 (Franz 28/11, variante B di dalla-master/bordo-foglio-28-11.html): anello e raggio corrono attorno a tutto il foglio
 // della master, alla riga, a metà e intero, invece che sul campo, che torna una pillola semplice come quello delle sessioni. Il bordo è più
@@ -14,9 +14,13 @@ export const COLORE = '#93A696'
 export const SPESSORE_PX = 1.5
 /** Il raggio degli angoli del campo, che è una pillola per la master e per le sessioni (il bordo del foglio segue i suoi angoli). */
 export const ANGOLO_PX = 24
-/** L'anello da fermo, e mentre lavora con «riduci movimento». */
-export const ANELLO_FERMO = 0.12
-export const ANELLO_RIDOTTO = 0.35
+/**
+ * L'anello da fermo, e mentre lavora con «riduci movimento». app-anello-visibile-28-11 (Franz 28/11 22:22, «anello più visibile da
+ * ferma»): al 12 % aveva contrasto 1,19 sul fondo del foglio, meno del bordo grigio delle sessioni (1,32), e sembrava sparito. Al 30 %
+ * è 1,72, verde e distinto dal bordo; al lavoro con «riduci movimento» 50 % (2,71), pari al punto più acceso del raggio. Il raggio non cambia.
+ */
+export const ANELLO_FERMO = 0.3
+export const ANELLO_RIDOTTO = 0.5
 /** Il raggio: 320 px attorno al foglio (era 220 sul campo, più corto), il punto più acceso a un terzo da davanti. */
 export const RAGGIO_PX = 320
 /** Un giro ogni 15 s, lineare. */
@@ -24,7 +28,7 @@ export const GIRO_MS = 15_000
 /** Il raggio si accende e si spegne in 240 ms con la curva cubic-bezier(.23, 1, .32, 1). */
 export const SFUMA_MS = 240
 
-/** L'opacità dell'anello: 12 % sempre; mentre la master lavora con «riduci movimento», al posto del giro, il 35 %. */
+/** L'opacità dell'anello: 30 % sempre; mentre la master lavora con «riduci movimento», al posto del giro, il 50 %. */
 export const anello = (lavora: boolean, ridotto: boolean): number => (lavora && ridotto ? ANELLO_RIDOTTO : ANELLO_FERMO)
 
 /** Il raggio gira solo mentre la master lavora, e mai con «riduci movimento». */

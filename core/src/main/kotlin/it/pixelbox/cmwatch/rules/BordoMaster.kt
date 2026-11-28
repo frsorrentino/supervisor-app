@@ -18,9 +18,14 @@ object BordoMaster {
     const val SPESSORE_DP = 1.5f
     /** Il raggio degli angoli del campo, che è una pillola per la master e per le sessioni (il bordo del foglio segue i suoi angoli). */
     const val ANGOLO_DP = 24f
-    /** L'anello da fermo, e mentre lavora con le animazioni ridotte. */
-    const val ANELLO_FERMO = 0.12f
-    const val ANELLO_RIDOTTO = 0.35f
+    /**
+     * L'anello da fermo, e mentre lavora con le animazioni ridotte. app-anello-visibile-28-11 (Franz 28/11 22:22, «anello più visibile
+     * da ferma»): al 12 % aveva contrasto 1,19 sul fondo del foglio (#111), meno del bordo grigio delle sessioni (#2A2A2A, 1,32), e
+     * sembrava sparito. Al 30 % è 1,72, verde e distinto dal bordo; al lavoro con le animazioni ridotte 50 % (2,71), pari al punto più
+     * acceso del raggio, così resta diverso dal riposo. Il raggio non cambia.
+     */
+    const val ANELLO_FERMO = 0.30f
+    const val ANELLO_RIDOTTO = 0.50f
     /** Il raggio: una fascia diritta di 320 × 24 dp lungo il bordo del foglio (era 220 sul campo), come la luce del mockup, che colora solo l'anello. */
     const val RAGGIO_DP = 320f
     const val FASCIA_DP = 24f

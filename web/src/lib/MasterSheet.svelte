@@ -385,12 +385,12 @@
     --giro: var(--corner, 22px); }
   .msheet.flush { border-radius: var(--corner, 22px) var(--corner, 22px) 0 0; --giro: var(--corner, 22px) var(--corner, 22px) 0 0; }
   /* app-bordo-foglio-28-11, il bordo della master attorno al foglio (bordo-foglio-28-11.html, variante B; i valori in bordoMaster.ts), al posto
-     della riga sottile in cima. L'anello di 1,5 px, sempre acceso e fermo, è l'identità della master: --anello è la sua opacità (12 %, 35 %
+     della riga sottile in cima. L'anello di 1,5 px, sempre acceso e fermo, è l'identità della master: --anello è la sua opacità (30 %, 50 %
      mentre lavora con «riduci movimento»). Il raggio, come Border Beam di Magic UI: una luce di 320 × 24 px che corre su offset-path rect()
      verso antiorario («reverse»), un giro in 15 s, coi raggi degli angoli del foglio, e il mascheramento la lascia vedere solo sull'anello;
      da 0 sale al 50 % in un terzo della lunghezza e torna a 0 negli altri due. Sopra tutto il contenuto, senza prendere tocchi. */
   .bordo { position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 1.5px; pointer-events: none;
-    background: color-mix(in srgb, #93A696 var(--anello, 12%), transparent); transition: background-color 240ms cubic-bezier(.23, 1, .32, 1);
+    background: color-mix(in srgb, #93A696 var(--anello, 30%), transparent); transition: background-color 240ms cubic-bezier(.23, 1, .32, 1);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor; mask-composite: exclude; }
   .bordo i { position: absolute; width: 320px; height: 24px; offset-path: rect(0 auto auto 0 round var(--giro, 22px)); offset-anchor: 35% 50%;
