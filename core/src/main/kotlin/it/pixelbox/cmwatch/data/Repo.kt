@@ -222,8 +222,12 @@ class Repo(
         val o = it.pixelbox.cmwatch.rules.TiAspetta.cmdOf(a, written)
         fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
         val op = runCatching { kotlinx.serialization.json.Json.decodeFromJsonElement(CmdOp.serializer(), o["op"]!!) }.getOrNull() ?: return null
-        return command(op, str("session"), str("arg"), text = str("text"), action = str("action"), kind = str("kind"), choice = str("choice"), result = str("result"), reason = str("reason"))
+        // Contratto 1.163: `on` di «Stand by» è un booleano, non un testo.
+        val on = (o["on"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull()
+        return command(op, str("session"), str("arg"), text = str("text"), action = str("action"), kind = str("kind"), choice = str("choice"), result = str("result"), reason = str("reason"), on = on)
     }
+    /** Contratto 1.163 (app-standby-per-te-26-11): un compito messo da parte da «Per te» (`on` true) o ripreso da «In stand by» (false). */
+    suspend fun standby(task: String, on: Boolean) = command(CmdOp.STANDBY, null, task, on = on)
     suspend fun prompt(session: String, text: String) = command(CmdOp.PROMPT, session, text)
     /** Contratto 1.10: testo libero a una domanda aperta, dalla voce «Type something.». */
     suspend fun answerText(session: String, text: String) = command(CmdOp.ANSWER, session, it.pixelbox.cmwatch.rules.QuestionRules.textArg(text))
@@ -278,6 +282,8 @@ class Repo(
         tech: Map<String, String>? = null, share: String? = null, hash: String? = null,
         /** Contratto 1.137, `attesa`: la scheda anche dopo la risposta. */
         archive: Boolean? = null,
+        /** Contratto 1.163, `standby`: true mette il compito in stand by, false lo riprende. */
+        on: Boolean? = null,
     ): String {
         // Contratto 1.52: la risposta vale per la domanda aperta adesso, anche se parte dalla coda dopo minuti.
         val question = if (op == CmdOp.ANSWER || op == CmdOp.ALLOW_ALL)
@@ -286,7 +292,7 @@ class Repo(
             id, op, session, arg, now(), by, text = text, device = device, voice = voice, via = via, confirmations = confirmations,
             action = action, until = until, blocks = blocks, question = question, at = at, confirm = confirm, prompt = prompt, reopen = reopen,
             kind = kind, since = since, choice = choice, sid = sid, content = content, result = result, hours = hours, reason = reason, also = also, value = value, product = product, key = key, project = project, posS = posS,
-            closeWhen = closeWhen, save = save, tech = tech, share = share, screenshotOk = share?.let { true }, hash = hash, archive = archive,
+            closeWhen = closeWhen, save = save, tech = tech, share = share, screenshotOk = share?.let { true }, hash = hash, archive = archive, on = on,
         )
         question?.let { q -> _answered[cmd.id] = q }
         if (!online()) {

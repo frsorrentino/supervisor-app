@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { CmdResult, WaitItem } from './contract'
-  import type { newCmd } from './transport'
+  import { newCmd } from './transport'
+  import type { InStandBy } from './standby'
   import { splitBlocking, type Gruppo, type Voce as Item } from './perTe'
   import { perTeOpen, togglePerTe } from './perTeOpen.svelte'
   import { fold as foldIn } from './motion'
@@ -16,7 +17,9 @@
   // ognuna con la sua sessione; sotto i gruppi per sessione col resto, chiusi di base, col nome, quante voci e da quanto, e la stessa
   // freccia delle altre sezioni; «apri» porta alla sessione. Il rimando da una sessione apre il suo gruppo. Una risposta toglie la voce
   // subito qui (attese.svelte.ts) e sugli altri dispositivi al primo stato.
-  let { run, groups, now, current = [], focus = null, onSession, onOpenWait, onOpenResult, reread, onAnswered = () => {} }: {
+  // app-standby-per-te-26-11 (Franz 26/11 20:26; contratto 1.163): in fondo «In stand by», chiuso di base come i gruppi delle sessioni, coi
+  // compiti messi da parte col tasto «Stand by» della loro carta; ognuno ha «Riprendi», che lo rimette in «Per te». C'è anche senza voci.
+  let { run, groups, now, current = [], focus = null, onSession, onOpenWait, onOpenResult, reread, onAnswered = () => {}, standby = [], canResume = false }: {
     run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; groups: Gruppo[]; now: number
     /** Le sessioni aperte nelle colonne accanto. */
     current?: string[]
@@ -24,9 +27,22 @@
     focus?: { session: string; n: number; at: number } | null
     onSession: (name: string) => void; onOpenWait: (id: string) => void; onOpenResult: (id: string, session: string | null) => void
     reread: () => void; onAnswered?: (w: WaitItem) => void
+    /** I compiti in stand by (standby.inStandBy), il più recente in cima; `canResume`: il relay conosce l'op `standby`. */
+    standby?: InStandBy[]; canResume?: boolean
   } = $props()
 
   const split = $derived(splitBlocking(groups))
+  // «Riprendi» toglie la riga subito; se il PC rifiuta torna. Ripreso davvero, lo stato lo toglie dall'elenco e la riga esce anche da qui.
+  const SB = '\u0000standby'
+  let gone = $state<ReadonlySet<string>>(new Set())
+  $effect(() => { const live = new Set(standby.map(x => x.task)); if ([...gone].some(k => !live.has(k))) gone = new Set([...gone].filter(k => live.has(k))) })
+  const shown = $derived(standby.filter(x => !gone.has(x.task)))
+  async function resume(task: string) {
+    gone = new Set([...gone, task])
+    const r = await run(newCmd('standby', null, task, undefined, undefined, { on: false }))
+    if (r?.ok) { reread(); return }
+    gone = new Set([...gone].filter(k => k !== task))
+  }
   const keyOf = (g: Gruppo) => g.session ?? ''
   const open = (v: Item, s: string | null) => (v.result ? onOpenResult(v.result.id, s) : onOpenWait(v.key))
   const waiting = (g: Gruppo) => g.voci.some(v => v.group !== 'verifica')
@@ -57,7 +73,7 @@
     testid="voce-{v.key}" onOpen={() => open(v, session)} onMain={() => void actVoce(run, v, { open: (x) => open(x, session), reread, onAnswered })} />
 {/snippet}
 
-{#if groups.length}
+{#if groups.length || shown.length}
   <div class="pg" bind:this={box} data-testid="per-te-gruppi">
     {#if split.top.length}
       <div class="grp top" data-testid="per-te-bloccanti">
@@ -84,6 +100,25 @@
         </div></div>{/if}
       </div>
     {/each}
+    {#if shown.length}{@const on = !!perTeOpen[SB]}
+      <div class="grp sb" data-testid="per-te-stand-by">
+        <div class="gh">
+          <button class="tg" aria-expanded={on} data-testid="gruppo-in-stand-by" onclick={() => togglePerTe(SB)}>
+            <span class="dot"></span><b>{t.standbyTitle}</b><span class="st">{t.standbyN(shown.length)}</span>
+            <svg class="turn" class:up={on} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </div>
+        {#if on}<div class="fb" in:foldIn out:foldIn={{ ms: 150 }}><div class="foldin">
+          {#each shown as x (x.task)}
+            <div class="sbr" data-testid="stand-by-{x.task}">
+              <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19"><path d="M9 6.5v11M15 6.5v11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg></span>
+              <span class="tx"><span class="ti">{x.title}</span><span class="cx">{[x.session, age(now - x.since)].filter(Boolean).join(' · ')}</span></span>
+              {#if canResume}<button class="mini" data-testid="riprendi-{x.task}" onclick={() => void resume(x.task)}>{t.standbyResume}</button>{/if}
+            </div>
+          {/each}
+        </div></div>{/if}
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -114,4 +149,14 @@
   .gh { transition: background-color 300ms ease-out; }
   .grp.lit .gh { background: color-mix(in srgb, var(--wait) 26%, var(--s2)); }
   @media (prefers-reduced-motion: reduce) { .gh, .turn { transition: none; } }
+  /* app-standby-per-te-26-11: le righe di «In stand by», come le voci (Voce.svelte) ma senza scheda da aprire: il segno della pausa, il
+     titolo breve, la sessione e da quando, e «Riprendi» tonale. */
+  .sbr { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 52px; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--tx); }
+  .sbr .ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--s3); color: var(--tx2); }
+  .sbr .tx { min-width: 0; display: flex; flex-direction: column; }
+  .sbr .ti { font: 600 16.5px/21px var(--display); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .sbr .cx { font-size: 13px; line-height: 18px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .sbr .mini { font: 600 14.5px var(--display); min-height: 36px; padding: 6px 14px; border-radius: 999px; background: var(--s3); color: var(--tx); white-space: nowrap; cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) { .sbr .mini:hover { filter: brightness(1.12); } }
+  .sbr .mini:focus-visible { outline: 2px solid var(--wait); outline-offset: 2px; }
 </style>

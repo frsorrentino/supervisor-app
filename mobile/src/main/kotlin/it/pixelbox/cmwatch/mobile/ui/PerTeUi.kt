@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -424,8 +425,14 @@ fun VoceItem(v: PerTe.Voce, now: Long, onOpen: (PerTe.Voce) -> Unit, onMain: (Pe
 fun PerTeGroupsBody(
     groups: List<PerTe.Gruppo>, now: Long, current: Set<String>, focus: HomeFolds.PerTeFocus?,
     onSession: (String) -> Unit, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce) -> Unit,
+    /**
+     * app-standby-per-te-26-11 (Franz 26/11 20:26; contratto 1.163): in fondo «In stand by», chiuso di base come i gruppi delle sessioni, coi
+     * compiti messi da parte col tasto «Stand by» della loro carta; ognuno ha «Riprendi» ([onResume], solo con [canResume]), che lo rimette
+     * in «Per te». C'è anche senza voci. [standbyOpen]: il gruppo nasce aperto (le immagini di prova).
+     */
+    standby: List<it.pixelbox.cmwatch.rules.StandBy.Item> = emptyList(), canResume: Boolean = false, onResume: (String) -> Unit = {}, standbyOpen: Boolean = false,
 ) {
-    if (groups.isEmpty()) return
+    if (groups.isEmpty() && standby.isEmpty()) return
     // app-per-te-ordine-23-11 (Franz 23/11 19:00 e 19:01; contratto 1.160): in alto, aperte, le carte che bloccano un compito in corso,
     // ognuna con la sua sessione; sotto i gruppi per sessione col resto, chiusi di base, col nome, quante voci e da quanto, e la stessa
     // freccia delle altre sezioni; «apri» porta alla sessione. Il rimando da una sessione apre il suo gruppo. I gruppi aperti a mano
@@ -433,7 +440,7 @@ fun PerTeGroupsBody(
     val order = PerTe.splitBlocking(groups)
     val opened = androidx.compose.runtime.saveable.rememberSaveable(
         saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>({ it.toList() }, { androidx.compose.runtime.mutableStateListOf(*it.toTypedArray()) }),
-    ) { androidx.compose.runtime.mutableStateListOf<String>() }
+    ) { androidx.compose.runtime.mutableStateListOf<String>().apply { if (standbyOpen) add(STANDBY_KEY) } }
     val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, V3.Line, shape).testTag("per-te-gruppi")) {
         if (order.top.isNotEmpty()) {
@@ -503,6 +510,58 @@ fun PerTeGroupsBody(
                 }
             }
         }
+        if (standby.isNotEmpty()) {
+            if (order.groups.isNotEmpty() || order.top.isNotEmpty()) HorizontalDivider(color = V3.Line)
+            val on = STANDBY_KEY in opened
+            Row(
+                Modifier.fillMaxWidth().background(V3.S2).heightIn(min = 48.dp).handCursor().clickable(role = Role.Button) { if (on) opened -= STANDBY_KEY else opened += STANDBY_KEY }
+                    .testTag("gruppo-in-stand-by").padding(start = 16.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(V3.Tx3))
+                Text(stringResource(R.string.per_te_standby), style = V3.Name.copy(fontSize = 16.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                Text(
+                    pluralStringResource(R.plurals.per_te_standby_n, standby.size, standby.size), style = V3.Small.copy(fontSize = 13.sp, color = V3.Tx2),
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f),
+                )
+                TurnArrow(on, V3.Tx2, Modifier.size(20.dp))
+            }
+            FoldIn(on) {
+                Column {
+                    standby.forEach { x -> androidx.compose.runtime.key(x.task) {
+                        HorizontalDivider(color = V3.Line)
+                        StandByRow(x, now, canResume, onResume)
+                    } }
+                }
+            }
+        }
+    }
+}
+
+/** La chiave del gruppo «In stand by» fra quelle aperte: nessuna sessione può chiamarsi così. */
+private const val STANDBY_KEY = "\u0000standby"
+
+/**
+ * Un compito in stand by (app-standby-per-te-26-11): come una voce ([VoceRow]) ma senza scheda da aprire: il segno della pausa, il titolo
+ * breve, la sessione e da quando, e «Riprendi» tonale.
+ */
+@Composable
+private fun StandByRow(x: it.pixelbox.cmwatch.rules.StandBy.Item, now: Long, canResume: Boolean, onResume: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("stand-by-${x.task}").padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(V3.S3), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Pause, null, tint = V3.Tx2, modifier = Modifier.size(19.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(x.title, style = V3.Name, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            Text(
+                listOfNotNull(x.session, TiAspetta.age(now - x.since)).joinToString(" · "),
+                style = V3.Small.copy(fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx2), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+            )
+        }
+        if (canResume) VoceButton(stringResource(R.string.per_te_standby_resume), hot = false, tag = "riprendi-${x.task}") { onResume(x.task) }
     }
 }
 

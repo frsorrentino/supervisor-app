@@ -217,6 +217,8 @@ enum class CmdOp {
     @SerialName("plugin_update_all") PLUGIN_UPDATE_ALL,
     /** Contratto 1.96: le cifre delle viste KPI (lettura passiva); le usa il compito app-kpi-dati-relay-25-10. */
     @SerialName("kpi") KPI,
+    /** Contratto 1.163 (app-standby-per-te-26-11): `arg` = il compito; `on` true lo mette in stand by (fuori da «Per te» e dalle decisioni), false lo riprende. */
+    @SerialName("standby") STANDBY,
 }
 
 /**
@@ -653,7 +655,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
 @Serializable data class CommitmentStep(val at: Long = 0, val kind: String = "", val text: String = "")
 @Serializable data class CommitmentWaits(val who: String = "", val on: String = "")
 @Serializable data class CommitmentCheck(val outcome: String = "", val at: Long = 0)
-@Serializable data class CommitmentPause(val reason: String = "", val at: Long = 0, val by: String? = null)
+/** `waits` (contratto 1.88 e 1.163): person, external, standby (messo da parte da Franz: fuori da «Per te», elencato a parte) o null. */
+@Serializable data class CommitmentPause(val reason: String = "", val at: Long = 0, val by: String? = null, val waits: String? = null)
 
 /** Contratto 1.16: testo dell'obiettivo (/goal), da quando, e se è soddisfatto quando il PC lo sa dire. */
 @Serializable data class Goal(val text: String, val since: Long, val met: Boolean? = null)
@@ -1041,6 +1044,10 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val archive: Boolean? = null,
+    /** Contratto 1.163, `standby`: true mette il compito in stand by, false lo riprende. Assente, non scritto. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val on: Boolean? = null,
 )
 
 /**

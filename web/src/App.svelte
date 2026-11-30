@@ -95,6 +95,7 @@
   import PerTe from './lib/PerTe.svelte'
   import VoceList from './lib/VoceList.svelte'
   import PerTeGruppi from './lib/PerTeGruppi.svelte'
+  import { canResume, inStandBy } from './lib/standby'
   import { boxOpen, boxToggle } from './lib/riquadri.svelte'
   import { applyClosed, openWaits, perTeGroups, readResults, readWaits } from './lib/attese.svelte'
   import { closedIds, isDecide, isVerify, perSession } from './lib/attese'
@@ -952,6 +953,9 @@
   $effect(() => { const sig = resSig; if (!unified || !st.ops?.includes('results') || !tr || sig === askedRes) return; askedRes = sig; untrack(() => void readResults(run)) })
   const perTeG = $derived(unified ? perTeGroups() : [])
   const perTeRows = $derived(perTeG.reduce((n, g) => n + g.voci.length, 0))
+  // app-standby-per-te-26-11 (contratto 1.163): i compiti messi da parte col tasto «Stand by», in fondo a «Per te»; «Riprendi» col relay che lo sa fare.
+  const standbyList = $derived(inStandBy(st.commitments))
+  const standbyOk = $derived(canResume(st.ops))
   const perTeWaiting = $derived(perTeG.flatMap(g => g.voci.filter(v => v.group !== 'verifica').map(v => v.key)))
   const PER_TE_HOME = '·dalla-master'
   const perTeOpen = $derived(boxOpen(PER_TE_HOME, 'perte', perTeWaiting))
@@ -1952,7 +1956,7 @@
   {:else if k === 'prove'}{#if uItems}<VoceList {run} items={uItems.filter(isVerify)} now={st.ts} testid="verifica-voci" onOpenWait={openWait} />{:else if st.prove && st.prove.n + st.prove.ko + st.prove.red > 0}<DaProvare {run} onWait={openWait} only={(p) => { const s = provaSession(p); return !(s && liveSet.has(s)) }} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFiles={cardFilesFn} share={st.share} />{/if}{#if st.results?.n_unseen}{@render guardare('body')}{/if}
   <!-- Prima raccolta sta dentro Decidi finché c'è (app-sezioni-accorpate-03-11, scelta A). -->
   {:else if k === 'decisioni'}{#if uItems}<PerTeGruppi {run} groups={perTeG} now={st.ts} current={wide ? (cols.length === 1 ? cols : perTeFocus && cols.includes(perTeFocus.session) ? [perTeFocus.session] : []) : []} focus={perTeFocus} onSession={(n) => { openPage(null); pick(n) }} onOpenWait={openWait}
-    onOpenResult={(id, s) => { watchSession = s; watchOpenId = id; openPage('guardare') }} reread={() => void readResults(run)} onAnswered={(w) => waitCardsRefresh(w)} />{:else}{#if st.prima_raccolta}<PrimaRaccolta {run} summary={st.prima_raccolta} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFeatures={() => openPage('features')} />{/if}{#if st.decisions?.n}{@render decisionsBody(true)}{/if}{/if}
+    onOpenResult={(id, s) => { watchSession = s; watchOpenId = id; openPage('guardare') }} reread={() => void readResults(run)} onAnswered={(w) => waitCardsRefresh(w)} standby={standbyList} canResume={standbyOk} />{:else}{#if st.prima_raccolta}<PrimaRaccolta {run} summary={st.prima_raccolta} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFeatures={() => openPage('features')} />{/if}{#if st.decisions?.n}{@render decisionsBody(true)}{/if}{/if}
   {:else if k === 'da_guardare'}{@render guardare('body')}
   {:else if k === 'rendiconti'}<Rendiconti page={contiPage} failed={contiFailed} onLoad={(m, p) => void loadConti(m, p)} onAsk={askDraft} />
   {:else if k === 'pagella' && contiPage?.pagella}<Pagella pagella={contiPage.pagella} />{/if}

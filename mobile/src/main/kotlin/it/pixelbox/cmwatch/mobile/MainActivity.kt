@@ -1853,6 +1853,23 @@ class MainActivity : ComponentActivity() {
                 v.wait != null -> waitOpen = v.key
             }
         }
+        // app-standby-per-te-26-11 (contratto 1.163): i compiti messi da parte col tasto «Stand by» della loro carta, in fondo a «Per te».
+        // «Riprendi» toglie la riga subito; un rifiuto, o nessuna risposta, la rimette e lo dice. Ripreso davvero, lo stato lo toglie
+        // dall'elenco e le attese rilette lo rimettono in «Per te».
+        val standbyGone = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        val standbyItems = it.pixelbox.cmwatch.rules.StandBy.items(state?.commitments, standbyGone.toSet())
+        androidx.compose.runtime.LaunchedEffect(state?.commitments) {
+            val live = it.pixelbox.cmwatch.rules.StandBy.items(state?.commitments).map { x -> x.task }.toSet()
+            standbyGone.retainAll(live)
+        }
+        val resumeStandby: (String) -> Unit = { task ->
+            if (task !in standbyGone) standbyGone += task
+            scope.launch {
+                val sentId = runCatching { app.repo.standby(task, false) }.getOrNull()
+                val x = sentId?.let { i -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
+                if (x?.ok == true) readWaits() else { standbyGone.remove(task); toast(x?.text) }
+            }
+        }
         // Dalla master per sessione (direzione A): le stesse righe di «Per te», e il numero della sezione sono queste righe. Aperta da sola
         // quando una voce aspetta la persona, chiusa a mano finché non ne arriva una nuova, come «Per te» nella sessione (Riquadri).
         val perTeGroups = if (uItems != null) it.pixelbox.cmwatch.rules.PerTe.groupsOf(waitOthers, resultsPage?.groups.orEmpty(), perTeSent.keys) else emptyList()
@@ -1896,6 +1913,7 @@ class MainActivity : ComponentActivity() {
                 if (uItems != null) it.pixelbox.cmwatch.mobile.ui.PerTeGroupsBody(
                     perTeGroups, now, if (!wide) emptySet() else if (tabletCols.size == 1) tabletCols.toSet() else setOfNotNull(homeFolds.perTeFocus?.session?.takeIf { n -> n in tabletCols }),
                     homeFolds.perTeFocus, onSession = { n -> if (wide) saveCols(it.pixelbox.cmwatch.rules.Tablet.replace(tabletCols, n)) else open = n }, onOpen = perTeOpenVoce, onMain = perTeMain,
+                    standby = standbyItems, canResume = it.pixelbox.cmwatch.rules.StandBy.canResume(state?.ops), onResume = resumeStandby,
                 ) else {
                 if (state?.primaRaccolta != null) it.pixelbox.cmwatch.mobile.ui.PrimaRaccoltaBody(primaPage, touch, goScreen) { featuresOpen = true }
                 if ((state?.decisions?.n ?: 0) > 0) it.pixelbox.cmwatch.mobile.ui.CinqueMinutiBody(decHome?.let { p -> p.copy(groups = p.groups.filterNot(decOfSession)) }, decApprove, decDone, decNotNow, decDrop, onAsk = decAsk, rows = true, onWait = { w -> waitOpen = w })

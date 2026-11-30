@@ -274,6 +274,8 @@ export function world(now: number): World {
     task('demo-docs', en ? 'API pages' : 'Pagine API', 'payments-api', 'session'),
     task('demo-users', en ? 'Users table' : 'Tabella utenti', 'admin-panel', 'session'),
     task('demo-cart', en ? 'Cart totals' : 'Totali del carrello', 'storefront', 'session'),
+    // app-standby-per-te-26-11 (contratto 1.163): un compito messo da parte da due giorni, in «In stand by» in fondo a «Per te».
+    task('demo-video', en ? 'Promo video' : 'Video promo', 'blog', 'session', { paused: { reason: 'Stand by', at: now - 2 * 86400, by: 'phone', waits: 'standby' } }),
   ]
   const state: State = {
     ...base, ts: now, published_at: now, sessions,
@@ -295,7 +297,7 @@ export function world(now: number): World {
       { kind: 'turn_blocking', session: 'blog', ref: 'blog', title: stopOk.text, since: stopOk.at },
     ].sort((a, b) => a.since - b.since),
     // Contratto 1.84: suggerimenti, anteprima e chiusura salvando lo stato.
-    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'silence'])],
+    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'silence', 'standby'])],
     commitments,
     // Contratto 1.99: le righe di Da provare e Da decidere, coi conti degli elenchi `proveDemo` e `decisionsDemo`.
     prove: { n: 2, builds: 1, red: 0, ko: 0 }, decisions: { n: 3, here: 2, tasks: 4, snoozed: 0 },
@@ -666,7 +668,11 @@ const deployCard = (now: number): WaitItem => ({
   description: null, card_id: 'w00000000e5', state: 'open', answered: null,
 })
 
-export const waitsDemo = (now: number): WaitItem[] => [
+// Contratto 1.163 (app-standby-per-te-26-11): ogni voce di un compito (ok, scelta, pausa, prova) finisce con «Stand by», come la manda il relay.
+const withStandby = (items: WaitItem[]): WaitItem[] => items.map(w => (w.task && w.actions && ['ok', 'choice', 'pausa', 'prova'].includes(w.kind)
+  ? { ...w, actions: [...w.actions, { label: 'Stand by', style: 'secondary' as const, cmd: { op: 'standby', session: null, arg: w.task, on: true } }] } : w))
+
+export const waitsDemo = (now: number): WaitItem[] => withStandby([
   cartChoice(now),
   cartProva(now),
   deployCard(now),
@@ -692,4 +698,4 @@ export const waitsDemo = (now: number): WaitItem[] => [
       { label: en ? 'Done' : 'Fatto', style: 'secondary', cmd: { op: 'attention_done', session: null, arg: 'payments-api', kind: 'turn_blocking' } },
     ],
     msg: { session: 'payments-api', id: 'demo-pay-branch', text: en ? 'The refunds fix is ready and the tests pass.\n\nWhich branch name for the refunds fix? hotfix/refunds goes out with 2.8.1.' : 'La correzione dei rimborsi è pronta e i test passano.\n\nChe nome do al branch della correzione dei rimborsi? hotfix/refunds esce con la 2.8.1.', key: en ? 'Which branch name for the refunds fix?' : 'Che nome do al branch della correzione dei rimborsi?', at: now - 760 } },
-]
+])

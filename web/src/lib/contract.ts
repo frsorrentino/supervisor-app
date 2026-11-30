@@ -170,7 +170,9 @@ export type Commitment = {
   age_s: number; last_step?: { at: number; kind: string; text: string } | null; idle_s: number
   next?: string | null; waits?: { who: string; on: string } | null
   expected?: string | null; outcome_kind?: string | null
-  check?: { outcome: string; at: number } | null; paused?: { reason: string; at: number; by?: string | null } | null; stalled: boolean
+  check?: { outcome: string; at: number } | null; paused?: { reason: string; at: number; by?: string | null
+    /** Contratto 1.88 e 1.163: person, external, standby (messo da parte da Franz: fuori da «Per te», elencato in «In stand by») o null. */
+    waits?: string | null } | null; stalled: boolean
 }
 
 /** Contratto 1.86: la quota della settimana ora per ora, `steps` = [ora da `start`, percentuale], una voce a ogni cambio. */
@@ -454,6 +456,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'elicit'
   /** Contratto 1.84: la risposta a un suggerimento della master; arg = id, `action` = accept | later | never. */
   | 'suggestion'
+  /** Contratto 1.163 (app-standby-per-te-26-11): arg = il compito; `on` true lo mette in stand by (fuori da «Per te»), false lo riprende. */
+  | 'standby'
   /** Contratto 1.84: cosa si salva chiudendo queste sessioni (arg = nomi separati da virgola), e la chiusura stessa. */
   | 'close_preview' | 'close'
   /** Contratto 1.90: chiude un processo consigliato; arg = «pid:procStart», rifiutato se il consiglio non c'è più. */
@@ -481,6 +485,8 @@ export type Cmd = {
   etag?: string
   /** Contratto 1.99: `prova`, `decisione`, gli id mostrati su un ok. */
   result?: 'ok' | 'ko'; hours?: number; reason?: string; also?: string[]
+  /** Contratto 1.163, `standby`: true mette il compito in stand by, false lo riprende. */
+  on?: boolean
   /** Contratto 1.100: `prima_raccolta_azione` con `action` consent, si o no. */
   value?: string
   /** Contratto 1.102: `seguiti_azione`, il prodotto e la voce o l'id del promemoria. */

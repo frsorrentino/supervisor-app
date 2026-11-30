@@ -1,5 +1,6 @@
 <script lang="ts">
   import { perTeSec } from './homeSec'
+  import { inStandBy } from './standby'
   import StepBar from './StepBar.svelte'
   import { dtf } from './dtf'
   import { asking as primaAsking, homeStatus as primaHome } from './primaRaccolta'
@@ -823,6 +824,8 @@
   // Il testo a destra delle voci nuove (Franz 02/11 09:41): quello che il numero non dice, come le altre voci.
   // app-riall-1-dati-16-11 (contratto 1.151): con la lista unica Decidi e Verifica contano le voci che elencano.
   const unified = $derived(!!st.attese)
+  // app-standby-per-te-26-11: i compiti in stand by tengono la sezione «Per te» anche senza voci (contratto 1.163).
+  const standbyN = $derived(inStandBy(st.commitments).length)
   const tcu = $derived(toccaCounts(st, unified ? openWaits() : null))
   const hasProve = $derived(unified ? tcu.prove > 0 : !!st.prove && st.prove.n + st.prove.ko + st.prove.red > 0)
   // Il progetto accanto al titolo di un compito cede il posto al titolo: se il titolo non ci sta intero, il progetto non si
@@ -1152,7 +1155,8 @@
     <!-- Verifica: le prove e i lavori da guardare in una voce sola (app-tocca-sezioni-06-11). -->
     {:else if k === 'prove' && !unified && (hasProve || st.results?.n_unseen)}{@render sec('prove', t.homeSecVerify, 'checklist', String(tcu.prove + (st.results?.n_unseen ?? 0)), 'home-da-provare', !open['prove'] ? rightOf('prove') : null, { hot: tcu.prove > 0 })}{@render nuovaBody(k)}
     <!-- Con la lista unica (app-riall-2-viste-16-11) Decidi è «Per te», Dalla master per sessione: tutte le voci, il numero sono le righe. -->
-    {:else if k === 'decisioni' && unified && perTeRows > 0}{@render sec('decisioni', perTeSec().name, perTeSec().icon, String(perTeRows), 'home-per-te', perTeOpen ? null : perTeFirst, { hot: true, isOpen: perTeOpen, onclick: onPerTeToggle })}{@render nuovaBody(k)}
+    <!-- app-standby-per-te-26-11: c'è anche con i soli compiti in stand by, senza numero (non aspettano Franz), così si possono riprendere. -->
+    {:else if k === 'decisioni' && unified && (perTeRows > 0 || standbyN > 0)}{@render sec('decisioni', perTeSec().name, perTeSec().icon, perTeRows > 0 ? String(perTeRows) : null, 'home-per-te', perTeOpen ? null : perTeRows > 0 ? perTeFirst : t.standbyRight(standbyN), { hot: perTeRows > 0, isOpen: perTeOpen, onclick: onPerTeToggle })}{@render nuovaBody(k)}
     {:else if k === 'decisioni' && !unified && (st.decisions?.n || st.prima_raccolta)}{@render sec('decisioni', perTeSec().name, perTeSec().icon, tcu.decidi ? String(tcu.decidi) : null, 'home-da-decidere', !open['decisioni'] ? rightOf('decisioni') : null, { hot: true })}{@render nuovaBody(k)}
     {/if}
   {/if}

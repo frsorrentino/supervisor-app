@@ -2190,6 +2190,13 @@ Parte dal tuo ultimo messaggio alla master.</string>
         <item quantity="one">1 voce</item>
         <item quantity="other">%d voci</item>
     </plurals>
+    <!-- app-standby-per-te-26-11 (contratto 1.163): i compiti messi da parte da «Per te», in fondo alla sezione, chiusi di base. -->
+    <string name="per_te_standby">In stand by</string>
+    <plurals name="per_te_standby_n">
+        <item quantity="one">1 compito</item>
+        <item quantity="other">%d compiti</item>
+    </plurals>
+    <string name="per_te_standby_resume">Riprendi</string>
     <string name="lavori_to_voce">aspetta il tuo ok ›</string>
     <string name="cat_sig_for_you">Per te %1$d</string>
     <string name="per_te_version">versione %1$d</string>

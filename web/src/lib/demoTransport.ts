@@ -31,6 +31,8 @@ export class DemoTransport implements Transport {
   /** Contratto 1.137: le schede della demo a cui si è risposto, per compito: restano leggibili dall'archivio con com'è finita. */
   /** Contratto 1.159: le scadenze del silenzio assenso messe col tasto, per compito; le attese le portano come farebbe il relay. */
   private silenced = new Map<string, number>()
+  /** Contratto 1.163 (app-standby-per-te-26-11): i compiti messi in stand by col tasto; le loro voci escono dalle attese, come nel relay. */
+  private standby = new Set<string>()
   private withSilence = (w: WaitItem): WaitItem => (w.task && this.silenced.has(w.task) ? { ...w, silence_until: this.silenced.get(w.task)! } : w)
   private waitDone = new Map<string, { state: 'chosen' | 'approved' | 'redo' | 'closed'; answered: WaitAnswered }>()
   /** La risposta a una scheda della demo: resta in archivio con com'è finita, e il suo ok esce dallo stato. */
@@ -261,6 +263,22 @@ export class DemoTransport implements Transport {
           return ok(`${cmd.arg}: silenzio assenso fra 3 giorni: senza risposta, col controllo verde si chiude da solo`, { silence_until: until })
         }
         case 'conti_azione': return cmd.project ? ok('draft asked of the master') : ko('conti_azione: no project')
+        // Contratto 1.163 (app-standby-per-te-26-11): la demo risponde come il relay: il compito esce da «Per te» ed entra in «In stand by», o torna.
+        case 'standby': {
+          const task = cmd.arg ?? ''
+          if (typeof cmd.on !== 'boolean') return ko('standby: on must be true or false')
+          const c = s.commitments?.find(x => x.task === task)
+          const w = waitsDemo(this.now()).find(x => x.task === task)
+          if (!c && !w) return ko(`${task}: not an open task`)
+          if (!cmd.on && c?.paused?.waits !== 'standby') return ko(`${task}: not in stand by`)
+          if (cmd.on) this.standby.add(task); else this.standby.delete(task)
+          const paused = cmd.on ? { reason: 'Stand by', at: t, by: 'web', waits: 'standby' } : null
+          const commitments = c ? (s.commitments ?? []).map(x => (x.task === task ? { ...x, paused } : x))
+            : [...(s.commitments ?? []), { task, title: w!.title ?? w!.text, short: w!.title ?? null, session: w!.session ?? null, state: 'running', approved: true, age_s: 0, idle_s: 0, stalled: false, paused }]
+          const n = waitsDemo(this.now()).filter(x => !(x.task && (this.waitDone.has(x.task) || this.standby.has(x.task)))).length
+          this.set({ ...s, ts: t, commitments, attese: { rev: `demo-sb-${t}-${this.standby.size}`, n } })
+          return ok(cmd.on ? `${task}: in stand by` : `${task}: ripreso`)
+        }
         // Contratto 1.106: Visto segna la versione e quelle prima; il lavoro esce da Da guardare; la nota si salva come fa il relay.
         case 'results': return ok(JSON.stringify(this.resultsPage ??= resultsDemo(this.now())))
         // Contratto 1.136: l'anteprima di una consegna della demo; le prime righe per i testi, una prima pagina disegnata per gli altri.
@@ -325,7 +343,7 @@ ${it.caption ?? ''}`.trim() }))
         }
         case 'decisioni': return ok(JSON.stringify(this.decisions ??= decisionsDemo(this.now())))
         // Contratto 1.130: le domande che aspettano; `attesa` dà la voce col pezzo di trascrizione, una chiusa è un rifiuto come nel relay.
-        case 'attese': return ok(JSON.stringify({ at: this.now(), items: waitsDemo(this.now()).filter(w => !(w.task && this.waitDone.has(w.task))).map(({ msg: _m, rounds: _r, ...w }) => this.withSilence(w)) }))
+        case 'attese': return ok(JSON.stringify({ at: this.now(), items: waitsDemo(this.now()).filter(w => !(w.task && (this.waitDone.has(w.task) || this.standby.has(w.task)))).map(({ msg: _m, rounds: _r, ...w }) => this.withSilence(w)) }))
         // Contratto 1.137: con `archive` l'id di qualsiasi giro dà la scheda, anche dopo la risposta: lo stato, `answered`, nessun tasto.
         case 'attesa': {
           const w = waitsDemo(this.now()).find(x => x.id === cmd.arg || (cmd.archive && (x.card_id === cmd.arg || !!x.rounds?.some(r => r.id === cmd.arg))))

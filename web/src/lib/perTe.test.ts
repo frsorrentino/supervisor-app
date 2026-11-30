@@ -78,7 +78,9 @@ describe("le due viste: «Per te» nella sessione e Dalla master per sessione", 
   it("con la lista unica Decidi è «Per te» per sessione e Verifica non c'è più", () => {
     const home = read('./Home.svelte'), app = read('../App.svelte')
     expect(home).toMatch(/k === 'prove' && !unified/)
-    expect(home).toMatch(/k === 'decisioni' && unified && perTeRows > 0\}\{@render sec\('decisioni', perTeSec\(\)\.name/)
+    // app-standby-per-te-26-11: la sezione c'è anche coi soli compiti in stand by, senza numero.
+    expect(home).toMatch(/k === 'decisioni' && unified && \(perTeRows > 0 \|\| standbyN > 0\)\}\{@render sec\('decisioni', perTeSec\(\)\.name, perTeSec\(\)\.icon, perTeRows > 0 \? String\(perTeRows\) : null/)
+    expect(app).toMatch(/standby=\{standbyList\} canResume=\{standbyOk\}/)
     expect(app).toMatch(/<PerTeGruppi \{run\} groups=\{perTeG\}/)
   })
   it('nella sessione il rimando a Dalla master, e sullo schermo largo solo il numero', () => {

@@ -66,10 +66,12 @@ class FakeTransport(
     private fun waitsShift(): Long = now() - ContractJson.decodeWaits(sampleText("attese")).at
     private fun waitsNow(): String = ContractJson.decodeWaits(sampleText("attese")).let { p ->
         val d = now() - p.at
-        ContractJson.json.encodeToString(WaitsPage.serializer(), p.copy(at = p.at + d, items = p.items.map { w -> silenced(w.copy(at = w.at + d)) }))
+        ContractJson.json.encodeToString(WaitsPage.serializer(), p.copy(at = p.at + d, items = p.items.filter { w -> w.task?.let { t -> standby.containsKey(t) } != true }.map { w -> silenced(w.copy(at = w.at + d)) }))
     }
     private fun waitNow(raw: String): String = runCatching { ContractJson.decodeWait(raw) }.getOrNull()
         ?.let { w -> ContractJson.json.encodeToString(WaitItem.serializer(), silenced(w.copy(at = w.at + waitsShift()))) } ?: raw
+    /** Contratto 1.163 (app-standby-per-te-26-11): i compiti messi in stand by col tasto, con l'ora; le loro voci escono dalle attese, come nel relay. */
+    private val standby = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Contratto 1.159: le scadenze del silenzio assenso messe col tasto, per compito; le attese le portano come farebbe il relay. */
     private val silence = java.util.concurrent.ConcurrentHashMap<String, Long>()
     // Contratto 1.160: la fixture è di prima; la demo dà `silence_ok` alle prove, come il registro su una prova che non pubblica.
@@ -537,6 +539,22 @@ class FakeTransport(
                     val until = now() + 3 * 86400
                     cmd.arg?.let { silence[it] = until }
                     ok("${cmd.arg}: silenzio assenso alle ${java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm").format(java.time.Instant.ofEpochSecond(until).atZone(java.time.ZoneId.systemDefault()))}: senza risposta, col controllo verde si chiude da solo").copy(silenceUntil = until)
+                }
+            }
+            // Contratto 1.163 (app-standby-per-te-26-11): la demo risponde come il relay: il compito esce da «Per te» ed entra in «In stand by», o torna.
+            CmdOp.STANDBY -> {
+                val task = cmd.arg
+                val on = cmd.on
+                when {
+                    task == null || on == null -> ko("standby: on must be true or false")
+                    current.value.commitments.orEmpty().none { it.task == task } -> ko("$task: not an open task")
+                    !on && !standby.containsKey(task) -> ko("$task: not in stand by")
+                    else -> {
+                        if (on) standby[task] = now() else standby.remove(task)
+                        val pause = if (on) CommitmentPause("Stand by", now(), "phone", "standby") else null
+                        current.value = current.value.let { st -> st.copy(ts = now(), commitments = st.commitments?.map { x -> if (x.task == task) x.copy(paused = pause) else x }) }
+                        ok(if (on) "$task: in stand by" else "$task: ripreso")
+                    }
                 }
             }
             CmdOp.RESULT_SEEN -> {
