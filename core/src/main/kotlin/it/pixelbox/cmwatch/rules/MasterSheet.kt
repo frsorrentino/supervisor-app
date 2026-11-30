@@ -41,6 +41,14 @@ object MasterSheet {
      */
     const val CORNER_DP = BordoMaster.ANGOLO_DP + FIELD_GAP_DP
     /**
+     * app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto il lettore della voce sta subito sopra il campo,
+     * nel suo posto (la conversazione sale, niente resta coperto), a [FIELD_GAP_DP] dal bordo ai lati come il campo; i suoi angoli sono
+     * concentrici a quelli del foglio, il raggio del foglio meno la distanza, come quelli del campo: 36 − 12 = 24. Le stesse regole sul web.
+     */
+    const val READER_CORNER_DP = CORNER_DP - FIELD_GAP_DP
+    /** Fra il lettore e il campo sotto di lui la stessa distanza che fra il campo e il bordo. */
+    const val READER_GAP_DP = FIELD_GAP_DP
+    /**
      * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 dp
      * dai lati e dal fondo, campo e avviso delle 5 ore compresi, così i quattro angoli tondi si vedono a ogni misura e l'anello della master
      * li gira tutti. In alto niente stacco ([GAP_DP]): all'intera il foglio tocca la barra dell'app e negli angoli tondi si vede quello che

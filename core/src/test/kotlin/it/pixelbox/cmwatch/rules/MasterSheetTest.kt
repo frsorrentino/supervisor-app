@@ -177,6 +177,14 @@ class MasterSheetTest {
         assertEquals(BordoMaster.ANGOLO_DP + MasterSheet.FIELD_GAP_DP, MasterSheet.CORNER_DP, 0f)
     }
 
+    // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore sopra il campo, coi suoi angoli concentrici al foglio.
+    @Test fun `il lettore della voce ha gli angoli del campo, concentrici al foglio, e sta a 12 dp dal campo`() {
+        assertEquals(24f, MasterSheet.READER_CORNER_DP, 0f)
+        assertEquals(MasterSheet.CORNER_DP, MasterSheet.READER_CORNER_DP + MasterSheet.FIELD_GAP_DP, 0f)
+        assertEquals(BordoMaster.ANGOLO_DP, MasterSheet.READER_CORNER_DP, 0f)
+        assertEquals(MasterSheet.FIELD_GAP_DP, MasterSheet.READER_GAP_DP, 0f)
+    }
+
     // app-tastiera-foglio-28-11: la tastiera si chiude, l'inset va da 300 a 0 e il posto del foglio cresce di 300; le misure sul posto senza
     // tastiera (700).
     @Test fun `chiudendo la tastiera la cima del foglio resta dov'è a metà e intero, e alla riga la riga resta sopra il campo`() {

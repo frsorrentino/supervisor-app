@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ANGOLO_PX } from './bordoMaster'
-import { anchors, band, chevron, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
+import { anchors, band, chevron, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, READER_CORNER, READER_GAP, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
 // Il foglio della master (app-posizioni-sistema-27-11 gruppo 4). Gli stessi casi di MasterSheetTest in Kotlin.
@@ -71,6 +71,14 @@ describe('foglio della master', () => {
     expect(FIELD_GAP).toBe(12)
     expect(ANGOLO_PX).toBe(24)
     expect(CORNER).toBe(ANGOLO_PX + FIELD_GAP)
+  })
+
+  // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore sopra il campo, coi suoi angoli concentrici al foglio.
+  it('il lettore della voce ha gli angoli del campo, concentrici al foglio, e sta a 12 px dal campo', () => {
+    expect(READER_CORNER).toBe(24)
+    expect(READER_CORNER + FIELD_GAP).toBe(CORNER)
+    expect(READER_CORNER).toBe(ANGOLO_PX)
+    expect(READER_GAP).toBe(FIELD_GAP)
   })
 
   it('in un posto basso la metà non scende sotto la riga e le misure coincidono', () => {

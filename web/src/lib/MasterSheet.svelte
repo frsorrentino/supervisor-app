@@ -4,7 +4,7 @@
   import { locale } from './lang'
   import type { Session } from './contract'
   import { hero as heroOf, type Entry } from './masterHome'
-  import { anchors, chevron, CORNER, cues, freezeAt, INSET_PX, lift, progress, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
+  import { anchors, chevron, CORNER, cues, freezeAt, INSET_PX, lift, progress, READER_CORNER, READER_GAP, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
   import { DRAG_PX, landSpring, velocity } from './gesture'
   import { ridotto } from './molla'
   import { OPENING_MS } from './arrivo'
@@ -343,7 +343,7 @@
 <svelte:window onkeydown={windowKeys} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="msheet v3" class:flush class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
+<section class="msheet v3" class:flush class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" style:--reader-r="{READER_CORNER}px" style:--reader-gap="{READER_GAP}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
   <!-- Il dito sulla maniglia e sulla riga; dalla tastiera fa lo stesso il tasto della maniglia. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="grab" bind:this={grab} onpointerdown={down} onpointermove={move} onpointerup={(e) => release(e)} onpointercancel={(e) => release(e, true)}>
@@ -460,4 +460,8 @@
   .sbody :global(section.chat > .az) { position: absolute; left: 0; right: 0; top: calc(var(--conv-h, 0px) - var(--az-h, 0px)); }
   .sbody :global(section.chat > :is(.bar, .mjbar, .blk.box, .pill)) { position: relative; z-index: 1; background: var(--s1); }
   .sbody :global(section.chat.master > .bar) { margin-top: 0; border-radius: 0; }
+  /* app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore della voce subito sopra il campo, nel suo posto (measure
+     lo conta col campo e la conversazione sale), a 12 dal bordo ai lati come il campo e a READER_GAP da lui (i 10 sopra il campo della master,
+     Chat.svelte, più questi); 8 sotto i chip o la conversazione, prima li toccava; gli angoli concentrici a quelli del foglio (READER_CORNER). */
+  .sbody :global(section.chat > .pill) { margin: 8px 12px calc(var(--reader-gap, 12px) - 10px); border-radius: var(--reader-r, 24px); }
 </style>

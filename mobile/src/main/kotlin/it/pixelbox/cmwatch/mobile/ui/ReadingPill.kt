@@ -91,10 +91,19 @@ class ReadingOverlay {
     /** La sessione da cui legge: sul tablet, con più campi in vista, il controller va sopra il suo. */
     var source by mutableStateOf<String?>(null)
     internal var heightPx by mutableIntStateOf(0)
-    internal val slots = mutableStateMapOf<Any, Pair<String?, Rect>>()
+    internal val slots = mutableStateMapOf<Any, ReadingPlace>()
 }
 
+/**
+ * Un posto del controller: la sessione, il rettangolo nella finestra, quanto rientra dai lati della sua pagina (px) e il raggio degli angoli
+ * del controller lì (null = il suo).
+ */
+internal data class ReadingPlace(val name: String?, val rect: Rect, val inset: Float = 0f, val corner: Dp? = null)
+
 val LocalReadingOverlay = staticCompositionLocalOf<ReadingOverlay?> { null }
+
+/** app-player-sopra-campo-30-11: il raggio degli angoli del controller nel posto dove sta; null = il suo, 28 dp. Lo dà l'host. */
+internal val LocalReadingCorner = androidx.compose.runtime.compositionLocalOf<Dp?> { null }
 
 /** Lo spazio sopra il campo della sessione `name` (`SessionSheet`) dove il mini-controller si posa; lo disegna l'host. */
 @Composable
@@ -105,16 +114,25 @@ fun ReadingSlot(
      * la fine della conversazione, che tiene i suoi colori; la lista lascia in fondo `readingRoom()`.
      */
     overlay: Boolean = false,
+    /**
+     * app-player-sopra-campo-30-11: quanto il posto rientra dai lati della sua pagina, come nel piede del foglio della master
+     * ([it.pixelbox.cmwatch.rules.MasterSheet.INSET_DP]). L'host misura la pagina, non il posto: un posto largo quasi quanto lo schermo e
+     * spostato di 8 dp sembrava una pagina a metà scorrimento, e il controller restava fermo dov'era, in fondo allo schermo sopra il campo.
+     */
+    inset: Dp = 0.dp,
+    /** Il raggio degli angoli del controller in questo posto; null = il suo. */
+    corner: Dp? = null,
 ) {
     val o = LocalReadingOverlay.current ?: return
     if (o.bar == null) return
     val key = remember { Any() }
     DisposableEffect(key) { onDispose { o.slots.remove(key) } }
+    val side = with(LocalDensity.current) { inset.toPx() }
     if (overlay) {
         val gap = with(LocalDensity.current) { 6.dp.toPx() }
         Spacer(modifier.fillMaxWidth().height(0.dp).onGloballyPositioned { c ->
             val p = c.positionInWindow()
-            val r = name to Rect(androidx.compose.ui.geometry.Offset(p.x, p.y - gap), androidx.compose.ui.geometry.Size(c.size.width.toFloat(), 0f))
+            val r = ReadingPlace(name, Rect(androidx.compose.ui.geometry.Offset(p.x, p.y - gap), androidx.compose.ui.geometry.Size(c.size.width.toFloat(), 0f)), side, corner)
             if (o.slots[key] != r) o.slots[key] = r
         })
         return
@@ -123,7 +141,7 @@ fun ReadingSlot(
     // I bordi veri del posto, non quelli tagliati dallo schermo (Franz, 04/10 22:15): durante lo swipe la pagina che esce,
     // tagliata, sembrava una colonna stretta, e il controller si restringeva con lei per poi riapparire nella pagina dopo.
     Spacer(modifier.fillMaxWidth().height(h).onGloballyPositioned { c ->
-        val r = name to Rect(c.positionInWindow(), c.size.toSize())
+        val r = ReadingPlace(name, Rect(c.positionInWindow(), c.size.toSize()), side, corner)
         if (o.slots[key] != r) o.slots[key] = r
     })
 }
@@ -152,15 +170,36 @@ fun ReadingOverlayHost(o: ReadingOverlay, modifier: Modifier = Modifier) {
     o.bar?.let { last = it }
     Box(modifier.fillMaxSize().onGloballyPositioned { root = it.boundsInWindow() }) {
         val seen = { r: Rect -> if (r.width <= 0f) 0f else ((minOf(r.right, root.right) - maxOf(r.left, root.left)) / r.width).coerceAtLeast(0f) }
-        val visible = o.slots.values.filter { (_, r) -> seen(r) >= 0.5f }
-        val slot = (visible.firstOrNull { (n, _) -> n != null && n == o.source } ?: visible.sortedWith(compareByDescending<Pair<String?, Rect>> { seen(it.second) }.thenBy { it.second.left }).firstOrNull())?.second
+        val visible = o.slots.values.filter { p -> seen(p.rect) >= 0.5f }
+        val chosen = visible.firstOrNull { p -> p.name != null && p.name == o.source }
+            ?: visible.sortedWith(compareByDescending<ReadingPlace> { seen(it.rect) }.thenBy { it.rect.left }).firstOrNull()
+        val slot = chosen?.rect
+        // app-player-sopra-campo-30-11: la pagina del posto è il posto allargato del suo rientro. È lei che scorre o sta ferma, ed è lei larga
+        // quanto lo schermo (una pagina del telefono) o meno (una colonna): il piede del foglio della master rientra di 8 dp per lato.
+        val page = chosen?.let { p -> Rect(p.rect.left - p.inset, p.rect.top, p.rect.right + p.inset, p.rect.bottom) }
         val lift = slot?.let { (root.bottom - it.bottom).roundToInt() } ?: bottomPx
         // Fermo durante lo swipe (Franz, 04/10 22:15): finché la pagina scelta scorre, il controller resta all'altezza
         // dell'ultima pagina ferma; a pagina posata scivola alla sua altezza, se è diversa.
-        val moving = slot != null && root.width > 0f && slot.width >= root.width * 0.9f && abs(slot.left - root.left) > 1f
+        val moving = page != null && root.width > 0f && page.width >= root.width * 0.9f && abs(page.left - root.left) > 1f
         var steady by remember { mutableIntStateOf(lift) }
         LaunchedEffect(moving, lift) { if (!moving) steady = lift }
         val shown by animateIntAsState(if (moving) steady else lift, tween(220, easing = FastOutSlowInEasing), label = "readingLift")
+        val column = slot?.takeIf { root.width > 0f && page != null && page.width < root.width * 0.9f }
+        // In una pagina larga quanto lo schermo il controller rientra quanto il suo posto e gli sta allineato (nel foglio della master al
+        // campo). Da un posto all'altro scivola come l'altezza, e come lei resta fermo durante lo swipe; quando compare è subito al suo posto;
+        // mentre esce resta com'è.
+        val insetGoal = chosen?.let { p -> if (column == null) p.inset else 0f }
+        val inset = remember { androidx.compose.animation.core.Animatable(0f) }
+        val placedBefore = remember { booleanArrayOf(false) }
+        LaunchedEffect(insetGoal, moving) {
+            if (insetGoal == null) { placedBefore[0] = false; return@LaunchedEffect }
+            if (moving) return@LaunchedEffect
+            if (placedBefore[0]) inset.animateTo(insetGoal, tween(220, easing = FastOutSlowInEasing)) else inset.snapTo(insetGoal)
+            placedBefore[0] = true
+        }
+        // Gli angoli del posto (concentrici al foglio della master), anche loro fermi mentre il controller esce.
+        var corner by remember { mutableStateOf<Dp?>(null) }
+        if (o.bar != null && chosen != null) corner = chosen.corner
         AnimatedVisibility(
             o.bar != null, Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
@@ -170,10 +209,11 @@ fun ReadingOverlayHost(o: ReadingOverlay, modifier: Modifier = Modifier) {
             // che scorre (Franz, 04/10 15:09: seguendo la x del posto «si ricompone a ogni swipe»). Senza posto, in fondo al
             // centro e mai più largo di 640 dp.
             Box(Modifier.fillMaxWidth()) {
-                val column = slot?.takeIf { s -> root.width > 0f && s.width < root.width * 0.9f }
                 val place = column?.let { s -> Modifier.align(Alignment.BottomStart).offset { IntOffset((s.left - root.left).roundToInt(), -shown) }.width(with(density) { s.width.toDp() }) }
                     ?: Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -shown) }.widthIn(max = if (slot != null) Dp.Infinity else 640.dp)
-                Box(place.padding(horizontal = 12.dp).onSizeChanged { o.heightPx = it.height }) { last?.invoke() }
+                androidx.compose.runtime.CompositionLocalProvider(LocalReadingCorner provides corner) {
+                    Box(place.padding(horizontal = 12.dp + with(density) { inset.value.toDp() }).onSizeChanged { o.heightPx = it.height }) { last?.invoke() }
+                }
             }
         }
     }
@@ -316,7 +356,8 @@ fun ReadingPill(
     val veilStop by androidx.compose.animation.core.animateFloatAsState(
         if (shiftTarget != null && shiftTarget > 2 * gapPx + with(density) { 44.dp.toPx() }) 0f else 1f, veilSpec, label = "veilStop",
     )
-    Surface(modifier.fillMaxWidth().then(gesture), shape = RoundedCornerShape(28.dp), color = Cm.surfaceHigh, shadowElevation = 6.dp) {
+    // app-player-sopra-campo-30-11: nel foglio della master gli angoli concentrici al foglio, come il campo (LocalReadingCorner); se no 28 dp.
+    Surface(modifier.fillMaxWidth().then(gesture), shape = RoundedCornerShape(LocalReadingCorner.current ?: 28.dp), color = Cm.surfaceHigh, shadowElevation = 6.dp) {
         BoxWithConstraints {
             // In una colonna stretta del tablet restano i tasti: la riga del testo si vede già nella colonna.
             val roomy = maxWidth >= 300.dp
@@ -639,7 +680,8 @@ fun LivePill(
     card: it.pixelbox.cmwatch.rules.LiveCard? = null, onOption: (Int) -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(startOpen) }
-    Surface(modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(if (expanded) 24.dp else 28.dp), color = Cm.surfaceHigh, shadowElevation = 6.dp) {
+    // app-player-sopra-campo-30-11: nel foglio della master, chiusa, gli angoli del lettore (LocalReadingCorner), concentrici al foglio.
+    Surface(modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(if (expanded) 24.dp else LocalReadingCorner.current ?: 28.dp), color = Cm.surfaceHigh, shadowElevation = 6.dp) {
         if (expanded) LiveOpen(rows, speaking, paused, noHeadset, onlyBlocking, onPause, onFilter, onStop, onRecap, onActions, onRepeat, onSkip, onStatus) { expanded = false }
         else Column {
             card?.takeIf { c -> c.options.isNotEmpty() && (c.kind == it.pixelbox.cmwatch.rules.LiveCard.Kind.QUESTION || c.kind == it.pixelbox.cmwatch.rules.LiveCard.Kind.OUTCOME) }

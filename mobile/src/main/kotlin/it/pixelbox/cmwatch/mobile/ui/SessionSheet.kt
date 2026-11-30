@@ -447,6 +447,9 @@ fun SessionSheet(
     // delle Azioni anche mentre si scrive, così la nicchia non cambia a ogni lettera.
     val niche = (if (bottomOn) azioni.isNotEmpty() || chipCtx != null else stepsSplit.fresh.isNotEmpty() || stepsSplit.old.isNotEmpty()) ||
         (boxes.recurringOpen && recurringRows.isNotEmpty())
+    // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto della master il controller ha sempre il suo posto
+    // subito sopra il campo, alto quanto lui (sotto, nel piede): la conversazione e i chip salgono e lei non gli lascia altro spazio in fondo.
+    val docked = home != null && !homeOpen
     // La chat segue l'ultimo testo finché non la si sposta a mano per rileggere (Franz, 01/10 06:52). «Segui» si decide
     // solo quando lo scorrimento si ferma: letto dopo l'arrivo di un testo nuovo, il fondo era già più giù e la chat
     // restava ferma. Un proprio invio torna a seguire; una pagina di messaggi precedenti non rimbalza in fondo.
@@ -701,7 +704,7 @@ fun SessionSheet(
                 }, state = list,
                 // Con il controller in vista, in fondo lo spazio per leggere l'ultimo messaggio sopra di lui; con un box sopra il
                 // campo il controller ha la sua nicchia sotto il box, e qui basta il margine.
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp + if (niche) 0.dp else readingRoom()), verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp + if (niche || docked) 0.dp else readingRoom()), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (feed != null) {
                     if (more) item(key = "older") {
@@ -821,7 +824,7 @@ fun SessionSheet(
             }
             // app-fumetto-menu-file-25-11 (Franz 25/11 12:30): il tasto dei miei messaggi non galleggia più qui, è l'ultima voce del +.
             Column(
-                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + if (niche) 0.dp else readingRoom()),
+                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + if (niche || docked) 0.dp else readingRoom()),
                 horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
             androidx.compose.animation.AnimatedVisibility(
@@ -975,8 +978,17 @@ fun SessionSheet(
         // e la master non si apriva più).
         // Anche con la tastiera aperta: il controller resta e si posa sopra il campo, che sale con lei (Franz, 10/10 16:52:
         // «posiziona bene live quando apro tastiera»; senza il segno andava sul bordo della tastiera, sopra il campo).
-        if (niche && !(home != null && homeOpen)) Spacer(Modifier.height(readingRoom()))
-        if (!(home != null && homeOpen)) ReadingSlot(s.name, overlay = true)
+        // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto della master il posto è vero, alto quanto il
+        // controller, subito sopra il campo: niente resta coperto. Ai lati il controller sta a 12 dp dal bordo come il campo, sotto a 12 da lui
+        // (READER_GAP_DP: i 10 sopra il campo più questi 2), con gli angoli concentrici al foglio. Il posto dice quanto il piede rientra dai lati
+        // dello schermo: prima il controller lo prendeva per una pagina a metà scorrimento e restava in fondo allo schermo, sopra il campo.
+        if (docked) ReadingSlot(
+            s.name, Modifier.padding(top = 6.dp, bottom = (MasterSheet.READER_GAP_DP - COMPOSER_TOP_DP).dp),
+            inset = MasterSheet.INSET_DP.dp, corner = MasterSheet.READER_CORNER_DP.dp,
+        ) else if (home == null) {
+            if (niche) Spacer(Modifier.height(readingRoom()))
+            ReadingSlot(s.name, overlay = true)
+        }
         if (home != null && LocalMasterLook.current.thread) MasterThread()
         if (jumping) MineJumpBar(
             it.pixelbox.cmwatch.rules.MineJump.position(stops, jumpAt), canUp = jumpAt != stops.firstOrNull()?.flash || more, canDown = jumpAt != stops.lastOrNull()?.flash,
@@ -1019,6 +1031,9 @@ internal fun rememberDraftField(draftState: androidx.compose.runtime.State<Strin
     }
     return fieldState
 }
+
+/** Sopra il campo, dentro la sua barra: il lettore della voce agganciato sopra ne tiene conto (app-player-sopra-campo-30-11). */
+private const val COMPOSER_TOP_DP = 10f
 
 /**
  * La barra di scrittura (design 30/09, parti 1 e 7): sopra la tastiera, «+» per un'immagine, il tasto a destra.
@@ -1063,7 +1078,7 @@ private fun Composer(
     // app-bordo-master-30-11 (Franz 30/11 11:35): nel piede del foglio la pillola sta a 12 dp dal bordo anche in fondo, come ai lati
     // (MasterSheet.FIELD_GAP_DP; prima 10), e gli angoli in basso del piede sono concentrici ai suoi (piedeFoglio).
     val bar = Modifier.fillMaxWidth().background(if (toMaster) MasterHigh else LocalPageBg.current ?: Cm.bg)
-        .imePadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (toMaster) MasterSheet.FIELD_GAP_DP.dp else 10.dp)
+        .imePadding().padding(start = 12.dp, end = 12.dp, top = COMPOSER_TOP_DP.dp, bottom = if (toMaster) MasterSheet.FIELD_GAP_DP.dp else 10.dp)
     // Contratto 1.65: anche una sessione chiusa ha il campo; scrivendo, Invia la riapre e le consegna il messaggio.
     Column(bar, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         quoteDraft?.let { QuoteChips(it) }

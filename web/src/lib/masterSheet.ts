@@ -33,6 +33,14 @@ export const FIELD_GAP = 12
  */
 export const CORNER = ANGOLO_PX + FIELD_GAP
 /**
+ * app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto il lettore della voce sta subito sopra il campo, nel
+ * suo posto (la conversazione sale, niente resta coperto), a FIELD_GAP dal bordo ai lati come il campo; i suoi angoli sono concentrici a
+ * quelli del foglio, il raggio del foglio meno la distanza, come quelli del campo: 36 − 12 = 24. Le stesse regole in Kotlin.
+ */
+export const READER_CORNER = CORNER - FIELD_GAP
+/** Fra il lettore e il campo sotto di lui la stessa distanza che fra il campo e il bordo. */
+export const READER_GAP = FIELD_GAP
+/**
  * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 px dai
  * lati e dal fondo del posto che lo contiene (la zona sicura in fondo la toglie già #app), così i quattro angoli tondi si vedono a ogni
  * misura e l'anello della master li gira tutti, attorno al campo. In alto niente stacco (GAP_PX): all'intera il foglio tocca la barra
