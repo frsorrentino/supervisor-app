@@ -422,12 +422,13 @@ internal class AnelloFoglio {
  * arriva in fondo e chiude il campo e l'avviso): il piede del foglio della master, sotto [MasterSheetBox], cioè il campo con l'avviso
  * delle 5 ore e i pezzi sopra il campo (le ricorrenti aperte, il posto del controller della lettura). Sta a [MasterSheet.INSET_DP] dai
  * lati e dal fondo come il foglio, e sopra la tastiera quando c'è; ha lo sfondo del foglio e gli angoli in basso tondi di
- * [MasterSheet.CORNER_DP]. Disegna l'anello e il raggio della master ([bordoMaster]) attorno a foglio e piede insieme: un rettangolo solo
- * coi quattro angoli tondi, dalla cima del foglio ([anello]) al fondo del piede. Prima del taglio, così l'anello passa anche sopra il foglio.
+ * [MasterSheet.CORNER_BOTTOM_DP] (app-bordo-master-30-11: concentrici alla pillola del campo, che sta a [MasterSheet.FIELD_GAP_DP] dal
+ * bordo su tre lati). Disegna l'anello e il raggio della master ([bordoMaster]) attorno a foglio e piede insieme: un rettangolo solo coi
+ * quattro angoli tondi, dalla cima del foglio ([anello]) al fondo del piede. Prima del taglio, così l'anello passa anche sopra il foglio.
  */
 @Composable
 internal fun Modifier.piedeFoglio(anello: AnelloFoglio, lavora: Boolean): Modifier {
-    val r = MasterSheet.CORNER_DP.dp
+    val r = MasterSheet.CORNER_BOTTOM_DP.dp
     val inset = MasterSheet.INSET_DP.dp
     val shape = remember { RoundedCornerShape(bottomStart = r, bottomEnd = r) }
     return this.fillMaxWidth().imePadding().padding(start = inset, end = inset, bottom = inset)

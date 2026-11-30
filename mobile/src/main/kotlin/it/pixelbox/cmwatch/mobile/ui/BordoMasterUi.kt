@@ -54,6 +54,8 @@ private val BordoLuce: Array<Pair<Float, Color>> = BordoMaster.LUCE.map { (x, a)
  * quattro angoli tondi di [MasterSheet.CORNER_DP] a ogni misura, attorno al foglio e al suo piede (il campo, l'avviso delle 5 ore e i pezzi
  * sopra il campo). Lo disegna il piede ([piedeFoglio]) sopra il foglio che gli sta sopra: [sopra] è l'altezza di adesso del foglio in px,
  * letta nel disegno, così anello e raggio seguono il foglio nello stesso fotogramma.
+ * app-bordo-master-30-11 (Franz 30/11 11:35, «con la curvatura giusta»): gli angoli in basso sono di [MasterSheet.CORNER_BOTTOM_DP],
+ * concentrici alla pillola del campo; quelli in alto restano di [MasterSheet.CORNER_DP]. Come sul web.
  */
 @Composable
 internal fun Modifier.bordoMaster(lavora: Boolean, sopra: () -> Float): Modifier {
@@ -77,7 +79,7 @@ internal fun Modifier.bordoMaster(lavora: Boolean, sopra: () -> Float): Modifier
     ) else null
     return drawWithCache {
         val w = BordoMaster.SPESSORE_DP.dp.toPx()
-        val bordo = foglio(size, w / 2f, MasterSheet.CORNER_DP.dp.toPx(), sopra())
+        val bordo = foglio(size, w / 2f, MasterSheet.CORNER_DP.dp.toPx(), MasterSheet.CORNER_BOTTOM_DP.dp.toPx(), sopra())
         val misura = PathMeasure().apply { setPath(bordo, false) }
         val tratto = Stroke(width = w)
         val lungo = BordoMaster.RAGGIO_DP.dp.toPx()
@@ -116,26 +118,35 @@ internal fun Modifier.bordoMaster(lavora: Boolean, sopra: () -> Float): Modifier
 
 /**
  * Il contorno di foglio e piede come percorso chiuso, sulla linea a metà dell'anello ([i] dal bordo): dalla cima del foglio, [sopra] px
- * sopra il piede, al fondo del piede ([s] è la misura del piede), coi quattro angoli tondi di [raggio] all'esterno (app-anello-angoli-28-11;
- * prima quelli in basso erano diritti). Parte dall'estremo sinistro del lato di sopra e gira in senso orario, come `rect()` in CSS, così
- * [BordoMaster.posizione] è lo stesso punto sul web e qui.
+ * sopra il piede, al fondo del piede ([s] è la misura del piede), con gli angoli tondi all'esterno di [alto] in alto e di [basso] in basso
+ * (app-anello-angoli-28-11, prima quelli in basso erano diritti; app-bordo-master-30-11, in basso concentrici alla pillola del campo).
+ * Come il CSS, se i raggi non ci stanno si riducono tutti dello stesso fattore. Parte dall'estremo sinistro del lato di sopra e gira in
+ * senso orario, come `rect()` in CSS, così [BordoMaster.posizione] è lo stesso punto sul web e qui.
  */
-private fun foglio(s: Size, i: Float, raggio: Float, sopra: Float): Path {
+private fun foglio(s: Size, i: Float, alto: Float, basso: Float, sopra: Float): Path {
     val sx = i
     val su = i - sopra
     val dx = s.width - i
     val giu = s.height - i
-    val r = minOf(raggio - i, (giu - su) / 2f, (dx - sx) / 2f).coerceAtLeast(0f)
+    val ra0 = (alto - i).coerceAtLeast(0f)
+    val rb0 = (basso - i).coerceAtLeast(0f)
+    val f = minOf(
+        1f,
+        if (ra0 + rb0 > 0f) (giu - su) / (ra0 + rb0) else 1f,
+        if (maxOf(ra0, rb0) > 0f) (dx - sx) / (2f * maxOf(ra0, rb0)) else 1f,
+    ).coerceAtLeast(0f)
+    val ra = ra0 * f
+    val rb = rb0 * f
     return Path().apply {
-        moveTo(sx + r, su)
-        lineTo(dx - r, su)
-        if (r > 0f) arcTo(Rect(dx - 2f * r, su, dx, su + 2f * r), -90f, 90f, false)
-        lineTo(dx, giu - r)
-        if (r > 0f) arcTo(Rect(dx - 2f * r, giu - 2f * r, dx, giu), 0f, 90f, false)
-        lineTo(sx + r, giu)
-        if (r > 0f) arcTo(Rect(sx, giu - 2f * r, sx + 2f * r, giu), 90f, 90f, false)
-        lineTo(sx, su + r)
-        if (r > 0f) arcTo(Rect(sx, su, sx + 2f * r, su + 2f * r), 180f, 90f, false)
+        moveTo(sx + ra, su)
+        lineTo(dx - ra, su)
+        if (ra > 0f) arcTo(Rect(dx - 2f * ra, su, dx, su + 2f * ra), -90f, 90f, false)
+        lineTo(dx, giu - rb)
+        if (rb > 0f) arcTo(Rect(dx - 2f * rb, giu - 2f * rb, dx, giu), 0f, 90f, false)
+        lineTo(sx + rb, giu)
+        if (rb > 0f) arcTo(Rect(sx, giu - 2f * rb, sx + 2f * rb, giu), 90f, 90f, false)
+        lineTo(sx, su + ra)
+        if (ra > 0f) arcTo(Rect(sx, su, sx + 2f * ra, su + 2f * ra), 180f, 90f, false)
         close()
     }
 }

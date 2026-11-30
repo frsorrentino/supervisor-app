@@ -162,7 +162,7 @@
   // app-posizioni-sistema-27-11 gruppo 4: con l'anellino del contesto (le sessioni, e la master nel suo foglio) il segnaposto sta su una riga.
 </script>
 
-  <div class="bar" class:sess={!toMaster} bind:clientWidth={barW}>
+  <div class="bar" bind:clientWidth={barW}>
     {#if files.length}
       <div class="thumbs">
         {#each files as f, i}
@@ -271,7 +271,10 @@
 </dialog>
 
 <style>
-  .bar { padding: 8px 12px 4px; display: flex; flex-direction: column; gap: 8px; }
+  /* app-bordo-master-30-11 (Franz 30/11 11:35): la pillola sta a 12 dal bordo a sinistra, a destra e in fondo, a ogni larghezza, per la
+     master e per le sessioni (masterSheet.FIELD_GAP; prima la master in fondo 4 oltre i 760 px); gli angoli in basso del riquadro attorno
+     sono concentrici ai suoi (MasterSheet.svelte, Desk.svelte). */
+  .bar { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
   .reopen { height: 56px; border-radius: 28px; background: var(--primary); color: var(--on-primary); font-weight: 500; font-size: 15px; margin-bottom: 8px; }
   .reopen.small { height: 40px; padding: 0 18px; border-radius: 20px; margin: 0 4px 0 0; flex: none; }
   .thumbs, .chips { display: flex; gap: 8px; overflow-x: auto; }
@@ -338,9 +341,6 @@
   .round.mic:hover { background: var(--surface); }
   .round.mic.on { background: var(--primary); color: var(--on-primary); }
   .micerr { padding: 0 22px; font-size: 12.5px; color: var(--text2); }
-  /* Gruppo 3: senza il promemoria dei tasti il campo di una sessione tiene sotto lo stesso margine a ogni larghezza; la master com'era. */
-  @media (max-width: 760px) { .bar { padding-bottom: 12px; } }
-  .bar.sess { padding-bottom: 12px; }
   dialog { margin: auto; border: 0; color: var(--text); background: var(--surface); padding: 20px 22px; width: min(400px, 92vw); border-radius: 28px; }
   dialog::backdrop { background: rgb(0 0 0 / .55); }
   dialog h3 { font-size: 22px; font-weight: 600; margin-bottom: 8px; }

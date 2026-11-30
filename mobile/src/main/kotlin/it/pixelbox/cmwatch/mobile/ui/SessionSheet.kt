@@ -1060,8 +1060,10 @@ private fun Composer(
     val mode = if (image != null && base != PhonePrimary.Composer.REOPEN && base != PhonePrimary.Composer.SEND && base != PhonePrimary.Composer.SEND_TONAL)
         (if (PhonePrimary.button(s, "x") == PhonePrimary.Button.OPTION) PhonePrimary.Composer.SEND_TONAL else PhonePrimary.Composer.SEND) else base
     // Il campo della master sta sul fondo della master, velato di celeste e piatto (Celeste velato, Franz 06/10 21:23).
+    // app-bordo-master-30-11 (Franz 30/11 11:35): nel piede del foglio la pillola sta a 12 dp dal bordo anche in fondo, come ai lati
+    // (MasterSheet.FIELD_GAP_DP; prima 10), e gli angoli in basso del piede sono concentrici ai suoi (piedeFoglio).
     val bar = Modifier.fillMaxWidth().background(if (toMaster) MasterHigh else LocalPageBg.current ?: Cm.bg)
-        .imePadding().padding(horizontal = 12.dp, vertical = 10.dp)
+        .imePadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (toMaster) MasterSheet.FIELD_GAP_DP.dp else 10.dp)
     // Contratto 1.65: anche una sessione chiusa ha il campo; scrivendo, Invia la riapre e le consegna il messaggio.
     Column(bar, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         quoteDraft?.let { QuoteChips(it) }

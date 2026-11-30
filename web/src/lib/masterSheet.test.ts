@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { anchors, band, chevron, CORNER, cues, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
+import { ANGOLO_PX } from './bordoMaster'
+import { anchors, band, chevron, CORNER, CORNER_BOTTOM, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
 // Il foglio della master (app-posizioni-sistema-27-11 gruppo 4). Gli stessi casi di MasterSheetTest in Kotlin.
@@ -62,6 +63,14 @@ describe('foglio della master', () => {
     expect(dentro.full).toBe(692)
     expect(dentro.full + INSET_PX).toBe(700)
     expect(dentro.half).toBeCloseTo(692 * HALF_SHARE, 6)
+  })
+
+  // app-bordo-master-30-11 (Franz 30/11 11:35): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso concentrici ai suoi.
+  it('la pillola sta a 12 px dal bordo su tre lati e gli angoli in basso del foglio sono il suo raggio più la distanza', () => {
+    expect(FIELD_GAP).toBe(12)
+    expect(ANGOLO_PX).toBe(24)
+    expect(CORNER_BOTTOM).toBe(ANGOLO_PX + FIELD_GAP)
+    expect(CORNER_BOTTOM).toBe(36)
   })
 
   it('in un posto basso la metà non scende sotto la riga e le misure coincidono', () => {

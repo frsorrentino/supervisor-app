@@ -36,6 +36,14 @@ object MasterSheet {
      */
     const val INSET_DP = 8f
     /**
+     * app-bordo-master-30-11 (Franz 30/11 11:35, «vorrei che il bordo della master sia equidistante dal bordo del campo di testo, con la
+     * curvatura giusta»): la pillola del campo sta a [FIELD_GAP_DP] dal bordo del piede a sinistra, a destra e in fondo (prima in fondo 10),
+     * e gli angoli in basso sono concentrici ai suoi: il raggio della pillola ([BordoMaster.ANGOLO_DP]) più la distanza. In alto resta
+     * [CORNER_DP]: lì dentro non c'è un campo da seguire. Le stesse regole sul web (web/src/lib/masterSheet.ts).
+     */
+    const val FIELD_GAP_DP = 12f
+    const val CORNER_BOTTOM_DP = BordoMaster.ANGOLO_DP + FIELD_GAP_DP
+    /**
      * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
      * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 dp, e
      * al 62 % alla conversazione della master tornano circa 200 dp a 360 × 780, fra la barra, i chip delle Azioni e il campo.

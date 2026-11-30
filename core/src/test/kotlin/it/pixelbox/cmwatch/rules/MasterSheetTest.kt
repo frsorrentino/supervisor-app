@@ -169,6 +169,14 @@ class MasterSheetTest {
         assertEquals(692f * MasterSheet.HALF_SHARE, dentro.half, 0.001f)
     }
 
+    // app-bordo-master-30-11 (Franz 30/11 11:35): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso concentrici ai suoi.
+    @Test fun `la pillola sta a 12 dp dal bordo su tre lati e gli angoli in basso del piede sono il suo raggio più la distanza`() {
+        assertEquals(12f, MasterSheet.FIELD_GAP_DP, 0f)
+        assertEquals(24f, BordoMaster.ANGOLO_DP, 0f)
+        assertEquals(BordoMaster.ANGOLO_DP + MasterSheet.FIELD_GAP_DP, MasterSheet.CORNER_BOTTOM_DP, 0f)
+        assertEquals(36f, MasterSheet.CORNER_BOTTOM_DP, 0f)
+    }
+
     // app-tastiera-foglio-28-11: la tastiera si chiude, l'inset va da 300 a 0 e il posto del foglio cresce di 300; le misure sul posto senza
     // tastiera (700).
     @Test fun `chiudendo la tastiera la cima del foglio resta dov'è a metà e intero, e alla riga la riga resta sopra il campo`() {

@@ -160,7 +160,9 @@
     background-image: radial-gradient(rgb(255 255 255 / .07) 1px, transparent 1.4px); background-size: 16px 16px; }
   /* La colonna della sessione è una scheda come quelle della home: il loro grigio e il loro bordo; dentro, il suo grigio fa da fondo
      (app-superfici-plancia-07-11). */
-  .col { position: absolute; top: 10px; bottom: 10px; border-radius: 18px; border: 1px solid var(--line); overflow: hidden; --bg: var(--s1); background: var(--bg);
+  /* app-bordo-master-30-11 (Franz 30/11 11:35, «con la curvatura giusta»): gli angoli in basso sono concentrici alla pillola del campo, che
+     sta a 12 dentro il bordo da 1 su tre lati (Composer `.bar`): 24 + 12 + 1 = 37; in alto restano da 18. */
+  .col { position: absolute; top: 10px; bottom: 10px; border-radius: 18px 18px 37px 37px; border: 1px solid var(--line); overflow: hidden; --bg: var(--s1); background: var(--bg);
     transition: left .32s cubic-bezier(.2, .8, .2, 1), width .32s cubic-bezier(.2, .8, .2, 1), scale .2s, box-shadow .2s; animation: appear .22s ease-out; }
   .resizing .col, .resizing .tabslot { transition: none; }
   /* Durante il volo scheda↔colonna (html.fx-open/fx-close) la colonna è già alla sua misura quando la transizione la fotografa:

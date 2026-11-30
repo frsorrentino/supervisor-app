@@ -7,6 +7,8 @@
 // campo vuoto o senza fuoco, riportano alla riga. Le stesse regole in Kotlin (rules/MasterSheet.kt). Le misure sono altezze dal
 // fondo del posto che lo contiene, in px CSS (sul telefono in dp); le velocità in px al secondo, positive verso l'alto.
 
+import { ANGOLO_PX } from './bordoMaster'
+
 export type Stop = 'row' | 'half' | 'full'
 export const STOPS: readonly Stop[] = ['row', 'half', 'full']
 
@@ -26,6 +28,14 @@ export const CORNER = 22
  * dell'app e negli angoli tondi si vede quello che c'è sotto la barra, come ai lati.
  */
 export const INSET_PX = 8
+/**
+ * app-bordo-master-30-11 (Franz 30/11 11:35, «vorrei che il bordo della master sia equidistante dal bordo del campo di testo, con la
+ * curvatura giusta»): la pillola del campo sta a FIELD_GAP dal bordo del foglio a sinistra, a destra e in fondo (prima in fondo 4 px oltre
+ * i 760 di larghezza), e gli angoli in basso del foglio sono concentrici ai suoi: il raggio della pillola (bordoMaster.ANGOLO_PX) più la
+ * distanza. In alto resta CORNER: lì dentro non c'è un campo da seguire. Le stesse regole in Kotlin (rules/MasterSheet.kt).
+ */
+export const FIELD_GAP = 12
+export const CORNER_BOTTOM = ANGOLO_PX + FIELD_GAP
 /**
  * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
  * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 px, e al
