@@ -243,9 +243,10 @@
     {#if b.type === 'p'}<p><Md text={b.text} {onTask} bozze={bz} /></p>
     {:else if b.type === 'li'}<div class="li" style="--d:{b.depth}"><span class="mk" class:n={b.mark !== '•'}>{b.mark}</span><p><Md text={b.text} {onTask} bozze={bz} /></p></div>
     {:else if b.type === 'quote'}
-      <!-- Un testo da mandare a qualcuno (app-chat-testo-da-inviare-13-11): in un box suo, senza «>», e «Copia» lo copia pulito. -->
-      <div class="sq" data-testid="chat-citazione"><div class="md">{@render richText(b.text, bz)}</div><CopyButton text={copyText(b.text)} words /></div>
-    {:else}<div class="cmd"><Icon name="run" size={18} color="var(--tx3)" /><code>{b.text}</code><CopyButton text={b.text} words /></div>{/if}
+      <!-- Un testo da mandare a qualcuno (app-chat-testo-da-inviare-13-11): in un box suo, senza «>», e «Copia» lo copia pulito.
+           app-copia-in-cima-30-11: «Copia» su una riga sua in cima, il testo sotto a tutta larghezza; così anche il comando. -->
+      <div class="sq" data-testid="chat-citazione"><div class="cbar"><CopyButton text={copyText(b.text)} words /></div><div class="md">{@render richText(b.text, bz)}</div></div>
+    {:else}<div class="cmd"><div class="cbar"><Icon name="run" size={18} color="var(--tx3)" /><CopyButton text={b.text} words /></div><code>{b.text}</code></div>{/if}
   {/each}
 {/snippet}
 
@@ -654,14 +655,19 @@
   .li { display: grid; grid-template-columns: 22px minmax(0, 1fr); margin: -4px 0 0 calc(var(--d) * 18px); }
   .li .mk { color: var(--tx3); }
   .li .mk.n { font-family: var(--display); font-weight: 600; color: var(--tx2); }
-  .cmd { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line); }
+  /* app-copia-in-cima-30-11 (Franz 30/11 08:17: «il tasto copia deve essere accessibile o all'inizio o alla fine, senza rubare spazio in
+     larghezza»): «Copia» in cima a destra, su una riga sua, come nei blocchi di codice delle altre app. Si vede appena il blocco entra nello
+     schermo, anche quando è lungo, e il testo sotto usa tutta la larghezza. Gemello di CommandCard e QuoteCard sul telefono. */
+  .cbar { display: flex; align-items: center; justify-content: space-between; }
+  .cmd { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 10px 12px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line); }
   .za .cmd { background: var(--bg); }
   .cmd :global(svg) { flex: none; }
-  .cmd code { flex: 1; min-width: 0; font: 13.5px/21px var(--mono); color: var(--tx); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cmd code { min-width: 0; padding-right: 6px; font: 13.5px/21px var(--mono); color: var(--tx); white-space: pre-wrap; overflow-wrap: anywhere; }
   /* app-citazioni-estetica-26-11: anche nelle risposte la citazione ha la barra a sinistra e il testo tenue; resta «Copia». */
-  .sq { display: flex; gap: 10px; padding: 4px 0 4px 12px; border-left: 3px solid color-mix(in srgb, var(--tx) 28%, transparent); color: var(--tx2); }
-  .za .sq { background: var(--bg); }
-  .sq > .md { flex: 1; }
+  .sq { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 4px 12px; border-left: 3px solid color-mix(in srgb, var(--tx) 28%, transparent); color: var(--tx2); }
+  .za .sq { background: var(--bg); padding-right: 4px; }
+  .sq .cbar { justify-content: flex-end; }
+  .sq > .md { min-width: 0; }
   /* Il piede: Esito, Tipo e Prossimi, le parole della sessione. */
   .zf .k { font: 500 11.5px/18px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
   /* L'esito: il colore del tipo solo sull'icona, centrata sulla prima riga (mockup scelto il 02/11). */

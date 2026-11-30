@@ -3115,16 +3115,15 @@ private fun RichText(text: String, tasks: TaskLinks, tone: androidx.compose.ui.g
  */
 @Composable
 private fun QuoteCard(text: String, tasks: TaskLinks) {
-    val clip = LocalClipboardManager.current
     val quoteBar = V3.Tx.copy(alpha = 0.28f)
-    val shape = RoundedCornerShape(12.dp)
-    Row(
+    Column(
         // app-citazioni-estetica-26-11: anche nelle risposte la citazione ha la barra a sinistra; resta «Copia».
+        // app-copia-in-cima-30-11: «Copia» su una riga sua in cima a destra, dentro la barra; il testo sotto a tutta larghezza.
         Modifier.fillMaxWidth().testTag("chat-citazione").drawBehind { drawRect(quoteBar, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }.padding(start = 12.dp, end = 0.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.weight(1f)) { RichText(text, tasks, V3.Tx2) }
-        CopyPill { it.pixelbox.cmwatch.rules.Answer.copyText(text) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { CopyPill { it.pixelbox.cmwatch.rules.Answer.copyText(text) } }
+        RichText(text, tasks, V3.Tx2)
     }
 }
 
@@ -3165,18 +3164,24 @@ internal fun QuoteBlock(text: String) {
     }
 }
 
-/** Un comando scritto dalla sessione in un blocco di codice: su una riga sua, con «Copia». */
+/**
+ * Un comando o un testo da copiare (```text) scritto dalla sessione in un blocco di codice, con «Copia». app-copia-in-cima-30-11 (Franz
+ * 30/11 08:17: «il tasto copia deve essere accessibile o all'inizio o alla fine, senza rubare spazio in larghezza»): «Copia» in cima a
+ * destra, su una riga sua con l'icona del comando, come nei blocchi di codice delle altre app. Si vede appena il blocco entra nello
+ * schermo, anche quando è lungo, e il testo sotto usa tutta la larghezza. Gemello di `.cmd` in Feed.svelte.
+ */
 @Composable
 private fun CommandCard(code: String) {
-    val clip = LocalClipboardManager.current
     val shape = RoundedCornerShape(12.dp)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(V3.Bg).border(1.dp, V3.Line, shape).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(V3.Bg).border(1.dp, V3.Line, shape).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Rounded.Terminal, null, tint = V3.Tx3, modifier = Modifier.size(18.dp))
-        Text(code, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 13.5.sp, lineHeight = 21.sp), color = V3.Tx, modifier = Modifier.weight(1f))
-        CopyPill { code }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Icon(Icons.Rounded.Terminal, null, tint = V3.Tx3, modifier = Modifier.size(18.dp))
+            CopyPill { code }
+        }
+        Text(code, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 13.5.sp, lineHeight = 21.sp), color = V3.Tx, modifier = Modifier.fillMaxWidth().padding(end = 6.dp))
     }
 }
 
