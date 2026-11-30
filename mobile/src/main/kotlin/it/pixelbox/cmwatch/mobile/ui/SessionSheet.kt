@@ -324,8 +324,8 @@ fun SessionSheet(
     var holdHint by rememberSaveable(s.question?.id) { mutableStateOf(false) }
     // Contratto 1.72: la vista «Modifiche» aperta; resta aperta dopo una rotazione.
     var changesOpen by rememberSaveable(s.name) { mutableStateOf(changesShown != null) }
-    // Il box «Prossimi» e il campo (Franz, 04/10 20:21): il primo consiglio dell'ultima risposta fa da suggerimento nel
-    // campo vuoto, gli altri restano nel box anche scrivendo; il suggerito del terminale entra solo se è diverso.
+    // Il box «Prossimi» e il campo (Franz, 04/10 20:21): i consigli dell'ultima risposta stanno sopra il campo, e nel campo vuoto
+    // resta il suggerito del terminale solo se è diverso da tutti (sotto, `unite`).
     val idle = s.state == SessionState.IDLE && s.question == null
     // La conversazione raggruppata una volta per feed, non a ogni ricomposizione della lista.
     val groupedFeed = remember(feed) { feed?.let { f -> ChatFeed.group(f) } }
@@ -349,8 +349,8 @@ fun SessionSheet(
     val inSheet = home != null
     val stepsBox by remember(steps, s.suggestion, idle, draftHolder) {
         // app-riall-3-doppioni-16-11 (direzione A): in una sessione i Prossimi stanno solo sopra il campo, non nel campo né nel turno; dal
-        // gruppo 4 anche nel foglio della master.
-        derivedStateOf { if (idle) NextSteps.box(steps, s.suggestion, draftHolder.value, unite = inSheet || s.name != it.pixelbox.cmwatch.rules.ContextActions.MASTER) else NextSteps.Box(null, emptyList()) }
+        // gruppo 4 anche nel foglio della master, e da app-prossimi-un-posto-30-11 (Franz 30/11 10:16, «Solo sopra il box») ovunque.
+        derivedStateOf { if (idle) NextSteps.box(steps, s.suggestion, draftHolder.value, unite = true) else NextSteps.Box(null, emptyList()) }
     }
     // Le azioni tolte a mano e quelle vecchie (Franz, 08/10 20:50): le tolte non tornano per questa sessione, quelle ripetute
     // in tre risposte di fila vanno in fondo, chiuse in una riga.
@@ -727,7 +727,6 @@ fun SessionSheet(
                             is it.pixelbox.cmwatch.rules.ChatTurns.Row.Sep -> Box(Modifier.flashed(flash != null && row.item.entry.id == flash)) { SeparatorBar(row.item, now) }
                             is it.pixelbox.cmwatch.rules.ChatTurns.Row.Turn -> androidx.compose.runtime.CompositionLocalProvider(LocalStreamGate provides streamGate) { TurnRow(
                                 row, flash, focus, ttsMinChars, actions, reasonOf = { id -> reasons[id] }, onRetried = { r -> retried = r }, onEdit = { t -> draft = t },
-                                onStep = { step -> draft = NextSteps.append(draft, step, then) }, showSteps = s.name == it.pixelbox.cmwatch.rules.ContextActions.MASTER,
                             ) }
                         }
                         }
@@ -3234,20 +3233,20 @@ private fun requestStyle(text: String): androidx.compose.ui.text.TextStyle =
 @Composable
 private fun TurnRow(
     t: it.pixelbox.cmwatch.rules.ChatTurns.Row.Turn, flash: String?, focus: String?, ttsMinChars: Int, actions: SheetActions, reasonOf: (String) -> String?,
-    onRetried: (String) -> Unit, onEdit: (String) -> Unit, onStep: (String) -> Unit, showSteps: Boolean = true,
+    onRetried: (String) -> Unit, onEdit: (String) -> Unit,
 ) {
     // app-bozze-link-19-11: le bozze citate nel testo del turno aprono le immagini o gli HTML mandati nello stesso turno.
     val files = remember(t) { (t.work.map { it.entry } + listOfNotNull(t.answer)).flatMap { e -> e.files.orEmpty().filter(it.pixelbox.cmwatch.rules.BozzeLinks::visual).map { f -> f to e.id } } }
     val opener = LocalFileOpener.current
     val base = LocalTaskLinks.current
     val links = if (files.isEmpty()) base else TaskLinks(base.names, BozzeOpen(files.map { it.first.path }) { i -> val (f, id) = files[i]; opener.open(it.pixelbox.cmwatch.rules.FileCache.key(f, id), f) }, base.open)
-    CompositionLocalProvider(LocalTaskLinks provides links) { TurnRowBody(t, flash, focus, ttsMinChars, actions, reasonOf, onRetried, onEdit, onStep, showSteps) }
+    CompositionLocalProvider(LocalTaskLinks provides links) { TurnRowBody(t, flash, focus, ttsMinChars, actions, reasonOf, onRetried, onEdit) }
 }
 
 @Composable
 private fun TurnRowBody(
     t: it.pixelbox.cmwatch.rules.ChatTurns.Row.Turn, flash: String?, focus: String?, ttsMinChars: Int, actions: SheetActions, reasonOf: (String) -> String?,
-    onRetried: (String) -> Unit, onEdit: (String) -> Unit, onStep: (String) -> Unit, showSteps: Boolean = true,
+    onRetried: (String) -> Unit, onEdit: (String) -> Unit,
 ) {
     Column(Modifier.widthIn(max = 780.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (val q = t.request) {
@@ -3275,7 +3274,7 @@ private fun TurnRowBody(
             val shape = RoundedCornerShape(22.dp)
             Column(Modifier.fillMaxWidth().testTag("chat-scheda").clip(shape).then(if (V3.day) Modifier.border(1.dp, V3.Line, shape) else Modifier)) {
                 if (t.work.isNotEmpty()) WorkZone(t, flash, focus, actions)
-                t.answer?.let { AnswerZones(it, flash == it.id, actions, onStep, showSteps, arr) }
+                t.answer?.let { AnswerZones(it, flash == it.id, actions, arr) }
             }
             t.answer?.let { AnswerTail(it, actions, arr) }
         }
@@ -3330,7 +3329,7 @@ private fun WorkNode(ring: androidx.compose.ui.graphics.Color, flashed: Boolean,
 
 /** Il messaggio letto una volta: senza le righe Tipo e Prossimi, coi link delle sessioni e delle richieste tolti, l'esito a parte. */
 private class ReadEntry(
-    val text: String, val tipo: String?, val steps: List<String>, val buttons: List<it.pixelbox.cmwatch.rules.SessionLinks.Button>,
+    val text: String, val tipo: String?, val buttons: List<it.pixelbox.cmwatch.rules.SessionLinks.Button>,
     val waits: it.pixelbox.cmwatch.rules.SessionLinks.Waits, val body: String, val outcome: String?,
 )
 
@@ -3340,7 +3339,7 @@ private fun readEntry(raw: String, label: String, sessions: List<Session>): Read
     val stripped = it.pixelbox.cmwatch.rules.SessionLinks.strip(ps.text, sessions)
     val waits = it.pixelbox.cmwatch.rules.SessionLinks.stripWaits(stripped.text)
     val cut = it.pixelbox.cmwatch.rules.ChatEsito.split(it.pixelbox.cmwatch.rules.OutcomeLine.forPhone(waits.text, label), label)
-    return ReadEntry(ps.text, tp.tipo, ps.steps, stripped.buttons, waits, cut.body, cut.outcome)
+    return ReadEntry(ps.text, tp.tipo, stripped.buttons, waits, cut.body, cut.outcome)
 }
 
 /** Quello che una voce porta oltre al testo: i tasti delle sessioni linkate, le prove e le richieste citate, il testo accorciato. */
@@ -3469,9 +3468,9 @@ private fun DocBody(text: String, index: Boolean, tone: androidx.compose.ui.grap
     }
 }
 
-/** La risposta: il documento coi suoi titoli e, sotto, il piede con Esito, Tipo e Prossimi; fra i due cambia solo il fondo. */
+/** La risposta: il documento coi suoi titoli e, sotto, il piede con Esito e Tipo; fra i due cambia solo il fondo. */
 @Composable
-private fun AnswerZones(e: TranscriptEntry, flashed: Boolean, actions: SheetActions, onStep: (String) -> Unit, showSteps: Boolean = true, arr: Arrival? = null) {
+private fun AnswerZones(e: TranscriptEntry, flashed: Boolean, actions: SheetActions, arr: Arrival? = null) {
     val label = stringResource(R.string.outcome_label)
     val r = remember(e.text, label, actions.sessions) { readEntry(e.text.orEmpty(), label, actions.sessions) }
     val type = it.pixelbox.cmwatch.rules.Kpi.OutcomeType.of(e.outcomeType)
@@ -3499,8 +3498,9 @@ private fun AnswerZones(e: TranscriptEntry, flashed: Boolean, actions: SheetActi
         } else Quotable(r.waits.text, e.at) { SelectionContainer { DocBody(r.body, index = true, tone = Cm.text) } }
         EntryExtras(e, r, actions)
     }
-    // I PROSSIMI nel turno solo nella master: in una sessione stanno sopra il campo (app-riall-3-doppioni-16-11); l'ESITO resta.
-    if (r.outcome != null || r.tipo != null || (showSteps && r.steps.isNotEmpty())) Column(
+    // I PROSSIMI non stanno nel piede di nessun messaggio, nemmeno nella master (app-prossimi-un-posto-30-11, Franz 30/11 10:16: «Solo sopra
+    // il box»): restano solo i tasti sopra il campo, dall'ultima risposta, e nei messaggi vecchi non tornano. ESITO e TIPO restano.
+    if (r.outcome != null || r.tipo != null) Column(
         // app-messaggio-master-effetto-27-11 (opzione E): all'arrivo il fondo del piede si accende e torna (il lampo, letto solo nel disegno).
         Modifier.fillMaxWidth().then(
             if (arr == null) Modifier.background(F3.foot(type))
@@ -3515,17 +3515,6 @@ private fun AnswerZones(e: TranscriptEntry, flashed: Boolean, actions: SheetActi
                 tipo, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp), color = tone,
                 modifier = Modifier.clip(CircleShape).background(tone.copy(alpha = .18f)).padding(horizontal = 11.dp, vertical = 1.dp),
             )
-        }
-        if (showSteps && r.steps.isNotEmpty()) {
-            FootHead(stringResource(R.string.chat_next_label), r.outcome == null && r.tipo == null)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                r.steps.forEach { step ->
-                    Text(
-                        step, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 14.5.sp, lineHeight = 20.sp), color = V3.Tx,
-                        modifier = Modifier.clip(CircleShape).background(F3.paper).border(1.dp, V3.Line, CircleShape).handCursor().clickable { onStep(step) }.padding(horizontal = 13.dp, vertical = 6.dp),
-                    )
-                }
-            }
         }
     }
     }

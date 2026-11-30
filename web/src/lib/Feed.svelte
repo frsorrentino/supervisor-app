@@ -65,11 +65,9 @@
 
   // La conversazione della scheda (SessionSheet.kt): i messaggi a destra con lo stato, Claude a tutta larghezza con Copia
   // e ▶, i passaggi raccolti in una card, i file come chip, il costo del turno, e in fondo la riga dal vivo.
-  let { flash = null, focus = null, onStep = null, steps: showSteps = true, s, items, now, onFile = () => {}, onFiles = () => {}, onDiff = null, sessions = [], onSession = () => {}, commitments = null, onTask = null }: { /** app-riall-3-doppioni-16-11: i PROSSIMI nel turno; in una sessione stanno solo sopra il campo. */ steps?: boolean; flash?: string | null
+  let { flash = null, focus = null, s, items, now, onFile = () => {}, onFiles = () => {}, onDiff = null, sessions = [], onSession = () => {}, commitments = null, onTask = null }: { flash?: string | null
     /** La voce che Cerca sta portando in vista: il lavoro che la contiene si apre. */
     focus?: string | null
-    /** Una voce di «Prossimi» toccata nel piede: va nel campo. */
-    onStep?: ((text: string) => void) | null
     s: Session; items: Item[]; now: number; onFile?: (path: string, act: FileAct | 'prepare' | 'preview' | 'seen', key: string) => void; onFiles?: (fs: { path: string; key: string }[], act: 'save' | 'share' | 'prepare') => void
     /** Contratto 1.72: «Mostra tutto» sotto un passaggio, l'op `diff`; null = il relay non la conosce. */
     onDiff?: ((id: string) => Promise<Load<StepDiff>>) | null
@@ -186,7 +184,7 @@
     const ps = parseSteps(tp.text)
     const sl = stripSessionLinks(outcomeForPhone(ps.text, t.outcomeLabel), sessions)
     const wl = stripWaitLinks(sl.text)
-    return { text: ps.text, tipo: tp.tipo, steps: ps.steps, buttons: sl.buttons, wl, typed: outcomeType(e.outcome_type), es: splitOutcome(wl.text, t.outcomeLabel) }
+    return { text: ps.text, tipo: tp.tipo, buttons: sl.buttons, wl, typed: outcomeType(e.outcome_type), es: splitOutcome(wl.text, t.outcomeLabel) }
   }
   type Read = ReturnType<typeof read>
   const reqText = (q: Request) => (q.type === 'mine' ? q.sent.text : q.entry.text ?? '')
@@ -300,7 +298,9 @@
   </div>
 {/snippet}
 
-<!-- La risposta: il documento coi suoi titoli e, sotto, il piede con Esito, Tipo e Prossimi; fra i due cambia solo il fondo. -->
+<!-- La risposta: il documento coi suoi titoli e, sotto, il piede con Esito e Tipo; fra i due cambia solo il fondo.
+     app-prossimi-un-posto-30-11 (Franz 30/11 10:16, «Solo sopra il box»): i Prossimi non stanno nel piede di nessun messaggio, nemmeno
+     nella master; restano solo i tasti sopra il campo, dall'ultima risposta (Chat), e nei messaggi vecchi non tornano. -->
 {#snippet answer(e: TranscriptEntry)}
   {@const r = read(e)}
   {@const sp = spokenOf(e)}
@@ -312,11 +312,10 @@
         {@render extras(e, r)}
       </section>
     {/if}
-    {#if r.es.outcome || r.tipo || (showSteps && r.steps.length)}
+    {#if r.es.outcome || r.tipo}
       <section class="z zf z-{r.typed}">
         {#if r.es.outcome}<span class="k">{t.outcomeLabel}</span><div class="fesito" data-testid="chat-esito"><span class="gl t-{r.typed}"><Icon name={ESITO_ICON[r.typed]} size={20} /></span><p><Md text={outcomeText(r.es.outcome, t.outcomeLabel)} {onTask} /></p></div>{/if}
         {#if r.tipo}<span class="k">{t.typeLabel}</span><span class="tipo t-{r.typed}">{r.tipo}</span>{/if}
-        {#if showSteps && r.steps.length}<span class="k">{t.nextLabel}</span><div class="nx">{#each r.steps as x}<button disabled={!onStep} onclick={() => onStep?.(x)}>{x}</button>{/each}</div>{/if}
       </section>
     {/if}
   </div>
@@ -668,7 +667,7 @@
   .za .sq { background: var(--bg); padding-right: 4px; }
   .sq .cbar { justify-content: flex-end; }
   .sq > .md { min-width: 0; }
-  /* Il piede: Esito, Tipo e Prossimi, le parole della sessione. */
+  /* Il piede: Esito e Tipo, le parole della sessione. */
   .zf .k { font: 500 11.5px/18px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
   /* L'esito: il colore del tipo solo sull'icona, centrata sulla prima riga (mockup scelto il 02/11). */
   .fesito { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
@@ -676,9 +675,6 @@
   .fesito .gl { flex: none; display: flex; align-items: center; height: 1lh; }
   .zf .fesito p { font-weight: 600; font-size: 16.5px; line-height: 24px; }
   .tipo { justify-self: start; font-family: var(--display); font-weight: 600; font-size: 14px; line-height: 20px; padding: 1px 11px; border-radius: 999px; background: color-mix(in srgb, currentColor 18%, transparent); }
-  .nx { display: flex; flex-wrap: wrap; gap: 8px; }
-  .nx button { font-size: 14.5px; line-height: 20px; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--fpaper); color: var(--tx); text-align: left; }
-  .nx button:not(:disabled):hover { border-color: var(--tx3); }
   .tm { display: flex; align-items: center; margin: 6px 6px 0; }
   .tmr { margin-left: auto; font-size: 12.5px; color: var(--tx3); font-variant-numeric: tabular-nums; }
   .t-problem { color: var(--gone); } .t-waiting { color: var(--wait); } .t-shipped, .t-done { color: var(--good); } .t-running { color: var(--busy); } .t-answer, .t-none { color: var(--tx2); }

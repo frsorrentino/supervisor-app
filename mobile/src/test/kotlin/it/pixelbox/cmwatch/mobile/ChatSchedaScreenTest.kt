@@ -13,7 +13,8 @@ import java.io.File
 /**
  * La chat a scheda unica (app-chat-scheda-unica-13-11, Franz 13/11 09:32: E1 a quattro zone, separate come in F3) col turno dei
  * mockup: la richiesta a fumetto a destra, poi una scheda sola con il lavoro (le frasi al loro posto, un passo per riga), la risposta
- * coi suoi titoli e l'indice, il piede con Esito, Tipo e Prossimi. Telefono e colonna del tablet, giorno e notte, schermo stretto coi
+ * coi suoi titoli e l'indice, il piede con Esito e Tipo (i Prossimi stanno sopra il campo, app-prossimi-un-posto-30-11). Telefono e
+ * colonna del tablet, giorno e notte, schermo stretto coi
  * caratteri grandi; un turno ancora al lavoro con un passo fallito. Golden da CI.
  */
 class ChatSchedaScreenTest {

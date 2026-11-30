@@ -561,7 +561,6 @@
     <string name="chat_auto_turn">Automatic notice</string>
     <string name="chat_you">You</string>
     <string name="chat_type_label">Type</string>
-    <string name="chat_next_label">Next</string>
     <string name="chat_step_failed">failed</string>
     <plurals name="chat_work_steps">
         <item quantity="one">Work · 1 step</item>
