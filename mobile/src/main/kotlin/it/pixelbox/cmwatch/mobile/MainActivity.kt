@@ -1666,6 +1666,9 @@ class MainActivity : ComponentActivity() {
         // Chiavi di `FileCache`: lo stesso percorso riscritto sul PC è un altro file.
         val fileLocal = remember { mutableStateMapOf<String, String>() }
         val fileLoading = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        // app-condividi-subito-30-11: quanto è arrivato di un file (0-1) e il tasto toccato che aspetta la fine del suo arrivo.
+        val fileProgress = remember { mutableStateMapOf<String, Float>() }
+        val filePending = remember { mutableStateMapOf<String, FileAct>() }
         // I file che il PC dice spariti (app-file-mancante-24-11): segnati non disponibili, non si richiedono; al tocco l'avviso col nome.
         val fileGone = remember { androidx.compose.runtime.mutableStateListOf<String>() }
         // Il file in memoria o sul disco se c'è, se no chiesto al PC; poi `ready` con il file locale e il suo tipo. Il disco
@@ -1689,8 +1692,10 @@ class MainActivity : ComponentActivity() {
                         ready(kept, f.mime)
                         return@launch
                     }
-                    val r = app.repo.openFile(name, f.path)
+                    val r = app.repo.openFile(name, f.path) { p -> fileProgress[key] = p }
                     fileLoading.remove(key)
+                    fileProgress.remove(key)
+                    if (r !is it.pixelbox.cmwatch.data.Repo.Opened.Ok) filePending.remove(key)
                     when (r) {
                         is it.pixelbox.cmwatch.data.Repo.Opened.Ok -> {
                             val inUse = fileLocal.values.map { p -> java.io.File(p).name }.toSet() + kept.name
@@ -1701,7 +1706,8 @@ class MainActivity : ComponentActivity() {
                                 part.writeBytes(r.file.bytes)
                                 if (!part.renameTo(kept)) { part.copyTo(kept, overwrite = true); part.delete() }
                                 val all = dir.listFiles().orEmpty().map { x -> it.pixelbox.cmwatch.rules.FileCache.Entry(x.name, x.length(), x.lastModified()) }
-                                it.pixelbox.cmwatch.rules.FileCache.evict(all, keep = inUse).forEach { x -> java.io.File(dir, x).delete() }
+                                // app-condividi-subito-30-11: con l'ora escono anche i file non usati da tre giorni (quelli arrivati da soli).
+                                it.pixelbox.cmwatch.rules.FileCache.evict(all, keep = inUse, now = System.currentTimeMillis()).forEach { x -> java.io.File(dir, x).delete() }
                             }
                             fileLocal[key] = kept.path
                             ready(kept, r.file.mime)
@@ -1719,6 +1725,17 @@ class MainActivity : ComponentActivity() {
                         }
                         it.pixelbox.cmwatch.data.Repo.Opened.Failed -> if (!quiet) android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_failed), android.widget.Toast.LENGTH_LONG).show()
                     }
+                }
+            }
+            // app-condividi-subito-30-11: il file sta già arrivando (da solo appena a schermo, o da un tocco di prima): il tocco aspetta la
+            // fine e poi agisce, così il foglio di condivisione si apre da solo; se il file non arriva, lo dice.
+            else if (!quiet) scope.launch {
+                androidx.compose.runtime.snapshotFlow { fileLocal[key] != null || key !in fileLoading }.first { done -> done }
+                val p = fileLocal[key]
+                if (p != null) ready(java.io.File(p), f.mime)
+                else {
+                    filePending.remove(key)
+                    android.widget.Toast.makeText(this@MainActivity, if (key in fileGone) getString(R.string.file_gone_pc, it.pixelbox.cmwatch.rules.FileRefusal.name(f.path)) else getString(R.string.file_failed), android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -2222,7 +2239,10 @@ class MainActivity : ComponentActivity() {
         }
         // I tasti sotto il file (Franz, 07/10 16:07): apri, scarica, copia, condividi.
         val fileAct: (String, String, it.pixelbox.cmwatch.contract.TranscriptFile, FileAct) -> Unit = { name, key, f, act ->
+            // app-condividi-subito-30-11: finché il file arriva il tasto toccato mostra l'avanzamento, e all'arrivo parte da solo.
+            if (fileLocal[key] == null) filePending[key] = act
             withFile(name, key, f, false) { file, mime ->
+                filePending.remove(key)
                 when (act) {
                     FileAct.OPEN -> viewFile(file, mime)
                     FileAct.DOWNLOAD -> scope.launch {
@@ -2334,7 +2354,7 @@ class MainActivity : ComponentActivity() {
                         val perTeItems = if (attese) it.pixelbox.cmwatch.rules.PerTe.voci(waitOthers, resultsPage?.groups.orEmpty(), session.name).filterNot { v -> perTeSent[v.key] == true } else emptyList()
                         val resultsLine = it.pixelbox.cmwatch.rules.Guardare.ofSession(resultsPage, session.name)
                         val openResult: (String?) -> Unit = { id -> val r = id?.let { x -> resultsLine.groups.flatMap { g -> g.items }.firstOrNull { i -> i.id == x } }; if (r != null) resultOpen = r else { watchSession = session.name; watchOpen = true } }
-                        CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalSeenPath provides seenPath, it.pixelbox.cmwatch.mobile.ui.LocalWaitFiles provides waitFiles(), LocalFileOpener provides FileOpener({ k, f -> seenPath(f.path); openFile(session.name, k, f) }, fileLoading.toSet(), fileLocal.toMap(), { k, f, a -> fileAct(session.name, k, f, a) }, { k, f -> withFile(session.name, k, f, true) { _, _ -> } }, unmetered, actAll = { all, a -> fileActAll(session.name, all, a) }, gone = fileGone.toSet()), LocalDiffOpener provides readDiff(session.name).copy(got = remember(session.name) { mutableMapOf() })) {
+                        CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalSeenPath provides seenPath, it.pixelbox.cmwatch.mobile.ui.LocalWaitFiles provides waitFiles(), LocalFileOpener provides FileOpener({ k, f -> seenPath(f.path); openFile(session.name, k, f) }, fileLoading.toSet(), fileLocal.toMap(), { k, f, a -> fileAct(session.name, k, f, a) }, { k, f -> withFile(session.name, k, f, true) { _, _ -> } }, unmetered, actAll = { all, a -> fileActAll(session.name, all, a) }, gone = fileGone.toSet(), progress = fileProgress.toMap(), pending = filePending.toMap()), LocalDiffOpener provides readDiff(session.name).copy(got = remember(session.name) { mutableMapOf() })) {
                         SessionSheet(session, now, snap.pending, ttsMinChars, SheetActions(
                             answer = { n -> tapResult(scope, getString(R.string.tap_answered, session.name)) { app.repo.answer(session.name, n) } },
                             allowAll = { tapResult(scope, getString(R.string.tap_done)) { app.repo.command(CmdOp.ALLOW_ALL, session.name, null) } },

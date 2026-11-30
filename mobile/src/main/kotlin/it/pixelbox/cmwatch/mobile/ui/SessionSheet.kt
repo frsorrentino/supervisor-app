@@ -160,6 +160,9 @@ data class FileOpener(
     val actAll: (List<Pair<String, TranscriptFile>>, FileAct) -> Unit = { _, _ -> },
     /** Le chiavi dei file che il PC dice spariti (app-file-mancante-24-11): il chip lo dice e non li richiede da solo. */
     val gone: Set<String> = emptySet(),
+    /** app-condividi-subito-30-11: quanto è arrivato (0-1) di un file in arrivo, e il tasto toccato che aspetta la fine per partire. */
+    val progress: Map<String, Float> = emptyMap(),
+    val pending: Map<String, FileAct> = emptyMap(),
 )
 val LocalFileOpener = compositionLocalOf { FileOpener() }
 
@@ -1849,7 +1852,10 @@ private fun FileChip(f: TranscriptFile, entry: String, v3: Boolean = false, sibl
     val kind = it.pixelbox.cmwatch.rules.MediaPreview.kind(f.mime, f.path)
     val autoPreview = it.pixelbox.cmwatch.rules.MediaPreview.auto(f.mime, f.size, opener.unmetered(), f.path)
     val gone = key in opener.gone
-    LaunchedEffect(key, autoPreview) { if (autoPreview && opener.local[key] == null && key !in opener.loading && key !in opener.gone) opener.preview(key, f) }
+    // app-condividi-subito-30-11 (Franz 30/11 22:48): in Wi-Fi ogni file fino al tetto del PC arriva da solo, anche senza anteprima (un
+    // .docx), così condividi, apri e salva partono subito; a contatore come prima, solo le anteprime.
+    val prefetch = it.pixelbox.cmwatch.rules.MediaPreview.prefetch(f.mime, f.size, opener.unmetered(), f.path)
+    LaunchedEffect(key, prefetch) { if (prefetch && opener.local[key] == null && key !in opener.loading && key !in opener.gone) opener.preview(key, f) }
     // app-anteprime-webp-27-11: un WebP o una GIF con la sua bozza HTML nello stesso invio (lo stesso nome) aprono la bozza dal vivo a
     // schermo intero, chiesta al PC se non c'è ancora; l'HTML con accanto la sua anteprima animata non apre il riquadro dal vivo in chat:
     // la sua anteprima leggera è l'immagine che gira.
@@ -1860,7 +1866,8 @@ private fun FileChip(f: TranscriptFile, entry: String, v3: Boolean = false, sibl
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(color = if (v3) V3.S2 else Cm.surface, shape = MaterialTheme.shapes.medium, onClick = { opener.open(key, f) }, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (key in opener.loading) CircularProgressIndicator(Modifier.size(18.dp), color = Cm.actionIcon, strokeWidth = 2.dp)
+                if (key in opener.loading) opener.progress[key]?.let { p -> CircularProgressIndicator(progress = { p }, modifier = Modifier.size(18.dp), color = Cm.actionIcon, strokeWidth = 2.dp) }
+                    ?: CircularProgressIndicator(Modifier.size(18.dp), color = Cm.actionIcon, strokeWidth = 2.dp)
                 else Icon(icon, null, tint = if (v3) V3.Tx2 else Cm.actionIcon, modifier = Modifier.size(18.dp))
                 // Il nome va a capo nello spazio che resta; il peso sta sempre su una riga (segnalazione 01/10 18:16: con un
                 // nome lungo il peso finiva in colonna, una lettera per riga).
@@ -1916,8 +1923,13 @@ private fun FileChip(f: TranscriptFile, entry: String, v3: Boolean = false, sibl
                 Triple(FileAct.SHARE, Icons.Rounded.Share, R.string.file_share),
             ).filterNotNull()) {
                 val desc = stringResource(label)
-                IconButton(onClick = { opener.act(key, f, act) }, modifier = Modifier.size(40.dp).handCursor()) {
-                    Icon(icon, desc, tint = Cm.text2, modifier = Modifier.size(20.dp))
+                IconButton(onClick = { opener.act(key, f, act) }, modifier = Modifier.size(40.dp).handCursor().testTag("file-${act.name.lowercase()}")) {
+                    // app-condividi-subito-30-11: il tasto toccato mentre il file arriva mostra quanto ne manca; arrivato, parte da solo.
+                    if (opener.pending[key] == act && key in opener.loading) Box(contentAlignment = Alignment.Center) {
+                        opener.progress[key]?.let { p -> CircularProgressIndicator(progress = { p }, modifier = Modifier.size(30.dp), color = Cm.actionIcon, strokeWidth = 2.dp) }
+                            ?: CircularProgressIndicator(Modifier.size(30.dp), color = Cm.actionIcon, strokeWidth = 2.dp)
+                        Icon(icon, desc, tint = Cm.text2, modifier = Modifier.size(16.dp))
+                    } else Icon(icon, desc, tint = Cm.text2, modifier = Modifier.size(20.dp))
                 }
             }
         }

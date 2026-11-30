@@ -26,5 +26,5 @@ class SwitchableTransport(initial: Transport) : Transport {
     override suspend fun send(cmd: Cmd, onWritten: () -> Unit): CmdResult = current.value.send(cmd, onWritten)
     override suspend fun pair(code: String, deviceName: String): PairingInfo = current.value.pair(code, deviceName)
     override suspend fun share(id: String, mime: String, data: ByteArray, maxBytes: Int, name: String?, partsMax: Long?) = current.value.share(id, mime, data, maxBytes, name, partsMax)
-    override suspend fun fetchFile(id: String): FileBlob? = current.value.fetchFile(id)
+    override suspend fun fetchFile(id: String, onProgress: (Float) -> Unit): FileBlob? = current.value.fetchFile(id, onProgress)
 }

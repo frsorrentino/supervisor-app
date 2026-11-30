@@ -18,7 +18,8 @@ export interface Transport {
   /** L'esito in /result/<id>, anche dopo che `send` ha smesso di aspettarlo; null se non c'è. */
   peekResult?(id: string): Promise<CmdResult | null>
   share(id: string, mime: string, data: Uint8Array, name?: string | null): Promise<void>
-  fetchFile(id: string): Promise<FileBlob | null>
+  /** app-condividi-subito-30-11: `onProgress` da 0 a 1 mentre arrivano i pezzi, per l'avanzamento sul tasto toccato. */
+  fetchFile(id: string, onProgress?: (p: number) => void): Promise<FileBlob | null>
   /** Contratto 1.59: le ultime voci da /tail; solo il trasporto remoto, il relay locale non lo serve. */
   fetchTail?(sessionId: string): Promise<Tail | null>
 }
@@ -78,9 +79,10 @@ export class LocalTransport implements Transport {
     await this.post(`/api/share/${encodeURIComponent(id)}`, body)
   }
 
-  async fetchFile(id: string): Promise<FileBlob | null> {
+  async fetchFile(id: string, onProgress?: (p: number) => void): Promise<FileBlob | null> {
     try {
       const r = await this.call(`/api/file/${encodeURIComponent(id)}`)
+      onProgress?.(1)
       const cd = r.headers.get('Content-Disposition') ?? ''
       const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)
       return { data: new Uint8Array(await r.arrayBuffer()), mime: r.headers.get('Content-Type') ?? 'application/octet-stream', name: star ? decodeURIComponent(star[1]) : null }

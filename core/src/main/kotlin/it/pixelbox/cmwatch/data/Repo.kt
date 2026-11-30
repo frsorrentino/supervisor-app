@@ -377,12 +377,13 @@ class Repo(
 
     /** Chiede al PC un file della conversazione (`file`) e lo legge da /file/<id del comando>. */
     /** `session` null: un file dichiarato in una richiesta (contratto 1.137), servito finché la richiesta è aperta. */
-    suspend fun openFile(session: String?, path: String): Opened {
+    /** app-condividi-subito-30-11: `onProgress` da 0 a 1 mentre arrivano i pezzi; prima, mentre il PC li prepara, niente. */
+    suspend fun openFile(session: String?, path: String, onProgress: (Float) -> Unit = {}): Opened {
         val id = UUID.randomUUID().toString()
         // Contratto 1.34: a pezzi, fino a 25 MB; un relay vecchio ignora `parts` e scrive il nodo unico, letto come prima.
         return when (val d = deliver(CmdOp.FILE, session, path, id, parts = true)) {
             is Delivery.Done -> if (!d.result.ok) Opened.Refused(d.result.text)
-                else runCatching { transport.fetchFile(id) }.getOrNull()?.let { Opened.Ok(it) } ?: Opened.Failed
+                else runCatching { transport.fetchFile(id, onProgress) }.getOrNull()?.let { Opened.Ok(it) } ?: Opened.Failed
             Delivery.NotSent -> Opened.Failed
         }
     }

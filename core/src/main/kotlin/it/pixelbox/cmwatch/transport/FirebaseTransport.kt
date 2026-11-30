@@ -185,7 +185,7 @@ class FirebaseTransport(
      * Contratto 1.34: un relay nuovo scrive il file a pezzi, /file/<id>/parts/<k> e per ultimo /file/<id>/meta; si leggono
      * in ordine, si controllano misura e sha256 e si cancella tutto /file/<id> (Franz, 04/10 21:55: oltre 0,8 MB non arrivava).
      */
-    override suspend fun fetchFile(id: String): FileBlob? {
+    override suspend fun fetchFile(id: String, onProgress: (Float) -> Unit): FileBlob? {
         rtdb.get("file/$id/meta")?.let { m ->
             val meta = ContractJson.json.decodeFromString(it.pixelbox.cmwatch.contract.FileMeta.serializer(), open(Json.parseToJsonElement(m)))
             val out = java.io.ByteArrayOutputStream(meta.size.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
@@ -193,6 +193,7 @@ class FirebaseTransport(
                 for (k in 0 until meta.n) {
                     val part = rtdb.get("file/$id/parts/$k", slow = true) ?: throw TransportException.Network("file $id: part $k missing")
                     out.write(openBytes(Json.parseToJsonElement(part)))
+                    onProgress((k + 1f) / meta.n)
                 }
             } finally { runCatching { rtdb.delete("file/$id") } }
             val bytes = out.toByteArray()
@@ -203,6 +204,7 @@ class FirebaseTransport(
         val body = rtdb.get("file/$id", slow = true) ?: return null
         val plain = Json.parseToJsonElement(open(Json.parseToJsonElement(body))).jsonObject
         runCatching { rtdb.delete("file/$id") }
+        onProgress(1f)
         return FileBlob(plain.getValue("mime").jsonPrimitive.content, java.util.Base64.getDecoder().decode(plain.getValue("data").jsonPrimitive.content))
     }
 

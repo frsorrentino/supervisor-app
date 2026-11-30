@@ -70,11 +70,12 @@ export class DemoTransport implements Transport {
   // I file della demo (Franz, 15/10 22:20): veri, serviti dal sito in /demo-files, così anteprime, apri, scarica e condividi
   // funzionano come col PC. `file` li prepara, `/api/file/<id>` li dà.
   private files = new Map<string, string>()
-  async fetchFile(id: string): Promise<FileBlob | null> {
+  async fetchFile(id: string, onProgress?: (p: number) => void): Promise<FileBlob | null> {
     const name = this.files.get(id)
     if (!name) return null
     const r = await fetch(`/demo-files/${name}`).catch(() => null)
     if (!r?.ok) return null
+    onProgress?.(1)
     return { data: new Uint8Array(await r.arrayBuffer()), mime: DEMO_FILES[name], name }
   }
 

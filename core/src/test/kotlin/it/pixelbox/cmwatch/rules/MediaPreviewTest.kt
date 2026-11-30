@@ -64,4 +64,14 @@ class MediaPreviewTest {
         assertEquals(549, MediaPreview.pageHeight(915))
         assertEquals(720, MediaPreview.pageHeight(1400))
     }
+
+    // app-condividi-subito-30-11 (Franz 30/11 22:48): in Wi-Fi ogni file arriva da solo fino al tetto del PC, anche un .docx di 22 MB.
+    @Test fun onWifiEveryFileUpToTheCapArrivesByItself() {
+        val docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        assertTrue(MediaPreview.prefetch(docx, 22_000_000, unmetered = true, path = "tesi.docx"))
+        assertFalse("a contatore no", MediaPreview.prefetch(docx, 22_000_000, unmetered = false, path = "tesi.docx"))
+        assertFalse("oltre il tetto del PC no", MediaPreview.prefetch(docx, MediaPreview.VIDEO_AUTO_MAX + 1, unmetered = true, path = "tesi.docx"))
+        assertFalse("senza misura no", MediaPreview.prefetch(docx, null, unmetered = true, path = "tesi.docx"))
+        assertTrue("un'immagine come prima anche a contatore", MediaPreview.prefetch("image/png", 2_000_000, unmetered = false, path = "a.png"))
+    }
 }

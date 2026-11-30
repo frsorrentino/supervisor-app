@@ -96,6 +96,7 @@
   import VoceList from './lib/VoceList.svelte'
   import PerTeGruppi from './lib/PerTeGruppi.svelte'
   import { canResume, inStandBy } from './lib/standby'
+  import { filePending, fileProgress } from './lib/fileProgress.svelte'
   import { boxOpen, boxToggle } from './lib/riquadri.svelte'
   import { applyClosed, openWaits, perTeGroups, readResults, readWaits } from './lib/attese.svelte'
   import { closedIds, isDecide, isVerify, perSession } from './lib/attese'
@@ -1649,7 +1650,8 @@
   const PREVIEW_LIMIT_MS = 150_000
   // Un file che il PC dice sparito (app-file-mancante-24-11) resta segnato: non si richiede, e solo il tocco lo dice col nome.
   const goneFiles = new GoneFiles()
-  const loadFile = (name: string | null, path: string, quiet: boolean) => (): Promise<Fetched | null> => fileQueue.run(name ?? WAIT_LANE, async () => {
+  // app-condividi-subito-30-11: `key` porta l'avanzamento dei pezzi in fileProgress, per l'anello sul tasto toccato.
+  const loadFile = (name: string | null, path: string, quiet: boolean, key: string | null = null) => (): Promise<Fetched | null> => fileQueue.run(name ?? WAIT_LANE, async () => {
     if (!tr) return null
     if (goneFiles.has(name, path)) { if (!quiet) say(`✗ ${t.fileGonePc(fileName(path))}`); return null }
     let c = newCmd('file', name, path), r: CmdResult | null = null
@@ -1662,13 +1664,14 @@
     }
     if (r && !r.ok && fileGone(r.text)) { goneFiles.add(name, path); if (!quiet) say(`✗ ${t.fileGonePc(fileName(path))}`); return null }
     if (!r?.ok) return null
-    const f = await tr.fetchFile(c.id).catch(() => null)
+    const f = await tr.fetchFile(c.id, key ? (p) => { fileProgress[key] = p } : undefined).catch(() => null)
+    if (key) delete fileProgress[key]
     if (!f) { if (!quiet) say(`✗ ${t.noAnswer}`); return null }
     const blob = new Blob([f.data as Uint8Array<ArrayBuffer>], { type: f.mime })
     // Il testo letto subito: «Copia» lo scrive negli appunti senza await (Safari).
     return { blob, name: f.name ?? path.split('/').pop() ?? 'file', mime: f.mime, text: files.copyKind(f.mime) === 'text' ? await blob.text() : undefined }
   }, !quiet, quiet ? PREVIEW_LIMIT_MS : 0)
-  const getFile = (name: string | null, path: string, key: string, quiet = false) => fileStore.get(key, loadFile(name, path, quiet))
+  const getFile = (name: string | null, path: string, key: string, quiet = false) => fileStore.get(key, loadFile(name, path, quiet, key))
   // Un file aperto in chat è visto anche in Risultati (app-risultati-visti-03-11, Franz: «rimangono presenti anche se li vedo altrove»).
   // Il menu unico della sessione (app-menu-sessione-03-11): una voce di Tocca a te apre la sua pagina; Guarda solo i lavori di quella sessione.
   function mineGo(name: string, kind: MenuKind) {
@@ -1691,15 +1694,17 @@
     if (act === 'prepare') { void getFile(name, path, key, true); return }
     if (act === 'preview') { void preview(name, path, key); return }
     // Niente await prima dell'azione quando il file è pronto: condividi e copia vogliono il tocco ancora vivo.
-    if (!fileStore.peek(key)) say(t.fileOpening(path.split('/').pop() ?? path))
-    const done = fileStore.tap(key, loadFile(name, path, false), f => {
+    // app-condividi-subito-30-11: il tasto toccato mentre il file arriva mostra l'anello con l'avanzamento finché il file non c'è.
+    if (!fileStore.peek(key)) { say(t.fileOpening(path.split('/').pop() ?? path)); filePending[key] = act }
+    const done = fileStore.tap(key, loadFile(name, path, false, key), f => {
+      delete filePending[key]
       notice = null
       if (act === 'open') files.open(f)
       else if (act === 'download') files.download(f)
       else if (act === 'copy') return files.copy(f).then(k => { if (k) say(t.fileCopied(k)) })
       else return files.share(f, path)
     })
-    Promise.resolve(done).catch(e => {
+    Promise.resolve(done).finally(() => { delete filePending[key] }).catch(e => {
       // Se il file è arrivato dopo il tocco, il tocco è scaduto: al secondo è già pronto e parte subito.
       const n = (e as Error)?.name
       if (n === 'NotAllowedError') say(t.fileTapAgain)

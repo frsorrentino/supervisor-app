@@ -30,7 +30,8 @@
   import { t } from './t'
   import { canCopy, canShare, pageDoc, type FileAct } from './fileActions'
   import PageFrame from './PageFrame.svelte'
-  import { autoPreview, canPreview, fileKey, isImage, isVideo, pageHeight, previewKind } from './media'
+  import { autoPreview, canPreview, fileKey, isImage, isVideo, pageHeight, prefetchFile, previewKind } from './media'
+  import { filePending, fileProgress } from './fileProgress.svelte'
   import AnteprimaAnimata from './AnteprimaAnimata.svelte'
   import PaginaIntera from './PaginaIntera.svelte'
   import { draftIn, previewOf } from './anteprimeAnimate'
@@ -130,6 +131,15 @@
 
   // Immagini e video nascono già in anteprima, come sul telefono (Franz, 10/10 15:24): il file si chiede al PC appena la
   // card è a schermo, se `autoPreview` lo vuole; col risparmio dati del browser i video aspettano il tocco.
+  // app-condividi-subito-30-11 (Franz 30/11 22:48): la scheda che si vede chiede da sola il suo file, entro il tetto del PC e non su una rete
+  // a consumo (risparmio dati, rete cellulare), così condividi, apri e salva partono subito. Una volta sola per scheda.
+  function prefetch(node: HTMLElement, { f, key }: { f: TranscriptFile; key: string }) {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection
+    if (!prefetchFile(f.mime, f.size, conn?.saveData !== true && conn?.type !== 'cellular', f.path) || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { io.disconnect(); onFile(f.path, 'prepare', key) } }, { rootMargin: '200px 0px' })
+    io.observe(node)
+    return { destroy: () => io.disconnect() }
+  }
   function preview(_node: HTMLElement, { f, key }: { f: TranscriptFile; key: string }) {
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
     if (!media[key] && !texts[key] && autoPreview(f.mime, f.size, !saveData, f.path)) onFile(f.path, 'preview', key)
@@ -359,7 +369,7 @@
       {@const kind = previewKind(f.mime, f.path)}
       {@const fname = f.path.split('/').pop() ?? ''}
       {@const dr = kind === 'image' ? draftOfFile(f, fs) : null}
-      <div class="fcard" role="group" aria-label={f.path.split('/').pop()} use:preview={{ f, key }} onpointerenter={() => onFile(f.path, 'prepare', key)} onfocusin={() => onFile(f.path, 'prepare', key)}>
+      <div class="fcard" role="group" aria-label={f.path.split('/').pop()} use:preview={{ f, key }} use:prefetch={{ f, key }} onpointerenter={() => onFile(f.path, 'prepare', key)} onfocusin={() => onFile(f.path, 'prepare', key)}>
         <button class="fchip" title={f.path} onclick={() => onFile(f.path, 'open', key)}><Icon name={fileIcon(f)} color="var(--icon)" /><span class="fname">{f.path.split('/').pop()}</span>{#if f.size != null}<span class="fsize">{size(f.size)}</span>{/if}</button>
         <!-- L'anteprima tra il nome e i tasti, come nell'app (Franz, 13/10 07:16). Un WebP o una GIF animati girano finché sono a schermo,
              fermi col ▶ con le animazioni ridotte (app-anteprime-webp-27-11); con la loro bozza accanto il tocco la apre dal vivo. -->
@@ -379,7 +389,7 @@
         {/if}
         {#if coming[key] && !url && !texts[key]}{@const waited = Math.floor((comingNow - coming[key]) / 1000)}<span class="fcoming">{waited >= COMING_SHOW_S ? t.previewComingFor(waited) : t.previewComing}</span>{/if}
         {#if url && isVideo(f.mime)}<!-- svelte-ignore a11y_media_has_caption --><video class="fvideo" src={url} controls preload="metadata" playsinline></video>{/if}
-        <div class="acts">{#each fileActs.filter(([a]) => a !== 'copy' || canCopy(f.mime ?? '')) as [a, label, icon]}<button class="sm" aria-label={label} title={label} onclick={() => onFile(f.path, a, key)}><Icon name={icon} /></button>{/each}</div>
+        <div class="acts">{#each fileActs.filter(([a]) => a !== 'copy' || canCopy(f.mime ?? '')) as [a, label, icon]}<button class="sm" aria-label={label} title={label} data-testid="file-{a}" onclick={() => onFile(f.path, a, key)}><Icon name={icon} />{#if filePending[key] === a}{@const p = fileProgress[key]}<svg class="ring" class:spin={p == null} viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="16" /><circle class="pr" cx="18" cy="18" r="16" pathLength="1" style:stroke-dashoffset={p == null ? 0.75 : 1 - p} /></svg>{/if}</button>{/each}</div>
       </div>
     {/each}
   </div>
@@ -538,6 +548,15 @@
   .sbtn .sn { font-size: 15px; font-weight: 500; letter-spacing: .01em; }
   .sbtn .sl { font-size: 12.5px; color: var(--text2); }
   .acts { display: flex; align-items: center; gap: 2px; }
+  /* app-condividi-subito-30-11: l'anello sul tasto toccato mentre il file arriva; gira finché il PC prepara i pezzi, poi si riempie. */
+  .acts .sm { position: relative; }
+  .acts .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+  .acts .ring circle { fill: none; stroke-width: 2.5; }
+  .acts .ring .tr { stroke: color-mix(in srgb, var(--text2) 30%, transparent); }
+  .acts .ring .pr { stroke: var(--text2); stroke-dasharray: 1; stroke-linecap: round; transition: stroke-dashoffset 200ms linear; }
+  .acts .ring.spin { animation: ring-turn 0.9s linear infinite; }
+  @keyframes ring-turn { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+  @media (prefers-reduced-motion: reduce) { .acts .ring.spin { animation: none; } }
   .play { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--high); color: var(--icon); margin-left: 2px; }
   .play:hover, .fchip:hover { filter: brightness(1.15); }
   .grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); }

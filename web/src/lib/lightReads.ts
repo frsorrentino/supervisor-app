@@ -45,7 +45,7 @@ export class LightTransport implements Transport {
   subscribe(onState: Parameters<Transport['subscribe']>[0], onDown?: () => void) { return this.inner.subscribe(onState, onDown) }
   fetchEvents(since?: number) { return this.inner.fetchEvents(since) }
   share(id: string, mime: string, data: Uint8Array, name?: string | null) { return this.inner.share(id, mime, data, name) }
-  fetchFile(id: string) { return this.inner.fetchFile(id) }
+  fetchFile(id: string, onProgress?: (p: number) => void) { return this.inner.fetchFile(id, onProgress) }
   fetchTail?: Transport['fetchTail']
   taken?: Transport['taken']
   peekResult?: Transport['peekResult']

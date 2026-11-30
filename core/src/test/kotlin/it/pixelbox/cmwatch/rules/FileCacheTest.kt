@@ -55,4 +55,14 @@ class FileCacheTest {
         assertEquals(listOf("c"), FileCache.evict(files, max = 200, keep = setOf("a")))
         assertEquals(emptyList<String>(), FileCache.evict(files, max = 100, keep = setOf("a", "b", "c")))
     }
+
+    // app-condividi-subito-30-11: i file arrivati da soli escono dopo tre giorni senza uso, anche sotto il tetto; quelli in uso restano.
+    @Test fun theFilesUnusedForThreeDaysGoEvenUnderTheCap() {
+        val day = 24L * 3600 * 1000
+        val now = 10 * day
+        val files = listOf(FileCache.Entry("vecchio", 100, used = now - 4 * day), FileCache.Entry("tenuto", 100, used = now - 5 * day), FileCache.Entry("nuovo", 100, used = now - day))
+        assertEquals(listOf("vecchio"), FileCache.evict(files, keep = setOf("tenuto"), now = now))
+        assertEquals("senza l'ora come prima: sotto il tetto non esce niente", emptyList<String>(), FileCache.evict(files, keep = setOf("tenuto")))
+        assertEquals(listOf("vecchio", "nuovo"), FileCache.evict(files, max = 100, keep = setOf("tenuto"), now = now))
+    }
 }

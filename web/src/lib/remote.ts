@@ -189,7 +189,7 @@ export class RemoteTransport implements Transport {
   }
 
   /** Contratto 1.34: i pezzi in ordine con il controllo di misura e sha256, o il nodo unico; letto, si cancella. */
-  async fetchFile(id: string): Promise<FileBlob | null> {
+  async fetchFile(id: string, onProgress?: (p: number) => void): Promise<FileBlob | null> {
     const metaDoc = await this.bus.get(`file/${id}/meta`)
     if (metaDoc) {
       try {
@@ -204,6 +204,7 @@ export class RemoteTransport implements Transport {
           if (at + part.length > meta.size) throw new TransportError(0, `file ${id}: size mismatch`)
           out.set(part, at)
           at += part.length
+          onProgress?.((k + 1) / meta.n)
         }
         if (at !== meta.size || await sha256(out) !== meta.sha256) throw new TransportError(0, `file ${id}: size or sha256 mismatch`)
         return { data: out, mime: meta.mime, name: meta.name ?? null }
@@ -213,6 +214,7 @@ export class RemoteTransport implements Transport {
     if (!doc) return null
     const plain = JSON.parse(await this.open(doc)) as { mime: string; data: string; name?: string }
     await this.bus.del(`file/${id}`).catch(() => {})
+    onProgress?.(1)
     return { data: fromB64(plain.data), mime: plain.mime, name: plain.name ?? null }
   }
 }

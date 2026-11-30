@@ -123,7 +123,10 @@ describe('strada remota: file', () => {
   it('file a pezzi (1.34, file-parts.json): li legge in ordine, controlla sha256 e cancella /file/<id>', async () => {
     const f = fixture('file-parts.json')
     const bus = new MemoryBus({ 'file/x/meta': f.meta, 'file/x/parts/0': f.parts[0], 'file/x/parts/1': f.parts[1] })
-    const got = await transport(bus).fetchFile('x')
+    // app-condividi-subito-30-11: l'avanzamento a ogni pezzo, fino a 1.
+    const seen: number[] = []
+    const got = await transport(bus).fetchFile('x', p => seen.push(p))
+    expect(seen).toEqual([0.5, 1])
     expect(new TextDecoder().decode(got!.data)).toBe(f.file)
     expect(got!.mime).toBe('text/plain')
     expect(got!.name).toBe('hello.txt')

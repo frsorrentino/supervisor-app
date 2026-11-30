@@ -10,6 +10,8 @@ import it.pixelbox.cmwatch.contract.TranscriptFile
 object FileCache {
     /** Il tetto della cartella, circa 16 video da 12 MB; oltre escono i file usati meno di recente. */
     const val MAX_BYTES = 200L * 1024 * 1024
+    /** app-condividi-subito-30-11: i file arrivati da soli escono dopo tre giorni senza uso, anche sotto il tetto. */
+    const val MAX_AGE_MS = 3L * 24 * 3600 * 1000
 
     /**
      * Lo stesso file del PC. Il relay legge la misura quando prepara la pagina: un file riscritto con un'altra misura cambia
@@ -32,10 +34,12 @@ object FileCache {
      * I nomi da cancellare: dal meno usato di recente, finché il resto sta nel tetto. Restano sempre quelli in `keep`, il
      * file appena arrivato e quelli che la chat aperta mostra: tolti, l'anteprima li richiederebbe al PC.
      */
-    fun evict(files: List<Entry>, max: Long = MAX_BYTES, keep: Set<String> = emptySet()): List<String> {
-        var total = files.sumOf { it.bytes }
-        val out = mutableListOf<String>()
-        for (f in files.sortedBy { it.used }) {
+    fun evict(files: List<Entry>, max: Long = MAX_BYTES, keep: Set<String> = emptySet(), now: Long? = null, maxAge: Long = MAX_AGE_MS): List<String> {
+        // [now]: con l'ora, prima i file non usati da più di [maxAge] (app-condividi-subito-30-11), poi il tetto come prima.
+        val old = if (now == null) emptyList() else files.filter { it.name !in keep && it.used < now - maxAge }.map { it.name }
+        var total = files.filter { it.name !in old }.sumOf { it.bytes }
+        val out = old.toMutableList()
+        for (f in files.filter { it.name !in old }.sortedBy { it.used }) {
             if (total <= max) break
             if (f.name in keep) continue
             out += f.name

@@ -39,6 +39,15 @@ export function previewKind(mime: string | null | undefined, path = ''): Preview
   return 'other'
 }
 
+/**
+ * app-condividi-subito-30-11 (Franz 30/11 22:48: «il condividi deve funzionare immediatamente»): su una rete senza contatore ogni file
+ * fino al tetto del PC arriva da solo appena la sua scheda si vede, anche senza anteprima (un .docx), così condividi, apri e salva
+ * partono subito. Gli stessi casi di MediaPreview.prefetch sul telefono.
+ */
+export function prefetchFile(mime: string | null | undefined, size: number | null | undefined, unmetered = true, path = ''): boolean {
+  return autoPreview(mime, size, unmetered, path) || (unmetered && size != null && size <= VIDEO_AUTO_MAX)
+}
+
 export function autoPreview(mime: string | null | undefined, size: number | null | undefined, unmetered = true, path = ''): boolean {
   switch (previewKind(mime, path)) {
     case 'image': return (size ?? 0) <= IMAGE_AUTO_MAX

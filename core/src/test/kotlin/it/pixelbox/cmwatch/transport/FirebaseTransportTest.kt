@@ -283,7 +283,10 @@ class FirebaseTransportTest {
         store["file/c3/parts/0"] = sealBytes(file.copyOfRange(0, 8))
         store["file/c3/parts/1"] = sealBytes(file.copyOfRange(8, file.size))
         store["file/c3/meta"] = blobOf("""{"n":2,"size":${file.size},"sha256":"$sha","mime":"text/plain","name":"hello.txt"}""")
-        val f = transport().fetchFile("c3")!!
+        // app-condividi-subito-30-11: l'avanzamento a ogni pezzo, fino a 1.
+        val seen = mutableListOf<Float>()
+        val f = transport().fetchFile("c3") { p -> seen += p }!!
+        assertEquals(listOf(0.5f, 1f), seen)
         assertEquals("text/plain", f.mime)
         assertArrayEquals(file, f.bytes)
         assertTrue(store.keys.none { it.startsWith("file/c3") })

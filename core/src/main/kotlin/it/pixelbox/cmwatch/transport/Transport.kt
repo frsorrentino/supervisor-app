@@ -53,7 +53,8 @@ interface Transport {
     /** Contratto 1.48: `partsMax` non null = il relay accetta i pezzi fino a quel tetto sul file intero. */
     suspend fun share(id: String, mime: String, data: ByteArray, maxBytes: Int, name: String? = null, partsMax: Long? = null)
     /** Contratto 1.24: legge e cancella /file/<id> dopo il comando `file` riuscito; null se non c'è (la Demo non ha file). */
-    suspend fun fetchFile(id: String): FileBlob? = null
+    /** app-condividi-subito-30-11: `onProgress` da 0 a 1 mentre arrivano i pezzi (contratto 1.34), per l'avanzamento sull'icona. */
+    suspend fun fetchFile(id: String, onProgress: (Float) -> Unit = {}): FileBlob? = null
 
     companion object {
         const val RESULT_TIMEOUT_MS = 20_000L

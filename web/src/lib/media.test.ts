@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoPreview, canPreview, fileKey, firstLines, isVideo, previewKind, pageHeight } from './media'
+import { autoPreview, canPreview, fileKey, firstLines, isVideo, prefetchFile, previewKind, pageHeight, VIDEO_AUTO_MAX } from './media'
 
 describe('la chiave di un file della chat, come FileCache.key nell\'app', () => {
   const video = { path: '/home/franz/bozza.mp4', mime: 'video/mp4', size: 11_402 }
@@ -75,5 +75,17 @@ describe('anteprime che arrivano da sole, come sul telefono', () => {
   // Franz 24/10 00:40 (anteprime in app): un HTML allegato si vede a tutta larghezza e alto quanto basta: il 60% dello schermo, fra 360 e 720.
   it('il riquadro pagina prende il 60% dello schermo, fra 360 e 720', () => {
     expect([pageHeight(500), pageHeight(915), pageHeight(1400)]).toEqual([360, 549, 720])
+  })
+})
+
+// app-condividi-subito-30-11 (Franz 30/11 22:48): gli stessi casi di MediaPreviewTest.onWifiEveryFileUpToTheCapArrivesByItself.
+describe('il file che arriva da solo per condividerlo subito', () => {
+  const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  it('senza contatore ogni file fino al tetto del PC, anche un .docx di 22 MB', () => {
+    expect(prefetchFile(docx, 22_000_000, true, 'tesi.docx')).toBe(true)
+    expect(prefetchFile(docx, 22_000_000, false, 'tesi.docx')).toBe(false)
+    expect(prefetchFile(docx, VIDEO_AUTO_MAX + 1, true, 'tesi.docx')).toBe(false)
+    expect(prefetchFile(docx, null, true, 'tesi.docx')).toBe(false)
+    expect(prefetchFile('image/png', 2_000_000, false, 'a.png')).toBe(true)
   })
 })

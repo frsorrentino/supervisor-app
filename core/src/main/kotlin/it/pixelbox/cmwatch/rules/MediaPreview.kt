@@ -45,6 +45,14 @@ object MediaPreview {
         Kind.OTHER -> false
     }
 
+    /**
+     * app-condividi-subito-30-11 (Franz 30/11 22:48: «il condividi deve funzionare immediatamente, adesso bisogna attendere il download»):
+     * su una rete senza contatore ogni file arriva da solo appena il suo messaggio è a schermo, fino al tetto del PC, anche quelli senza
+     * anteprima (un .docx): così condividi, apri e salva partono subito. Su una rete a contatore valgono le anteprime di prima ([auto]).
+     */
+    fun prefetch(mime: String?, size: Long?, unmetered: Boolean, path: String = ""): Boolean =
+        auto(mime, size, unmetered, path) || (unmetered && size != null && size <= VIDEO_AUTO_MAX)
+
     /** Il tasto «Mostra anteprima»: dove un'anteprima c'è ma non è arrivata da sola. */
     fun canPreview(mime: String?, path: String = ""): Boolean = kind(mime, path) != Kind.OTHER
 
