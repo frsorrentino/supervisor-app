@@ -4,7 +4,7 @@
   import { locale } from './lang'
   import type { Session } from './contract'
   import { hero as heroOf, type Entry } from './masterHome'
-  import { anchors, chevron, CORNER, cues, freezeAt, INSET_PX, lift, progress, READER_CORNER, READER_GAP, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
+  import { anchors, chevron, COLUMN_TOP, CORNER, cues, freezeAt, INSET_PX, lift, progress, READER_CORNER, READER_GAP, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
   import { DRAG_PX, landSpring, velocity } from './gesture'
   import { ridotto } from './molla'
   import { OPENING_MS } from './arrivo'
@@ -34,7 +34,7 @@
   // salendo si allunga col foglio), e i chip delle Azioni le stanno sotto e salgono con lei; da fermo torna alta quanto si vede, e se si era
   // in fondo una corsa breve riporta l'ultimo messaggio appena sopra i chip e il campo. Dietro, la home si vela e arretra con l'avanzamento del foglio (masterSheet.cues), e sopra il
   // bordo c'è un'ombra che sfuma verso il nero; con le animazioni ridotte la home non arretra.
-  let { master, entries, stop, onStop, onSpeak, chat, flush = false, rowH = $bindable(ROW_PX), screen = false, onHeight = null }: {
+  let { master, entries, stop, onStop, onSpeak, chat, flush = false, column = false, rowH = $bindable(ROW_PX), screen = false, onHeight = null }: {
     master: Session; entries: Entry[]; stop: Stop; onStop: (s: Stop) => void; onSpeak: (text: string) => void
     /** La conversazione della master (Chat), o il posto dove arriva quella spostata (la web larga ne ha una sola). */
     chat: Snippet
@@ -44,6 +44,12 @@
      * diritti sul fondo.
      */
     flush?: boolean
+    /**
+     * app-master-colonna-plancia-30-11 (Franz 30/11 15:15, «Quinta colonna»): sulla plancia senza finestre di sessione la master è una colonna
+     * come le altre. Riempie il suo posto (niente stacco), sempre aperta all'intera: niente trascinamento, chevron, Esc o velo sulle colonne
+     * accanto; in alto gli angoli delle colonne (COLUMN_TOP), in basso concentrici al campo (CORNER).
+     */
+    column?: boolean
     /** L'altezza della riga, misurata, con lo stacco dal fondo (app-anello-angoli-28-11): chi contiene il foglio la lascia libera sotto la pagina. */
     rowH?: number
     /**
@@ -59,10 +65,10 @@
   let grab = $state<HTMLElement>()
   // app-anello-angoli-28-11: lo stacco del foglio dai lati e dal fondo del posto; le misure stanno dentro, e chi lo contiene lascia sotto la
   // pagina la riga più lo stacco.
-  const inset = $derived(flush ? 0 : INSET_PX)
+  const inset = $derived(flush || column ? 0 : INSET_PX)
   let body = $state<HTMLElement>()
-  // La misura a cui il foglio va o sta; `moving` mentre il dito lo tiene o la molla lo porta.
-  let shown = $state<Stop>(untrack(() => stop))
+  // La misura a cui il foglio va o sta; `moving` mentre il dito lo tiene o la molla lo porta. In colonna sempre l'intera.
+  let shown = $state<Stop>(untrack(() => (column ? 'full' : stop)))
   let moving = $state(false)
   // Fuori dalla reattività, scritti a ogni fotogramma: l'altezza di adesso, il posto, le misure.
   let h = 0
@@ -222,12 +228,12 @@
     animate(v)
   }
   // Una misura chiesta da fuori (aprire la master da una scheda, Indietro, la preferenza): ci va con la molla, da fermo.
-  $effect(() => { const s = stop; untrack(() => { if (s !== shown) { shown = s; animate(0) } }) })
+  $effect(() => { const s = stop; untrack(() => { if (!column && s !== shown) { shown = s; animate(0) } }) })
 
   // Il dito: oltre DRAG_PX è un trascinamento, 1:1 fra la riga e l'intera e con l'elastico oltre; fermo, al rilascio è un tocco.
   let drag: { id: number; y0: number; h0: number; moved: boolean; speed: ReturnType<typeof velocity> } | null = null
   function down(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0) return
+    if (column || !e.isPrimary || e.button !== 0) return
     // Il ▶ e il ⋮ col suo menu tengono i loro tocchi.
     // app-maniglia-28-11: anche il chevron, che fa da solo il suo tocco.
     if ((e.target as Element | null)?.closest?.('button, .more')) return
@@ -264,7 +270,7 @@
   }
   // Dalla tastiera: Invio e spazio sulla maniglia come il tocco, ↑ una misura più su; Esc, e ↓ a campo vuoto o fuori dal campo, alla riga.
   function keys(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.isComposing) return
+    if (column || e.defaultPrevented || e.isComposing) return
     const tgt = e.target as HTMLElement
     // Dentro il menu del ⋮ Esc chiude il menu, non il foglio.
     if (tgt.closest?.('.more')) return
@@ -277,7 +283,7 @@
   }
   // Col fuoco fuori da tutto (dopo un tocco sulla pagina) Esc e ↓ valgono lo stesso, per il foglio che si vede.
   function windowKeys(e: KeyboardEvent) {
-    if (e.defaultPrevented || !el?.isConnected || shown === 'row') return
+    if (column || e.defaultPrevented || !el?.isConnected || shown === 'row') return
     const f = document.activeElement
     if (f && f !== document.body) return
     if (toRow(e.key, false, true)) { e.preventDefault(); go('row') }
@@ -343,7 +349,7 @@
 <svelte:window onkeydown={windowKeys} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="msheet v3" class:flush class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" style:--reader-r="{READER_CORNER}px" style:--reader-gap="{READER_GAP}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
+<section class="msheet v3" class:flush class:column class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" style:--col-top={column ? `${COLUMN_TOP}px` : null} style:--reader-r="{READER_CORNER}px" style:--reader-gap="{READER_GAP}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
   <!-- Il dito sulla maniglia e sulla riga; dalla tastiera fa lo stesso il tasto della maniglia. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="grab" bind:this={grab} onpointerdown={down} onpointermove={move} onpointerup={(e) => release(e)} onpointercancel={(e) => release(e, true)}>
@@ -362,10 +368,11 @@
       {#if more}<span class="more" data-testid="foglio-altro">{@render more()}</span>{/if}
       <!-- app-maniglia-28-11 (Franz 17:09, «ok, chevron nella riga del titolo»): al posto della maniglia, l'ultimo tasto della riga. Un tocco
            (Invio e spazio dalla tastiera) porta alla misura dopo, riga → metà → intera → riga; guarda dove porta. -->
-      <button class="ib chev" type="button" aria-label={t.sheetTap[shown]} title={t.sheetGrip} aria-expanded={shown !== 'row'} data-testid="foglio-maniglia"
+      <!-- app-master-colonna-plancia-30-11: in colonna la master resta aperta, e il chevron non c'è. -->
+      {#if !column}<button class="ib chev" type="button" aria-label={t.sheetTap[shown]} title={t.sheetGrip} aria-expanded={shown !== 'row'} data-testid="foglio-maniglia"
         onclick={() => go(tap(shown))}>
         <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" fill="currentColor" /></svg>
-      </button>
+      </button>{/if}
     </div>
   </div>
   <div class="sbody" bind:this={body}>{@render chat()}</div>
@@ -387,6 +394,13 @@
     flex-direction: column; min-height: 0; height: 170px; background: var(--s1); border-radius: var(--corner, 36px);
     --giro: var(--corner, 36px); }
   .msheet.flush { border-radius: var(--corner, 36px) var(--corner, 36px) 0 0; --giro: var(--corner, 36px) var(--corner, 36px) 0 0; }
+  /* app-master-colonna-plancia-30-11 (Franz 30/11 15:15, «Quinta colonna»): in colonna riempie il suo posto della plancia; in alto gli angoli
+     delle colonne accanto (COLUMN_TOP), in basso concentrici al campo come altrove (CORNER); il raggio della master gira su quegli angoli. Niente
+     ombra sopra (non sta sopra niente) e la riga non si trascina. */
+  .msheet.column { border-radius: var(--col-top, 14px) var(--col-top, 14px) var(--corner, 36px) var(--corner, 36px);
+    --giro: var(--col-top, 14px) var(--col-top, 14px) var(--corner, 36px) var(--corner, 36px); }
+  .msheet.column::before { display: none; }
+  .msheet.column .grab { cursor: default; touch-action: auto; }
   /* app-bordo-foglio-28-11, il bordo della master attorno al foglio (bordo-foglio-28-11.html, variante B; i valori in bordoMaster.ts), al posto
      della riga sottile in cima. L'anello di 1,5 px, sempre acceso e fermo, è l'identità della master: --anello è la sua opacità (30 %, 50 %
      mentre lavora con «riduci movimento»). Il raggio, come Border Beam di Magic UI: una luce di 320 × 24 px che corre su offset-path rect()

@@ -846,8 +846,6 @@
   const sheetAt = $derived<SheetStop>(!masterOpen ? 'row' : sheetFull ? 'full' : 'half')
   function setSheet(s: SheetStop) { masterOpen = s !== 'row'; if (s !== 'row') sheetFull = s === 'full' }
   $effect(() => { const s = sheetAt; if (!embed && !dock) save(SHEET_PREF, s) })
-  // L'altezza della riga del foglio sulla plancia senza sessioni: le colonne la lasciano libera in fondo.
-  let dashRowH = $state(170)
   // app-posizioni-sistema-27-11 gruppo 5: via le posizioni di prima (lato, misure, sotto la home, Home in riga, il tasto tondo, la barra
   // in fondo). Le loro preferenze si tolgono in silenzio; il foglio ne ha una sola (cm.master_sheet).
   for (const k of ['cm.master_left', 'cm.master_under', 'cm.master_stack_h', 'cm.master_wide', 'cm.master_w', 'cm.home_row', 'cm.home_row_since']) store.remove(k)
@@ -1248,6 +1246,9 @@
   const canWrite = $derived(!!st.ops?.includes('agenda_set'))
   // Il cruscotto della plancia (variante B): senza colonne né pagine, Recap e Utilizzo stanno a destra e non nella home.
   const deskDashboard = $derived(wide && !cols.length && !page)
+  // app-master-colonna-plancia-30-11 (Franz 30/11 15:15, «Quinta colonna»): sulla plancia la master è una colonna, sempre aperta; la sua
+  // conversazione si vede (il lettore della voce le sta sopra il campo) e Indietro non ha niente da chiudere.
+  const masterCol = $derived(deskDashboard && !!master)
   // Il cruscotto a tre colonne (21/10) ha sempre il riquadro della notte: il rapporto si chiede appena c'è.
   $effect(() => { if (deskDashboard && st.night?.report && !night.report && !night.loading && !night.error) untrack(() => loadNight()) })
   // Cruscotto e plancia montati una volta (app-fluidita-montaggio-06-11, lib/park.ts): all'avvio solo quello che si vede; l'altro
@@ -1464,7 +1465,7 @@
     void pages; void open
     untrack(() => { if (strip && settledAt != null && Date.now() - fingerAt > 200) { clearTimeout(settleTimer); settle() } })
   })
-  const slots = $derived<(string | null)[]>(wide ? [masterOpen ? MASTER : null, ...cols] : [session ? session.name : masterOpen ? MASTER : null])
+  const slots = $derived<(string | null)[]>(wide ? [masterOpen || masterCol ? MASTER : null, ...cols] : [session ? session.name : masterOpen ? MASTER : null])
 
   // «Fuori dalle sessioni»: un messaggio con l'ora nel futuro è programmato (contratto 1.63).
   const scheduled = $derived(sent.map(m => (m.sentAt > now ? { ...m, sentAt: now, scheduledFor: m.sentAt } : m)))
@@ -1484,7 +1485,7 @@
   }
   // Il gesto Indietro del telefono (PredictiveBackHandler dell'app): una pagina, una sessione o la master aperta sono un
   // passo nella cronologia del browser, così Indietro torna alla home invece di uscire dalla web app.
-  const depth = $derived((page ? 1 : 0) + (!wide && open ? 1 : 0) + (masterOpen ? 1 : 0))
+  const depth = $derived((page ? 1 : 0) + (!wide && open ? 1 : 0) + (masterOpen && !masterCol ? 1 : 0))
   let pushed = 0
   let skipPop = false
   $effect(() => {
@@ -1506,7 +1507,7 @@
     else if (page === 'prova') closeProva()
     else if (page) openPage(null)
     else if (!wide && open) smooth(() => { open = null })
-    else if (masterOpen) smooth(() => { masterOpen = false })
+    else if (masterOpen && !masterCol) smooth(() => { masterOpen = false })
   })
   /** Vero se il PC ha preso il messaggio (app-feedback-azioni-02-11: chi ha toccato sa se la scheda può uscire). */
   async function sendTo(name: string, text: string): Promise<boolean> {
@@ -2064,7 +2065,7 @@
 
 {#snippet deskPage()}{#if page}{@render pageView(page)}{/if}{/snippet}
 <!-- app-posizioni-sistema-27-11 gruppo 4: il foglio della master sulla plancia senza sessioni; la conversazione arriva spostata qui. -->
-{#snippet dashSheet()}{#if master}<MasterSheet {master} entries={transcripts[MASTER] ?? []} stop={sheetAt} onStop={setSheet} onSpeak={(x) => toggle(x, MASTER)} bind:rowH={dashRowH}>
+{#snippet dashSheet()}{#if master}<MasterSheet {master} entries={transcripts[MASTER] ?? []} stop={sheetAt} onStop={setSheet} onSpeak={(x) => toggle(x, MASTER)} column>
   {#snippet chat()}<div class="mchat" {@attach chatHost('dash')}></div>{/snippet}
 </MasterSheet>{/if}{/snippet}
 
@@ -2084,10 +2085,11 @@
        fondo, Risorse; le altre nell'ordine della home. -->
   <!-- Le sessioni a sé (app-home-sessioni-a-se-08-11, scelta A di Franz 08/11 18:35): la colonna Sessioni prima, poi le categorie
        nell'ordine della home, Lavori (Notte, In corso, Esiti e Fatto oggi) in una colonna sua. -->
-  <!-- app-posizioni-sistema-27-11 gruppo 4: senza sessioni il foglio della master sta sopra le colonne, a destra, largo quanto la colonna
-       della home (gruppo 5: via il pannello di lato e la barra in fondo). -->
+  <!-- app-master-colonna-plancia-30-11 (Franz 30/11 15:15 «Quinta colonna», 19:02 «Almeno 360 px»): senza sessioni la master è l'ultima
+       colonna della plancia, con la cima, l'altezza e la distanza delle altre; ogni colonna almeno 360 px (prima il foglio galleggiava a
+       destra sopra Lavori). -->
   <Plancia {width} order={['sessions', ...decodeCats(st.home_order).map(c => c.id).filter(id => id !== 'out')]} top={null}
-    sheet={master && !cols.includes(MASTER) ? dashSheet : null} sheetRow={dashRowH}>
+    sheet={master && !cols.includes(MASTER) ? dashSheet : null}>
     {#snippet head()}<AppBar {st} now={now} openCount={summary.open} onPage={openPage} onFeedback={openFeedback} quota={false} />{/snippet}
     <!-- Lo spazio in cima della home (app-home-in-cima-02-11): una fascia a tutta larghezza sopra le colonne. -->
     {#snippet topBand()}{@render homeView('top')}{/snippet}

@@ -41,6 +41,27 @@ export const READER_CORNER = CORNER - FIELD_GAP
 /** Fra il lettore e il campo sotto di lui la stessa distanza che fra il campo e il bordo. */
 export const READER_GAP = FIELD_GAP
 /**
+ * app-master-colonna-plancia-30-11 (Franz 30/11 15:15, «Quinta colonna»): sulla plancia senza finestre di sessione la master è l'ultima
+ * colonna, con la cima, l'altezza, la larghezza e la distanza delle altre. In alto ha i loro angoli (le schede da 14, Plancia.svelte `.col`),
+ * in basso resta concentrica al campo (CORNER), come le colonne delle sessioni (Desk.svelte).
+ */
+export const COLUMN_TOP = 14
+/**
+ * Con la master in colonna ogni colonna della plancia, la master compresa, è larga almeno 360 px (Franz 30/11 19:02, «Almeno 360 px»: a
+ * 293 px la riga di una sessione tagliava il ✋ e la freccia). Le colonne della home che non stanno scendono in fondo all'ultima, come oggi:
+ * a 1536 px tre e la master, da 1872 px quattro e la master.
+ */
+export const PLANCIA_COL = 360
+/** Lo stacco fra le colonne della plancia e dai suoi bordi (Plancia.svelte, `.cols`: gap e padding). */
+export const PLANCIA_GAP = 12
+/** Quante colonne della home stanno sulla plancia larga `width`, con la master in colonna o senza (`col` px l'una senza). */
+export function planciaCols(width: number, homeCols: number, master: boolean, col = 360): number {
+  if (!master) return Math.max(1, Math.min(homeCols, Math.floor(width / col)))
+  // N colonne da PLANCIA_COL con uno stacco fra l'una e l'altra e uno per lato: N · PLANCIA_COL + (N + 1) · PLANCIA_GAP ≤ width. Una è la master.
+  const all = Math.floor((width - PLANCIA_GAP) / (PLANCIA_COL + PLANCIA_GAP))
+  return Math.max(1, Math.min(homeCols, all - 1))
+}
+/**
  * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 px dai
  * lati e dal fondo del posto che lo contiene (la zona sicura in fondo la toglie già #app), così i quattro angoli tondi si vedono a ogni
  * misura e l'anello della master li gira tutti, attorno al campo. In alto niente stacco (GAP_PX): all'intera il foglio tocca la barra

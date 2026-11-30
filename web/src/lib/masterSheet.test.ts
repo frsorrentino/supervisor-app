@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ANGOLO_PX } from './bordoMaster'
-import { anchors, band, chevron, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, READER_CORNER, READER_GAP, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
+import { anchors, band, chevron, COLUMN_TOP, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, PLANCIA_COL, PLANCIA_GAP, planciaCols, progress, project, RATE, READER_CORNER, READER_GAP, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
 // Il foglio della master (app-posizioni-sistema-27-11 gruppo 4). Gli stessi casi di MasterSheetTest in Kotlin.
@@ -79,6 +79,31 @@ describe('foglio della master', () => {
     expect(READER_CORNER + FIELD_GAP).toBe(CORNER)
     expect(READER_CORNER).toBe(ANGOLO_PX)
     expect(READER_GAP).toBe(FIELD_GAP)
+  })
+
+  // app-master-colonna-plancia-30-11 (Franz 30/11 15:15, «Quinta colonna»): la master è l'ultima colonna della plancia senza finestre.
+  it('sulla plancia la master è una colonna in più, e ogni colonna, lei compresa, è larga almeno 360 px', () => {
+    expect(planciaCols(1536, 4, true)).toBe(3)
+    expect(planciaCols(1871, 4, true)).toBe(3)
+    expect(planciaCols(1872, 4, true)).toBe(4)
+    expect(planciaCols(1920, 4, true)).toBe(4)
+    expect(planciaCols(2560, 4, true)).toBe(4)
+    expect(planciaCols(1440, 4, true)).toBe(2)
+    expect(planciaCols(1280, 4, true)).toBe(2)
+    expect(planciaCols(1024, 4, true)).toBe(1)
+    expect(planciaCols(840, 4, true)).toBe(1)
+    // Da 840 px (la web larga) a 2560: le colonne della home e la master, con gli stacchi, mai sotto i 360 px; una in più non ci starebbe.
+    const larga = (w: number, cols: number) => (w - (cols + 1) * PLANCIA_GAP) / cols
+    for (let w = 840; w <= 2560; w++) {
+      const n = planciaCols(w, 4, true)
+      expect(larga(w, n + 1)).toBeGreaterThanOrEqual(PLANCIA_COL)
+      if (n < 4) expect(larga(w, n + 2)).toBeLessThan(PLANCIA_COL)
+    }
+    expect(PLANCIA_COL).toBe(360)
+    // Senza master come prima: quante ne stanno a 360 px.
+    expect(planciaCols(1536, 4, false)).toBe(4)
+    expect(planciaCols(1280, 4, false)).toBe(3)
+    expect(COLUMN_TOP).toBe(14)
   })
 
   it('in un posto basso la metà non scende sotto la riga e le misure coincidono', () => {
