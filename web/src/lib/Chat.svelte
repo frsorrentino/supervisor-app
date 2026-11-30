@@ -354,23 +354,50 @@
     const gap = () => el.scrollHeight - el.scrollTop - el.clientHeight
     // Franz 27/11 15:17: la lista che si muove (data-moving) non fa partire la corsa di una risposta (arriva, molla.ts).
     let still: ReturnType<typeof setTimeout> | undefined
+    // app-chat-parte-dalla-fine-30-11: il fondo si lascia solo per un gesto vero, come sul telefono (NestedScrollSource.UserInput): il dito,
+    // la rotella, il puntatore, un tasto fuori dal campo. Una voce che si accorcia fa scendere scrollTop al nuovo limite, e l'evento arrivava
+    // quando un'altra voce era già cresciuta: sembrava una salita, e la lista smetteva di seguire il fondo a centinaia di px dall'ultimo
+    // messaggio (prova del 30/11, «storefront» della demo: 544 px).
+    let userAt = -Infinity
+    const intent = () => { userAt = performance.now() }
+    const keyIntent = (e: KeyboardEvent) => { if (!(e.target instanceof Element && e.target.closest('textarea, input, [contenteditable]'))) intent() }
+    const byUser = () => performance.now() - userAt < 1000
     const onScroll = () => {
       el.dataset.moving = 'true'
       clearTimeout(still)
       still = setTimeout(() => { delete el.dataset.moving }, 150)
       const dir = el.scrollTop - lastTop
       lastTop = el.scrollTop
-      if (dir < 0 && gap() > 2) atEnd = false
+      if (dir < 0 && gap() > 2 && byUser()) atEnd = false
       else if (dir > 0 && !auto && gap() < 40) atEnd = true
     }
-    const onEnd = () => { lastTop = el.scrollTop; clearTimeout(still); delete el.dataset.moving; if (auto) { auto = false; if (gap() < 40) atEnd = true } }
     // app-posizioni-sistema-27-11, prova 1447: mentre il foglio della master si muove la chat è un blocco rigido (data-sheet-frozen): niente
     // salti in fondo, la riporta lui con una corsa breve quando si ferma.
-    const ro = new ResizeObserver(() => { if (atEnd && !home && !el.closest('[data-sheet-frozen]')) el.scrollTop = endOf(el) })
+    // app-chat-parte-dalla-fine-30-11 (Franz 30/11 15:24, «spesso il primo caricamento di una sessione non parte dalla fine»): in fondo la
+    // lista segue anche il contenuto che cresce dopo il salto, non solo la sua misura: una voce sopra lo schermo che si disegna davvero
+    // (content-visibility contava 120 px), un'immagine o un blocco che arrivano dopo. In fondo l'ancoraggio dello scorrimento è spento
+    // (.atend), e la lista restava dov'era, centinaia di px sopra l'ultimo messaggio, convinta di essere in fondo. Non durante la corsa di
+    // una risposta che arriva (molla.ts) né durante il nostro scorrimento morbido: finito quello, il fondo si riprende (onEnd). Nemmeno
+    // subito dopo un tocco nella lista: un blocco aperto col dito in fondo cresce, e se ne vede l'inizio.
+    const pin = () => { if (atEnd && !auto && !home && !byUser() && !corsaInArrivo() && !el.closest('[data-sheet-frozen]') && gap() > 0.5) el.scrollTop = endOf(el) }
+    const onEnd = () => { lastTop = el.scrollTop; clearTimeout(still); delete el.dataset.moving; if (auto) { auto = false; if (gap() < 40) atEnd = true } pin() }
+    const ro = new ResizeObserver(pin)
+    // Le voci una per una, e quelle che entrano dopo (messaggi nuovi, pagine più vecchie).
+    // Il riquadro intero (border-box), non solo il contenuto: anche un margine interno che cresce sposta il fondo.
+    const watch = (x: Element) => ro.observe(x, { box: 'border-box' })
+    const mo = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) watch(n) })
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('scrollend', onEnd)
+    for (const ev of ['wheel', 'touchmove', 'pointerdown'] as const) el.addEventListener(ev, intent, { passive: true })
+    addEventListener('keydown', keyIntent, true)
     ro.observe(el)
-    return () => { clearTimeout(still); el.removeEventListener('scroll', onScroll); el.removeEventListener('scrollend', onEnd); ro.disconnect() }
+    for (const c of el.children) watch(c)
+    mo.observe(el, { childList: true })
+    return () => {
+      clearTimeout(still); el.removeEventListener('scroll', onScroll); el.removeEventListener('scrollend', onEnd)
+      for (const ev of ['wheel', 'touchmove', 'pointerdown'] as const) el.removeEventListener(ev, intent)
+      removeEventListener('keydown', keyIntent, true); ro.disconnect(); mo.disconnect()
+    }
   })
 </script>
 

@@ -30,4 +30,12 @@ class ChatFollowTest {
         assertFalse(ChatFollow.afterRelease(atEnd = false))
         assertTrue(ChatFollow.afterRelease(atEnd = true))
     }
+
+    // app-chat-parte-dalla-fine-30-11: a lista ferma il fondo si lascia solo per un gesto vero.
+    @Test fun ourScrollStoppingWhileAnEntryStillGrowsKeepsFollowing() {
+        assertTrue("uno scorrimento nostro, una voce che cresce ancora", ChatFollow.afterStop(follow = true, atEnd = false, byUser = false))
+        assertFalse("il dito o la rotella sopra il fondo", ChatFollow.afterStop(follow = true, atEnd = false, byUser = true))
+        assertTrue("in fondo si torna a seguire", ChatFollow.afterStop(follow = false, atEnd = true, byUser = true))
+        assertFalse("chi rileggeva resta dov'è", ChatFollow.afterStop(follow = false, atEnd = false, byUser = false))
+    }
 }

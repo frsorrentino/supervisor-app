@@ -459,8 +459,19 @@ fun SessionSheet(
     // app-scroll-master-lavoro-27-11: lo slancio dopo il dito (finisce quando la lista si ferma) e l'ultimo tocco senza trascinamento.
     var flinging by remember(s.id) { mutableStateOf(false) }
     val tapAt = remember(s.id) { longArrayOf(0L) }
+    // app-chat-parte-dalla-fine-30-11: l'ultimo scorrimento del dito o della rotella (NestedScrollSource.UserInput, in `reading` qui sotto).
+    val userAt = remember(list) { longArrayOf(0L) }
     LaunchedEffect(list) {
-        androidx.compose.runtime.snapshotFlow { list.isScrollInProgress }.collect { moving -> if (!moving) { follow = !list.canScrollForward; flinging = false } }
+        androidx.compose.runtime.snapshotFlow { list.isScrollInProgress }.collect { moving ->
+            if (!moving) {
+                // app-chat-parte-dalla-fine-30-11 (Franz 30/11 15:24): il fondo si lascia solo per un gesto vero. Prima ogni scorrimento fermo,
+                // anche il nostro verso il fondo, rifaceva «segui» da canScrollForward: con una voce che cresceva ancora (un'immagine, una voce
+                // appena misurata) la chat smetteva di seguire e restava sopra l'ultimo messaggio.
+                val byUser = touching || flinging || android.os.SystemClock.uptimeMillis() - userAt[0] < ChatFollow.USER_MS
+                follow = ChatFollow.afterStop(follow, !list.canScrollForward, byUser)
+                flinging = false
+            }
+        }
     }
     // Il video di Franz del 27/11 04:16: con la master al lavoro la chat riletta scendeva da sola, animata, anche sotto il dito fermo;
     // non da uno scorrimento nostro. Mentre si rilegge ogni «porta in vista» automatico sulla chat resta fermo (ChatFollow).
@@ -489,7 +500,10 @@ fun SessionSheet(
     val reading = remember(list) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f) follow = false
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    userAt[0] = android.os.SystemClock.uptimeMillis()
+                    if (available.y > 0f) follow = false
+                }
                 return androidx.compose.ui.geometry.Offset.Zero
             }
         }
