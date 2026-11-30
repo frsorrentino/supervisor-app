@@ -19,8 +19,19 @@ export const ROW_PX = 146
  * all'intera il foglio arriva alla barra dell'app, senza stacco; prima restavano 8 px e sotto si vedeva una riga della home.
  */
 export const GAP_PX = 0
-/** Il raggio dei quattro angoli del foglio, a ogni misura (app-anello-angoli-28-11: anche all'intera, e anche in basso). */
-export const CORNER = 22
+/**
+ * app-bordo-master-30-11 (Franz 30/11 11:35, «vorrei che il bordo della master sia equidistante dal bordo del campo di testo, con la
+ * curvatura giusta»): la pillola del campo sta a FIELD_GAP dal bordo del foglio a sinistra, a destra e in fondo (prima in fondo 4 px oltre
+ * i 760 di larghezza). Le stesse regole in Kotlin (rules/MasterSheet.kt).
+ */
+export const FIELD_GAP = 12
+/**
+ * Il raggio dei quattro angoli del foglio, a ogni misura (app-anello-angoli-28-11: anche all'intera, e anche in basso). Era 22.
+ * app-bordo-master-30-11: in basso concentrico alla pillola del campo, il suo raggio (bordoMaster.ANGOLO_PX) più la distanza, 24 + 12 = 36;
+ * Franz 30/11 12:40, «usiamo lo stesso grado di arrotondamento anche agli angoli sopra della master»: lo stesso raggio anche in alto, dove
+ * l'intestazione resta dentro la curva (a 16 dal bordo a sinistra, il chevron a 9 a destra, il contenuto da 4 a 8 sotto la cima).
+ */
+export const CORNER = ANGOLO_PX + FIELD_GAP
 /**
  * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 px dai
  * lati e dal fondo del posto che lo contiene (la zona sicura in fondo la toglie già #app), così i quattro angoli tondi si vedono a ogni
@@ -28,14 +39,6 @@ export const CORNER = 22
  * dell'app e negli angoli tondi si vede quello che c'è sotto la barra, come ai lati.
  */
 export const INSET_PX = 8
-/**
- * app-bordo-master-30-11 (Franz 30/11 11:35, «vorrei che il bordo della master sia equidistante dal bordo del campo di testo, con la
- * curvatura giusta»): la pillola del campo sta a FIELD_GAP dal bordo del foglio a sinistra, a destra e in fondo (prima in fondo 4 px oltre
- * i 760 di larghezza), e gli angoli in basso del foglio sono concentrici ai suoi: il raggio della pillola (bordoMaster.ANGOLO_PX) più la
- * distanza. In alto resta CORNER: lì dentro non c'è un campo da seguire. Le stesse regole in Kotlin (rules/MasterSheet.kt).
- */
-export const FIELD_GAP = 12
-export const CORNER_BOTTOM = ANGOLO_PX + FIELD_GAP
 /**
  * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
  * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 px, e al

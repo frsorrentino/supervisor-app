@@ -4,7 +4,7 @@
   import { locale } from './lang'
   import type { Session } from './contract'
   import { hero as heroOf, type Entry } from './masterHome'
-  import { anchors, chevron, CORNER, CORNER_BOTTOM, cues, freezeAt, INSET_PX, lift, progress, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
+  import { anchors, chevron, CORNER, cues, freezeAt, INSET_PX, lift, progress, ROW_PX, rubber, settleAt, snap, STIFFNESS, tap, toRow, up, type Anchors, type Stop } from './masterSheet'
   import { DRAG_PX, landSpring, velocity } from './gesture'
   import { ridotto } from './molla'
   import { OPENING_MS } from './arrivo'
@@ -343,7 +343,7 @@
 <svelte:window onkeydown={windowKeys} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="msheet v3" class:flush class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" style:--corner-b="{CORNER_BOTTOM}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
+<section class="msheet v3" class:flush class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
   <!-- Il dito sulla maniglia e sulla riga; dalla tastiera fa lo stesso il tasto della maniglia. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="grab" bind:this={grab} onpointerdown={down} onpointermove={move} onpointerup={(e) => release(e)} onpointercancel={(e) => release(e, true)}>
@@ -380,14 +380,13 @@
   /* app-anello-angoli-28-11 (Franz 28/11 17:45): a 8 px dai lati e dal fondo (--inset, masterSheet.INSET_PX) e coi quattro angoli tondi
      (--corner, CORNER) a ogni misura, anche all'intera, dove tocca la barra dell'app; dentro Studio (`flush`) a tutta larghezza, gli angoli
      in basso diritti.
-     app-bordo-master-30-11 (Franz 30/11 11:35, «equidistante dal bordo del campo di testo, con la curvatura giusta»): gli angoli in basso
-     sono concentrici alla pillola del campo, che sta a 12 px dal bordo su tre lati (Composer `.bar`): 24 + 12 = 36 (--corner-b,
-     masterSheet.CORNER_BOTTOM); in alto restano da 22. Anello e raggio seguono gli stessi quattro angoli. */
+     app-bordo-master-30-11 (Franz 30/11 11:35, «equidistante dal bordo del campo di testo, con la curvatura giusta»; 12:40, «lo stesso grado
+     di arrotondamento anche agli angoli sopra»): gli angoli sono concentrici alla pillola del campo, che sta a 12 px dal bordo su tre lati
+     (Composer `.bar`): 24 + 12 = 36 (masterSheet.CORNER), tutti e quattro; l'intestazione sta dentro la curva. */
   .msheet { position: absolute; left: var(--inset, 8px); right: var(--inset, 8px); bottom: var(--inset, 8px); z-index: 6; display: flex;
-    flex-direction: column; min-height: 0; height: 170px; background: var(--s1);
-    border-radius: var(--corner, 22px) var(--corner, 22px) var(--corner-b, 36px) var(--corner-b, 36px);
-    --giro: var(--corner, 22px) var(--corner, 22px) var(--corner-b, 36px) var(--corner-b, 36px); }
-  .msheet.flush { border-radius: var(--corner, 22px) var(--corner, 22px) 0 0; --giro: var(--corner, 22px) var(--corner, 22px) 0 0; }
+    flex-direction: column; min-height: 0; height: 170px; background: var(--s1); border-radius: var(--corner, 36px);
+    --giro: var(--corner, 36px); }
+  .msheet.flush { border-radius: var(--corner, 36px) var(--corner, 36px) 0 0; --giro: var(--corner, 36px) var(--corner, 36px) 0 0; }
   /* app-bordo-foglio-28-11, il bordo della master attorno al foglio (bordo-foglio-28-11.html, variante B; i valori in bordoMaster.ts), al posto
      della riga sottile in cima. L'anello di 1,5 px, sempre acceso e fermo, è l'identità della master: --anello è la sua opacità (30 %, 50 %
      mentre lavora con «riduci movimento»). Il raggio, come Border Beam di Magic UI: una luce di 320 × 24 px che corre su offset-path rect()
@@ -397,13 +396,13 @@
     background: color-mix(in srgb, #93A696 var(--anello, 30%), transparent); transition: background-color 240ms cubic-bezier(.23, 1, .32, 1);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor; mask-composite: exclude; }
-  .bordo i { position: absolute; width: 320px; height: 24px; offset-path: rect(0 auto auto 0 round var(--giro, 22px)); offset-anchor: 35% 50%;
+  .bordo i { position: absolute; width: 320px; height: 24px; offset-path: rect(0 auto auto 0 round var(--giro, 36px)); offset-anchor: 35% 50%;
     background: linear-gradient(to right, transparent, color-mix(in srgb, #93A696 22%, transparent) 18%, color-mix(in srgb, #93A696 50%, transparent) 35%,
       color-mix(in srgb, #93A696 22%, transparent) 62%, transparent);
     animation: bordo-giro 15s linear infinite reverse; }
   @keyframes bordo-giro { from { offset-distance: 0%; } to { offset-distance: 100%; } }
   /* Prova 1447: sopra il bordo un'ombra che sfuma verso il nero, più scura mentre il foglio sale (masterSheet.cues, `--shade`). */
-  .msheet::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; pointer-events: none; border-radius: 22px 22px 0 0;
+  .msheet::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; pointer-events: none; border-radius: var(--corner, 36px) var(--corner, 36px) 0 0;
     background: linear-gradient(to top, rgb(0 0 0 / var(--shade, .3)), rgb(0 0 0 / 0)); }
   :global(html.theme-day) .msheet::before { opacity: .35; }
   /* La maniglia e la riga della master: si trascinano insieme, e un tocco passa alla misura dopo. */
@@ -450,7 +449,7 @@
      resto lo taglia il bordo. Niente dissolvenze: il foglio è opaco a ogni misura. */
   .sbody { position: relative; flex: 1; min-height: 0; overflow: hidden; margin-top: calc(-1 * var(--ov, 0px)); }
   /* app-anello-angoli-28-11: il campo e i suoi pezzi, opachi, si tagliano sugli angoli tondi in basso del foglio. */
-  .msheet:not(.flush) .sbody { border-radius: 0 0 var(--corner-b, 36px) var(--corner-b, 36px); }
+  .msheet:not(.flush) .sbody { border-radius: 0 0 var(--corner, 36px) var(--corner, 36px); }
   .sbody :global(section.chat) { position: absolute; inset: 0; height: auto; justify-content: flex-end; background: transparent; }
   /* app-barra-stato-28-11: aperto, la barra di stato sta subito sotto la riga, in cima alla parte che si muove, e la conversazione sotto di
      lei; le tendine scendono dalla barra e restano sotto il campo (la conversazione è un piano suo, sotto il campo). */

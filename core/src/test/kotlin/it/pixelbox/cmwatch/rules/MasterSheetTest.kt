@@ -159,9 +159,9 @@ class MasterSheetTest {
     }
 
     // app-anello-angoli-28-11: niente più angoli che si squadrano all'intera (prima corner(), 0 all'intera e tondi negli ultimi 22 dp).
-    @Test fun `il foglio sta a 8 dp dai lati e dal fondo con i quattro angoli tondi da 22, e all'intera tocca la barra dell'app`() {
+    @Test fun `il foglio sta a 8 dp dai lati e dal fondo con i quattro angoli tondi da 36, e all'intera tocca la barra dell'app`() {
         assertEquals(8f, MasterSheet.INSET_DP, 0f)
-        assertEquals(22f, MasterSheet.CORNER_DP, 0f)
+        assertEquals(36f, MasterSheet.CORNER_DP, 0f)
         // Il posto di 700 dp meno gli 8 del fondo: l'intera arriva in cima, alla barra, senza stacco.
         val dentro = MasterSheet.anchors(700f - MasterSheet.INSET_DP, 170f)
         assertEquals(692f, dentro.full, 0f)
@@ -169,12 +169,12 @@ class MasterSheetTest {
         assertEquals(692f * MasterSheet.HALF_SHARE, dentro.half, 0.001f)
     }
 
-    // app-bordo-master-30-11 (Franz 30/11 11:35): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso concentrici ai suoi.
-    @Test fun `la pillola sta a 12 dp dal bordo su tre lati e gli angoli in basso del piede sono il suo raggio più la distanza`() {
+    // app-bordo-master-30-11 (Franz 30/11 11:35 e 12:40): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso
+    // concentrici ai suoi, e lo stesso raggio anche in alto.
+    @Test fun `la pillola sta a 12 dp dal bordo su tre lati e i quattro angoli del foglio sono il suo raggio più la distanza`() {
         assertEquals(12f, MasterSheet.FIELD_GAP_DP, 0f)
         assertEquals(24f, BordoMaster.ANGOLO_DP, 0f)
-        assertEquals(BordoMaster.ANGOLO_DP + MasterSheet.FIELD_GAP_DP, MasterSheet.CORNER_BOTTOM_DP, 0f)
-        assertEquals(36f, MasterSheet.CORNER_BOTTOM_DP, 0f)
+        assertEquals(BordoMaster.ANGOLO_DP + MasterSheet.FIELD_GAP_DP, MasterSheet.CORNER_DP, 0f)
     }
 
     // app-tastiera-foglio-28-11: la tastiera si chiude, l'inset va da 300 a 0 e il posto del foglio cresce di 300; le misure sul posto senza

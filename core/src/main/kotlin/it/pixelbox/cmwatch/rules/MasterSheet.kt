@@ -26,8 +26,20 @@ object MasterSheet {
      */
     const val GAP_DP = 0f
 
-    /** Il raggio dei quattro angoli del foglio, a ogni misura (app-anello-angoli-28-11: anche all'intera, e anche in basso). */
-    const val CORNER_DP = 22f
+    /**
+     * app-bordo-master-30-11 (Franz 30/11 11:35, «vorrei che il bordo della master sia equidistante dal bordo del campo di testo, con la
+     * curvatura giusta»): la pillola del campo sta a [FIELD_GAP_DP] dal bordo del piede a sinistra, a destra e in fondo (prima in fondo 10).
+     * Le stesse regole sul web (web/src/lib/masterSheet.ts).
+     */
+    const val FIELD_GAP_DP = 12f
+    /**
+     * Il raggio dei quattro angoli del foglio, a ogni misura (app-anello-angoli-28-11: anche all'intera, e anche in basso). Era 22.
+     * app-bordo-master-30-11: in basso concentrico alla pillola del campo, il suo raggio ([BordoMaster.ANGOLO_DP]) più la distanza,
+     * 24 + 12 = 36; Franz 30/11 12:40, «usiamo lo stesso grado di arrotondamento anche agli angoli sopra della master»: lo stesso raggio
+     * anche in alto, dove l'intestazione resta dentro la curva (a 16 dal bordo a sinistra, il chevron a 9 a destra, il contenuto da 4 a 8
+     * sotto la cima).
+     */
+    const val CORNER_DP = BordoMaster.ANGOLO_DP + FIELD_GAP_DP
     /**
      * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 dp
      * dai lati e dal fondo, campo e avviso delle 5 ore compresi, così i quattro angoli tondi si vedono a ogni misura e l'anello della master
@@ -35,14 +47,6 @@ object MasterSheet {
      * c'è sotto la barra, come ai lati.
      */
     const val INSET_DP = 8f
-    /**
-     * app-bordo-master-30-11 (Franz 30/11 11:35, «vorrei che il bordo della master sia equidistante dal bordo del campo di testo, con la
-     * curvatura giusta»): la pillola del campo sta a [FIELD_GAP_DP] dal bordo del piede a sinistra, a destra e in fondo (prima in fondo 10),
-     * e gli angoli in basso sono concentrici ai suoi: il raggio della pillola ([BordoMaster.ANGOLO_DP]) più la distanza. In alto resta
-     * [CORNER_DP]: lì dentro non c'è un campo da seguire. Le stesse regole sul web (web/src/lib/masterSheet.ts).
-     */
-    const val FIELD_GAP_DP = 12f
-    const val CORNER_BOTTOM_DP = BordoMaster.ANGOLO_DP + FIELD_GAP_DP
     /**
      * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
      * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 dp, e

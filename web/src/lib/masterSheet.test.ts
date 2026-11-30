@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ANGOLO_PX } from './bordoMaster'
-import { anchors, band, chevron, CORNER, CORNER_BOTTOM, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
+import { anchors, band, chevron, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, progress, project, RATE, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
 // Il foglio della master (app-posizioni-sistema-27-11 gruppo 4). Gli stessi casi di MasterSheetTest in Kotlin.
@@ -55,9 +55,9 @@ describe('foglio della master', () => {
   })
 
   // app-anello-angoli-28-11: niente più angoli che si squadrano all'intera (prima corner(), 0 all'intera e tondi negli ultimi 22 px).
-  it("il foglio sta a 8 px dai lati e dal fondo con i quattro angoli tondi da 22, e all'intera tocca la barra dell'app", () => {
+  it("il foglio sta a 8 px dai lati e dal fondo con i quattro angoli tondi da 36, e all'intera tocca la barra dell'app", () => {
     expect(INSET_PX).toBe(8)
-    expect(CORNER).toBe(22)
+    expect(CORNER).toBe(36)
     // Il posto di 700 px meno gli 8 del fondo: l'intera arriva in cima, alla barra, senza stacco.
     const dentro = anchors(700 - INSET_PX, 170)
     expect(dentro.full).toBe(692)
@@ -65,12 +65,12 @@ describe('foglio della master', () => {
     expect(dentro.half).toBeCloseTo(692 * HALF_SHARE, 6)
   })
 
-  // app-bordo-master-30-11 (Franz 30/11 11:35): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso concentrici ai suoi.
-  it('la pillola sta a 12 px dal bordo su tre lati e gli angoli in basso del foglio sono il suo raggio più la distanza', () => {
+  // app-bordo-master-30-11 (Franz 30/11 11:35 e 12:40): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso concentrici
+  // ai suoi, e lo stesso raggio anche in alto.
+  it('la pillola sta a 12 px dal bordo su tre lati e i quattro angoli del foglio sono il suo raggio più la distanza', () => {
     expect(FIELD_GAP).toBe(12)
     expect(ANGOLO_PX).toBe(24)
-    expect(CORNER_BOTTOM).toBe(ANGOLO_PX + FIELD_GAP)
-    expect(CORNER_BOTTOM).toBe(36)
+    expect(CORNER).toBe(ANGOLO_PX + FIELD_GAP)
   })
 
   it('in un posto basso la metà non scende sotto la riga e le misure coincidono', () => {
