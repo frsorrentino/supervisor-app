@@ -50,4 +50,14 @@ class Rhythm5hTest {
         assertNull(v.fullAt)
         assertEquals(100, v.projected)
     }
+
+    @Test fun `il nome del segno del tempo sta sotto il segno, dentro la barra`() {
+        assertEquals(70, Rhythm5h.markLabelX(200, 60, 50))
+        assertEquals(0, Rhythm5h.markLabelX(200, 60, 5))
+        assertEquals(140, Rhythm5h.markLabelX(200, 60, 98))
+        assertEquals(0, Rhythm5h.markLabelX(50, 60, 50))
+        assertEquals(0, Rhythm5h.markLabelX(200, 60, -10))
+        assertEquals(140, Rhythm5h.markLabelX(200, 60, 140))
+        assertEquals(100, Rhythm5h.markLabelX(237, 61, 55))
+    }
 }

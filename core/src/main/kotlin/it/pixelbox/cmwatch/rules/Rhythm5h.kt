@@ -49,4 +49,12 @@ object Rhythm5h {
         if (span < MIN_SPAN_S || last.pct <= base.pct) return null
         return (last.pct - base.pct).toDouble() / span
     }
+
+    /**
+     * app-utilizzo-barra-unica-01-12 (Franz 01/12 13:40, «la doppia barra assieme all'indicatore giallo credo siano ridondanti»): una barra
+     * sola, la quota, col segno giallo del tempo passato; sotto il segno il suo nome in parole, «tempo 53%». Dove comincia il nome, in px
+     * dall'inizio della barra: centrato sul segno e tenuto dentro i bordi della barra; con la barra più stretta del nome, all'inizio.
+     */
+    fun markLabelX(barWidth: Int, labelWidth: Int, elapsed: Int): Int =
+        (barWidth * elapsed.coerceIn(0, 100) / 100 - labelWidth / 2).coerceIn(0, maxOf(0, barWidth - labelWidth))
 }

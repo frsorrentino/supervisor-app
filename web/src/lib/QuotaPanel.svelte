@@ -2,7 +2,7 @@
   import { locale } from './lang'
   import type { Ring } from './overview'
   import { weekProjected, weekRunsOut } from './tablet'
-  import { rhythm, type Rhythm } from './rhythm5h'
+  import { markLeft, rhythm, type Rhythm } from './rhythm5h'
   import { paceText, resetLine, resetText, weekDay, weekDelta } from './utilizzo'
   import { BUDGET, samplesFrom, weekChart, weekDays, type WeekChart, type WeekDay } from './week7'
   import { t } from './t'
@@ -25,6 +25,8 @@
   const noH5 = $derived(ring.h5 == null && ring.w7 != null)
   const pace = $derived(noH5 && !ring.stale && !dataStale ? paceText(weekDelta(ring.w7, ring.weekResetAt, now), weekDay(ring.weekResetAt, now)) : null)
   let cw = $state(0)
+  // app-utilizzo-barra-unica-01-12: la larghezza della barra e del nome del segno, per tenerlo sotto il segno e dentro i bordi (markLeft).
+  let tlW = $state(0), twW = $state(0)
   // La settimana ora per ora (2A e 2B, contratto 1.86): solo con i campioni, il rinnovo e la quota non vecchia.
   const wk = $derived(ring.weekPoints && ring.weekResetAt != null && ring.w7 != null && !ring.stale && !dataStale ? weekChart(ring.weekPoints, ring.w7, ring.weekResetAt, now) : null)
   const wd = $derived(wk && ring.weekPoints ? weekDays(ring.weekPoints, wk.pct, now) : null)
@@ -127,10 +129,12 @@
   {#if noH5}
     {#if pace}<p class="txt">{pace}</p>{/if}
   {:else if r && ring.resetAt}
-    <!-- 1A: tempo e quota sulla stessa scala; il pezzo di quota oltre il tempo è ambra. -->
+    <!-- 1A, una barra sola (app-utilizzo-barra-unica-01-12, Franz 01/12 13:40: «la doppia barra assieme all'indicatore giallo credo siano
+         ridondanti»): la quota, col pezzo oltre il tempo ambra e il segno giallo del tempo passato; sotto il segno il suo nome, «tempo 53%»,
+         giallo come lui. Prima c'era anche la barra «tempo», che ripeteva il segno. Come RhythmBars in TabletShell.kt. -->
     <div class="bars">
-      <span class="bl">{t.rhythmTime}</span><span class="bar"><i style="width:{r.elapsed}%;background:var(--text2)"></i><span class="tick" style="left:{r.elapsed}%"></span></span><span class="bv">{r.elapsed}%</span>
       <span class="bl">{t.rhythmQuota}</span><span class="bar"><i style="width:{Math.min(r.pct, r.elapsed)}%"></i>{#if r.ahead > 0}<i class="over" style="left:{r.elapsed}%;width:{Math.min(100, r.pct) - r.elapsed}%"></i>{/if}<span class="tick" style="left:{r.elapsed}%"></span></span><span class="bv">{r.pct}%</span>
+      <span></span><span class="tl" bind:clientWidth={tlW}><span class="tw" class:on={tlW > 0 && twW > 0} bind:clientWidth={twW} style:left="{markLeft(tlW, twW, r.elapsed)}px" data-testid="ritmo-tempo">{t.rhythmTimeAt(r.elapsed)}</span></span><span></span>
     </div>
     <p class="ahead" class:warn={r.ahead > 0}>{r.ahead > 0 ? t.rhythmAhead(r.ahead) : r.ahead < 0 ? t.rhythmBehind(-r.ahead) : t.rhythmEven}</p>
     {#if r.points.length >= 2}
@@ -256,6 +260,10 @@
   .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--q-line); }
   .bar i.over { background: var(--q-over); border-radius: 0 5px 5px 0; }
   .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--q-now); }
+  /* Il nome del segno sotto la barra, giallo come il segno; si mostra appena misurato, così non compare prima a sinistra. */
+  .tl { position: relative; height: 16px; }
+  .tw { position: absolute; top: 0; white-space: nowrap; font: 12.5px/16px var(--mono); color: var(--q-now); visibility: hidden; }
+  .tw.on { visibility: visible; }
   .ahead { font: 12.5px var(--mono); color: var(--text2); overflow-wrap: anywhere; }
   .ahead.warn { color: var(--q-over); }
   .ax.alert { fill: var(--b-alert); }

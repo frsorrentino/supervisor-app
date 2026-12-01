@@ -43,3 +43,10 @@ function rate(points: Sample[]): number | null {
   if (span < MIN_SPAN_S || last.pct <= base.pct) return null
   return (last.pct - base.pct) / span
 }
+
+/**
+ * app-utilizzo-barra-unica-01-12: dove comincia il nome del segno del tempo («tempo 53%») sotto la barra della quota, in px dall'inizio della
+ * barra: centrato sul segno e tenuto dentro i bordi; con la barra più stretta del nome, all'inizio. Come Rhythm5h.markLabelX.
+ */
+export const markLeft = (barW: number, labelW: number, elapsed: number): number =>
+  clamp(Math.trunc((Math.trunc(barW) * clamp(Math.trunc(elapsed), 0, 100)) / 100) - Math.trunc(Math.trunc(labelW) / 2), 0, Math.max(0, Math.trunc(barW) - Math.trunc(labelW)))

@@ -1543,8 +1543,8 @@ It starts at your last message to the master.</string>
     <string name="elicit_refused">Answer not accepted</string>
     <string name="notif_elicit">%1$s asks</string>
     <!-- The five-hour pace (proposals 1A and 1B, 25/10). -->
-    <string name="rhythm_time">time</string>
     <string name="rhythm_quota">quota</string>
+    <string name="rhythm_time_at">time %1$d%%</string>
     <plurals name="rhythm_ahead">
         <item quantity="one">quota %1$d point ahead of time</item>
         <item quantity="other">quota %1$d points ahead of time</item>

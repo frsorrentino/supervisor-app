@@ -42,19 +42,35 @@ class RhythmPanelTest {
         weekResetAt = reset + 3 * 86400,
     )
 
+    // app-utilizzo-barra-unica-01-12: il nome del segno del tempo ai bordi, tenuto dentro la barra: la finestra appena ripartita e alla fine.
+    private val nowStart = start + 9 * 60
+    private val early = PhoneOverview.Ring(
+        "work", false, 2, 12, reset,
+        QuotaHistory.Pace(listOf(Sample(start + 120, 1), Sample(nowStart, 2)), null, null),
+        weekResetAt = reset + 3 * 86400,
+    )
+    private val nowEnd = reset - 9 * 60
+    private val late = PhoneOverview.Ring(
+        "work", false, 88, 12, reset,
+        QuotaHistory.Pace(listOf(Sample(start + 900, 5), Sample(nowEnd - 3600, 70), Sample(nowEnd, 88)), null, null),
+        weekResetAt = reset + 3 * 86400,
+    )
+
     // Un pannello per scatto: due insieme a 320 dp superano l'altezza dello schermo del test, che non scorre.
-    private fun at(dp: Int, ring: PhoneOverview.Ring) {
+    private fun at(dp: Int, ring: PhoneOverview.Ring, t: Long = now) {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "it", screenWidth = (dp * 2.75).toInt()))
         paparazzi.snapshot {
             CmPhoneTheme(still = true) {
                 Column(Modifier.fillMaxSize().background(it.pixelbox.cmwatch.mobile.ui.V3.Bg).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    TabletQuotaPanel(ring, now)
+                    TabletQuotaPanel(ring, t)
                 }
             }
         }
     }
 
     @Test fun rhythmFull320() = at(320, fast)
+    @Test fun rhythmStart320() = at(320, early, nowStart)
+    @Test fun rhythmEnd320() = at(320, late, nowEnd)
     @Test fun rhythmFull360() = at(360, fast)
     @Test fun rhythmFull412() = at(412, fast)
     @Test fun rhythmBehind320() = at(320, slow)

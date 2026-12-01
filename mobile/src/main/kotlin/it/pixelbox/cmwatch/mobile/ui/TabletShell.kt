@@ -414,27 +414,33 @@ private fun WeekBar(pct: Int, projected: Int?) {
 }
 
 
-/** 1A: tempo e quota sulla stessa scala, il pezzo di quota oltre il tempo ambra; sotto, di quanti punti. */
+/**
+ * 1A, una barra sola (app-utilizzo-barra-unica-01-12, Franz 01/12 13:40: «la doppia barra assieme all'indicatore giallo credo siano
+ * ridondanti»): la quota, col pezzo oltre il tempo ambra e il segno giallo del tempo passato; sotto il segno il suo nome in parole,
+ * «tempo 53%», giallo come lui ([MarkLabel]); sotto ancora di quanti punti la quota è avanti o indietro. Prima c'era anche la barra
+ * «tempo», che ripeteva il segno. Come QuotaPanel.svelte.
+ */
 @Composable
 private fun RhythmBars(r: it.pixelbox.cmwatch.rules.Rhythm5h.View) {
-    @Composable fun row(label: String, value: Int, track: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = Cm.text2, maxLines = 1, softWrap = false, modifier = Modifier.width(44.dp))
-            Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Cm.briefTrack), content = track)
-            Text("$value%", style = Mono.copy(fontSize = 12.5.sp, color = Cm.text), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.width(40.dp))
-        }
-    }
     val e = r.elapsed / 100f
-    row(stringResource(R.string.rhythm_time), r.elapsed) {
-        Box(Modifier.fillMaxWidth(e).fillMaxHeight().background(Cm.text2))
-        Tick(e)
-    }
-    row(stringResource(R.string.rhythm_quota), r.pct) {
-        Box(Modifier.fillMaxWidth(minOf(r.pct, r.elapsed).coerceIn(0, 100) / 100f).fillMaxHeight().background(Cm.qLine))
-        if (r.ahead > 0) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            Box(Modifier.padding(start = maxWidth * e).width(maxWidth * ((r.pct.coerceAtMost(100) - r.elapsed) / 100f)).fillMaxHeight().background(Cm.qOver))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.rhythm_quota), style = MaterialTheme.typography.bodySmall, color = Cm.text2, maxLines = 1, softWrap = false, modifier = Modifier.width(44.dp))
+            Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Cm.briefTrack)) {
+                Box(Modifier.fillMaxWidth(minOf(r.pct, r.elapsed).coerceIn(0, 100) / 100f).fillMaxHeight().background(Cm.qLine))
+                if (r.ahead > 0) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Box(Modifier.padding(start = maxWidth * e).width(maxWidth * ((r.pct.coerceAtMost(100) - r.elapsed) / 100f)).fillMaxHeight().background(Cm.qOver))
+                }
+                Tick(e)
+            }
+            Text("${r.pct}%", style = Mono.copy(fontSize = 12.5.sp, color = Cm.text), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.width(40.dp))
         }
-        Tick(e)
+        // Le stesse colonne della riga sopra: il nome sta sotto la barra, non sotto l'etichetta o la percentuale.
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.width(44.dp))
+            MarkLabel(stringResource(R.string.rhythm_time_at, r.elapsed), r.elapsed, Modifier.weight(1f))
+            Spacer(Modifier.width(40.dp))
+        }
     }
     Text(
         when {
@@ -446,7 +452,17 @@ private fun RhythmBars(r: it.pixelbox.cmwatch.rules.Rhythm5h.View) {
     )
 }
 
-/** La tacca del tempo passato sulle barre di 1A. */
+/** Il nome del segno del tempo sotto la barra, giallo come il segno, centrato su di lui e dentro i bordi ([Rhythm5h.markLabelX]). */
+@Composable
+private fun MarkLabel(text: String, elapsed: Int, modifier: Modifier = Modifier) {
+    Layout({ Text(text, style = Mono.copy(fontSize = 12.5.sp, color = Cm.qNow), maxLines = 1, softWrap = false) }, modifier.testTag("ritmo-tempo")) { ms, c ->
+        val p = ms.first().measure(c.copy(minWidth = 0))
+        val x = it.pixelbox.cmwatch.rules.Rhythm5h.markLabelX(c.maxWidth, p.width, elapsed)
+        layout(c.maxWidth, p.height) { p.placeRelative(x, 0) }
+    }
+}
+
+/** La tacca del tempo passato sulla barra di 1A. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Tick(at: Float) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {

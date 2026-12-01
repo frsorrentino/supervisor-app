@@ -413,7 +413,9 @@ const it = {
   tabletForecastNone: (hm: string) => `Il ritmo si vede dalla seconda lettura; riparte alle\u00A0${hm}`,
   tabletForecastStale: (hm: string) => `Dato vecchio: la previsione torna col prossimo aggiornamento; riparte alle\u00A0${hm}`,
   // Il ritmo delle cinque ore (proposte 1A e 1B, 25/10).
-  rhythmTime: 'tempo', rhythmQuota: 'quota',
+  rhythmQuota: 'quota',
+  // app-utilizzo-barra-unica-01-12: il nome del segno giallo del tempo sotto la barra della quota.
+  rhythmTimeAt: (p: number) => `tempo ${p}%`,
   rhythmAhead: (n: number) => `quota avanti di ${n} ${n === 1 ? 'punto' : 'punti'} sul tempo`,
   rhythmBehind: (n: number) => `quota indietro di ${n} ${n === 1 ? 'punto' : 'punti'} sul tempo`,
   rhythmEven: 'quota al passo col tempo',
@@ -917,7 +919,8 @@ const en: typeof it = {
   tabletForecastFlat: (hm: string) => `Still for a while: resets at ${hm}`,
   tabletForecastNone: (hm: string) => `The pace shows from the second reading; resets at ${hm}`,
   tabletForecastStale: (hm: string) => `Old reading: the forecast comes back with the next update; resets at ${hm}`,
-  rhythmTime: 'time', rhythmQuota: 'quota',
+  rhythmQuota: 'quota',
+  rhythmTimeAt: (p: number) => `time ${p}%`,
   rhythmAhead: (n: number) => `quota ${n} ${n === 1 ? 'point' : 'points'} ahead of time`,
   rhythmBehind: (n: number) => `quota ${n} ${n === 1 ? 'point' : 'points'} behind time`,
   rhythmEven: 'quota in step with time',
