@@ -54,6 +54,24 @@ class PassiProvaTest {
         assertNull(PassiProva.line(ProofSteps("t", emptyList<ProofStep>())))
     }
 
+    @Test fun statusLineTonesAndKinds() {
+        // app-pulsanti-ci-prova-30-11, variante A: il colore di ogni tappa e di quale si parla.
+        val s = sessions.first { it.name == "supervisor-app" }.steps!!
+        assertEquals(listOf(PassiProva.Tone.DONE, PassiProva.Tone.DONE, PassiProva.Tone.RUN, PassiProva.Tone.TODO), s.items.map { PassiProva.tone(it) })
+        assertEquals(listOf(PassiProva.Kind.TEST, PassiProva.Kind.BUILD, PassiProva.Kind.PRERELEASE, PassiProva.Kind.PROOF), s.items.map { PassiProva.kind(it) })
+        // La prova aperta aspetta Franz (contratto 1.162: per la prova «run» è una prova aperta): ambra, non «in corso».
+        val open = s.items.map { if (it.key == "proof") it.copy(state = "run") else it.copy(state = "ok") }
+        assertEquals(listOf(PassiProva.Tone.DONE, PassiProva.Tone.DONE, PassiProva.Tone.DONE, PassiProva.Tone.YOU), open.map { PassiProva.tone(it) })
+        assertEquals(PassiProva.Tone.FAILED, PassiProva.tone(s.items[1].copy(state = "ko")))
+        assertEquals(PassiProva.Tone.FAILED, PassiProva.tone(s.items[3].copy(state = "ko")))
+        // Uno stato o una chiave che il relay aggiungerà: da fare, detta col suo nome.
+        assertEquals(PassiProva.Tone.TODO, PassiProva.tone(ProofStep("lint", "Lint", "queued")))
+        assertEquals(PassiProva.Kind.OTHER, PassiProva.kind(ProofStep("lint", "Lint", "run")))
+        assertEquals(PassiProva.Tone.RUN, PassiProva.tone(ProofStep("lint", "Lint", "run")))
+        // DONE, RUN, FAILED, YOU, TODO: il pop solo per in corso e tocca a te.
+        assertEquals(listOf(false, true, false, true, false), PassiProva.Tone.entries.map { PassiProva.current(it) })
+    }
+
     @Test fun stateWithoutStepsKeyDecodes() {
         // Un relay prima della 1.162, o una sessione senza compito in verifica: la chiave manca e si legge null.
         val st = it.pixelbox.cmwatch.contract.ContractJson.decodeState(java.io.File("../contract/state-1-question.json").readText())

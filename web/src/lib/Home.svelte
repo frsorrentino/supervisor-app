@@ -1521,7 +1521,7 @@
           <section class="kg ksec now" data-testid="k-adesso"><h4>{t.kNow}{#if nowAt}<small class="kat mono2">{hhmm(nowAt)}</small>{/if}</h4>
             <!-- app-play-lettura-ovunque-27-11: obiettivo, cosa sta facendo, ultima riga, ultimo messaggio, prossimo e la domanda di «Tocca a
                  te» col ▶ accanto, se vanno oltre una riga. «Obiettivo:» resta scritto, si legge l'obiettivo. -->
-            {#if kt}<div class="ktk"><b>{kt.short ?? kt.task}</b><span class:paused={!!kt.paused}>{kt.paused ? t.kTaskPaused : t.kTaskRunning}</span></div>{#if s.goal?.text}<div class="kgoal"><LongText text={s.goal.text}>{#snippet body()}{t.goal}: {s.goal?.text}{/snippet}</LongText></div>{/if}
+            {#if kt}<div class="ktk"><b>{kt.short ?? kt.task}</b><span class:paused={!!kt.paused} class:calm={!kt.paused && pvHere} data-testid="k-stato-compito">{kt.paused ? t.kTaskPaused : pvHere ? t.kTaskTesting : t.kTaskRunning}</span></div>{#if s.goal?.text}<div class="kgoal"><LongText text={s.goal.text}>{#snippet body()}{t.goal}: {s.goal?.text}{/snippet}</LongText></div>{/if}
             {:else if s.goal?.text}<div class="ktk"><div class="kgt"><LongText text={s.goal.text} /></div></div>{/if}
             {#if dt.doing}<div class="kline mono2" data-testid="scheda-sta-facendo"><LongText text={dt.doing} /></div>{/if}
             {#if x.body && group !== 'waiting'}{@const old = staleHours(r, now)}{@const xb = x.body}
@@ -1687,6 +1687,9 @@
   .ka .ktk .kgt { flex: 1; font: 600 17px/22px var(--display); color: var(--tx); min-width: 0; }
   .ka .ktk span { flex: none; font-size: 14px; color: var(--busy); }
   .ka .ktk span.paused { color: var(--wait); }
+  /* app-pulsanti-ci-prova-30-11 (variante A): con le tappe della prova sotto, il compito è «in verifica», in grigio: il lavoro è fatto e
+     il blu di «in corso» diceva il contrario; di chi è il turno lo dice la riga delle tappe. */
+  .ka .ktk span.calm { color: var(--tx2); }
   .ka .kgoal { display: block; font-size: 13px; color: var(--tx2); margin-top: 2px; }
   .ka .kline { margin: 6px 0 0; font-size: 15px; line-height: 21px; color: var(--tx2); overflow-wrap: anywhere; }
   .ka .kline.strong { color: var(--tx); }

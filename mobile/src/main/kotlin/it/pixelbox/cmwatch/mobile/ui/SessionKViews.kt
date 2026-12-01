@@ -1,7 +1,7 @@
 package it.pixelbox.cmwatch.mobile.ui
 
 import kotlinx.coroutines.launch
-import it.pixelbox.cmwatch.rules.PassiProva.Look as ProvaLook
+import it.pixelbox.cmwatch.rules.PassiProva.Tone as ProvaTone
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -271,18 +271,25 @@ internal fun KSection(label: String, tag: String, note: String? = null, you: Boo
 
 /**
  * Il compito di una sezione: il nome a sinistra, lo stato a destra (in corso in blu, in pausa in ambra). Senza compito ci sta
- * l'obiettivo: oltre una riga il ▶ accanto (app-play-lettura-ovunque-27-11), come a ogni testo lungo della scheda.
+ * l'obiettivo: oltre una riga il ▶ accanto (app-play-lettura-ovunque-27-11), come a ogni testo lungo della scheda. [calm]: «in verifica»
+ * in grigio quando sotto ci sono le tappe della prova (app-pulsanti-ci-prova-30-11, variante A): il lavoro è fatto e il blu di «in
+ * corso» diceva il contrario; di chi è il turno lo dice la riga delle tappe.
  */
 @Composable
-internal fun KTaskLine(title: String, state: String? = null, paused: Boolean = false) =
+internal fun KTaskLine(title: String, state: String? = null, paused: Boolean = false, calm: Boolean = false) =
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LongText(title, Modifier.weight(1f), style = V3.Name.copy(fontSize = 17.sp))
-        state?.let { Text(it, style = V3.Small.copy(color = if (paused) V3.Wait else V3.Busy), maxLines = 1) }
+        state?.let { Text(it, style = V3.Small.copy(color = if (paused) V3.Wait else if (calm) V3.Tx2 else V3.Busy), maxLines = 1) }
     }
 
 /**
- * Le tappe della prova come barra a 4 segmenti col nome dentro, sotto il compito che verificano: passata verde con ✓, fallita rossa
- * con ✕, quella in corso col bordo blu, da fare grigia; sotto il motivo a parole. Prende il posto del filo in alto.
+ * Le tappe della prova come riga di stato (app-pulsanti-ci-prova-30-11, variante A «Riga di stato», provvisoria finché Franz non sceglie
+ * fra A, B e C): sotto il compito che verificano, una riga di testo che va a capo se non ci sta. Ogni tappa ha il suo segno e il suo
+ * colore ([it.pixelbox.cmwatch.rules.PassiProva.Tone]) e dice con parole intere cosa è successo o cosa aspetta Franz: «✓ Build verde»,
+ * «✋ Da provare tu». Niente riquadri che sembrano tasti e niente riga sotto che ripeteva la stessa cosa. Il moto fedele dei passi
+ * (app-animazioni-fedeli-26-11) resta dove ha ancora senso: la spunta si disegna 120 ms dopo che la tappa è passata (molla 140 20), la
+ * tappa che diventa quella di adesso fa il pop da 0,7 (500 14, spinta 6), in corso la rotella (un giro in 0,8 s) e l'onda sul nome
+ * (50 ms per lettera). Con le animazioni spente tutto al posto e la rotella ferma, che dice comunque «in corso».
  */
 @Composable
 internal fun KStepBar(
@@ -292,100 +299,94 @@ internal fun KStepBar(
     val P = it.pixelbox.cmwatch.rules.PassiProva
     val items = steps.items
     val n = items.size
-    val looks = items.map { P.look(it) }
-    // Il moto fedele dei passi della prova (Step progress e Agent steps; app-animazioni-fedeli-26-11, opzione a della master del 26/11)
-    // portato sulla barra a segmenti: la tappa passata si riempie di verde da sinistra (molla 260 24) e la spunta si disegna 120 ms
-    // dopo (140 20); il segmento che diventa quello in corso si accende (il filo dell'originale, 160 22) e il suo nome fa il pop da 0,7
-    // (500 14, spinta 6); in corso la rotella (un giro in 0,8 s) e l'onda sul nome (50 ms per lettera). Animazioni spente: al posto.
+    val tones = items.map { P.tone(it) }
     val off = animationsOff()
-    val fs = androidx.compose.runtime.remember(n) { List(n) { k -> androidx.compose.animation.core.Animatable(if (looks[k] == ProvaLook.DONE) 1f else 0f) } }
-    val cs = androidx.compose.runtime.remember(n) { List(n) { k -> androidx.compose.animation.core.Animatable(if (looks[k] == ProvaLook.DONE) 1f else 0f) } }
-    val ls = androidx.compose.runtime.remember(n) { List(n) { k -> androidx.compose.animation.core.Animatable(if (looks[k] == ProvaLook.NOW) 1f else 0f) } }
+    val cs = androidx.compose.runtime.remember(n) { List(n) { k -> androidx.compose.animation.core.Animatable(if (tones[k] == ProvaTone.DONE) 1f else 0f) } }
     val ps = androidx.compose.runtime.remember(n) { List(n) { androidx.compose.animation.core.Animatable(1f) } }
-    val prev = androidx.compose.runtime.remember(n) { arrayOf(looks) }
+    val prev = androidx.compose.runtime.remember(n) { arrayOf(tones) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    androidx.compose.runtime.LaunchedEffect(looks, off) {
+    androidx.compose.runtime.LaunchedEffect(tones, off) {
         val before = prev[0]
-        prev[0] = looks
-        looks.forEachIndexed { k, l ->
-            val done = if (l == ProvaLook.DONE) 1f else 0f
-            val lit = if (l == ProvaLook.NOW) 1f else 0f
-            if (off) { fs[k].snapTo(done); cs[k].snapTo(done); ls[k].snapTo(lit); ps[k].snapTo(1f); return@forEachIndexed }
-            scope.launch { fs[k].animateTo(done, Molla.of(260f, 24f)) }
-            scope.launch { ls[k].animateTo(lit, Molla.of(160f, 22f)) }
-            if (done == 1f && cs[k].targetValue < 1f) scope.launch { kotlinx.coroutines.delay(120); cs[k].animateTo(1f, Molla.of(140f, 20f)) }
-            if (done == 0f) scope.launch { cs[k].snapTo(0f) }
-            if (l == ProvaLook.NOW && before.getOrNull(k) != ProvaLook.NOW) scope.launch { ps[k].snapTo(0.7f); ps[k].animateTo(1f, Molla.of(500f, 14f), initialVelocity = 6f) }
+        prev[0] = tones
+        tones.forEachIndexed { k, t ->
+            val done = t == ProvaTone.DONE
+            if (off) { cs[k].snapTo(if (done) 1f else 0f); ps[k].snapTo(1f); return@forEachIndexed }
+            if (done && cs[k].targetValue < 1f) scope.launch { kotlinx.coroutines.delay(120); cs[k].animateTo(1f, Molla.of(140f, 20f)) }
+            if (!done) scope.launch { cs[k].snapTo(0f) }
+            if (P.current(t) && before.getOrNull(k) != t) scope.launch { ps[k].snapTo(0.7f); ps[k].animateTo(1f, Molla.of(500f, 14f), initialVelocity = 6f) }
         }
     }
-    val running = !off && looks.any { it == ProvaLook.NOW }
+    val running = !off && tones.any { it == ProvaTone.RUN }
     val clock = if (!running) 0f else {
         val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "tappa")
         t.animateFloat(0f, 4000f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(4000, easing = androidx.compose.animation.core.LinearEasing)), label = "tempo").value
     }
     val wave = androidx.compose.animation.core.CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("passi-prova"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items.forEachIndexed { i, st ->
-                val look = looks[i]
-                val green = V3.Good.copy(alpha = 0.16f).compositeOver(V3.S1)
-                val f = fs[i].value.coerceIn(0f, 1f)
-                val lit = ls[i].value.coerceIn(0f, 1f)
-                val (fg, bg, line) = when (look) {
-                    ProvaLook.FAILED -> Triple(V3.Red, V3.Red.copy(alpha = 0.16f).compositeOver(V3.S1), V3.Red.copy(alpha = 0.45f))
-                    else -> Triple(
-                        if (look == ProvaLook.DONE) V3.Good else if (look == ProvaLook.NOW) V3.Busy else V3.Tx2, V3.S2,
-                        androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.lerp(V3.Line, V3.Busy, lit), V3.Good.copy(alpha = 0.45f), f),
-                    )
-                }
-                val shape = RoundedCornerShape(6.dp)
-                Box(
-                    Modifier.weight(1f).clip(shape).background(bg)
-                        .drawBehind { if (f > 0f && look != ProvaLook.FAILED) drawRect(green, size = androidx.compose.ui.geometry.Size(size.width * f, size.height)) }
-                        // Tutti i segmenti alti almeno 34, come nella web, anche con le animazioni ferme.
-                        .border(1.dp, line, shape).heightIn(min = 34.dp).padding(vertical = 7.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val k = cs[i].value.coerceIn(0f, 1f)
-                        val ink = fg
-                        if (look == ProvaLook.FAILED) Text("✕", style = V3.Small.copy(fontSize = 13.sp, color = fg), maxLines = 1)
-                        else if (k > 0f || (look == ProvaLook.NOW && running)) androidx.compose.foundation.Canvas(Modifier.size(12.dp)) {
-                            val round = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-                            if (k > 0f) {
-                                val u = size.width / 24f
-                                val path = androidx.compose.ui.graphics.Path().apply { moveTo(5f * u, 12.5f * u); lineTo(9.5f * u, 17f * u); lineTo(19f * u, 7.5f * u) }
-                                val pm = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
-                                val part = androidx.compose.ui.graphics.Path()
-                                pm.getSegment(0f, pm.length * k, part, true)
-                                drawPath(part, ink, style = round)
-                            } else drawArc(ink, (clock % 800f) / 800f * 360f - 90f, 90f, false, style = round)
+    // Come .sl del mockup e StepBar.svelte: 14 dp fra le tappe, 4 fra le righe, Barlow media 14/20, segni da 16 dp.
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("passi-prova"),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items.forEachIndexed { i, st ->
+            val tone = tones[i]
+            val ink = when (tone) { ProvaTone.DONE -> V3.Good; ProvaTone.RUN -> V3.Busy; ProvaTone.FAILED -> V3.Red; ProvaTone.YOU -> V3.Wait; ProvaTone.TODO -> V3.Tx3 }
+            val word = stepWord(st, tone)
+            Row(
+                Modifier.graphicsLayer { scaleX = ps[i].value; scaleY = ps[i].value }.testTag("tappa-${st.key}"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (tone == ProvaTone.YOU) Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_hand), null, tint = ink, modifier = Modifier.size(16.dp))
+                else if (tone != ProvaTone.TODO) androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+                    val u = size.width / 24f
+                    val round = androidx.compose.ui.graphics.drawscope.Stroke(2.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                    when (tone) {
+                        ProvaTone.DONE -> {
+                            val path = androidx.compose.ui.graphics.Path().apply { moveTo(5f * u, 12.5f * u); lineTo(9.5f * u, 17f * u); lineTo(19f * u, 7.5f * u) }
+                            val pm = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+                            val part = androidx.compose.ui.graphics.Path()
+                            pm.getSegment(0f, pm.length * cs[i].value.coerceIn(0f, 1f), part, true)
+                            drawPath(part, ink, style = round)
                         }
-                        val label = if (look == ProvaLook.NOW && running) androidx.compose.ui.text.buildAnnotatedString {
-                            st.label.forEachIndexed { j, ch ->
-                                val ph = (((clock - j * 50f) % 1600f) + 1600f) % 1600f / 1600f
-                                val half = if (ph < 0.5f) ph * 2f else (1f - ph) * 2f
-                                pushStyle(androidx.compose.ui.text.SpanStyle(color = fg.copy(alpha = 1f - 0.7f * wave.transform(half))))
-                                append(ch)
-                                pop()
-                            }
-                        } else androidx.compose.ui.text.AnnotatedString(st.label)
-                        Text(
-                            label, style = V3.Small.copy(fontSize = 13.sp, color = fg), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                            modifier = Modifier.graphicsLayer { scaleX = ps[i].value; scaleY = ps[i].value },
-                        )
+                        ProvaTone.FAILED -> {
+                            drawLine(ink, Offset(7f * u, 7f * u), Offset(17f * u, 17f * u), 2.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(ink, Offset(17f * u, 7f * u), Offset(7f * u, 17f * u), 2.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                        // L'arco di StepBar.svelte (M12 3a9 9 0 0 1 9 9): un quarto di giro di raggio 9 su 24; fermo, parte da mezzogiorno.
+                        else -> drawArc(ink, (clock % 800f) / 800f * 360f - 90f, 90f, false, topLeft = Offset(3f * u, 3f * u), size = Size(18f * u, 18f * u), style = round)
                     }
                 }
+                val label = if (tone == ProvaTone.RUN && running) androidx.compose.ui.text.buildAnnotatedString {
+                    word.forEachIndexed { j, ch ->
+                        val ph = (((clock - j * 50f) % 1600f) + 1600f) % 1600f / 1600f
+                        val half = if (ph < 0.5f) ph * 2f else (1f - ph) * 2f
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = ink.copy(alpha = 1f - 0.7f * wave.transform(half))))
+                        append(ch)
+                        pop()
+                    }
+                } else androidx.compose.ui.text.AnnotatedString(word)
+                Text(
+                    label, style = V3.Small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, lineHeight = 20.sp, color = ink),
+                    maxLines = 1, softWrap = false,
+                )
             }
         }
-        it.pixelbox.cmwatch.rules.PassiProva.line(steps)?.let { l ->
-            val text = when (l.say) {
-                it.pixelbox.cmwatch.rules.PassiProva.Say.RUNNING -> stringResource(R.string.proof_running, l.label)
-                it.pixelbox.cmwatch.rules.PassiProva.Say.FAILED -> stringResource(R.string.proof_failed, l.label)
-                it.pixelbox.cmwatch.rules.PassiProva.Say.TODO -> stringResource(R.string.proof_todo, l.label)
-                it.pixelbox.cmwatch.rules.PassiProva.Say.ALL_DONE -> stringResource(R.string.proof_all_done)
-            }
-            Text(text, style = V3.Small.copy(color = if (l.say == it.pixelbox.cmwatch.rules.PassiProva.Say.FAILED) V3.Red else V3.Tx2))
+    }
+}
+
+/** Le parole di una tappa: le quattro del contratto con le loro frasi; una chiave nuova col nome che le dà il relay. */
+@Composable
+private fun stepWord(s: it.pixelbox.cmwatch.contract.ProofStep, t: ProvaTone): String {
+    fun of(run: Int, ok: Int, ko: Int, todo: Int) = when (t) { ProvaTone.DONE -> ok; ProvaTone.FAILED -> ko; ProvaTone.TODO -> todo; else -> run }
+    return when (it.pixelbox.cmwatch.rules.PassiProva.kind(s)) {
+        it.pixelbox.cmwatch.rules.PassiProva.Kind.TEST -> stringResource(of(R.string.step_test_run, R.string.step_test_ok, R.string.step_test_ko, R.string.step_test_todo))
+        it.pixelbox.cmwatch.rules.PassiProva.Kind.BUILD -> stringResource(of(R.string.step_build_run, R.string.step_build_ok, R.string.step_build_ko, R.string.step_build_todo))
+        it.pixelbox.cmwatch.rules.PassiProva.Kind.PRERELEASE -> stringResource(of(R.string.step_pre_run, R.string.step_pre_ok, R.string.step_pre_ko, R.string.step_pre_todo))
+        it.pixelbox.cmwatch.rules.PassiProva.Kind.PROOF -> stringResource(of(R.string.step_proof_you, R.string.step_proof_ok, R.string.step_proof_ko, R.string.step_proof_todo))
+        it.pixelbox.cmwatch.rules.PassiProva.Kind.OTHER -> when (t) {
+            ProvaTone.DONE -> s.label
+            ProvaTone.FAILED -> stringResource(R.string.proof_failed, s.label)
+            ProvaTone.TODO -> stringResource(R.string.proof_todo, s.label)
+            else -> stringResource(R.string.proof_running, s.label)
         }
     }
 }
