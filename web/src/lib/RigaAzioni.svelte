@@ -1,14 +1,19 @@
 <script lang="ts">
   import { t } from './t'
+  import Check from './Check.svelte'
   // app-posizioni-sistema-27-11 gruppo 3 (in basso si scrive): le Azioni della sessione, i Prossimi, in una riga di chip sopra il campo
-  // che scorre di lato; c'è solo a campo vuoto (sessionBottom.ts). Il tocco su un'azione la porta nel campo, come la riga dell'elenco di
-  // prima; quelle che sbloccano un lavoro fermo hanno il lucchetto ambra al posto del fulmine. Dal 70 % di contesto il primo chip, ambra,
-  // è «Contesto 72% · Handoff» e fa l'handoff di prima.
-  let { actions, ctx = null, onPick, onHandoff }: {
+  // che scorre di lato; c'è a campo vuoto o con un'azione già toccata nel campo (sessionBottom.ts). Il tocco su un'azione la porta nel
+  // campo, e le altre si accodano con «e poi» (app-prossimi-concatenabili-01-12, Franz 01/12: «ora i tasti per i suggerimenti non si
+  // possono più concatenare»); quella già nel campo resta al suo posto con la spunta e non si tocca di nuovo. Quelle che sbloccano un
+  // lavoro fermo hanno il lucchetto ambra al posto del fulmine. Dal 70 % di contesto il primo chip, ambra, è «Contesto 72% · Handoff» e
+  // fa l'handoff di prima.
+  let { actions, ctx = null, picked = new Set(), onPick, onHandoff }: {
     /** `terminal`: il suggerito del terminale (gruppo 4, nel foglio della master), col segno del prompt. */
     actions: { text: string; blocking: boolean; terminal?: boolean }[]
     /** La percentuale del chip del contesto (`ctxChip`); null = niente chip. */
     ctx?: number | null
+    /** Le azioni già nel campo (`pickedOf`). */
+    picked?: Set<string>
     onPick: (text: string) => void; onHandoff: () => void
   } = $props()
 </script>
@@ -21,8 +26,11 @@
     </button>
   {/if}
   {#each actions as a (a.text)}
-    <button type="button" class="chip" class:lock={a.blocking} title={a.text} onclick={() => onPick(a.text)}>
-      {#if a.terminal}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" /></svg>
+    {@const done = picked.has(a.text)}
+    <button type="button" class="chip" class:lock={a.blocking} class:in={done} title={a.text} disabled={done} aria-label={done ? t.chipInField(a.text) : undefined}
+      onclick={() => onPick(a.text)}>
+      {#if done}<Check inline />
+      {:else if a.terminal}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" /></svg>
       {:else if a.blocking}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>
       {:else}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z" /></svg>{/if}
       <span class="tx">{a.text}</span>
@@ -36,7 +44,7 @@
   .az::-webkit-scrollbar { display: none; }
   .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 85%; height: 32px; padding: 0 12px 0 10px; border-radius: 16px;
     background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); color: var(--tx); font: 500 13.5px var(--sans); white-space: nowrap; touch-action: manipulation;
-    transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 140ms; }
+    transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 140ms, color 140ms; }
   .chip:hover { background: var(--s3); }
   .chip svg { flex: none; fill: none; stroke: var(--tx2); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   /* Una riga sola, tagliata senza «…»: il testo intero va nel campo col tocco. */
@@ -46,5 +54,10 @@
   .chip.amb:hover { background: color-mix(in srgb, var(--wait) 18%, var(--s2)); }
   .chip.amb svg { stroke: var(--wait); }
   .chip:active { transform: scale(.97); }
+  /* app-prossimi-concatenabili-01-12: un'azione già nel campo resta al suo posto, vuota dentro col solo bordo, il testo attenuato e la spunta
+     verde che si disegna (Check.svelte, come le conferme); le altre restano piene e si toccano in fila. */
+  .chip.in { background: transparent; color: var(--tx2); cursor: default; }
+  .chip.in:hover { background: transparent; }
+  .chip.in :global(.dck) { width: 16px; height: 16px; vertical-align: 0; }
   @media (prefers-reduced-motion: reduce) { .chip { transition: none; } .chip:active { transform: none; } }
 </style>

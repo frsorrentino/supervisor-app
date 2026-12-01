@@ -49,7 +49,7 @@
   import { notesCount, pick as pickTab, tabCounts, type SessionTab } from './sessionTabs'
   import { MINUS, pill as changesOf } from './diff'
   import RigaAzioni from './RigaAzioni.svelte'
-  import { ctxChip, rowShown } from './sessionBottom'
+  import { ctxChip, pickedOf, rowShown } from './sessionBottom'
   import type { Snippet } from 'svelte'
   let { onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false }: {
     /**
@@ -168,7 +168,8 @@
     const x = inject.text
     untrack(() => { draft = draft.trim() ? `${draft.trimEnd()}\n${x}` : x; onInjected(); queueMicrotask(() => composer?.focus()) })
   })
-  function pick(step: string) { draft = append(draft, step, t.then); composer?.focus() }
+  // Un'azione già nel campo non si accoda di nuovo (app-prossimi-concatenabili-01-12: due tocchi svelti sullo stesso chip).
+  function pick(step: string) { if (!inDraft(draft, step)) draft = append(draft, step, t.then); composer?.focus() }
   // I box sopra il campo, aperti o chiusi come li hai lasciati: Prossimi aperto, Ricorrenti chiuso.
   const saved = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v == null ? d : v === '1' } catch { return d } }
   const save = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? '1' : '0') } catch { /* senza memoria resta per la sessione */ } }
@@ -178,6 +179,9 @@
   // Gruppo 4: nel foglio anche la master ha i Prossimi solo nei chip, come le sessioni; nel campo resta il suggerito del terminale.
   // app-prossimi-un-posto-30-11 (Franz 30/11 10:16, «Solo sopra il box»): così anche la master in colonna, e nessun messaggio li ripete nel piede.
   const stepsBox = $derived(idle ? boxOf(steps, s.suggestion, draft, 4, true) : { field: null, rows: [] })
+  // app-prossimi-concatenabili-01-12: la riga delle Azioni tiene anche quelle già toccate, al loro posto con la spunta, così le altre si
+  // toccano in fila; le sue azioni vengono dal box a campo vuoto, che non toglie quelle già nel campo.
+  const chipBox = $derived(idle ? boxOf(steps, s.suggestion, '', 4, true) : { field: null, rows: [] })
   const recurringRows = $derived(s.name === MASTER ? (st.recurring ?? []).filter(r => !inDraft(draft, r.prompt)).map(r => ({ label: r.label, text: r.prompt, direct: !r.param && idle })) : [])
   // Contratto 1.37: la proposta del contesto pieno sopra il campo; chiusa, torna alla fascia dopo (70, 80).
   const loadDismissed = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem('cm.ctx_dismissed') ?? '{}') } catch { return {} } }
@@ -229,10 +233,11 @@
   // della riga. Le regole in sessionBottom.ts. La master resta com'è fino al suo foglio (gruppo 4).
   // Gruppo 4: nel foglio il suggerito del terminale è il primo chip (riempie il campo come «Usa»), invece di una riga sua sopra il campo
   // stretto: alla conversazione della master restano almeno 200 px a metà, a 360 × 780.
-  const sheetSug = $derived(sheet ? stepsBox.field : null)
-  const azioni = $derived(bottomOn && !home ? [...(sheetSug ? [{ text: sheetSug, blocking: false, terminal: true }] : []), ...stepsBox.rows.map(x => ({ text: x, blocking: stepsBlocking.has(x) }))] : [])
+  const sheetSug = $derived(sheet ? chipBox.field : null)
+  const azioni = $derived(bottomOn && !home ? [...(sheetSug ? [{ text: sheetSug, blocking: false, terminal: true }] : []), ...chipBox.rows.map(x => ({ text: x, blocking: stepsBlocking.has(x) }))] : [])
+  const picked = $derived(pickedOf(azioni.map(a => a.text), draft))
   const chipCtx = $derived(bottomOn ? ctxChip(s.context, s.state === 'idle', handoffPrompt(st, s, () => '') != null) : null)
-  const azioniOn = $derived(bottomOn && rowShown(azioni.length, chipCtx != null, draft))
+  const azioniOn = $derived(bottomOn && rowShown(azioni.length, chipCtx != null, draft, picked.size > 0))
   // File trascinati sulla colonna: vanno nel campo come quelli scelti con il +.
   let dragging = $state(false)
   let dragN = $state(0)
@@ -525,8 +530,9 @@
     </Blocco>{/if}
   </div>
   {:else if azioniOn && !jumping}
-    <!-- Gruppo 3: le Azioni in una riga di chip sopra il campo, solo a campo vuoto; il chip del contesto per primo. -->
-    <RigaAzioni actions={azioni} ctx={chipCtx} onPick={pick} {onHandoff} />
+    <!-- Gruppo 3: le Azioni in una riga di chip sopra il campo, a campo vuoto o con un'azione già toccata (app-prossimi-concatenabili-01-12);
+         il chip del contesto per primo. -->
+    <RigaAzioni actions={azioni} ctx={chipCtx} {picked} onPick={pick} {onHandoff} />
   {/if}
   {#if recurringOpen && recurringRows.length}
     <PromptBox title={t.recurring} rows={recurringRows} open={true} onOpen={() => { recurringOpen = false; save('cm.recurring_open', false) }} draftBlank={!draft.trim()}

@@ -605,6 +605,7 @@
     <string name="quota_reset_desc">5-hour quota at %1$d%%, resets %2$s</string>
     <string name="ctx_title">Context %1$d%%</string>
     <string name="ctx_chip">Context %1$d%% · Handoff</string>
+    <string name="chip_in_field">already in the field</string>
     <string name="ctx_handoff">Write the handoff and restart clean</string>
     <string name="ctx_handoff_prompt">Write the handoff with %1$s, then I send /clear.</string>
     <!-- app-tasti-riscontro-20-11: «Handoff, poi /clear» dalla home dice cosa succede. -->

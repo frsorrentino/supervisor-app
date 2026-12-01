@@ -365,6 +365,10 @@ fun SessionSheet(
             .map { c -> NextSteps.parse(c.entry.text.orEmpty()).steps }.filter { it.isNotEmpty() }
     }
     val stepsSplit = remember(stepsBox.rows, earlierSteps, dismissed) { NextSteps.split(stepsBox.rows, earlierSteps, dismissed) }
+    // app-prossimi-concatenabili-01-12: la riga delle Azioni tiene anche quelle già toccate, al loro posto con la spunta, così le altre si
+    // toccano in fila; le sue azioni vengono dal box a campo vuoto, che non toglie quelle già nel campo. Come chipBox di Chat.svelte.
+    val chipBox = remember(steps, s.suggestion, idle) { if (idle) NextSteps.box(steps, s.suggestion, "", unite = true) else NextSteps.Box(null, emptyList()) }
+    val chipSplit = remember(chipBox.rows, earlierSteps, dismissed) { NextSteps.split(chipBox.rows, earlierSteps, dismissed) }
     val dismissStep: (String) -> Unit = { t -> dismissed = dismissed + NextSteps.key(t); dismissPrefs.edit().putStringSet(s.name, dismissed).apply() }
     val draftBlank by remember(draftHolder) { derivedStateOf { draftHolder.value.isBlank() } }
     val boxes = LocalPromptBoxes.current
@@ -438,11 +442,13 @@ fun SessionSheet(
     val chipCtx = if (bottomOn) SessionBottom.ctxChip(s.context, s.state == SessionState.IDLE, actions.handoff != null) else null
     // Gruppo 4: nel foglio della master il suggerito del terminale è il primo chip (riempie il campo come «Usa»), invece di una riga sua sopra
     // il campo stretto: alla conversazione restano almeno 200 dp a metà, a 360 × 780.
-    val sheetSug = if (inSheet) stepsBox.field else null
-    val azioni = remember(stepsSplit, stepsBlocking, sheetSug) {
+    val sheetSug = if (inSheet) chipBox.field else null
+    val azioni = remember(chipSplit, stepsBlocking, sheetSug) {
         listOfNotNull(sheetSug?.let { x -> AzioneChip(x, terminal = true) }) +
-            stepsSplit.fresh.map { x -> AzioneChip(x, blocking = x in stepsBlocking) } + stepsSplit.old.map { x -> AzioneChip(x, blocking = x in stepsBlocking, old = true) }
+            chipSplit.fresh.map { x -> AzioneChip(x, blocking = x in stepsBlocking) } + chipSplit.old.map { x -> AzioneChip(x, blocking = x in stepsBlocking, old = true) }
     }
+    // Le azioni già nel campo (SessionBottom.picked), lette in un derivato: la riga si ricompone solo quando cambiano.
+    val picked by remember(draftHolder, azioni) { derivedStateOf { SessionBottom.picked(azioni.map { it.text }, draftHolder.value) } }
     var ctxOpen by remember(s.name) { mutableStateOf(false) }
     // La nicchia del controller (Franz, 10/10 08:19: «una nicchia vuota sotto così non nasconde informazioni»): con un box
     // sopra il campo (Prossimi o Ricorrenti) il controller si posa su uno spazio vuoto suo fra il box e il campo, invece di
@@ -916,12 +922,13 @@ fun SessionSheet(
             val stepsOn = stepsSplit.fresh.isNotEmpty() || stepsSplit.old.isNotEmpty()
             val nudgeOn = nudge != null && goHandoff != null
             if (bottomOn) {
-                // Gruppo 3: le Azioni in chip sopra il campo, solo a campo vuoto, il chip del contesto per primo; mai mentre si salta fra i
-                // miei messaggi. La bozza si legge in un derivato: la riga si ricompone solo quando compare o sparisce.
-                val rowOn by remember(draftHolder, azioni.size, chipCtx) { derivedStateOf { SessionBottom.rowShown(azioni.size, chipCtx != null, draftHolder.value) } }
+                // Gruppo 3: le Azioni in chip sopra il campo, a campo vuoto o con un'azione già toccata (app-prossimi-concatenabili-01-12: le
+                // altre si accodano con «e poi»), il chip del contesto per primo; mai mentre si salta fra i miei messaggi. La bozza si legge in
+                // un derivato: la riga si ricompone solo quando compare o sparisce. Un'azione già nel campo non si accoda di nuovo.
+                val rowOn by remember(draftHolder, azioni.size, chipCtx) { derivedStateOf { SessionBottom.rowShown(azioni.size, chipCtx != null, draftHolder.value, picked.isNotEmpty()) } }
                 if (rowOn && !jumping) AzioniRow(
-                    azioni, chipCtx, onPick = { x -> draft = NextSteps.append(draft, x, then) }, onHandoff = { goHandoff?.invoke() },
-                    onDismiss = dismissStep, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                    azioni, chipCtx, onPick = { x -> if (!NextSteps.inDraft(draft, x)) draft = NextSteps.append(draft, x, then) }, onHandoff = { goHandoff?.invoke() },
+                    onDismiss = dismissStep, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp), picked = picked,
                 )
             } else if (stepsOn || nudgeOn) RiquadriRow(Modifier.padding(top = 6.dp, bottom = 2.dp)) {
                 if (stepsOn) PromptBox(

@@ -44,12 +44,33 @@ class SessionBottomTest {
         assertNull(SessionBottom.ctxChip(null, idle = true, canHandoff = true))
     }
 
-    @Test fun `la riga delle Azioni c'è con un'azione o col chip, solo a campo vuoto`() {
+    @Test fun `la riga delle Azioni c'è con un'azione o col chip, a campo vuoto o con un'azione toccata`() {
         assertTrue(SessionBottom.rowShown(2, chip = false, draft = ""))
         assertTrue(SessionBottom.rowShown(0, chip = true, draft = ""))
         assertTrue(SessionBottom.rowShown(1, chip = true, draft = "  \n"))
         assertFalse(SessionBottom.rowShown(0, chip = false, draft = ""))
+        // Scritto a mano: la riga si nasconde (gruppo 3).
         assertFalse(SessionBottom.rowShown(2, chip = true, draft = "scegli"))
         assertFalse(SessionBottom.rowShown(2, chip = false, draft = "a"))
+        // app-prossimi-concatenabili-01-12: con un'azione toccata nel campo la riga resta, così le altre si accodano.
+        assertTrue(SessionBottom.rowShown(2, chip = false, draft = "scegli B e prosegui", picked = true))
+        assertTrue(SessionBottom.rowShown(0, chip = true, draft = "scegli B e prosegui", picked = true))
+        assertFalse(SessionBottom.rowShown(0, chip = false, draft = "scegli B e prosegui", picked = true))
+    }
+
+    @Test fun `le azioni già nel campo, toccate una dopo l'altra`() {
+        val az = listOf("Ok, blocca spostamento nel passato", "Bozza della risposta", "Progetta i post nel calendario")
+        assertEquals(emptySet<String>(), SessionBottom.picked(az, ""))
+        assertEquals(emptySet<String>(), SessionBottom.picked(az, "  \n"))
+        assertEquals(emptySet<String>(), SessionBottom.picked(az, "fai prima il riepilogo"))
+        // Il primo tocco mette l'azione com'è; il secondo la accoda con «e poi», in minuscolo (NextSteps.append).
+        val one = NextSteps.append("", az[0], "e poi")
+        assertEquals(setOf(az[0]), SessionBottom.picked(az, one))
+        val two = NextSteps.append(one, az[1], "e poi")
+        assertEquals("Ok, blocca spostamento nel passato e poi bozza della risposta", two)
+        assertEquals(setOf(az[0], az[1]), SessionBottom.picked(az, two))
+        assertEquals(az.toSet(), SessionBottom.picked(az, NextSteps.append(two, az[2], "e poi")))
+        // Scritta a mano con altre maiuscole e punteggiatura vale lo stesso.
+        assertEquals(setOf(az[2]), SessionBottom.picked(az, "progetta i post nel calendario."))
     }
 }

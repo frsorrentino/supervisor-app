@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CHIP_FROM, ctxChip, RING_C, ringDash, ringFraction, ringHigh, ringPct, rowShown } from './sessionBottom'
+import { append } from './composer'
+import { CHIP_FROM, ctxChip, pickedOf, RING_C, ringDash, ringFraction, ringHigh, ringPct, rowShown } from './sessionBottom'
 
 // In basso nella sessione (app-posizioni-sistema-27-11 gruppo 3): la riga delle Azioni, il chip del contesto e l'anellino nel campo.
 // Gli stessi casi di SessionBottomTest in Kotlin.
@@ -47,12 +48,33 @@ describe('in basso nella sessione', () => {
     expect(ctxChip(null, true, true)).toBeNull()
   })
 
-  it("la riga delle Azioni c'è con un'azione o col chip, solo a campo vuoto", () => {
+  it("la riga delle Azioni c'è con un'azione o col chip, a campo vuoto o con un'azione toccata", () => {
     expect(rowShown(2, false, '')).toBe(true)
     expect(rowShown(0, true, '')).toBe(true)
     expect(rowShown(1, true, '  \n')).toBe(true)
     expect(rowShown(0, false, '')).toBe(false)
+    // Scritto a mano: la riga si nasconde (gruppo 3).
     expect(rowShown(2, true, 'scegli')).toBe(false)
     expect(rowShown(2, false, 'a')).toBe(false)
+    // app-prossimi-concatenabili-01-12: con un'azione toccata nel campo la riga resta, così le altre si accodano.
+    expect(rowShown(2, false, 'scegli B e prosegui', true)).toBe(true)
+    expect(rowShown(0, true, 'scegli B e prosegui', true)).toBe(true)
+    expect(rowShown(0, false, 'scegli B e prosegui', true)).toBe(false)
+  })
+
+  it("le azioni già nel campo, toccate una dopo l'altra", () => {
+    const az = ['Ok, blocca spostamento nel passato', 'Bozza della risposta', 'Progetta i post nel calendario']
+    expect([...pickedOf(az, '')]).toEqual([])
+    expect([...pickedOf(az, '  \n')]).toEqual([])
+    expect([...pickedOf(az, 'fai prima il riepilogo')]).toEqual([])
+    // Il primo tocco mette l'azione com'è; il secondo la accoda con «e poi», in minuscolo (append di composer.ts).
+    const one = append('', az[0], 'e poi')
+    expect([...pickedOf(az, one)]).toEqual([az[0]])
+    const two = append(one, az[1], 'e poi')
+    expect(two).toBe('Ok, blocca spostamento nel passato e poi bozza della risposta')
+    expect([...pickedOf(az, two)]).toEqual([az[0], az[1]])
+    expect([...pickedOf(az, append(two, az[2], 'e poi'))]).toEqual(az)
+    // Scritta a mano con altre maiuscole e punteggiatura vale lo stesso.
+    expect([...pickedOf(az, 'progetta i post nel calendario.')]).toEqual([az[2]])
   })
 })

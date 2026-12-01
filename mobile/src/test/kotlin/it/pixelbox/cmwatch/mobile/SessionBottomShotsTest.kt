@@ -20,8 +20,11 @@ import java.io.File
 
 /**
  * In basso nella sessione (app-posizioni-sistema-27-11 gruppo 3), a 360 dp e ferma, con la testata vera della pagina e la riga di icone del
- * gruppo 2. Tre stati: la riga delle Azioni con due chip sopra il campo e l'anellino al 18 % nel campo; il campo scritto, con la riga
- * nascosta e l'anellino che resta; il contesto al 72 %, col chip ambra «Contesto 72% · Handoff» per primo e l'anellino ambra. Golden da CI.
+ * gruppo 2. Gli stati: la riga delle Azioni con due chip sopra il campo e l'anellino al 18 % nel campo; il campo scritto a mano, con la riga
+ * nascosta e l'anellino che resta; il contesto al 72 %, col chip ambra «Contesto 72% · Handoff» per primo e l'anellino ambra. Da
+ * app-prossimi-concatenabili-01-12 (Franz 01/12: «ora i tasti per i suggerimenti non si possono più concatenare»): toccata un'azione, la
+ * riga resta, quella nel campo ha la spunta e l'altra si tocca ancora; toccate tutte e due, accodate con «e poi», tutte e due con la
+ * spunta. Golden da CI.
  */
 class SessionBottomShotsTest {
     @get:Rule val paparazzi = Paparazzi(
@@ -55,6 +58,8 @@ class SessionBottomShotsTest {
     }
 
     @Test fun azioniEAnellino() = paparazzi.snapshot { sheet(18) }
-    @Test fun campoScritto() = paparazzi.snapshot { sheet(18, typed = "scegli B e prosegui") }
+    @Test fun campoScritto() = paparazzi.snapshot { sheet(18, typed = "va bene la B, prosegui") }
+    @Test fun azioneToccata() = paparazzi.snapshot { sheet(18, typed = "scegli B e prosegui") }
+    @Test fun dueAzioniToccate() = paparazzi.snapshot { sheet(18, typed = "scegli B e prosegui e poi mostrami le due varianti") }
     @Test fun contesto72() = paparazzi.snapshot { sheet(72) }
 }

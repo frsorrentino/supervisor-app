@@ -24,11 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,13 +49,16 @@ internal data class AzioneChip(val text: String, val blocking: Boolean = false, 
 
 /**
  * La riga delle Azioni sopra il campo: i Prossimi della sessione in chip da 32 dp su una riga che scorre di lato, 6 dp fra l'uno e l'altro.
- * C'è solo a campo vuoto ([SessionBottom.rowShown]). Il tocco porta l'azione nel campo, come la riga dell'elenco di prima; tenuta premuta
- * la toglie, e le tolte non tornano. Quelle che sbloccano un lavoro fermo hanno il lucchetto al posto del fulmine; le vecchie stanno in
- * fondo, attenuate. Dal 70 % di contesto il primo chip, ambra, è «Contesto 72% · Handoff» e fa l'handoff di prima.
+ * C'è a campo vuoto o con un'azione già toccata nel campo ([SessionBottom.rowShown]). Il tocco porta l'azione nel campo, e le altre si
+ * accodano con «e poi» (app-prossimi-concatenabili-01-12, Franz 01/12: «ora i tasti per i suggerimenti non si possono più concatenare»);
+ * quella già nel campo ([picked]) resta al suo posto con la spunta e non si tocca di nuovo. Tenuta premuta un'azione si toglie, e le tolte
+ * non tornano. Quelle che sbloccano un lavoro fermo hanno il lucchetto al posto del fulmine; le vecchie stanno in fondo, attenuate. Dal 70 %
+ * di contesto il primo chip, ambra, è «Contesto 72% · Handoff» e fa l'handoff di prima.
  */
 @Composable
 internal fun AzioniRow(
     actions: List<AzioneChip>, ctxPct: Int?, onPick: (String) -> Unit, onHandoff: () -> Unit, onDismiss: ((String) -> Unit)?, modifier: Modifier = Modifier,
+    picked: Set<String> = emptySet(),
 ) {
     Row(
         modifier.fillMaxWidth().testTag("azioni").horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
@@ -63,34 +69,45 @@ internal fun AzioniRow(
             AzioneChipView(
                 a.text, if (a.terminal) Icons.Outlined.Terminal else if (a.blocking) Icons.Outlined.Lock else Icons.Outlined.Bolt, onClick = { onPick(a.text) }, faded = a.old,
                 desc = if (a.blocking) stringResource(R.string.steps_unblock) else null,
-                onLongClick = onDismiss?.takeIf { !a.terminal }?.let { d -> { d(a.text) } },
+                onLongClick = onDismiss?.takeIf { !a.terminal }?.let { d -> { d(a.text) } }, inField = a.text in picked,
             )
         }
     }
 }
 
-/** Un chip della riga: icona da 16 e testo su una riga sola; ambra il chip del contesto, attenuate le azioni vecchie. */
+/**
+ * Un chip della riga: icona da 16 e testo su una riga sola; ambra il chip del contesto, attenuate le azioni vecchie. [inField]
+ * (app-prossimi-concatenabili-01-12): l'azione è già nel campo, e il chip resta al suo posto vuoto dentro col solo bordo, il testo attenuato
+ * e la spunta verde che si disegna ([DrawnCheck], come le conferme); non si tocca di nuovo. Come `.chip.in` di RigaAzioni.svelte.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AzioneChipView(
     text: String, icon: ImageVector, onClick: () -> Unit, amber: Boolean = false, faded: Boolean = false, desc: String? = null, tag: String? = null,
-    onLongClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null, inField: Boolean = false,
 ) {
-    val fill = if (amber) V3.Wait.copy(alpha = 0.12f).compositeOver(V3.S2) else V3.S2
+    val fill = when {
+        amber -> V3.Wait.copy(alpha = 0.12f).compositeOver(V3.S2)
+        inField -> Color.Transparent
+        else -> V3.S2
+    }
     val line = if (amber) V3.Wait.copy(alpha = 0.5f) else V3.Line
     val ink = when {
         amber -> V3.Wait
-        faded -> V3.Tx2
+        faded || inField -> V3.Tx2
         else -> V3.Tx
     }
+    val inFieldDesc = stringResource(R.string.chip_in_field)
     Row(
-        Modifier.height(32.dp).clip(CircleShape).background(fill).border(1.dp, line, CircleShape).handCursor()
-            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
+        Modifier.height(32.dp).clip(CircleShape).background(fill).border(1.dp, line, CircleShape).then(if (inField) Modifier else Modifier.handCursor())
+            .combinedClickable(enabled = !inField, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
+            .then(if (inField) Modifier.semantics { stateDescription = inFieldDesc } else Modifier)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .padding(start = 10.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(icon, desc, tint = if (amber) V3.Wait else V3.Tx2, modifier = Modifier.size(16.dp))
+        if (inField) DrawnCheck(size = 16.dp)
+        else Icon(icon, desc, tint = if (amber) V3.Wait else V3.Tx2, modifier = Modifier.size(16.dp))
         Text(text, style = ChipText.copy(color = ink), maxLines = 1, softWrap = false)
     }
 }

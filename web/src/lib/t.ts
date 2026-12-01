@@ -69,6 +69,8 @@ const it = {
   ctxNudge: (p: number) => `Contesto al ${p}%`, ctxNudgeSub: 'Handoff, poi /clear', ctxNudgeGo: 'Fallo',
   // app-posizioni-sistema-27-11 gruppo 3: il chip del contesto, primo nella riga delle Azioni sopra il campo.
   ctxChip: (p: number) => `Contesto ${p}% · Handoff`,
+  // app-prossimi-concatenabili-01-12: un'azione della riga già toccata, che sta nel campo con la spunta.
+  chipInField: (x: string) => `${x}, già nel campo`,
   cleanupOpen: 'aperta', cleanupFinished: 'ha finito il compito', cleanupFinishedAt: (hm: string) => `ha finito il compito alle ${hm}`,
   cleanupAttached: 'Finestra aperta sul PC: si chiude da lì',
   cleanupDuplicate: (of: string) => `stessa conversazione di ${of}`, cleanupDupTag: 'Doppione', cleanupClose: (n: string) => `Chiudi ${n}`,
@@ -592,6 +594,7 @@ const en: typeof it = {
   handoffSent: (n: string) => `Handoff sent to ${n}`, handoffSentClear: (n: string) => `Handoff sent to ${n}: /clear runs when the turn ends`, handoffNone: (n: string) => `${n} has no handoff command`, handoffGone: (n: string) => `${n} is no longer among the sessions`,
   ctxNudge: (p: number) => `Context at ${p}%`, ctxNudgeSub: 'Handoff, then /clear', ctxNudgeGo: 'Do it',
   ctxChip: (p: number) => `Context ${p}% · Handoff`,
+  chipInField: (x: string) => `${x}, already in the field`,
   cleanupOpen: 'open', cleanupFinished: 'finished its task', cleanupFinishedAt: (hm: string) => `finished its task at ${hm}`,
   cleanupAttached: 'Window open on the PC: close it there',
   cleanupDuplicate: (of: string) => `same conversation as ${of}`, cleanupDupTag: 'Duplicate', cleanupClose: (n: string) => `Close ${n}`,
