@@ -459,23 +459,6 @@
     <string name="proof_failed">%1$s non è passata</string>
     <string name="proof_todo">%1$s da fare</string>
     <string name="proof_all_done">Tutte le tappe passate</string>
-    <!-- app-pulsanti-ci-prova-30-11, variante A «Riga di stato»: ogni tappa dice con parole intere cosa è successo o cosa aspetta Franz. -->
-    <string name="step_test_run">Test in corso</string>
-    <string name="step_test_ok">Test passati</string>
-    <string name="step_test_ko">Test falliti</string>
-    <string name="step_test_todo">Test da fare</string>
-    <string name="step_build_run">Build in corso</string>
-    <string name="step_build_ok">Build verde</string>
-    <string name="step_build_ko">Build rossa</string>
-    <string name="step_build_todo">Build da fare</string>
-    <string name="step_pre_run">Pre-release in corso</string>
-    <string name="step_pre_ok">Pre-release pronta</string>
-    <string name="step_pre_ko">Pre-release fallita</string>
-    <string name="step_pre_todo">Pre-release da fare</string>
-    <string name="step_proof_you">Da provare tu</string>
-    <string name="step_proof_ok">Provata: va</string>
-    <string name="step_proof_ko">Provata: non va</string>
-    <string name="step_proof_todo">da provare dopo</string>
     <string name="quote_more">altro</string>
     <string name="copy">Copia</string>
     <string name="edit">Modifica</string>
@@ -702,7 +685,6 @@
     <string name="k_turn_failed">fallito</string>
     <string name="k_task">Compito</string>
     <string name="k_task_running">in corso</string>
-    <string name="k_task_testing">in verifica</string>
     <string name="k_task_paused">in pausa</string>
     <string name="k_doing">Sta facendo</string>
     <string name="k_context">Contesto</string>
