@@ -1,55 +1,59 @@
 <script lang="ts">
   import type { ProofSteps } from './contract'
+  import { ICON } from './icons'
   import { molla, motore, clamp, type Molla } from './molla'
-  import { line, look } from './passiProva'
+  import { current, filled, points, word, type Tone } from './passiProva'
   import { t } from './t'
-  // Le tappe della prova come barra a 4 segmenti col nome dentro (app-scheda-sessione-a-26-11, proposta A approvata da Franz): sotto il
-  // compito che verificano; passata verde con ✓, fallita rossa con ✕, quella in corso blu, da fare grigia. Sotto, il motivo a parole.
-  // Il moto fedele dei passi della prova (Step progress e Agent steps; app-animazioni-fedeli-26-11, opzione a della master del 26/11):
-  // la tappa passata si riempie di verde da sinistra (molla 260 24) e la spunta si disegna 120 ms dopo (140 20); il segmento che diventa
-  // quello in corso si accende (il filo dell'originale, 160 22) e il suo nome fa il pop da 0,7 (500 14, spinta 6); in corso la rotella
-  // (un giro in 0,8 s) e l'onda sul nome (50 ms per lettera). Moto ridotto: al posto.
+  // Le tappe della prova come filo a tre punti (app-pulsanti-ci-prova-30-11, variante B «Il filo»; Franz 01/12: «va bene b ma aggiungerei
+  // un punto precedente anche se sarà sempre già fatto, 3 punti sono più chiari di 2»). Sotto il compito che verificano, tre pallini su
+  // una linea sottile e sotto i nomi in parole intere (points in passiProva.ts): il lavoro della sessione, sempre fatto; la build, verde
+  // quando la si può installare; la prova, ambra con la mano e l'alone quando tocca a Franz. Niente riquadri che sembrano tasti e niente
+  // riga sotto che ripete. Uguale sul telefono (KStepBar in SessionKViews.kt).
+  // Il moto fedele dei passi (app-animazioni-fedeli-26-11) sul filo: il verde arriva al primo punto non passato con la molla 160 22, un
+  // punto passato si riempie di verde (260 24) e la spunta si disegna 120 ms dopo (140 20), il punto che diventa quello di adesso fa il
+  // pop da 0,7 (500 14, spinta 6), in corso l'anello gira (un giro in 0,8 s) e il nome ha l'onda (50 ms per lettera). Moto ridotto: tutto
+  // al posto e l'anello fermo, che col suo spacco dice comunque «in corso».
   let { steps }: { steps: ProofSteps } = $props()
-  const l = $derived(line(steps))
-  const say = $derived(!l ? '' : l.say === 'running' ? t.proofRunning(l.label) : l.say === 'failed' ? t.proofFailed(l.label) : l.say === 'todo' ? t.proofTodo(l.label) : t.proofAllDone)
+  const pts = $derived(points(steps))
 
-  type S = { f: Molla; c: Molla; l: Molla; p: Molla; look: string; timer?: ReturnType<typeof setTimeout> }
+  type S = { f: Molla; c: Molla; p: Molla; tone: Tone; timer?: ReturnType<typeof setTimeout> }
   const springs = new Map<string, S>()
+  let bar: Molla | null = null
   let root = $state<HTMLElement>()
   function render() {
     if (!root) return
-    for (const el of root.querySelectorAll<HTMLElement>('.seg')) {
+    if (bar) root.style.setProperty('--fill', clamp(bar.x, 0, 1).toFixed(4))
+    for (const el of root.querySelectorAll<HTMLElement>('.nd')) {
       const s = springs.get(el.dataset.k ?? '')
       if (!s) continue
       el.style.setProperty('--f', clamp(s.f.x, 0, 1).toFixed(4))
-      el.style.setProperty('--l', (clamp(s.l.x, 0, 1) * 100).toFixed(1) + '%')
       el.style.setProperty('--c', clamp(s.c.x, 0, 1).toFixed(4))
       el.style.setProperty('--p', s.p.x.toFixed(4))
     }
   }
   let cur: { vai: () => void; stop: () => void } | null = null
   $effect(() => {
-    const list = steps.items.map((s) => ({ k: s.key, look: look(s) }))
-    for (const { k, look: lk } of list) {
-      let s = springs.get(k)
-      const done = lk === 'done' ? 1 : 0
-      const lit = lk === 'now' ? 1 : 0
+    const list = pts
+    const to = filled(list)
+    if (!bar) bar = molla(to, 160, 22)
+    else bar.t = to
+    for (const pt of list) {
+      const x = pt.tone
+      const done = x === 'done' ? 1 : 0
+      const s = springs.get(pt.kind)
       if (!s) {
-        s = { f: molla(done, 260, 24), c: molla(done, 140, 20), l: molla(lit, 160, 22), p: molla(1, 500, 14), look: lk }
-        springs.set(k, s)
+        springs.set(pt.kind, { f: molla(done, 260, 24), c: molla(done, 140, 20), p: molla(1, 500, 14), tone: x })
         continue
       }
-      if (s.look === lk) continue
-      const was = s.look
-      s.look = lk
+      if (s.tone === x) continue
+      s.tone = x
       s.f.t = done
-      s.l.t = lit
       clearTimeout(s.timer)
       if (done) { const c = s.c; s.timer = setTimeout(() => { c.t = 1; cur?.vai() }, 120) } else { s.c.x = s.c.t = 0; s.c.v = 0 }
-      if (lk === 'now' && was !== 'now') { s.p.x = 0.7; s.p.v = 6 }
+      if (current(x)) { s.p.x = 0.7; s.p.v = 6 }
     }
     cur?.stop()
-    const mm = motore([...springs.values()].flatMap((s) => [s.f, s.c, s.l, s.p]), render)
+    const mm = motore([bar, ...[...springs.values()].flatMap((s) => [s.f, s.c, s.p])], render)
     cur = mm
     queueMicrotask(() => { render(); mm.vai() })
     return () => mm.stop()
@@ -57,39 +61,66 @@
   $effect(() => () => springs.forEach((s) => clearTimeout(s.timer)))
 </script>
 
-{#if steps.items.length}
-  <div class="sb" bind:this={root} data-testid="passi-prova" style:--n={steps.items.length}>
-    {#each steps.items as s (s.key)}
-      {@const lk = look(s)}
-      <span class="seg {lk}" data-k={s.key}>
-        {#if lk === 'failed'}<span class="mk">✕</span>
-        {:else if lk === 'done'}<svg class="sb-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg>
-        {:else if lk === 'now'}<svg class="sp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 1 9 9" /></svg>{/if}
-        <span class="lb">{#if lk === 'now'}{#each [...s.label] as ch, j}<span class="wv" style:animation-delay="{j * 50}ms">{ch}</span>{/each}{:else}{s.label}{/if}</span>
-      </span>
-    {/each}
+{#if pts.length}
+  <div class="fl" bind:this={root} data-testid="passi-prova" style:--d={Math.max(1, pts.length - 1)}>
+    <div class="rw" aria-hidden="true">
+      {#each Array.from({ length: pts.length - 1 }) as _, i (i)}<span class="sg" style:--i={i}><span class="sf"></span></span>{/each}
+      {#each pts as p, i (p.kind)}
+        <span class="nd {p.tone}" data-k={p.kind} style:--i={i}>
+          {#if p.tone === 'done'}<svg viewBox="0 0 24 24"><path class="sb-ck" d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg>
+          {:else if p.tone === 'failed'}<svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8" /></svg>
+          {:else if p.tone === 'you'}<svg class="hd" viewBox="0 0 24 24">{#each ICON.hand as d (d)}<path {d} />{/each}</svg>{/if}
+        </span>
+      {/each}
+    </div>
+    <div class="lb n{Math.min(pts.length, 3)}">
+      {#each pts as p, i (p.kind)}
+        {@const w = word(p, t.stepWords)}
+        <span class={p.tone} class:first={i === 0} class:last={i > 0 && i === pts.length - 1} data-testid="tappa-{p.kind}">
+          {#if p.tone === 'run'}<span aria-hidden="true">{#each [...w] as ch, j (j)}<span class="wv" style:animation-delay="{j * 50}ms">{ch}</span>{/each}</span><span class="vh">{w}</span>
+          {:else}{w}{/if}
+        </span>
+      {/each}
+    </div>
   </div>
-  {#if say}<p class="why" class:bad={l?.say === 'failed'}>{say}</p>{/if}
 {/if}
 
 <style>
-  /* align-self: in una colonna che allinea a sinistra (la scheda della chiusura) la barra resta larga quanto la scheda, non tre caselle. */
-  .sb { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; margin-top: 8px; align-self: stretch; }
-  .seg { --f: 0; --l: 0%; --c: 0; --p: 1; min-width: 0; min-height: 34px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 4px; border-radius: 6px; font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; color: var(--tx2);
-    background: linear-gradient(90deg, color-mix(in srgb, var(--good) 16%, var(--s1)) calc(var(--f) * 100%), var(--s2) calc(var(--f) * 100%));
-    border: 1px solid color-mix(in srgb, color-mix(in srgb, var(--good) 45%, transparent) calc(var(--f) * 100%), color-mix(in srgb, var(--busy) var(--l), var(--line))); }
-  .seg.done { color: var(--good); }
-  .seg.failed { background: color-mix(in srgb, var(--red) 16%, var(--s1)); border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); }
-  .seg.now { color: var(--busy); }
-  .lb { display: inline-block; min-width: 0; overflow: hidden; transform: scale(var(--p)); }
-  /* sb-ck e non ck: .ck è il tasto della chiusura, globale in v3.css, e faceva della spunta una pillola scura alta 48 px. */
-  .sb-ck, .sp { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .sb-ck path { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--c)); }
-  .sp { animation: sb-turn 0.8s linear infinite; }
-  @keyframes sb-turn { to { transform: rotate(360deg); } }
+  /* Come .fl del mockup: pallini da 20 px su una linea da 2, il primo e l'ultimo a filo dei bordi, il verde fin dove si è arrivati.
+     La linea va da un pallino all'altro e i pallini sono vuoti dentro: il filo sta bene su ogni fondo (la scheda aperta è s2 di notte,
+     bianca di giorno). align-self: in una colonna che allinea a sinistra il filo resta largo quanto la scheda. */
+  .fl { --fill: 0; margin-top: 10px; align-self: stretch; }
+  .rw { position: relative; height: 20px; }
+  .sg { position: absolute; top: 9px; height: 2px; overflow: hidden; background: var(--line);
+    left: calc(20px + (100% - 20px) * var(--i) / var(--d)); width: calc((100% - 20px) / var(--d) - 20px); }
+  .sf { display: block; height: 100%; background: var(--good); width: calc(clamp(0, var(--fill) * var(--d) - var(--i), 1) * 100%); }
+  .nd { --f: 0; --c: 0; --p: 1; position: absolute; top: 0; left: calc(10px + (100% - 20px) * var(--i) / var(--d)); width: 20px; height: 20px; margin-left: -10px;
+    box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; color: var(--s1); scale: var(--p);
+    background: color-mix(in srgb, var(--good) calc(var(--f) * 100%), transparent); border: 2px solid color-mix(in srgb, var(--good) calc(var(--f) * 100%), var(--tx3)); }
+  .nd svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nd .hd { width: 13px; height: 13px; stroke-width: 2.4; }
+  /* sb-ck e non ck: .ck è il tasto della chiusura, globale in v3.css, e colorava la spunta. */
+  .sb-ck { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--c)); }
+  .nd.failed { background: var(--red); border-color: var(--red); }
+  .nd.you { border-color: var(--wait); color: var(--wait); box-shadow: 0 0 0 4px color-mix(in srgb, var(--wait) 18%, transparent); }
+  /* .nd.run: l'anello blu con lo spacco a destra, che gira (rotate e scale separati, così il pop e il giro non si pestano). */
+  .nd.run { border-color: var(--busy); border-right-color: transparent; animation: sb-ring 0.8s linear infinite; }
+  @keyframes sb-ring { to { rotate: 360deg; } }
+  /* I nomi come .lb del mockup, Barlow media 13/20: il primo a sinistra sotto il primo punto, l'ultimo a destra sotto l'ultimo, quello in
+     mezzo centrato sotto il suo (le due colonne ai lati sono uguali). Un nome che non ci sta va a capo, non finisce sopra un altro. */
+  .lb { margin-top: 6px; font: 500 13px/20px var(--sans); }
+  .lb.n3 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 8px; }
+  .lb.n2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; }
+  .lb > span { min-width: 0; justify-self: center; text-align: center; }
+  .lb > span.first { justify-self: start; text-align: left; }
+  .lb > span.last { justify-self: end; text-align: right; }
+  .lb .done { color: var(--good); }
+  .lb .run { color: var(--busy); }
+  .lb .failed { color: var(--red); }
+  .lb .you { color: var(--wait); }
+  .lb .todo { color: var(--tx3); }
   .wv { animation: sb-wave 1.6s cubic-bezier(0.42, 0, 0.58, 1) infinite; }
   @keyframes sb-wave { 50% { opacity: 0.3; } }
-  .why { margin: 6px 0 0; font-size: 13.5px; color: var(--tx2); }
-  .why.bad { color: var(--red); }
-  @media (prefers-reduced-motion: reduce) { .sp, .wv { animation: none; } }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .nd.run, .wv { animation: none; } }
 </style>

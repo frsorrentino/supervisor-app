@@ -1737,7 +1737,11 @@ private fun SummaryCard(
                 val hasNow = task != null || goalNow != null || detail.doing != null || (body.isNotBlank() && !waiting) || detail.said != null || pvHere
                 if (!hasNow) servicesBlock()
                 if (hasNow) KSection(stringResource(R.string.k_now), "k-adesso", nowAt?.let { hhmmOf(it) }) {
-                    task?.let { c -> KTaskLine(c.short ?: c.task, stringResource(if (c.paused != null) R.string.k_task_paused else R.string.k_task_running), paused = c.paused != null) }
+                    // app-pulsanti-ci-prova-30-11 (variante B): con le tappe della prova sotto, il compito è «in verifica», in grigio.
+                    task?.let { c ->
+                        val testing = c.paused == null && pvHere
+                        KTaskLine(c.short ?: c.task, stringResource(if (c.paused != null) R.string.k_task_paused else if (testing) R.string.k_task_testing else R.string.k_task_running), paused = c.paused != null, calm = testing)
+                    }
                     val goal = SessionsText.goalLine(s, stringResource(R.string.goal))
                     // app-play-lettura-ovunque-27-11: obiettivo, cosa sta facendo, il testo e l'ultimo messaggio, ognuno col ▶ oltre una riga.
                     if (task == null) goal?.let { g -> KTaskLine(g) } else goal?.let { g -> LongText(g, Modifier.padding(top = 2.dp), style = V3.Small, maxLines = 2) }

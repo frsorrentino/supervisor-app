@@ -444,6 +444,18 @@
     <string name="proof_failed">%1$s failed</string>
     <string name="proof_todo">%1$s to do</string>
     <string name="proof_all_done">All steps passed</string>
+    <!-- app-pulsanti-ci-prova-30-11, variante B «Il filo» (Franz 01/12): i tre punti della prova coi nomi in parole intere -->
+    <string name="step_work_done">Done</string>
+    <string name="step_work_test_run">Tests running</string>
+    <string name="step_work_test_ko">Tests failed</string>
+    <string name="step_build_run">Build running</string>
+    <string name="step_build_ok">Build green</string>
+    <string name="step_build_ko">Build red</string>
+    <string name="step_build_todo">Build to do</string>
+    <string name="step_proof_you">Yours to try</string>
+    <string name="step_proof_ok">Tried: works</string>
+    <string name="step_proof_ko">Tried: doesn\'t work</string>
+    <string name="step_proof_todo">to try later</string>
     <string name="quote_more">more</string>
     <string name="copy">Copy</string>
     <string name="edit">Edit</string>
@@ -664,6 +676,7 @@
     <string name="k_turn_failed">failed</string>
     <string name="k_task">Task</string>
     <string name="k_task_running">running</string>
+    <string name="k_task_testing">under test</string>
     <string name="k_task_paused">paused</string>
     <string name="k_doing">Doing</string>
     <string name="k_context">Context</string>
