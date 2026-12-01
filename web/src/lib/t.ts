@@ -498,6 +498,8 @@ const it = {
   addCode: (c: string) => `Codice ${c}`, addLeft: (x: string) => `Scade fra\u00A0${x}`,
   addExpired: 'Invito scaduto: non va più inquadrato', addAgain: 'Nuovo invito', addDone: 'Fatto', addRetry: 'Riprova',
   addShare: 'Condividi il link', addCopy: 'Copia il link', addCopied: 'Link copiato', addShareTitle: 'Invito a Supervisor',
+  // app-copia-url-link-01-12: il menu di un link, con la pressione lunga o il clic destro (LinkMenu.svelte).
+  linkMenuTitle: 'Link', linkCopy: 'Copia link', linkCopied: 'Link copiato', linkOpen: 'Apri',
   addQr: "QR dell'invito da inquadrare col dispositivo nuovo",
   addRefused: (kind: string, reason: string) => ({
     busy: "Sul PC c'è già un accoppiamento aperto: aspetta che finisca, al massimo 5 minuti, e riprova.",
@@ -997,6 +999,7 @@ const en: typeof it = {
   addCode: (c: string) => `Code ${c}`, addLeft: (x: string) => `Expires in ${x}`,
   addExpired: 'Invitation expired: do not scan it any more', addAgain: 'New invitation', addDone: 'Done', addRetry: 'Retry',
   addShare: 'Share the link', addCopy: 'Copy the link', addCopied: 'Link copied', addShareTitle: 'Supervisor invitation',
+  linkMenuTitle: 'Link', linkCopy: 'Copy link', linkCopied: 'Link copied', linkOpen: 'Open',
   addQr: 'Invitation QR to scan with the new device',
   addRefused: (kind: string, reason: string) => ({
     busy: 'A pairing is already open on the PC: wait for it to end, 5 minutes at most, and try again.',

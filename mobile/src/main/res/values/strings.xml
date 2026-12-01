@@ -623,6 +623,10 @@
     <string name="ctx_chip">Contesto %1$d%% · Handoff</string>
     <!-- app-prossimi-concatenabili-01-12: un'azione della riga già toccata, che sta nel campo con la spunta. -->
     <string name="chip_in_field">già nel campo</string>
+    <!-- app-copia-url-link-01-12: il menu di un link, con la pressione lunga (LinkMenuUi.kt). -->
+    <string name="link_copy">Copia link</string>
+    <string name="link_copied">Link copiato</string>
+    <string name="link_open">Apri</string>
     <string name="ctx_handoff">Scrivi l\'handoff e riparti pulita</string>
     <string name="ctx_handoff_prompt">Scrivi l\'handoff con %1$s, poi io mando /clear.</string>
     <!-- app-tasti-riscontro-20-11: «Handoff, poi /clear» dalla home dice cosa succede. -->

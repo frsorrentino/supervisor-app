@@ -116,6 +116,7 @@
   import { meter } from './lib/meterSwitch.svelte'
   import Settings from './lib/Settings.svelte'
   import Feedback from './lib/Feedback.svelte'
+  import LinkMenu from './lib/LinkMenu.svelte'
   import { bytesOf, deviceOf, grabTab, parseChoice, parseDraft, relayKind, relayTech, type Draft } from './lib/feedback'
   import AddDevice from './lib/AddDevice.svelte'
   import Queue from './lib/Queue.svelte'
@@ -2212,6 +2213,9 @@
   <Feedback tech={fbTech} onGrab={'getDisplayMedia' in (navigator.mediaDevices ?? {}) ? fbGrab : null} onPrepare={st.ops?.includes('feedback_app') ? fbPrepare : null} onSend={st.ops?.includes('feedback_app') ? fbSend : null} onDone={() => (fbOn = false)} />
 </dialog>
 {/if}
+
+<!-- app-copia-url-link-01-12: il menu dei link dei messaggi (clic destro o pressione lunga), uno solo, sopra tutto. -->
+<LinkMenu />
 
 <style>
   .phone { height: 100%; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; }

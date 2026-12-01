@@ -4,8 +4,11 @@
   import { provaLink, provaRefs } from './provaLinks'
   import { bozzeRefs, type Bozze } from './bozzeLinks'
   import { TASK_URL } from './chatLabels'
+  import { isWebLink } from './linkMenu'
+  import { linkPress } from './linkMenuState.svelte'
   // Il testo con il markdown dell'app (`linked` di SessionSheet.kt): grassetto, corsivo, codice, link con testo, poi i link
-  // nudi che non stanno già dentro un link. Pezzi di testo semplice, niente HTML iniettato.
+  // nudi che non stanno già dentro un link. Pezzi di testo semplice, niente HTML iniettato. I link del web hanno il loro menu col clic
+  // destro o la pressione lunga: l'indirizzo intero, «Copia link» e «Apri» (app-copia-url-link-01-12, LinkMenu.svelte).
   let { text, onTask = null, bozze = null }: { text: string; onTask?: ((code: string) => void) | null; bozze?: Bozze | null } = $props()
   type Piece = { s: string; bold?: boolean; italic?: boolean; code?: boolean; url?: string; bozza?: number }
   const pieces = $derived.by(() => {
@@ -32,10 +35,12 @@
   })
 </script>
 
-{#each pieces as p}{#if p.bozza != null && bozze}<a href="#bozza" class="bz" onclick={(ev) => { ev.preventDefault(); bozze.open(p.bozza!) }} class:b={p.bold} class:i={p.italic}>{p.s}</a>{:else if p.url?.startsWith(TASK_URL) && onTask}<a href={p.url} onclick={(ev) => { ev.preventDefault(); onTask(p.url!.slice(TASK_URL.length)) }} class:b={p.bold} class:i={p.italic}>{p.s}</a>{:else if p.url}<a href={p.url} target="_blank" rel="noopener" class:b={p.bold} class:i={p.italic} class:c={p.code}>{p.s}</a>{:else if p.bold || p.italic || p.code}<span class:b={p.bold} class:i={p.italic} class:c={p.code}>{p.s}</span>{:else}{p.s}{/if}{/each}
+{#each pieces as p}{#if p.bozza != null && bozze}<a href="#bozza" class="bz" onclick={(ev) => { ev.preventDefault(); bozze.open(p.bozza!) }} class:b={p.bold} class:i={p.italic}>{p.s}</a>{:else if p.url?.startsWith(TASK_URL) && onTask}<a href={p.url} onclick={(ev) => { ev.preventDefault(); onTask(p.url!.slice(TASK_URL.length)) }} class:b={p.bold} class:i={p.italic}>{p.s}</a>{:else if p.url}<a href={p.url} target="_blank" rel="noopener" class:b={p.bold} class:i={p.italic} class:c={p.code} class:w={isWebLink(p.url)} {...(isWebLink(p.url) ? linkPress(p.url) : {})}>{p.s}</a>{:else if p.bold || p.italic || p.code}<span class:b={p.bold} class:i={p.italic} class:c={p.code}>{p.s}</span>{:else}{p.s}{/if}{/each}
 
 <style>
   a { color: var(--icon); text-decoration: underline; }
+  /* Sull'iPhone la pressione lunga apre il menu dell'app, non l'anteprima del sistema. */
+  a.w { -webkit-touch-callout: none; }
   .b { font-weight: 600; }
   .i { font-style: italic; }
   .c { font-family: var(--mono); font-size: .9em; background: var(--high); border-radius: 4px; padding: 0 3px; }

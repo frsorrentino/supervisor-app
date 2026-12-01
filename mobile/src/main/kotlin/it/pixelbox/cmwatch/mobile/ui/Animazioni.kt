@@ -90,7 +90,7 @@ internal object Molla {
 }
 
 @Composable
-private fun molla(target: Float, k: Float, c: Float, label: String): Float {
+internal fun molla(target: Float, k: Float, c: Float, label: String): Float {
     val off = animationsOff()
     return animateFloatAsState(target, if (off) snap() else Molla.of(k, c), label = label).value
 }
@@ -115,7 +115,7 @@ private fun rememberCopied(): Pair<Boolean, () -> Unit> {
 
 /** Le due icone sovrapposte: [i] è la molla 420 18, da 0 (copia) a 1 (spunta), libera fra -0,2 e 1,2 come nell'originale. */
 @Composable
-private fun CopyIcons(i0: Float, tint: Color, size: Dp) {
+internal fun CopyIcons(i0: Float, tint: Color, size: Dp) {
     val i = i0.coerceIn(-0.2f, 1.2f)
     val ic = i.coerceIn(0f, 1f)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {

@@ -2173,7 +2173,7 @@ private fun ClaudeBubble(
                             .background(if (i == cur) Cm.surfaceHigh else androidx.compose.ui.graphics.Color.Transparent)
                             .handCursor().clickable { onSpeakFrom(text, i) }.padding(horizontal = 6.dp, vertical = 4.dp)
                         if (i == cur && word != null) ReadAlongText(shownText, word, MaterialTheme.typography.bodyLarge, Cm.text2, paraMod)
-                        else Text(shownText, style = MaterialTheme.typography.bodyLarge, color = if (i == cur) Cm.text else Cm.text2, modifier = paraMod)
+                        else LinkText(shownText, style = MaterialTheme.typography.bodyLarge, color = if (i == cur) Cm.text else Cm.text2, modifier = paraMod)
                     }
                 // Fuori dalla lettura il testo si seleziona a pezzi con la pressione lunga (Franz, 02/10 20:31); durante la lettura
                 // il tocco sui paragrafi resta per ripartire da lì.
@@ -3026,22 +3026,22 @@ private fun OptionButton(
 private fun TableBlock(t: it.pixelbox.cmwatch.rules.MarkdownTable.Table) {
     if (it.pixelbox.cmwatch.rules.MarkdownTable.compact(t)) Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            t.header.forEach { h -> Text(linked(h), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text2, modifier = Modifier.weight(1f)) }
+            t.header.forEach { h -> LinkText(linked(h), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text2, modifier = Modifier.weight(1f)) }
         }
         t.rows.forEach { r ->
             HorizontalDivider(color = Cm.line)
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                r.forEach { c -> Text(linked(c), style = MaterialTheme.typography.bodyMedium, color = Cm.text, modifier = Modifier.weight(1f)) }
+                r.forEach { c -> LinkText(linked(c), style = MaterialTheme.typography.bodyMedium, color = Cm.text, modifier = Modifier.weight(1f)) }
             }
         }
     } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         it.pixelbox.cmwatch.rules.MarkdownTable.cards(t).forEach { c ->
             Surface(color = Cm.surface, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    if (c.title.isNotBlank()) Text(linked(c.title), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text)
+                    if (c.title.isNotBlank()) LinkText(linked(c.title), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text)
                     c.lines.forEach { line ->
                         val head = line.substringBefore(": ")
-                        Text(
+                        LinkText(
                             androidx.compose.ui.text.buildAnnotatedString {
                                 pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2)); append("$head: "); pop()
                                 append(linked(line.substringAfter(": ")))
@@ -3079,7 +3079,7 @@ internal fun ChatBody(full: String, outcomeType: String? = null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(outcomeIcon(esito), label, tint = outcomeTone(esito), modifier = Modifier.padding(top = it.pixelbox.cmwatch.rules.ChatEsito.iconTop(lineDp.value, 18f).dp).size(18.dp))
-                Text(linked(it.pixelbox.cmwatch.rules.ChatEsito.text(line, label), LocalTaskLinks.current), style = style, color = Cm.text)
+                LinkText(linked(it.pixelbox.cmwatch.rules.ChatEsito.text(line, label), LocalTaskLinks.current), style = style, color = Cm.text)
             }
         }
     }
@@ -3105,7 +3105,7 @@ private fun ChatParts(source: String, tone: androidx.compose.ui.graphics.Color =
                 }
                 is it.pixelbox.cmwatch.rules.ChatLabels.NotTested -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(androidx.compose.material.icons.Icons.Outlined.Info, null, tint = V3.Tx3, modifier = Modifier.padding(top = 3.dp).size(18.dp))
-                    Text(linked(p.text, tasks), style = MaterialTheme.typography.bodyLarge, color = Cm.text2)
+                    LinkText(linked(p.text, tasks), style = MaterialTheme.typography.bodyLarge, color = Cm.text2)
                 }
             }
         }
@@ -3137,18 +3137,18 @@ private fun RichText(text: String, tasks: TaskLinks, tone: androidx.compose.ui.g
     val body = MaterialTheme.typography.bodyLarge
     val lead = if (big) body.copy(fontSize = 17.sp, lineHeight = 25.sp) else body
     val one = parts.singleOrNull() as? it.pixelbox.cmwatch.rules.Answer.Rich.P
-    if (one != null) { Text(linked(one.text, tasks), style = lead, color = tone); return }
+    if (one != null) { LinkText(linked(one.text, tasks), style = lead, color = tone); return }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         parts.forEachIndexed { i, p ->
             when (p) {
-                is it.pixelbox.cmwatch.rules.Answer.Rich.P -> Text(linked(p.text, tasks), style = if (i == 0) lead else body, color = tone)
+                is it.pixelbox.cmwatch.rules.Answer.Rich.P -> LinkText(linked(p.text, tasks), style = if (i == 0) lead else body, color = tone)
                 is it.pixelbox.cmwatch.rules.Answer.Rich.Li -> Row(Modifier.padding(start = (p.depth * 18).dp)) {
                     val number = p.mark != "•"
                     Text(
                         p.mark, style = if (number) body.copy(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold) else body,
                         color = if (number) V3.Tx2 else V3.Tx3, modifier = Modifier.width(22.dp),
                     )
-                    Text(linked(p.text, tasks), style = body, color = tone, modifier = Modifier.weight(1f))
+                    LinkText(linked(p.text, tasks), style = body, color = tone, modifier = Modifier.weight(1f))
                 }
                 is it.pixelbox.cmwatch.rules.Answer.Rich.Code -> CommandCard(p.text)
                 is it.pixelbox.cmwatch.rules.Answer.Rich.Quote -> QuoteCard(p.text, tasks)
@@ -3183,11 +3183,11 @@ private fun QuoteCard(text: String, tasks: TaskLinks) {
 @Composable
 private fun QuotedText(text: String) {
     val parts = remember(text) { it.pixelbox.cmwatch.rules.Citazione.parts(text) }
-    if (parts.none { p -> p.quote }) { Text(linked(text), style = requestStyle(text), color = Cm.text); return }
+    if (parts.none { p -> p.quote }) { LinkText(linked(text), style = requestStyle(text), color = Cm.text); return }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         parts.forEach { p ->
             // Con una citazione accanto il testo usa la misura dei messaggi lunghi, come uno con più righe.
-            if (p.quote) QuoteBlock(p.text) else Text(linked(p.text), style = requestStyle(p.text + "\n"), color = Cm.text)
+            if (p.quote) QuoteBlock(p.text) else LinkText(linked(p.text), style = requestStyle(p.text + "\n"), color = Cm.text)
         }
     }
 }
@@ -3414,7 +3414,7 @@ private fun EsitoRow(line: String, type: it.pixelbox.cmwatch.rules.Kpi.OutcomeTy
             modifier = Modifier.padding(top = it.pixelbox.cmwatch.rules.ChatEsito.iconTop(lineDp.value, icon).dp).size(icon.dp)
                 .then(if (iconScale == null) Modifier else Modifier.graphicsLayer { val k = iconScale(); scaleX = k; scaleY = k }),
         )
-        Text(linked(it.pixelbox.cmwatch.rules.ChatEsito.text(line, label), LocalTaskLinks.current), style = style, color = Cm.text)
+        LinkText(linked(it.pixelbox.cmwatch.rules.ChatEsito.text(line, label), LocalTaskLinks.current), style = style, color = Cm.text)
     }
 }
 
@@ -3508,7 +3508,7 @@ private fun DocBody(text: String, index: Boolean, tone: androidx.compose.ui.grap
         d.secs.forEachIndexed { i, sec ->
             Column(Modifier.fillMaxWidth().bringIntoViewRequester(reqs[i]), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (index && (i > 0 || d.lead.isNotEmpty())) { Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line)); Spacer(Modifier.height(2.dp)) }
-                Text(
+                LinkText(
                     linked(sec.title, tasks), color = Cm.text,
                     style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.Bold, fontSize = if (index) 19.sp else 16.5.sp, lineHeight = if (index) 24.sp else 22.sp),
                 )
@@ -3543,7 +3543,7 @@ private fun AnswerZones(e: TranscriptEntry, flashed: Boolean, actions: SheetActi
                 val paraMod = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (i == cur) V3.S3 else androidx.compose.ui.graphics.Color.Transparent)
                     .handCursor().clickable { actions.speakFrom(r.text, i) }.padding(horizontal = 6.dp, vertical = 4.dp)
                 if (i == cur && word != null) ReadAlongText(shownText, word, MaterialTheme.typography.bodyLarge, Cm.text2, paraMod)
-                else Text(shownText, style = MaterialTheme.typography.bodyLarge, color = if (i == cur) Cm.text else Cm.text2, modifier = paraMod)
+                else LinkText(shownText, style = MaterialTheme.typography.bodyLarge, color = if (i == cur) Cm.text else Cm.text2, modifier = paraMod)
             }
         } else Quotable(r.waits.text, e.at) { SelectionContainer { DocBody(r.body, index = true, tone = Cm.text) } }
         EntryExtras(e, r, actions)
@@ -3652,7 +3652,7 @@ internal fun linked(text: String, tasks: TaskLinks? = null): AnnotatedString = a
 @Composable
 fun Speakable(text: String, speak: Boolean, onSpeak: (String) -> Unit, tint: androidx.compose.ui.graphics.Color = Cm.actionIcon, maxLines: Int = Int.MAX_VALUE) {
     Row(verticalAlignment = Alignment.Top) {
-        Text(linked(text), style = MaterialTheme.typography.bodyLarge, color = Cm.text, modifier = Modifier.weight(1f), maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+        LinkText(linked(text), style = MaterialTheme.typography.bodyLarge, color = Cm.text, modifier = Modifier.weight(1f), maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
         val reading = LocalSpeaking.current == text
         if (speak && reading) RatePill()
         if (speak) IconButton(onClick = { onSpeak(text) }) {

@@ -375,8 +375,8 @@ fun HeroCard(hero: MasterHome.Hero?, master: Session, onSpeak: () -> Unit, onCon
         }
         // Il markdown come nella chat (segnalazione 02/10 18:47: le backtick del percorso si vedevano).
         hero?.let { h ->
-            Text(linked(h.headline), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Cm.text)
-            if (h.body.isNotBlank()) Text(linked(h.body), style = MaterialTheme.typography.bodyMedium, color = Cm.text2, maxLines = 4, overflow = TextOverflow.Clip)
+            LinkText(linked(h.headline), style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Cm.text)
+            if (h.body.isNotBlank()) LinkText(linked(h.body), style = MaterialTheme.typography.bodyMedium, color = Cm.text2, maxLines = 4, overflow = TextOverflow.Clip)
         }
         // Variante 3 dei mockup (Franz, 02/10 21:56): ▶ tondo per ascoltare, la pillola larga per la conversazione.
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

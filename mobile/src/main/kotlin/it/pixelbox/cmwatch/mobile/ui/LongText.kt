@@ -68,7 +68,7 @@ internal fun LongText(
             // La parola detta nel testo intero: le parole dei paragrafi letti prima più quella del paragrafo di adesso.
             val before = remember(text, block) { blocksOf(text).take(block).sumOf { b -> Animazioni.wordCount(b.text) } }
             ReadAlongText(annotated ?: AnnotatedString(text), before + word, style, color, Modifier.weight(1f))
-        } else Text(
+        } else LinkText(
             annotated ?: AnnotatedString(text), Modifier.weight(1f), style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Clip,
             onTextLayout = { r -> if (!long && it.pixelbox.cmwatch.rules.ReadRules.isLong(r.lineCount, r.hasVisualOverflow)) long = true; onTextLayout?.invoke(r) },
         )

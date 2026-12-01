@@ -184,7 +184,7 @@ fun MasterSheetHead(master: Session, hero: MasterHome.Hero?, onSpeak: (String) -
                 time?.let { tm -> RollTime(tm, roll, V3.Meter) }
                 if (time != null && hero != null) Text(" · ", style = V3.Small, maxLines = 1)
                 // Una riga sola: quello che non ci sta si taglia sul bordo, senza puntini.
-                hero?.let { h -> Text(linked(h.headline), style = V3.Small, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.graphicsLayer { alpha = headA.value }) }
+                hero?.let { h -> LinkText(linked(h.headline), style = V3.Small, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.graphicsLayer { alpha = headA.value }) }
             } }
         }
         val spoken = hero?.let { h -> listOf(h.headline, h.body).filter { x -> x.isNotBlank() }.joinToString("\n") }
