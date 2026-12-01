@@ -58,7 +58,7 @@ private val BordoLuce: Array<Pair<Float, Color>> = BordoMaster.LUCE.map { (x, a)
  * sopra»): [MasterSheet.CORNER_DP] è 36, concentrico in basso alla pillola del campo, e uguale in alto. Come sul web.
  */
 @Composable
-internal fun Modifier.bordoMaster(lavora: Boolean, sopra: () -> Float): Modifier {
+internal fun Modifier.bordoMaster(lavora: Boolean, pausa: () -> Boolean = { false }, sopra: () -> Float): Modifier {
     val fermo = LocalBordoFermo.current
     // Nei provini col raggio fermo ([LocalBordoFermo]) il raggio si disegna anche con le animazioni spente, fermo in quel punto.
     val ridotto = animationsOff() && fermo == null
@@ -74,6 +74,9 @@ internal fun Modifier.bordoMaster(lavora: Boolean, sopra: () -> Float): Modifier
     }
     // Il punto del giro viene dall'orologio, come sul web: web e telefono mostrano il raggio nello stesso punto.
     val inizio = remember(corre) { System.currentTimeMillis() }
+    // app-master-scorrimento-scatti-01-12: mentre il foglio si muove ([pausa]) il raggio resta dov'era (come sul web); all'arrivo torna dove
+    // dice l'orologio. Fermo, il disegno non legge il giro e non si rifà per lui a ogni fotogramma.
+    val ferma = remember { longArrayOf(-1L) }
     val giro = if (corre) rememberInfiniteTransition(label = "bordo-master").animateFloat(
         0f, BordoMaster.GIRO_MS.toFloat(), infiniteRepeatable(tween(BordoMaster.GIRO_MS.toInt(), easing = LinearEasing)), label = "giro",
     ) else null
@@ -90,7 +93,13 @@ internal fun Modifier.bordoMaster(lavora: Boolean, sopra: () -> Float): Modifier
             drawPath(bordo, BordoColore.copy(alpha = anello), style = tratto)
             val ms = when {
                 fermo != null -> fermo.takeIf { lavora }
-                giro != null -> inizio + giro.value.toLong()
+                giro != null -> if (pausa()) {
+                    if (ferma[0] < 0L) ferma[0] = inizio + giro.value.toLong()
+                    ferma[0]
+                } else {
+                    ferma[0] = -1L
+                    inizio + giro.value.toLong()
+                }
                 else -> null
             } ?: return@onDrawWithContent
             val accesa = if (fermo != null) 1f else luce.value

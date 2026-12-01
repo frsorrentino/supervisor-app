@@ -67,6 +67,11 @@
   // pagina la riga più lo stacco.
   const inset = $derived(flush || column ? 0 : INSET_PX)
   let body = $state<HTMLElement>()
+  // app-master-scorrimento-scatti-01-12: gli elementi che a ogni fotogramma ricevono uno stile diretto (l'ombra sopra il bordo, la riga del
+  // titolo, il segno del chevron), al posto delle variabili ereditate sul foglio.
+  let shadeEl = $state<HTMLElement>()
+  let mhEl = $state<HTMLElement>()
+  let chevEl = $state<SVGSVGElement>()
   // La misura a cui il foglio va o sta; `moving` mentre il dito lo tiene o la molla lo porta. In colonna sempre l'intera.
   let shown = $state<Stop>(untrack(() => (column ? 'full' : stop)))
   let moving = $state(false)
@@ -85,7 +90,13 @@
   let wasEnd = true
   let conv = -1
   let host: HTMLElement | null = null
-  let cueKey = ''
+  let under: HTMLElement | null = null
+  let veil: HTMLElement | null = null
+  // L'ultimo valore scritto di ogni stile del fotogramma: si riscrive solo quando cambia.
+  const last: Record<string, string> = {}
+  const put = (k: string, v: string, set: (v: string) => void) => { if (last[k] !== v) { last[k] = v; set(v) } }
+  // Il chevron rinasce passando dalla colonna al foglio: la sua rotazione si riscrive.
+  $effect(() => { if (chevEl) { delete last.chev; untrack(() => paint()) } })
   let pinRO: ResizeObserver | null = null
   // app-bordo-foglio-28-11 (Franz, variante B): l'anello e il raggio della master attorno a tutto il foglio, alla riga, a metà e intero, con
   // gli angoli tondi del foglio (app-anello-angoli-28-11: tutti e quattro, a ogni misura, e il campo dentro). Le regole in bordoMaster.ts: anello di 1,5 px al 12 %; mentre la
@@ -96,6 +107,25 @@
   const giroDa = () => -Math.round((1 - posizione(Date.now())) * GIRO_MS)
   const sfuma = (_: Element) => ({ duration: SFUMA_MS, easing: reflowAt, css: (k: number) => `opacity: ${k}` })
 
+  // Prova 1447: la conversazione appesa sotto la riga, alta `conv` (quanto se ne vede, o ferma durante il movimento), sotto la barra di stato,
+  // e i chip delle Azioni subito sotto di lei. app-master-scorrimento-scatti-01-12: altezza e posti scritti su .stage e .az, e solo quando
+  // cambiano; prima erano variabili sul corpo del foglio, che tutta la chat ereditava, e ogni inizio e fine di movimento ricalcolava gli stili
+  // di ogni voce. .az nasce e sparisce coi chip: il suo posto si riscrive quando cambia l'elemento.
+  const placed: { stage: HTMLElement | null; az: HTMLElement | null; s: string; a: string } = { stage: null, az: null, s: '', a: '' }
+  function place() {
+    if (conv < 0) return
+    const sec = body?.querySelector<HTMLElement>('section.chat')
+    const stage = sec?.querySelector<HTMLElement>(':scope > .stage') ?? null
+    const az = sec?.querySelector<HTMLElement>(':scope > .az') ?? null
+    const sv = `${Math.round(barH)}|${Math.max(0, Math.round(conv - azH - barH))}`
+    if (stage && (stage !== placed.stage || sv !== placed.s)) {
+      const [top, hh] = sv.split('|')
+      stage.style.top = `${top}px`; stage.style.height = `${hh}px`
+      placed.stage = stage; placed.s = sv
+    }
+    const av = `${Math.round(conv - azH)}`
+    if (az && (az !== placed.az || av !== placed.a)) { az.style.top = `${av}px`; placed.az = az; placed.a = av }
+  }
   // Quanta conversazione si vede con il foglio alto `hh`, o a una misura.
   const visOf = (hh: number) => Math.max(0, hh - grabH - fieldH)
   function paint() {
@@ -106,26 +136,32 @@
     if (frozen != null && vis > frozen) frozen = vis
     // app-barra-ibrida-28-11: aperto, la riga del titolo si stringe (masterSheet.lift) e la parte che si muove sale di tanto sotto di lei:
     // la conversazione si vede per altrettanto in più.
+    // app-master-scorrimento-scatti-01-12 (Franz 01/12 13:42 e 13:44, «lo scorrimento della master va molto a scatti»): ogni valore del
+    // fotogramma va come stile diretto sull'elemento che lo usa, e solo quando cambia. Prima erano variabili scritte sul foglio e sull'host a
+    // ogni fotogramma: ereditate, facevano ricalcolare gli stili di tutta la conversazione e della home (12 mila nodi con la chat lunga), e
+    // la chat in fondo si rimetteva in fondo leggendo scrollHeight a ogni fotogramma, un layout forzato in più.
     const ov = lift(a, h)
-    el.style.setProperty('--ov', `${ov.toFixed(1)}px`)
+    put('ov', ov.toFixed(1), (v) => {
+      if (mhEl) { mhEl.style.paddingTop = `calc(8px - ${v}px)`; mhEl.style.paddingBottom = `${v}px` }
+      if (body) body.style.marginTop = `-${v}px`
+    })
     const c = Math.round((frozen ?? vis) + ov)
-    if (c !== conv) { conv = c; body?.style.setProperty('--conv-h', `${c}px`) }
-    // Ferma e in fondo, la conversazione mostra già quello che si vedrà all'arrivo: le voci fuori schermo hanno un'altezza stimata, e
-    // disegnate cambiano la misura; tenerla in fondo a ogni fotogramma non la sposta rispetto alla riga, perché la sua altezza non cambia.
-    if (frozen != null && wasEnd) { const l = body?.querySelector<HTMLElement>('section.chat .lines'); if (l) l.scrollTop = l.scrollHeight }
+    if (c !== conv) {
+      conv = c
+      place()
+      // Ferma e in fondo, la conversazione mostra già quello che si vedrà all'arrivo: quando la sua altezza cambia la si rimette in fondo; le
+      // voci che prendono la misura vera dopo il disegno (content-visibility) le riporta in fondo pinRO, senza leggere niente qui.
+      if (frozen != null && wasEnd) { const l = body?.querySelector<HTMLElement>('section.chat .lines'); if (l) l.scrollTop = l.scrollHeight }
+    }
     // Il velo e l'arretramento della home, l'ombra sopra il bordo (masterSheet.cues); a scala 1 niente trasformazione, così la home non
     // diventa il riferimento dei suoi menu fissi.
     const k = cues(progress(a, h), ridotto())
-    el.style.setProperty('--shade', k.shade.toFixed(3))
+    put('shade', k.shade.toFixed(3), (v) => { if (shadeEl) shadeEl.style.opacity = v })
     // app-maniglia-28-11: il chevron in fondo alla riga del titolo guarda dove porta un tocco e gira con l'altezza (masterSheet.chevron).
-    el.style.setProperty('--chev', `${chevron(a, h).toFixed(1)}deg`)
+    put('chev', chevron(a, h).toFixed(1), (v) => { if (chevEl) chevEl.style.transform = `rotate(${v}deg)` })
     if (host) {
-      const key = `${k.dim.toFixed(3)}|${k.scale.toFixed(4)}`
-      if (key !== cueKey) {
-        cueKey = key
-        host.style.setProperty('--sheet-dim', k.dim.toFixed(3))
-        host.style.setProperty('--sheet-scale', k.scale > 0.9999 ? 'none' : k.scale.toFixed(4))
-      }
+      put('dim', k.dim.toFixed(3), (v) => { if (veil) veil.style.opacity = v })
+      put('scale', k.scale > 0.9999 ? '' : k.scale.toFixed(4), (v) => { if (under) under.style.scale = v })
     }
     onHeight?.(Math.max(0, h), moving ? 'move' : shown)
   }
@@ -171,7 +207,13 @@
   function measure() {
     if (!el?.isConnected || !el.parentElement) return
     avail = Math.max(0, el.parentElement.clientHeight - inset)
-    host = el.closest<HTMLElement>('[data-sheet-host]')
+    const hostNow = el.closest<HTMLElement>('[data-sheet-host]')
+    if (hostNow !== host) {
+      host = hostNow
+      under = host?.querySelector<HTMLElement>(':scope > .under') ?? null
+      veil = host?.querySelector<HTMLElement>(':scope > .velo') ?? null
+      delete last.dim; delete last.scale
+    }
     const sec = body?.querySelector<HTMLElement>('section.chat')
     // Prova 1447: fermi in fondo il campo e i suoi pezzi (le ricorrenti aperte, la lettura, la barra dei miei messaggi); i chip delle
     // Azioni stanno col blocco che si muove, sotto la conversazione.
@@ -190,8 +232,9 @@
     }
     grabH = grab?.offsetHeight ?? 0
     fieldH = block || ROW_PX - grabH
-    if (Math.abs(chips - azH) > 0.5) { azH = chips; body?.style.setProperty('--az-h', `${Math.round(chips)}px`) }
-    if (Math.abs(bar - barH) > 0.5) { barH = bar; body?.style.setProperty('--bar-h', `${Math.round(bar)}px`) }
+    if (Math.abs(chips - azH) > 0.5) azH = chips
+    if (Math.abs(bar - barH) > 0.5) barH = bar
+    place()
     const row = grabH + fieldH
     if (Math.abs(row + inset - rowH) > 0.5) rowH = row + inset
     a = anchors(avail, row)
@@ -352,8 +395,10 @@
 <section class="msheet v3" class:flush class:column class:moving class:open={shown !== 'row'} data-at={moving ? 'move' : shown} style:--inset="{inset}px" style:--corner="{CORNER}px" style:--col-top={column ? `${COLUMN_TOP}px` : null} style:--reader-r="{READER_CORNER}px" style:--reader-gap="{READER_GAP}px" bind:this={el} aria-label={t.summaryTitle} onkeydown={keys}>
   <!-- Il dito sulla maniglia e sulla riga; dalla tastiera fa lo stesso il tasto della maniglia. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- Prova 1447: sopra il bordo un'ombra che sfuma verso il nero, più scura mentre il foglio sale (masterSheet.cues): l'opacità la scrive paint. -->
+  <span class="ombra" aria-hidden="true"><i bind:this={shadeEl}></i></span>
   <div class="grab" bind:this={grab} onpointerdown={down} onpointermove={move} onpointerup={(e) => release(e)} onpointercancel={(e) => release(e, true)}>
-    <div class="mh">
+    <div class="mh" bind:this={mhEl}>
       <StateGlyph kind={glyphOf(master)} ctx={master.context} size={20} square={!personal(master.account, master.account_kind)} label={attention ? master.state : label} />
       <span class="tt">
         <span class="l1"><b>{t.summaryTitle}</b>{#if fresh}<i class="nd" aria-hidden="true" data-testid="master-nuova"></i>{/if}</span>
@@ -371,7 +416,7 @@
       <!-- app-master-colonna-plancia-30-11: in colonna la master resta aperta, e il chevron non c'è. -->
       {#if !column}<button class="ib chev" type="button" aria-label={t.sheetTap[shown]} title={t.sheetGrip} aria-expanded={shown !== 'row'} data-testid="foglio-maniglia"
         onclick={() => go(tap(shown))}>
-        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" fill="currentColor" /></svg>
+        <svg bind:this={chevEl} viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" fill="currentColor" /></svg>
       </button>{/if}
     </div>
   </div>
@@ -399,7 +444,7 @@
      ombra sopra (non sta sopra niente) e la riga non si trascina. */
   .msheet.column { border-radius: var(--col-top, 14px) var(--col-top, 14px) var(--corner, 36px) var(--corner, 36px);
     --giro: var(--col-top, 14px) var(--col-top, 14px) var(--corner, 36px) var(--corner, 36px); }
-  .msheet.column::before { display: none; }
+  .msheet.column .ombra { display: none; }
   .msheet.column .grab { cursor: default; touch-action: auto; }
   /* app-bordo-foglio-28-11, il bordo della master attorno al foglio (bordo-foglio-28-11.html, variante B; i valori in bordoMaster.ts), al posto
      della riga sottile in cima. L'anello di 1,5 px, sempre acceso e fermo, è l'identità della master: --anello è la sua opacità (30 %, 50 %
@@ -415,26 +460,29 @@
       color-mix(in srgb, #93A696 22%, transparent) 62%, transparent);
     animation: bordo-giro 15s linear infinite reverse; }
   @keyframes bordo-giro { from { offset-distance: 0%; } to { offset-distance: 100%; } }
-  /* Prova 1447: sopra il bordo un'ombra che sfuma verso il nero, più scura mentre il foglio sale (masterSheet.cues, `--shade`). */
-  .msheet::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; pointer-events: none; border-radius: var(--corner, 36px) var(--corner, 36px) 0 0;
-    background: linear-gradient(to top, rgb(0 0 0 / var(--shade, .3)), rgb(0 0 0 / 0)); }
-  :global(html.theme-day) .msheet::before { opacity: .35; }
+  /* app-master-scorrimento-scatti-01-12: mentre il foglio si muove il raggio si ferma dov'è e riparte da lì all'arrivo. Il bordo mascherato è
+     grande quanto il foglio: col raggio che corre andava ridisegnato a ogni fotogramma, e col foglio che cambia misura anche ricalcolato. */
+  .msheet.moving .bordo i { animation-play-state: paused; }
+  /* Prova 1447: sopra il bordo un'ombra che sfuma verso il nero, più scura mentre il foglio sale (masterSheet.cues): l'opacità del gradiente
+     la scrive paint sull'elemento interno; di giorno tutta l'ombra resta al 35 %. */
+  .ombra { position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; pointer-events: none; border-radius: var(--corner, 36px) var(--corner, 36px) 0 0; overflow: hidden; }
+  .ombra i { position: absolute; inset: 0; background: linear-gradient(to top, #000, rgb(0 0 0 / 0)); opacity: .3; }
+  :global(html.theme-day) .ombra { opacity: .35; }
   /* La maniglia e la riga della master: si trascinano insieme, e un tocco passa alla misura dopo. */
   .grab { flex: none; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   .msheet.moving .grab { cursor: grabbing; }
   /* app-foglio-master-testata-28-11 (Franz 14:37, «il padding esiguo tra testo e bordo»): titolo, ultimo esito e barra a 16 dal bordo, come
      le schede dell'app. */
   /* app-maniglia-28-11: niente più maniglia né la sua fascia da 24 px; la riga del titolo sta in cima al foglio e si trascina tutta. Il chevron
-     da 40, grigio come i testi secondari, gira con l'altezza (--chev). */
+     da 40, grigio come i testi secondari, gira con l'altezza (la rotazione la scrive paint sul segno). */
   .ib.chev { width: 40px; height: 40px; border-radius: 20px; color: var(--tx2); }
-  .chev svg { transform: rotate(var(--chev, 0deg)); }
   .chev:focus-visible { outline: 2px solid var(--tx2); outline-offset: -2px; }
   /* app-barra-ibrida-28-11 (Franz 16:41): aperto, una riga sola al centro («Master», ▶ e ⋮); la riga resta alta 52, così la misura «riga»
-     del foglio non cambia, e la parte che si muove le sale sotto di --ov.
+     del foglio non cambia, e la parte che si muove le sale sotto di quanto si stringe (lift: margine del corpo scritto da paint).
      app-testata-spazi-28-11 (Franz 20:02, «aggiungiamo un po' di padding?»): il contenuto della riga è alto 44 come i tasti e comincia 8 sotto
-     la cima (masterSheet.HEAD_TOP), aperto 4 (--ov fino a LIFT): alla riga titolo ed esito a 12 dalla cima e dal campo, aperto il titolo a 16
+     la cima (masterSheet.HEAD_TOP), aperto 4 (fino a LIFT, padding scritto da paint): alla riga titolo ed esito a 12 dalla cima e dal campo, aperto il titolo a 16
      dalla cima e la capsula 12 sotto di lui. A destra 9: il chevron, largo 40 col segno da 26, a 16 dal bordo come la capsula. */
-  .mh { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 52px; padding: calc(8px - var(--ov, 0px)) 9px var(--ov, 0px) 16px; }
+  .mh { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 52px; padding: 8px 9px 0 16px; }
   .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .l1 b { font: 700 15.5px/1.2 var(--display); color: var(--tx); }
@@ -458,10 +506,10 @@
   .more :global(.anchor > .panel) { position: fixed; top: auto; left: auto; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
   @media (prefers-reduced-motion: reduce) { .ib:active { transform: none; } .nd { animation: none; } }
-  /* Prova 1447: la conversazione è appesa sotto la riga e sale con lei, alta `--conv-h` (quanto se ne vede, o ferma durante il movimento);
+  /* Prova 1447: la conversazione è appesa sotto la riga e sale con lei, alta quanto se ne vede, o ferma durante il movimento (place);
      i chip delle Azioni le stanno subito sotto e salgono con lei. Il campo e i suoi pezzi stanno fermi in fondo, opachi, e la coprono; il
      resto lo taglia il bordo. Niente dissolvenze: il foglio è opaco a ogni misura. */
-  .sbody { position: relative; flex: 1; min-height: 0; overflow: hidden; margin-top: calc(-1 * var(--ov, 0px)); }
+  .sbody { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   /* app-anello-angoli-28-11: il campo e i suoi pezzi, opachi, si tagliano sugli angoli tondi in basso del foglio. */
   .msheet:not(.flush) .sbody { border-radius: 0 0 var(--corner, 36px) var(--corner, 36px); }
   .sbody :global(section.chat) { position: absolute; inset: 0; height: auto; justify-content: flex-end; background: transparent; }
@@ -469,9 +517,8 @@
      lei; le tendine scendono dalla barra e restano sotto il campo (la conversazione è un piano suo, sotto il campo). */
   .sbody :global(section.chat > .sbar) { position: absolute; left: 0; right: 0; top: 0; z-index: 1; }
   .sbody :global(section.chat > .stage .td) { background: var(--s1); }
-  .sbody :global(section.chat > .stage) { position: absolute; left: 0; right: 0; top: var(--bar-h, 0px); z-index: 0; flex: none; --fade-bg: var(--s1);
-    height: max(0px, calc(var(--conv-h, 0px) - var(--az-h, 0px) - var(--bar-h, 0px))); }
-  .sbody :global(section.chat > .az) { position: absolute; left: 0; right: 0; top: calc(var(--conv-h, 0px) - var(--az-h, 0px)); }
+  .sbody :global(section.chat > .stage) { position: absolute; left: 0; right: 0; top: 0; z-index: 0; flex: none; --fade-bg: var(--s1); height: 0; }
+  .sbody :global(section.chat > .az) { position: absolute; left: 0; right: 0; top: 0; }
   .sbody :global(section.chat > :is(.bar, .mjbar, .blk.box, .pill)) { position: relative; z-index: 1; background: var(--s1); }
   .sbody :global(section.chat.master > .bar) { margin-top: 0; border-radius: 0; }
   /* app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore della voce subito sopra il campo, nel suo posto (measure

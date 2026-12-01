@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ANGOLO_PX } from './bordoMaster'
 import { anchors, band, chevron, COLUMN_TOP, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, PLANCIA_COL, PLANCIA_GAP, planciaCols, progress, project, RATE, READER_CORNER, READER_GAP, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
@@ -241,5 +242,31 @@ describe('foglio della master', () => {
     const still = landSpring(-300, 0)
     expect(settleAt(-300, still.v, still.w, 0).v).toBe(0)
     expect(Math.abs(settleAt(-300, still.v, still.w, 0.5).x)).toBeLessThan(3)
+  })
+})
+
+// app-master-scorrimento-scatti-01-12 (Franz 01/12 13:42 e 13:44, «lo scorrimento della master va molto a scatti»): il disegno di ogni fotogramma
+// del foglio non scrive variabili CSS, che il foglio, la home e la conversazione ereditano (12 mila nodi da ricalcolare con la chat lunga), e
+// la home non le legge più. Misura in Edge a 360 × 780 con la CPU 4 volte più lenta e la master al lavoro: mediana dei movimenti da 36-125 a 18 ms.
+describe('il foglio a ogni fotogramma', () => {
+  const src = readFileSync(new URL('./MasterSheet.svelte', import.meta.url), 'utf8')
+  const fn = (name: string) => { const i = src.indexOf(`function ${name}(`); return src.slice(i, src.indexOf('\n  }\n', i)) }
+
+  it('paint e place scrivono stili diretti, mai variabili', () => {
+    for (const name of ['paint', 'place']) {
+      const body = fn(name)
+      expect(body.length).toBeGreaterThan(50)
+      expect(body).not.toMatch(/setProperty\(\s*['"`]--/)
+    }
+  })
+
+  it('la home non legge più velo e arretramento da variabili ereditate', () => {
+    const home = readFileSync(new URL('./HomePane.svelte', import.meta.url), 'utf8')
+    expect(home).not.toMatch(/var\(--sheet-(dim|scale)/)
+    expect(home).toMatch(/class="velo"/)
+  })
+
+  it('mentre il foglio si muove il raggio del bordo si ferma', () => {
+    expect(src).toMatch(/\.msheet\.moving \.bordo i \{ animation-play-state: paused; \}/)
   })
 })

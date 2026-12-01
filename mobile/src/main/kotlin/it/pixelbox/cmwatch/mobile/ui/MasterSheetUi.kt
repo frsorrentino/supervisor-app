@@ -274,6 +274,12 @@ internal fun MasterSheetBox(
         // Le usano anche i gesti, che tengono le funzioni della prima composizione: dentro solo stati e cose ricordate.
         val frozen = remember { mutableFloatStateOf(-1f) }
         val base = remember { arrayOf(stop) }
+        // app-master-scorrimento-scatti-01-12 (Franz 01/12 13:42, «lo scorrimento della master va molto a scatti»; nel suo video il foglio
+        // cambiava posto ogni 25-34 ms, due fotogrammi su tre persi): in movimento il foglio si misura una volta sola, alto quanto il punto più
+        // alto del movimento, e poi si sposta soltanto; la parte che scende sotto il posto la taglia il suo bordo. Prima si rimisurava e si
+        // ridisegnava tutto a ogni fotogramma. In px, -1 da fermo e mentre il dito lo tira su dalla riga o da metà, dove la conversazione cresce
+        // col foglio (prova 1447).
+        val tall = remember { mutableIntStateOf(-1) }
         // app-tastiera-foglio-28-11: la conversazione che si vede, con la tastiera aperta, è più bassa di lei.
         val freeze: (MasterSheet.Stop?) -> Unit = { to ->
             frozen.floatValue = maxOf(frozen.floatValue, (MasterSheet.freezeAt(aNow, height.value, base[0], to) - imeNow).coerceAtLeast(0f))
@@ -288,8 +294,12 @@ internal fun MasterSheetBox(
                 val land = MasterGestures.land(height.value - target, fling[0])
                 fling[0] = 0f
                 if (kotlin.math.abs(height.value - target) > 0.5f) freeze(stop)
+                // Qui pull è null: l'altezza di adesso del foglio è height (come px(), dichiarata più sotto).
+                val sheetNow = MasterSheet.withIme(height.value, imeNow, aNow.row).coerceIn(0f, boxNow)
+                tall.intValue = maxOf(sheetNow, MasterSheet.withIme(target, imeNow, aNow.row).coerceIn(0f, boxNow)).roundToInt()
                 height.animateTo(target, spring(dampingRatio = 1f, stiffness = land.stiffness), land.velocity) { grow(value) }
             }
+            tall.intValue = -1
             // Fermo: la conversazione torna alta quanto si vede e, se la si seguiva, l'ultimo messaggio torna sopra il campo.
             base[0] = stop
             if (frozen.floatValue >= 0f) { frozen.floatValue = -1f; onSettledNow() }
@@ -299,7 +309,10 @@ internal fun MasterSheetBox(
         val raw: () -> Float = { pullNow?.let { p -> aNow.row + (aNow.full - aNow.row) * p.coerceIn(0f, 1f) } ?: height.value }
         val px: () -> Float = { MasterSheet.withIme(raw(), imeNow, aNow.row).coerceIn(0f, boxNow) }
         // app-anello-angoli-28-11: il piede legge l'altezza del foglio come la misura qui sotto, in px interi, nel suo disegno.
-        if (anello != null) anello.alto = { px().roundToInt().toFloat() }
+        if (anello != null) {
+            anello.alto = { px().roundToInt().toFloat() }
+            anello.fermo = { held[0] || tall.intValue >= 0 }
+        }
         val release: (Float) -> Unit = { v ->
             held[0] = false
             val to = MasterSheet.snap(aNow, height.value, v)
@@ -312,7 +325,11 @@ internal fun MasterSheetBox(
             var from = 0f
             var total = 0f
             detectVerticalDragGestures(
-                onDragStart = { _ -> tracker.resetTracking(); total = 0f; from = height.value; held[0] = true; freeze(null) },
+                onDragStart = { _ ->
+                    tracker.resetTracking(); total = 0f; from = height.value; held[0] = true; freeze(null)
+                    // Dall'intera il dito può solo scendere (sopra c'è l'elastico): il foglio resta misurato alto com'è e si sposta soltanto.
+                    tall.intValue = if (height.value >= aNow.full - 1f) px().roundToInt() else -1
+                },
                 onDragEnd = { release(-tracker.calculateVelocity().y) },
                 onDragCancel = { release(0f) },
                 onVerticalDrag = { change, dy ->
@@ -365,7 +382,11 @@ internal fun MasterSheetBox(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = insetDp)
                 .layout { m, c ->
                     val h = px().roundToInt().coerceIn(0, c.maxHeight)
-                    val p = m.measure(c.copy(minHeight = h, maxHeight = h))
+                    // In movimento ([tall]) misurato alto quanto il punto più alto del movimento: le misure di dentro restano le stesse e il
+                    // foglio cambia solo posto. Il bordo del posto (clipToBounds) taglia quello che scende sotto.
+                    val t = tall.intValue
+                    val mh = if (t > h) t.coerceAtMost(c.maxHeight) else h
+                    val p = m.measure(c.copy(minHeight = mh, maxHeight = mh))
                     layout(p.width, h) { p.place(0, 0) }
                 }
                 .clip(sheetShape)
@@ -415,6 +436,8 @@ internal fun MasterSheetBox(
  */
 internal class AnelloFoglio {
     var alto: () -> Float = { 0f }
+    /** app-master-scorrimento-scatti-01-12: il foglio si muove (il dito o la molla), e il raggio si ferma dov'è. */
+    var fermo: () -> Boolean = { false }
 }
 
 /**
@@ -432,7 +455,7 @@ internal fun Modifier.piedeFoglio(anello: AnelloFoglio, lavora: Boolean): Modifi
     val inset = MasterSheet.INSET_DP.dp
     val shape = remember { RoundedCornerShape(bottomStart = r, bottomEnd = r) }
     return this.fillMaxWidth().imePadding().padding(start = inset, end = inset, bottom = inset)
-        .bordoMaster(lavora) { anello.alto() }
+        .bordoMaster(lavora, pausa = { anello.fermo() }) { anello.alto() }
         .clip(shape)
         .background(MasterHigh)
 }

@@ -27,6 +27,7 @@
   {@render head?.()}
   <div class="host" data-sheet-host>
     <div class="under" style:padding-bottom={master ? `${rowH}px` : null}>{@render list()}</div>
+    {#if master}<i class="velo" aria-hidden="true"></i>{/if}
     {#if master}<MasterSheet {master} {entries} {stop} {onStop} {onSpeak} {chat} bind:rowH />{/if}
   </div>
 </div>
@@ -38,7 +39,9 @@
   .under { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
   /* app-posizioni-sistema-27-11, prova 1447: mentre il foglio sale la home dietro arretra (fino a 0,96, dal centro in alto) e si vela (fino
      al 40 % di nero); i valori li scrive il foglio (masterSheet.cues). A scala 1 niente trasformazione: i menu fissi della home restano
-     riferiti alla finestra. Il velo non prende i tocchi. */
-  .under { scale: var(--sheet-scale, none); transform-origin: 50% 0; }
-  .host::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: rgb(0 0 0 / var(--sheet-dim, 0)); }
+     riferiti alla finestra. Il velo non prende i tocchi.
+     app-master-scorrimento-scatti-01-12: il foglio scrive `scale` su .under e l'opacità del velo direttamente, non più variabili sull'host,
+     che le ereditava a tutta la home e alla conversazione della master a ogni fotogramma. */
+  .under { transform-origin: 50% 0; }
+  .velo { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: #000; opacity: 0; }
 </style>
