@@ -18,7 +18,7 @@
   import { allegatiTarget, type CardFiles } from './lib/allegatiCarta'
   import type { FileAct, Fetched } from './lib/fileActions'
   import { FileStore } from './lib/fileStore'
-  import { GoneFiles, fileGone, fileName } from './lib/fileGone'
+  import { GoneFiles, cannotReduce, fileGone, fileName, reducedFrom, tooLarge } from './lib/fileGone'
   import { zipName } from './lib/zip'
   import { DemoTransport } from './lib/demoTransport'
   import Features from './lib/Features.svelte'
@@ -1685,15 +1685,29 @@
     // L'anteprima che nasce da sola non avvisa se il file non arriva. Una lettura rimpiazzata da quella di un altro
     // dispositivo si richiede, al massimo due volte.
     for (let i = 0; ; i++) {
-      r = quiet ? await tr.send(c).catch(() => null) : await run(c, false, fileGone)
+      r = quiet ? await tr.send(c).catch(() => null) : await run(c, false, (x) => fileGone(x) || !!tooLarge(x))
       if (!superseded(r) || i >= 2) break
       c = newCmd('file', name, path)
     }
     if (r && !r.ok && fileGone(r.text)) { goneFiles.add(name, path); if (!quiet) say(`✗ ${t.fileGonePc(fileName(path))}`); return null }
+    // app-file-originali-ricevuti-02-12 (contratto 1.171): oltre il tetto il file non arriva; un'immagine che il relay sa ridurre (`fit`)
+    // arriva ridotta solo se lo scegli, con «Ricevila ridotta»; senza `fit` il messaggio del limite con le misure.
+    const big = r && !r.ok ? tooLarge(r.text) : null
+    if (big && !quiet) {
+      const size = sizeText(big.bytes), limit = big.max != null ? sizeText(big.max) : ''
+      if (!r?.fit || !shrinkDlg || !limit) { say(`✗ ${limit ? t.tooLargeLimit(size, limit) : r?.text ?? ''}`); return null }
+      if (!(await shrinkDlg.ask(fileName(path), size, limit, true))) return null
+      c = newCmd('file', name, path)
+      c.fit = true
+      r = await run(c, false, (x) => !!cannotReduce(x))
+      if (r && !r.ok) { const w = cannotReduce(r.text); say(`✗ ${w && w !== 'other' ? t.cannotReduce(t.fitWhy[w]) : r.text}`); return null }
+    }
     if (!r?.ok) return null
     const f = await tr.fetchFile(c.id, key ? (p) => { fileProgress[key] = p } : undefined).catch(() => null)
     if (key) delete fileProgress[key]
     if (!f) { if (!quiet) say(`✗ ${t.noAnswer}`); return null }
+    const from = reducedFrom(r.text)
+    if (from && !quiet) say(t.reducedFrom(sizeText(from)))
     const blob = new Blob([f.data as Uint8Array<ArrayBuffer>], { type: f.mime })
     // Il testo letto subito: «Copia» lo scrive negli appunti senza await (Safari).
     return { blob, name: f.name ?? path.split('/').pop() ?? 'file', mime: f.mime, text: files.copyKind(f.mime) === 'text' ? await blob.text() : undefined }

@@ -172,6 +172,18 @@
     <string name="shrink_offer_yes">Manda ridotta</string>
     <string name="shrink_offer_no">Non mandarla</string>
     <string name="shrink_declined">Immagine oltre il limite: non mandata</string>
+    <!-- app-file-originali-ricevuti-02-12 (contratto 1.171): un'immagine da una sessione oltre il limite arriva ridotta solo se lo scegli. -->
+    <string name="fit_offer_title">Troppo grande per arrivare intera</string>
+    <string name="fit_offer_text">%1$s pesa %2$s: il limite per ricevere un file è %3$s. Il PC può mandartela ridotta in JPEG; l\'originale resta sul PC.</string>
+    <string name="fit_offer_yes">Ricevila ridotta</string>
+    <string name="fit_offer_no">Non ora</string>
+    <string name="file_reduced_from">Ridotta da %1$s: l\'originale resta sul PC</string>
+    <string name="file_cannot_reduce">Non si può ridurre: %1$s</string>
+    <string name="fit_why_not_image">il PC non la legge come immagine</string>
+    <string name="fit_why_frames">è un\'immagine con più fotogrammi</string>
+    <string name="fit_why_pixels">ha troppi pixel da leggere</string>
+    <string name="fit_why_too_large">è troppo grande anche da leggere</string>
+    <string name="fit_why_640">non sta nel limite nemmeno a 640 px</string>
     <string name="share_image_too_big">%1$s pesa %2$s, oltre il limite di %3$s: parte solo ridotta, se lo scegli</string>
     <string name="share_offline">Nessuna rete: riprova quando torna</string>
     <string name="share_failed">Invio non riuscito: riprova</string>

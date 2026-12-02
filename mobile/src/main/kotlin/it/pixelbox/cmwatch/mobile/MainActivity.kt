@@ -168,12 +168,13 @@ class MainActivity : ComponentActivity() {
      * app-file-originali-02-12 (Franz 02/12 19:06): la proposta aperta per un'immagine oltre il limite, col nome, il peso e il limite in byte;
      * il pannello ([it.pixelbox.cmwatch.mobile.ui.ShrinkOfferContent]) completa [answer] col sì («Manda ridotta») o col no.
      */
-    private class ShrinkAsk(val name: String, val size: Long, val limit: Long, val answer: kotlinx.coroutines.CompletableDeferred<Boolean>)
+    private class ShrinkAsk(val name: String, val size: Long, val limit: Long, val answer: kotlinx.coroutines.CompletableDeferred<Boolean>, val incoming: Boolean = false)
     private var shrinkAsk by mutableStateOf<ShrinkAsk?>(null)
 
     /** Chiede se mandare ridotta un'immagine oltre il limite e aspetta la scelta; chiuso il pannello senza scegliere, è un no. */
-    private suspend fun askShrink(name: String, size: Long, limit: Long): Boolean {
-        val a = ShrinkAsk(name, size, limit, kotlinx.coroutines.CompletableDeferred())
+    /** [incoming] (app-file-originali-ricevuti-02-12): un file che arriva dal PC, «Ricevila ridotta» invece di «Manda ridotta». */
+    private suspend fun askShrink(name: String, size: Long, limit: Long, incoming: Boolean = false): Boolean {
+        val a = ShrinkAsk(name, size, limit, kotlinx.coroutines.CompletableDeferred(), incoming)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { shrinkAsk = a }
         return try { a.answer.await() } finally {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.Main) { if (shrinkAsk === a) shrinkAsk = null }
@@ -185,6 +186,16 @@ class MainActivity : ComponentActivity() {
         class Ok(val mime: String, val bytes: ByteArray) : Picked
         object Declined : Picked
         object Unreadable : Picked
+    }
+
+    /** Contratto 1.171: il perché di un «cannot reduce» del relay, in italiano. */
+    private fun fitWhy(w: it.pixelbox.cmwatch.rules.FileRefusal.Why): Int = when (w) {
+        it.pixelbox.cmwatch.rules.FileRefusal.Why.NOT_IMAGE -> R.string.fit_why_not_image
+        it.pixelbox.cmwatch.rules.FileRefusal.Why.FRAMES -> R.string.fit_why_frames
+        it.pixelbox.cmwatch.rules.FileRefusal.Why.PIXELS -> R.string.fit_why_pixels
+        it.pixelbox.cmwatch.rules.FileRefusal.Why.TOO_LARGE -> R.string.fit_why_too_large
+        it.pixelbox.cmwatch.rules.FileRefusal.Why.NOT_EVEN_640 -> R.string.fit_why_640
+        it.pixelbox.cmwatch.rules.FileRefusal.Why.OTHER -> R.string.file_failed
     }
 
     /** Il tipo di un allegato; le copie di «Riprova» (file://) il sistema non le tipizza: lo dice l'estensione, se no JPEG come prima. */
@@ -1775,6 +1786,30 @@ class MainActivity : ComponentActivity() {
                         is it.pixelbox.cmwatch.data.Repo.Opened.Refused -> if (it.pixelbox.cmwatch.rules.FileRefusal.gone(r.reason)) {
                             if (key !in fileGone) fileGone.add(key)
                             if (!quiet) android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_gone_pc, it.pixelbox.cmwatch.rules.FileRefusal.name(f.path)), android.widget.Toast.LENGTH_LONG).show()
+                        } else if (!quiet && r.fit && it.pixelbox.cmwatch.rules.FileRefusal.tooLarge(r.reason) != null) {
+                            // app-file-originali-ricevuti-02-12 (contratto 1.171): oltre il limite il relay sa ridurla; la versione ridotta solo se la
+                            // scegli, con «Ricevila ridotta». Arriva col suo nome in cache, accanto all'originale che non c'è, e il messaggio dice da quanto.
+                            val big = it.pixelbox.cmwatch.rules.FileRefusal.tooLarge(r.reason)!!
+                            val size = { b: Long -> android.text.format.Formatter.formatShortFileSize(this@MainActivity, b) }
+                            if (askShrink(it.pixelbox.cmwatch.rules.FileRefusal.name(f.path), big.bytes, big.max ?: 0, incoming = true)) {
+                                fileLoading.add(key)
+                                val small = app.repo.openFile(name, f.path, { p -> fileProgress[key] = p }, fit = true)
+                                fileLoading.remove(key)
+                                fileProgress.remove(key)
+                                when (small) {
+                                    is it.pixelbox.cmwatch.data.Repo.Opened.Ok -> {
+                                        val out = java.io.File(dir, kept.nameWithoutExtension + "-ridotta.jpg")
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dir.mkdirs(); out.writeBytes(small.file.bytes) }
+                                        fileLocal[key] = out.path
+                                        ready(out, small.file.mime)
+                                        small.reducedFrom?.let { b -> android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_reduced_from, size(b)), android.widget.Toast.LENGTH_LONG).show() }
+                                    }
+                                    is it.pixelbox.cmwatch.data.Repo.Opened.Refused -> android.widget.Toast.makeText(this@MainActivity,
+                                        it.pixelbox.cmwatch.rules.FileRefusal.cannotReduce(small.reason)?.takeIf { w -> w != it.pixelbox.cmwatch.rules.FileRefusal.Why.OTHER }?.let { w -> getString(R.string.file_cannot_reduce, getString(fitWhy(w))) }
+                                            ?: getString(R.string.file_refused, small.reason), android.widget.Toast.LENGTH_LONG).show()
+                                    it.pixelbox.cmwatch.data.Repo.Opened.Failed -> android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_failed), android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
                         } else if (!quiet) {
                             // «too large: <byte>» in chiaro (Franz, 04/10 21:55): la misura del file e, se il PC lo dice, il limite.
                             val size = { b: Long -> android.text.format.Formatter.formatShortFileSize(this@MainActivity, b) }
@@ -3467,7 +3502,7 @@ class MainActivity : ComponentActivity() {
         // app-file-originali-02-12 (Franz 02/12 19:06): un'immagine oltre il limite si manda ridotta solo con «Manda ridotta»; chiuso il pannello è un no.
         shrinkAsk?.let { a ->
             it.pixelbox.cmwatch.mobile.ui.ShrinkOfferSheet(
-                a.name, android.text.format.Formatter.formatShortFileSize(this@MainActivity, a.size), android.text.format.Formatter.formatShortFileSize(this@MainActivity, a.limit),
+                a.name, android.text.format.Formatter.formatShortFileSize(this@MainActivity, a.size), android.text.format.Formatter.formatShortFileSize(this@MainActivity, a.limit), a.incoming,
             ) { yes -> a.answer.complete(yes) }
         }
         // La conferma di «Scarica» (Franz, 10/10 06:50).

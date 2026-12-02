@@ -920,6 +920,13 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val parts: Boolean? = null,
+    /**
+     * Contratto 1.171 (app-file-originali-ricevuti-02-12): `file` con la riduzione chiesta dall'utente, solo dopo un rifiuto «too large»
+     * che porta `fit`. Assente, non scritto: senza, il relay manda l'originale o lo rifiuta.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val fit: Boolean? = null,
     /** Contratto 1.42: `prompt` dettato nella modalità live; il relay aggiunge il testo d'istruzioni vocale. Assente, non scritto. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
@@ -1063,10 +1070,19 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
  * Contratto 1.34: il manifesto di un file a pezzi, in chiaro dentro /file/<id>/meta, scritto dal relay dopo tutti i pezzi.
  * `n` pezzi da 1 MB (l'ultimo più corto), `size` e `sha256` (esadecimale) del file intero.
  */
-@Serializable data class FileMeta(val n: Int, val size: Long, val sha256: String, val mime: String, val name: String? = null)
+@Serializable data class FileMeta(
+    val n: Int, val size: Long, val sha256: String, val mime: String, val name: String? = null,
+    /** Contratto 1.171: l'immagine ridotta su richiesta (`fit`), la sua misura e i byte dell'originale; null per un file com'era. */
+    val fitted: Fitted? = null,
+)
+
+/** Contratto 1.171: la misura in pixel dell'immagine ridotta e quanti byte aveva l'originale. */
+@Serializable data class Fitted(val w: Int = 0, val h: Int = 0, @SerialName("from_bytes") val fromBytes: Long = 0)
 
 @Serializable data class CmdResult(
     val id: String, val ok: Boolean, val text: String, val at: Long = 0,
+    /** Contratto 1.171: il rifiuto «too large» di un'immagine che il relay sa ridurre; solo con questo l'app offre la versione ridotta. */
+    val fit: Boolean = false,
     /** Contratto 1.13: la sessione nata da un `launch`, come in `sessions[].name`; c'è anche se il messaggio non è arrivato. */
     val session: String? = null,
     /** Contratto 1.17: l'id del lavoro accodato da `night_add`. */

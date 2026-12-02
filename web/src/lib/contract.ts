@@ -484,6 +484,8 @@ export type FeedbackDraft = { hash: string; kind: string; label: string; title: 
 export type FeedbackChoice = { choice: 'github' | 'anonymous' | 'later'; url: string | null; text: string; screenshot_url: string | null }
 export type Cmd = {
   id: string; op: CmdOp; session?: string | null; arg?: string | null; issued: number; by: string; text?: string; device?: string; parts?: boolean
+  /** Contratto 1.171: `file` con la riduzione scelta dall'utente, dopo un rifiuto che porta `fit`. */
+  fit?: boolean
   /** Contratto 1.135: l'etag dell'ultima risposta a questa stessa lettura (LightTransport). */
   etag?: string
   /** Contratto 1.99: `prova`, `decisione`, gli id mostrati su un ok. */
@@ -540,6 +542,8 @@ export type ElicitField = {
 }
 /** `superseded` (1.112): lettura rimpiazzata da una più recente della stessa sessione, si chiude senza avviso. */
 export type CmdResult = { id: string; ok: boolean; text: string; at: number; session?: string | null; job?: string | null; superseded?: boolean
+  /** Contratto 1.171: il rifiuto «too large» di un'immagine che il relay sa ridurre; solo con questo la web offre la versione ridotta. */
+  fit?: boolean
   /** Contratto 1.135: l'impronta di una lettura riuscita; `unchanged` = uguale all'etag mandato, `text` vuoto (app-letture-leggere-11-11). */
   etag?: string; unchanged?: boolean
   /** Contratto 1.159, op `silence`: la scadenza messa (null con `off`) e dove (`ok` la carta, `prova` le prove). */

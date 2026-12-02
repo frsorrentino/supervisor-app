@@ -21,6 +21,18 @@ class FilePartsTest {
         assertEquals(2, meta.n)
     }
 
+    // Contratto 1.171 (app-file-originali-ricevuti-02-12): un'immagine ridotta su richiesta (`fit`) ha nel meta `fitted`, la misura nuova e i
+    // byte di prima, e il nome in .jpg; i pezzi ridanno il JPEG ridotto.
+    @Test fun aReducedImageSaysItsSizeAndTheBytesBefore() {
+        val r = Json.parseToJsonElement(Fixtures.read("file-parts-fitted.json")).jsonObject
+        val k = r.getValue("key").jsonPrimitive.content.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val meta = ContractJson.json.decodeFromString(FileMeta.serializer(), Blob.open(r.getValue("meta").toString(), k))
+        assertEquals(Fitted(48, 32, 31457280), meta.fitted)
+        assertEquals("site-survey.jpg", meta.name)
+        val bytes = r.getValue("parts").jsonArray.map { Blob.openBytes(it.toString(), k) }.reduce { a, b -> a + b }
+        assertArrayEquals(java.util.Base64.getDecoder().decode(r.getValue("file_b64").jsonPrimitive.content), bytes)
+    }
+
     @Test fun thePartsGiveBackTheFileWithItsHash() {
         val bytes = root.getValue("parts").jsonArray.map { Blob.openBytes(it.toString(), key) }.reduce { a, b -> a + b }
         assertArrayEquals(root.getValue("file").jsonPrimitive.content.toByteArray(), bytes)

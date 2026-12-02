@@ -27,26 +27,30 @@ import it.pixelbox.cmwatch.mobile.R
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ShrinkOfferSheet(name: String, size: String, limit: String, answer: (Boolean) -> Unit) {
+fun ShrinkOfferSheet(name: String, size: String, limit: String, incoming: Boolean = false, answer: (Boolean) -> Unit) {
     // Chiuso il foglio senza scegliere è un no: l'immagine non parte.
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = { answer(false) }, containerColor = Cm.surface) {
-        ShrinkOfferContent(name, size, limit, onShrink = { answer(true) }, onCancel = { answer(false) })
+        ShrinkOfferContent(name, size, limit, onShrink = { answer(true) }, onCancel = { answer(false) }, incoming = incoming)
     }
 }
 
+/**
+ * [incoming] (app-file-originali-ricevuti-02-12, contratto 1.171): un'immagine che una sessione manda e che supera il limite per arrivare
+ * intera; «Ricevila ridotta» la chiede ridotta al PC, «Non ora» la lascia. Gli stessi tasti e la stessa forma dell'invio.
+ */
 @Composable
-fun ShrinkOfferContent(name: String, size: String, limit: String, onShrink: () -> Unit, onCancel: () -> Unit) {
+fun ShrinkOfferContent(name: String, size: String, limit: String, onShrink: () -> Unit, onCancel: () -> Unit, incoming: Boolean = false) {
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp).testTag("proposta-riduzione"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Outlined.Image, null, tint = V3.Wait, modifier = Modifier.padding(top = 2.dp).size(24.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.shrink_offer_title), style = MaterialTheme.typography.titleMedium, color = V3.Tx)
-                Text(stringResource(R.string.shrink_offer_text, name, size, limit), style = MaterialTheme.typography.bodyMedium, color = V3.Tx2)
+                Text(stringResource(if (incoming) R.string.fit_offer_title else R.string.shrink_offer_title), style = MaterialTheme.typography.titleMedium, color = V3.Tx)
+                Text(stringResource(if (incoming) R.string.fit_offer_text else R.string.shrink_offer_text, name, size, limit), style = MaterialTheme.typography.bodyMedium, color = V3.Tx2)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            V3Pill(stringResource(R.string.shrink_offer_no)) { onCancel() }
-            V3Pill(stringResource(R.string.shrink_offer_yes), filled = true) { onShrink() }
+            V3Pill(stringResource(if (incoming) R.string.fit_offer_no else R.string.shrink_offer_no)) { onCancel() }
+            V3Pill(stringResource(if (incoming) R.string.fit_offer_yes else R.string.shrink_offer_yes), filled = true) { onShrink() }
         }
     }
 }

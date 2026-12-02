@@ -859,6 +859,26 @@
       "when": "force"
     },
     {
+      "id": "6f1c2d3e-1700-4000-8000-000000001700",
+      "op": "close",
+      "session": null,
+      "arg": "atlas-shop",
+      "device": "phone",
+      "issued": 1789214399,
+      "by": "phone-pixel8",
+      "when": "immediate"
+    },
+    {
+      "id": "6f1c2d3e-1701-4000-8000-000000001701",
+      "op": "close",
+      "session": null,
+      "arg": "orbit-docs",
+      "device": "phone",
+      "issued": 1789214400,
+      "by": "phone-pixel8",
+      "when": "immediate"
+    },
+    {
       "id": "6f1c2d3e-0880-4000-8000-000000000880",
       "op": "suggestion",
       "session": null,
@@ -1692,6 +1712,27 @@
       "device": "web",
       "issued": 1789300010,
       "by": "web"
+    },
+    {
+      "id": "6f1c2d3e-1710-4000-8000-000000001710",
+      "op": "file",
+      "session": "atlas-shop",
+      "arg": "/home/user/work/atlas-shop/docs/photos/site-survey.png",
+      "parts": true,
+      "device": "phone",
+      "issued": 1789217000,
+      "by": "phone-pixel8"
+    },
+    {
+      "id": "6f1c2d3e-1711-4000-8000-000000001711",
+      "op": "file",
+      "session": "atlas-shop",
+      "arg": "/home/user/work/atlas-shop/docs/photos/site-survey.png",
+      "parts": true,
+      "fit": true,
+      "device": "phone",
+      "issued": 1789217010,
+      "by": "phone-pixel8"
     }
   ],
   "result": [
@@ -2225,7 +2266,7 @@
     {
       "id": "6f1c2d3e-0842-4000-8000-000000000842",
       "ok": true,
-      "text": "{\"sessions\": [{\"name\": \"field-notes\", \"closable\": true, \"blocked_by\": null, \"save\": {\"outcome\": null, \"next\": null, \"session_id\": \"S-F\", \"dirty_n\": 3, \"dirty\": [\"docs/\", \"draft.txt\", \"notes.md\"]}}, {\"name\": \"atlas-shop\", \"closable\": false, \"blocked_by\": \"busy\", \"save\": null}, {\"name\": \"ledger-api\", \"closable\": false, \"blocked_by\": \"question\", \"save\": null}]}",
+      "text": "{\"sessions\": [{\"name\": \"field-notes\", \"closable\": true, \"blocked_by\": null, \"save\": {\"outcome\": null, \"next\": null, \"session_id\": \"S-F\", \"dirty_n\": 3, \"dirty\": [\"docs/\", \"draft.txt\", \"notes.md\"]}}, {\"name\": \"atlas-shop\", \"closable\": false, \"blocked_by\": \"busy\", \"save\": null}, {\"name\": \"ledger-api\", \"closable\": false, \"blocked_by\": \"question\", \"save\": null}], \"modes\": [\"now\", \"after\", \"force\", \"immediate\"]}",
       "at": 1789214381
     },
     {
@@ -2257,6 +2298,18 @@
       "ok": true,
       "text": "atlas-shop: stopped, writing the handoff; it closes at the end of the turn or within 180 s",
       "at": 1789214399
+    },
+    {
+      "id": "6f1c2d3e-1700-4000-8000-000000001700",
+      "ok": true,
+      "text": "closed: atlas-shop\natlas-shop: closed at once, without a handoff",
+      "at": 1789214401
+    },
+    {
+      "id": "6f1c2d3e-1701-4000-8000-000000001701",
+      "ok": false,
+      "text": "orbit-docs not closed: it is not running",
+      "at": 1789214401
     },
     {
       "id": "6f1c2d3e-0880-4000-8000-000000000880",
@@ -2782,6 +2835,19 @@
       "ok": false,
       "text": "max_sessions out of range 1-20",
       "at": 1789300011
+    },
+    {
+      "id": "6f1c2d3e-1710-4000-8000-000000001710",
+      "ok": false,
+      "text": "too large: 31457280 max 26214400",
+      "fit": true,
+      "at": 1789217001
+    },
+    {
+      "id": "6f1c2d3e-1711-4000-8000-000000001711",
+      "ok": true,
+      "text": "file ready (image/jpeg, 1843522 bytes, reduced from 31457280 bytes)",
+      "at": 1789217013
     }
   ]
 }

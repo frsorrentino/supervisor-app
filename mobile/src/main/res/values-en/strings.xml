@@ -168,6 +168,17 @@
     <string name="shrink_offer_yes">Send reduced</string>
     <string name="shrink_offer_no">Don\'t send</string>
     <string name="shrink_declined">Image over the limit: not sent</string>
+    <string name="fit_offer_title">Too large to arrive whole</string>
+    <string name="fit_offer_text">%1$s is %2$s: the limit to receive a file is %3$s. The PC can send it to you reduced as JPEG; the original stays on the PC.</string>
+    <string name="fit_offer_yes">Get it reduced</string>
+    <string name="fit_offer_no">Not now</string>
+    <string name="file_reduced_from">Reduced from %1$s: the original stays on the PC</string>
+    <string name="file_cannot_reduce">Cannot reduce: %1$s</string>
+    <string name="fit_why_not_image">the PC does not read it as an image</string>
+    <string name="fit_why_frames">it is an image with more than one frame</string>
+    <string name="fit_why_pixels">it has too many pixels to read</string>
+    <string name="fit_why_too_large">it is too large even to read</string>
+    <string name="fit_why_640">it does not fit the limit even at 640 px</string>
     <string name="share_image_too_big">%1$s is %2$s, over the %3$s limit: it goes only reduced, if you choose so</string>
     <string name="share_offline">No network: retry when it is back</string>
     <string name="share_failed">Sending failed: retry</string>

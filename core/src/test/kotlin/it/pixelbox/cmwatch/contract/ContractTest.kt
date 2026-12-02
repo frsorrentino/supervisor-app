@@ -52,6 +52,23 @@ class ContractTest {
         assertTrue("\"via\":\"live\"" in sent); assertTrue("\"confirmations\":2" in sent)
     }
 
+    // Contratto 1.171 (app-file-originali-ricevuti-02-12, Franz 02/12 19:06): un'immagine oltre il tetto torna col rifiuto «too large» e
+    // `fit`, e la si chiede ridotta col `fit` del comando; un comando senza `fit` si scrive come prima.
+    @Test fun contract1171() {
+        val root = Json.parseToJsonElement(Fixtures.cmdResult).jsonObject
+        val cmds = root.getValue("cmd").jsonArray.map { ContractJson.json.decodeFromJsonElement(Cmd.serializer(), it) }
+        val results = root.getValue("result").jsonArray.map { ContractJson.json.decodeFromJsonElement(CmdResult.serializer(), it) }
+        val ask = cmds.single { it.id.endsWith("1711") }
+        assertEquals(true, ask.fit); assertEquals(true, ask.parts)
+        assertNull(cmds.single { it.id.endsWith("1710") }.fit)
+        val refused = results.single { it.id.endsWith("1710") }
+        assertFalse(refused.ok); assertTrue(refused.fit)
+        val done = results.single { it.id.endsWith("1711") }
+        assertTrue(done.ok); assertFalse(done.fit)
+        assertFalse("\"fit\"" in ContractJson.json.encodeToString(Cmd.serializer(), Cmd("x", CmdOp.FILE, "s", "p", 1, "p")))
+        assertTrue("\"fit\":true" in ContractJson.json.encodeToString(Cmd.serializer(), ask))
+    }
+
     // Contratto 1.86: i campioni orari della settimana e da dove viene; senza, null.
     @Test fun quotaCarriesTheWeekPointsAndOrigins() {
         val q = ContractJson.decodeState(Fixtures.stateIdle).quota
@@ -360,7 +377,7 @@ class ContractTest {
         assertEquals("a4.0", around.anchor); assertTrue(around.moreAfter); assertTrue(around.more); assertTrue(around.entries.any { it.id == "a4.0" })
         assertTrue(around.entries.any { it.role == "separator" })
         assertTrue(ContractJson.decodeSearch(results.first { it.id.endsWith("0170") }.text).hits.all { it.sid != null })
-        assertEquals(179, results.size); assertEquals(51, results.count { !it.ok })   // 1.168: prova ok su una prova ko, rifiutata; 1.166: riprendi riuscito e rilancio non riuscito; 1.145: max_sessions_set, accettato e fuori da 1-20; 1.142: tre «file» delle immagini delle richieste dall'archivio (pronto, scaduto oltre 180 giorni, non dichiarato); 1.140: prova ritirata, due id (rifiutata) e la prova ritirata letta per numero; 1.137: il file dichiarato di una richiesta, approval_redo (fatto, senza motivo rifiutato, non aspetta più) e la scheda dall'archivio; 1.136: thumb di un'immagine, di un testo, senza anteprima e di un id che non c'è (rifiutato); 1.135: monitors con etag e la stessa lettura con quell'etag, unchanged; 1.134: prove con il numero di una prova (da fare, ok, ko, rossa) e uno che non esiste (rifiutato); 1.133: monitor_refresh partito e due rifiutati (senza comando di aggiornamento, troppo presto); 1.132: monitors, monitors con un id e con un id che non c'è più (rifiutato); 1.130: attese, attesa con msg e attesa di una voce chiusa (rifiutata); 1.129: approval_close chiusa, già approvata (ok) e sconosciuta (rifiutata); 1.127: search prima di un /clear e pagina attorno, riusciti; 1.126: transcript oltre un /clear, riuscito; 1.125: model a sessione occupata riuscito, e l'effort …0121 ora riuscito; 1.121: feedback_app bozza, anonimo, github e più tardi riusciti, la schermata senza consenso rifiutata; 1.120: close con when after e when force, riusciti; 1.112: una lettura rimpiazzata, rifiutata; 1.107: provato e non_va, riusciti; 1.106: results, result_seen e result_note, tutti riusciti; 1.105: feedback_consent, feedback_send anteprima e invio, feedback_text, tutti riusciti; 1.95: plugins, plugin_check, plugin_update riuscito e uno da confermare al PC, plugin_update_all senza niente; 1.96: kpi; 1.91: sys_unit_stop riuscito, poi lo stesso rifiutato; 1.90: sys_kill riuscito, poi lo stesso rifiutato; 1.88: suggestion choose fuori dalle opzioni (rifiutato), discuss, choose accettato; 1.84: close_preview e close, ognuno riuscito e rifiutato; 1.87: suggestion riuscito e «already gone» (ok); 1.77: done riuscito, senza registro, data sbagliata; 1.80: attention_done riuscito e «nothing to close»; 1.81: approve con choice riuscito e rifiutato; 1.82: transcript per sid riuscito e rifiutato; 1.83: elicit riuscito, valore fuori dalle opzioni, link
+        assertEquals(183, results.size); assertEquals(53, results.count { !it.ok })   // 1.171: immagine oltre il tetto rifiutata con fit, poi ridotta; 1.170: chiusa subito, e una non viva rifiutata; 1.168: prova ok su una prova ko, rifiutata; 1.166: riprendi riuscito e rilancio non riuscito; 1.145: max_sessions_set, accettato e fuori da 1-20; 1.142: tre «file» delle immagini delle richieste dall'archivio (pronto, scaduto oltre 180 giorni, non dichiarato); 1.140: prova ritirata, due id (rifiutata) e la prova ritirata letta per numero; 1.137: il file dichiarato di una richiesta, approval_redo (fatto, senza motivo rifiutato, non aspetta più) e la scheda dall'archivio; 1.136: thumb di un'immagine, di un testo, senza anteprima e di un id che non c'è (rifiutato); 1.135: monitors con etag e la stessa lettura con quell'etag, unchanged; 1.134: prove con il numero di una prova (da fare, ok, ko, rossa) e uno che non esiste (rifiutato); 1.133: monitor_refresh partito e due rifiutati (senza comando di aggiornamento, troppo presto); 1.132: monitors, monitors con un id e con un id che non c'è più (rifiutato); 1.130: attese, attesa con msg e attesa di una voce chiusa (rifiutata); 1.129: approval_close chiusa, già approvata (ok) e sconosciuta (rifiutata); 1.127: search prima di un /clear e pagina attorno, riusciti; 1.126: transcript oltre un /clear, riuscito; 1.125: model a sessione occupata riuscito, e l'effort …0121 ora riuscito; 1.121: feedback_app bozza, anonimo, github e più tardi riusciti, la schermata senza consenso rifiutata; 1.120: close con when after e when force, riusciti; 1.112: una lettura rimpiazzata, rifiutata; 1.107: provato e non_va, riusciti; 1.106: results, result_seen e result_note, tutti riusciti; 1.105: feedback_consent, feedback_send anteprima e invio, feedback_text, tutti riusciti; 1.95: plugins, plugin_check, plugin_update riuscito e uno da confermare al PC, plugin_update_all senza niente; 1.96: kpi; 1.91: sys_unit_stop riuscito, poi lo stesso rifiutato; 1.90: sys_kill riuscito, poi lo stesso rifiutato; 1.88: suggestion choose fuori dalle opzioni (rifiutato), discuss, choose accettato; 1.84: close_preview e close, ognuno riuscito e rifiutato; 1.87: suggestion riuscito e «already gone» (ok); 1.77: done riuscito, senza registro, data sbagliata; 1.80: attention_done riuscito e «nothing to close»; 1.81: approve con choice riuscito e rifiutato; 1.82: transcript per sid riuscito e rifiutato; 1.83: elicit riuscito, valore fuori dalle opzioni, link
         assertTrue(results.any { it.ok && it.text == "field-notes: permissions now acceptEdits" })
         assertTrue(results.any { !it.ok && it.text == "work-ledger-api: bypassPermissions is not in this session's Shift+Tab cycle, left on plan" })
         assertEquals("bad parts", results.first { it.id.endsWith("0481-4000-8000-000000000481") }.text)
@@ -442,8 +459,10 @@ class ContractTest {
         // Contratto 1.137: il terzo è il file dichiarato di una richiesta, chiesto senza sessione. Contratto 1.142: gli ultimi tre sono
         // le immagini di una richiesta dall'archivio: pronta, scaduta oltre 180 giorni, non dichiarata da nessuna richiesta.
         assertEquals(listOf("file ready (image/png, 69 bytes)", "not in the transcript", "file ready (image/png, 48213 bytes)", "file ready (image/png, 48213 bytes)",
-            "file expired: the request that showed it is older than 180 days", "no request, open or archived, declares this file"), cmds.indices.filter { cmds[it].op == CmdOp.FILE }.map { i -> results.first { it.id == cmds[i].id }.text })
-        assertNull(cmds.last { it.op == CmdOp.FILE }.session)
+            "file expired: the request that showed it is older than 180 days", "no request, open or archived, declares this file",
+            // Contratto 1.171: l'immagine oltre il tetto rifiutata (con fit), poi ridotta su richiesta.
+            "too large: 31457280 max 26214400", "file ready (image/jpeg, 1843522 bytes, reduced from 31457280 bytes)"), cmds.indices.filter { cmds[it].op == CmdOp.FILE }.map { i -> results.first { it.id == cmds[i].id }.text })
+        assertNull(cmds.filter { it.op == CmdOp.FILE }[5].session)
         val enc = ContractJson.encode(cmds[0])
         assertTrue(enc.contains("\"op\":\"answer\"")); assertTrue(enc.contains("\"arg\":\"1\""))
         assertEquals(cmds[0], ContractJson.json.decodeFromString(Cmd.serializer(), enc))

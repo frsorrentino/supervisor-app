@@ -368,9 +368,13 @@ class Repo(
 
     /** Contratto 1.24: l'esito di aprire un file della chat. */
     sealed interface Opened {
-        class Ok(val file: it.pixelbox.cmwatch.transport.FileBlob) : Opened
-        /** Il PC ha detto di no: «not in the transcript», «too large: <byte>», «missing or unreadable»… */
-        data class Refused(val reason: String) : Opened
+        /** Contratto 1.171: [reducedFrom] i byte dell'originale, quando l'utente ha chiesto la versione ridotta; null per il file com'era. */
+        class Ok(val file: it.pixelbox.cmwatch.transport.FileBlob, val reducedFrom: Long? = null) : Opened
+        /**
+         * Il PC ha detto di no: «not in the transcript», «too large: <byte>», «missing or unreadable»… Contratto 1.171: [fit] il rifiuto
+         * «too large» di un'immagine che il relay sa ridurre: solo allora l'app offre la versione ridotta.
+         */
+        data class Refused(val reason: String, val fit: Boolean = false) : Opened
         /** Nessuna risposta, nessuna rete, o il file non c'era più sul bus. */
         data object Failed : Opened
     }
@@ -378,12 +382,13 @@ class Repo(
     /** Chiede al PC un file della conversazione (`file`) e lo legge da /file/<id del comando>. */
     /** `session` null: un file dichiarato in una richiesta (contratto 1.137), servito finché la richiesta è aperta. */
     /** app-condividi-subito-30-11: `onProgress` da 0 a 1 mentre arrivano i pezzi; prima, mentre il PC li prepara, niente. */
-    suspend fun openFile(session: String?, path: String, onProgress: (Float) -> Unit = {}): Opened {
+    /** Contratto 1.171 (app-file-originali-ricevuti-02-12): [fit] chiede la versione ridotta, solo dopo un rifiuto che la offre. */
+    suspend fun openFile(session: String?, path: String, onProgress: (Float) -> Unit = {}, fit: Boolean = false): Opened {
         val id = UUID.randomUUID().toString()
         // Contratto 1.34: a pezzi, fino a 25 MB; un relay vecchio ignora `parts` e scrive il nodo unico, letto come prima.
-        return when (val d = deliver(CmdOp.FILE, session, path, id, parts = true)) {
-            is Delivery.Done -> if (!d.result.ok) Opened.Refused(d.result.text)
-                else runCatching { transport.fetchFile(id, onProgress) }.getOrNull()?.let { Opened.Ok(it) } ?: Opened.Failed
+        return when (val d = deliver(CmdOp.FILE, session, path, id, parts = true, fit = fit)) {
+            is Delivery.Done -> if (!d.result.ok) Opened.Refused(d.result.text, d.result.fit)
+                else runCatching { transport.fetchFile(id, onProgress) }.getOrNull()?.let { f -> Opened.Ok(f, it.pixelbox.cmwatch.rules.FileRefusal.reducedFrom(d.result.text)) } ?: Opened.Failed
             Delivery.NotSent -> Opened.Failed
         }
     }
@@ -399,10 +404,10 @@ class Repo(
      * rete non entra nella coda offline, che scarta dopo 10 minuti, e il chiamante può riprovare con lo stesso id (il PC
      * ignora i duplicati). Aspetta anche l'apertura da Room, così non sovrascrive i comandi in sospeso salvati.
      */
-    suspend fun deliver(op: CmdOp, session: String?, arg: String?, id: String, parts: Boolean = false): Delivery {
+    suspend fun deliver(op: CmdOp, session: String?, arg: String?, id: String, parts: Boolean = false, fit: Boolean = false): Delivery {
         loaded.await()
         if (!online()) return Delivery.NotSent
-        dispatch(Cmd(id, op, session, arg, now(), by, device = device, parts = parts.takeIf { it }))
+        dispatch(Cmd(id, op, session, arg, now(), by, device = device, parts = parts.takeIf { it }, fit = fit.takeIf { it }))
         snapshot.first { s -> s.pending.none { it.cmd.id == id && (it.status == PendingStatus.SENDING || it.status == PendingStatus.SENT) } }
         val r = _resultsById.value[id]
         if (r == null) forget(id)
