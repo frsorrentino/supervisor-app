@@ -70,6 +70,13 @@ object SessionTabs {
      * Il tocco su una scheda (o Alt+1…5): la scheda aperta toccata di nuovo, o Chat, chiude la tendina e torna alla conversazione; un'altra
      * la apre, o prende il posto di quella aperta. Una chiave sconosciuta lascia le cose come stanno.
      */
+    /**
+     * Se una scheda sta nella riga. Le altre sessioni (proposta E) ci stanno quando hanno qualcosa da contare, come l'avviso di prima, o
+     * quando la loro tendina è aperta: sempre presente, a zero, la quarta icona toglieva dalla riga del telefono il modello, lo sforzo o
+     * il nome della scheda aperta. Le altre schede ci stanno sempre. L'ordine di Alt+1…6 non cambia.
+     */
+    fun shown(key: Key, c: Counts, active: Key?): Boolean = key != Key.ALTRE || c.altre > 0 || active == Key.ALTRE
+
     fun pick(open: Key, tapped: String): Key {
         val t = keyOf(tapped) ?: return open
         return if (t == open || t == Key.CHAT) Key.CHAT else t

@@ -420,7 +420,9 @@ fun SessionSheet(
     val headsNow = LocalHeadsUp.current?.let { a -> it.pixelbox.cmwatch.rules.HeadsUpNote.visible(s, a.dismissed) }
     val tabNotes = SessionTabs.notes(it.pixelbox.cmwatch.rules.BgSession.warns(s), headsNow != null)
     // app-header-altre-sessioni-02-12 (proposta E): la quarta icona conta le altre sessioni che ti aspettano (Elsewhere), o il turno finito altrove.
-    val tabCounts = SessionTabs.counts(perTeCount, tabNotes, newResults, DiffRules.pill(s)?.files).let { c -> SessionTabs.altre(elsewhere).let { (n, w) -> c.copy(altre = n, altreWait = w) } }
+    // Nel foglio della master no: le altre sessioni stanno nel tabellone della home.
+    val tabCounts = SessionTabs.counts(perTeCount, tabNotes, newResults, DiffRules.pill(s)?.files)
+        .let { c -> SessionTabs.altre(elsewhere.takeIf { !inSheet }).let { (n, w) -> c.copy(altre = n, altreWait = w) } }
     // Il ⋮ resta in testata, accanto al nome: lo mostra la testata della pagina (PageHeader, TabletColumnHeader) con LocalHeadMore.
     val canExitNow = slash?.contains("exit") == true && s.state != SessionState.GONE
     val moreMenu: (@Composable () -> Unit)? = if (!tabsOn) null else ({

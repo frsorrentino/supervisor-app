@@ -44,6 +44,14 @@ export const newResults = (groups: readonly { unseen?: boolean | null }[]): numb
 export const toneOf = (tab: SessionTab, c?: TabCounts): Tone =>
   tab === 'perte' ? 'wait' : tab === 'risultati' ? 'new' : tab === 'altre' ? (c?.altreWait === false ? 'count' : 'wait') : 'count'
 
+/**
+ * Se una scheda sta nella riga (SessionTabs.shown). Le altre sessioni (proposta E) ci stanno quando hanno qualcosa da contare, come
+ * l'avviso di prima, o quando la loro tendina è aperta: sempre presente, a zero, la quarta icona toglieva dalla riga del telefono il
+ * modello, lo sforzo o il nome della scheda aperta. Le altre schede ci stanno sempre. L'ordine di Alt+1…6 non cambia.
+ */
+export const shown = (tab: SessionTab, c: TabCounts, active: SessionTab | null | undefined): boolean =>
+  tab !== 'altre' || n0(c.altre) > 0 || active === 'altre'
+
 /** Il numero di una scheda; 0 per Chat e Dettagli, che non ne hanno (a zero la riga non lo mostra). */
 export const countOf = (tab: SessionTab, c: TabCounts): number =>
   tab === 'perte' ? c.perte : tab === 'risultati' ? c.risultati : tab === 'modifiche' ? c.modifiche : tab === 'altre' ? n0(c.altre) : 0

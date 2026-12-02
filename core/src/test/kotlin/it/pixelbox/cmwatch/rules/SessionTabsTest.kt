@@ -64,6 +64,17 @@ class SessionTabsTest {
         assertEquals(Tone.WAIT, SessionTabs.tone(Key.PERTE, c))
     }
 
+    // Sempre presente, a zero, la quarta icona toglieva dalla riga del telefono il modello, lo sforzo o il nome della scheda aperta: c'è
+    // quando ha qualcosa da contare, come l'avviso di prima, o quando la sua tendina è aperta. Le altre schede ci sono sempre.
+    @Test fun `la quarta icona c'è con qualcosa da contare o con la sua tendina aperta`() {
+        val none = SessionTabs.counts(0, 0, 0, null)
+        assertFalse(SessionTabs.shown(Key.ALTRE, none, Key.CHAT))
+        assertTrue(SessionTabs.shown(Key.ALTRE, none.copy(altre = 1), Key.CHAT))
+        assertTrue(SessionTabs.shown(Key.ALTRE, none, Key.ALTRE))
+        assertTrue(SessionTabs.shown(Key.PERTE, none, Key.CHAT))
+        assertTrue(SessionTabs.shown(Key.MODIFICHE, none, Key.CHAT))
+    }
+
     @Test fun `Chat e Dettagli non hanno numero`() {
         val c = SessionTabs.counts(3, 1, 2, 4)
         assertEquals(0, SessionTabs.count(Key.CHAT, c))

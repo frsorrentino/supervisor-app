@@ -215,7 +215,8 @@
   let perTeN = $state(0), resNew = $state(0), resAll = $state(0)
   const changesNow = $derived(changesOf(s))
   // app-header-altre-sessioni-02-12 (proposta E): la quarta icona conta le altre sessioni che ti aspettano, o il turno finito altrove.
-  const counts = $derived({ ...tabCounts(perTeN, notesN, resNew, changesNow?.files), ...altreOf(elsewhere) })
+  // Nel foglio della master no: le altre sessioni stanno nel tabellone della home.
+  const counts = $derived({ ...tabCounts(perTeN, notesN, resNew, changesNow?.files), ...altreOf(sheet ? null : elsewhere) })
   const tabLabel: Record<SessionTab, string> = { chat: t.tabChat, perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers, dettagli: t.tabDetails }
   function choose(key: string) {
     const next = pickTab(tab, key)

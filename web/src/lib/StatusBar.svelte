@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte'
   import IconRow from './IconRow.svelte'
   import { altDigit, type IconTab } from './iconRow'
-  import { countOf, TABS, toneOf, type SessionTab, type TabCounts } from './sessionTabs'
+  import { countOf, shown, TABS, toneOf, type SessionTab, type TabCounts } from './sessionTabs'
   import { barStep, END, GLYPH, GLYPH_GAP, ITEM_GAP, ITEM_GAP_SMALL, modelText, nameRoom, quotaText, quotaTone, ringTone, ROW_PAD, SHEET_PAD, TAB_PAD, TEXT, TEXT_SMALL, type BarTone } from './statusBar'
   import { t } from './t'
 
@@ -48,7 +48,9 @@
   const LEFT: SessionTab[] = ['perte', 'risultati', 'modifiche', 'altre']
   const ICONS: Record<string, string> = { perte: 'svg:hand', risultati: 'svg:eye', modifiche: 'svg:diff', altre: 'svg:windows' }
   const NAMES = $derived<Record<string, string>>({ perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers })
-  const tabs = $derived<IconTab[]>(LEFT.map((k) => ({ key: k, icon: ICONS[k], label: NAMES[k], count: countOf(k, counts), tone: toneOf(k, counts) })))
+  const tabs = $derived<IconTab[]>(
+    LEFT.filter((k) => shown(k, counts, active)).map((k) => ({ key: k, icon: ICONS[k], label: NAMES[k], count: countOf(k, counts), tone: toneOf(k, counts) })),
+  )
   // L'ambra e il rosso sono i token (prova 1486: oltre 4,5:1 sul foglio e sulla pagina); il grigio non ha colore suo: lo danno .st e .gly.
   const TONE: Record<BarTone, string> = { neutral: '', warn: 'var(--wait)', alert: 'var(--red)' }
 

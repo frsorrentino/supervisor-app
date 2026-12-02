@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   closesOnDrag, countOf, dragOffset, fastOutSlowIn, MAX_STAGGER, newResults, notesCount, pick, ROW_MS, rowDelay, SHADE_MS, shadeHeight,
-  altreOf, shadeOpen, TABS, tabCounts, toneOf,
+  altreOf, shadeOpen, shown, TABS, tabCounts, toneOf,
 } from './sessionTabs'
 
 // La testata della sessione con la riga di icone e la tendina (app-posizioni-sistema-27-11, gruppo 2). Gli stessi casi di
@@ -50,6 +50,17 @@ describe('schede della sessione', () => {
     expect(toneOf('perte')).toBe('wait')
     expect(toneOf('risultati')).toBe('new')
     expect(toneOf('modifiche')).toBe('count')
+  })
+
+  // Sempre presente, a zero, la quarta icona toglieva dalla riga del telefono il modello, lo sforzo o il nome della scheda aperta: c'è
+  // quando ha qualcosa da contare, come l'avviso di prima, o quando la sua tendina è aperta (SessionTabs.shown).
+  it("la quarta icona c'è con qualcosa da contare o con la sua tendina aperta", () => {
+    const none = tabCounts(0, 0, 0, null)
+    expect(shown('altre', none, 'chat')).toBe(false)
+    expect(shown('altre', { ...none, altre: 1 }, 'chat')).toBe(true)
+    expect(shown('altre', none, 'altre')).toBe(true)
+    expect(shown('perte', none, 'chat')).toBe(true)
+    expect(shown('modifiche', none, 'chat')).toBe(true)
   })
 
   it('Chat e Dettagli non hanno numero', () => {

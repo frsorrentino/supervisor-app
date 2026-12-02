@@ -94,7 +94,8 @@ internal fun StatusBarRow(
         SessionTabs.Key.ALTRE to stringResource(R.string.box_others),
     )
     val icons = mapOf(SessionTabs.Key.PERTE to hand, SessionTabs.Key.RISULTATI to Icons.Outlined.Visibility, SessionTabs.Key.MODIFICHE to Icons.Outlined.Difference, SessionTabs.Key.ALTRE to windows)
-    val tabs = LEFT.map { k -> IconTab(k.id, icons.getValue(k), labels.getValue(k), count = SessionTabs.count(k, counts), tone = SessionTabs.tone(k, counts)) }
+    val tabs = LEFT.filter { k -> SessionTabs.shown(k, counts, active) }
+        .map { k -> IconTab(k.id, icons.getValue(k), labels.getValue(k), count = SessionTabs.count(k, counts), tone = SessionTabs.tone(k, counts)) }
     val stateDesc = listOfNotNull(
         listOfNotNull(model, effort).joinToString(" · ").takeIf { x -> x.isNotEmpty() },
         used?.let { n -> stringResource(R.string.bar_quota_used, n) },
