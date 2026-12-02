@@ -102,6 +102,11 @@
   .cnt { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: inline-grid; place-items: center; font: 600 14.5px/1 var(--display); color: var(--wait);
     background: color-mix(in srgb, var(--wait) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent); }
   .home { display: block; width: 100%; }
+  /* Il foglio delle candidate del terzo giro: una riga per candidata, col suo nome sotto. */
+  .cand { border-bottom: 1px solid var(--line); }
+  .cand .bar { border-bottom: none; }
+  .cname { display: flex; align-items: center; gap: 10px; margin: 0; padding: 2px 16px 12px; font: 500 14px/19px var(--sans); color: var(--tx2); }
+  .cname svg { flex: none; }
 </style>
 </head>
 <body>
@@ -113,11 +118,18 @@
     hand: ['M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2', 'M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2', 'M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'],
     pause: ['M9 6v12', 'M15 6v12'],
     zap: ['M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'],
+    // Terzo giro (Franz 19:29): le candidate per «ti aspetta» accanto al nome, al posto della pausa e della mano.
+    fumetto: ['M20.5 11.6c0 4.4-3.8 8-8.5 8-1.2 0-2.4-.2-3.4-.7L4 20l1.1-3.6A7.7 7.7 0 0 1 3.5 11.6c0-4.4 3.8-8 8.5-8s8.5 3.6 8.5 8z', 'M8.4 11.7h.01', 'M12 11.7h.01', 'M15.6 11.7h.01'],
+    domanda: ['M8.4 8.6a3.7 3.7 0 0 1 7.2 1.3c0 2.6-3.6 3.7-3.6 3.7', 'M12 18.2h.01'],
+    clessidra: ['M6 3h12', 'M6 21h12', 'M7.5 3v3.2c0 .9.4 1.7 1 2.3L12 12l-3.5 3.5c-.6.6-1 1.4-1 2.3V21', 'M16.5 3v3.2c0 .9-.4 1.7-1 2.3L12 12l3.5 3.5c.6.6 1 1.4 1 2.3V21'],
+    pulsante: [],
   }
   const lum = (hex) => { const ch = (i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }; return 0.2126 * ch(1) + 0.7152 * ch(3) + 0.0722 * ch(5) }
   const ink = (fill) => ((lum(fill) + 0.05) / 0.05 >= 4.5 ? '#000000' : '#F2F4F7')
+  // Il pallino che pulsa: un punto pieno e un anello intorno, che nell'app si allarga e sbiadisce piano finché la sessione aspetta.
+  const pulse = (c) => `<circle cx="12" cy="12" r="3.2" fill="${c}" stroke="none"/><circle cx="12" cy="12" r="7.2" stroke="${c}" stroke-width="2.6" opacity=".55"/>`
   const badge = (fill, glyph, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="${fill}"/>` +
-    `<g transform="translate(4.8 4.8) scale(0.6)" fill="none" stroke="${ink(fill)}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${GLYPH[glyph].map((d) => `<path d="${d}"/>`).join('')}</g></svg>`
+    `<g transform="translate(4.8 4.8) scale(0.6)" fill="none" stroke="${ink(fill)}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${glyph === 'pulsante' ? pulse(ink(fill)) : GLYPH[glyph].map((d) => `<path d="${d}"/>`).join('')}</g></svg>`
 
   // Le icone della riga a tratto 1,8 su 24 (CatIcon.svelte); la casella è già lì, la campanella e le nuvolette sono di Lucide (ISC).
   const ICON = {
@@ -127,6 +139,11 @@
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     diff: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 11h6M12 8v6M9 17.5h6"/>',
     others: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+    // Terzo giro: le candidate per la quarta icona, le altre sessioni.
+    finestre: '<path d="M8 7.6V5.6C8 4.7 8.7 4 9.6 4h9.8c.9 0 1.6.7 1.6 1.6v8.8c0 .9-.7 1.6-1.6 1.6H17"/><path d="M4.6 8h10.8c.9 0 1.6.7 1.6 1.6v8.8c0 .9-.7 1.6-1.6 1.6H4.6C3.7 20 3 19.3 3 18.4V9.6C3 8.7 3.7 8 4.6 8z"/><path d="M3 11.6h14"/>',
+    schede: '<path d="M3 10h18v8.4c0 .9-.7 1.6-1.6 1.6H4.6c-.9 0-1.6-.7-1.6-1.6z"/><path d="M3 10V6.6C3 5.7 3.7 5 4.6 5h4.6l1.6 5"/><path d="M10.8 10l1.3-4.1c.2-.5.6-.9 1.2-.9h5.5c.9 0 1.6.7 1.6 1.6V10"/><path d="M7 14l2 1.5L7 17"/>',
+    griglia: '<rect x="3.5" y="3.5" width="7.2" height="7.2" rx="1.6"/><rect x="13.3" y="3.5" width="7.2" height="7.2" rx="1.6"/><rect x="3.5" y="13.3" width="7.2" height="7.2" rx="1.6"/><rect x="13.3" y="13.3" width="7.2" height="7.2" rx="1.6"/>',
+    persone: '<path d="M16 20v-1.6a3.8 3.8 0 0 0-3.8-3.8H6.3a3.8 3.8 0 0 0-3.8 3.8V20"/><circle cx="9.2" cy="7.6" r="3.6"/><path d="M21.5 20v-1.6a3.8 3.8 0 0 0-2.8-3.6"/><path d="M15.8 4.1a3.6 3.6 0 0 1 0 7"/>',
   }
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`
 
@@ -158,11 +175,14 @@
       `<span class="sp"></span><span class="ib">${kebab}</span><span class="ib">${menu}</span></div>`
   }
   // v: oggi | A | B; others: 'wait' | 'done' | null; open: la scheda aperta.
-  function bar(v, others, open) {
+  function bar(v, others, open, altreIcon = null) {
     const perte = v === 'A' ? 'inbox' : v === 'B' ? 'bell' : 'hand'
     const tab = (key, inner) => `<span class="tab${open === key ? ' on' : ''}">${inner}</span>`
     let altre = ''
-    if (others && (v === 'A' || v === 'B')) {
+    if (others && altreIcon) {
+      // Terzo giro: la quarta icona col numero in ambra di chi ti aspetta, grigio per un turno finito.
+      altre = tab('altre', `${icon(altreIcon)}<span class="${others === 'wait' ? 'wait' : 'count'}">${others === 'wait' ? WAITING.length : 1}</span>`)
+    } else if (others && (v === 'A' || v === 'B')) {
       const n = others === 'wait' ? WAITING.length : 1
       const tone = others === 'wait' ? 'wait' : 'count'
       const look = v === 'A' ? icon('others')
@@ -174,9 +194,9 @@
   }
   const chat = (dim) => `<div class="chat${dim ? ' under' : ''}"><div class="me">Il preventivo torna con le nuove tariffe?</div>` +
     `<p class="ai${dim ? ' dim' : ''}">Sì: con le tariffe di dicembre il totale scende a 1.240 euro. Prima di mandarlo mi serve il tuo ok sulla voce dei trasporti.</p></div>`
-  const shade = (others) => {
+  const shade = (others, waitGlyph = 'hand') => {
     const rows = others === 'wait'
-      ? WAITING.map((s) => `<div class="row">${badge(s.fill, 'hand', 28)}<span class="txt"><b>${s.name}</b><small><i>${s.since}</i> · ${s.what}</small></span><span class="key">Rispondi</span></div>`).join('')
+      ? WAITING.map((s) => `<div class="row">${badge(s.fill, waitGlyph, 28)}<span class="txt"><b>${s.name}</b><small><i>${s.since}</i> · ${s.what}</small></span><span class="key">Rispondi</span></div>`).join('')
       : `<div class="row">${badge(DONE.fill, 'pause', 28)}<span class="txt"><b>${DONE.name}</b><small>Ha finito · ${DONE.what}</small></span><span class="key">Apri</span></div>`
     return `<div class="shade"><div class="box">${rows}</div><div class="grip"></div></div>`
   }
@@ -192,7 +212,24 @@
   const v = (location.hash || '#A').slice(1)
   const frames = []
   const cap = (h, p) => `<p class="cap"><b>${h}</b>${p}</p>`
-  if (v === 'C') {
+  // Terzo giro (Franz 19:29, «Serve altro icona da aggiungere alle tre già presenti… utilizziamo la mano già per più di aspetto… Non so se può
+  // essere una buona idea utilizzare il simbolo di pausa. Proponi alternative»): due combinazioni complete e il foglio delle candidate.
+  const R3 = { E: { altre: 'finestre', wait: 'fumetto' }, F: { altre: 'griglia', wait: 'domanda' } }
+  const ALTRE = { finestre: 'Finestre sovrapposte', schede: 'Schede del terminale', griglia: 'Griglia delle sessioni', persone: 'Persone' }
+  const WAITG = { fumetto: 'Fumetto coi puntini: chiede la parola', domanda: 'Punto interrogativo: ha una domanda per te', clessidra: 'Clessidra: aspetta', pulsante: 'Pallino che pulsa: si allarga piano finché aspetta' }
+  if (v === 'E' || v === 'F') {
+    const r = R3[v]
+    const what = v === 'E' ? ['due finestre sovrapposte', 'il fumetto coi puntini: chiede la parola'] : ['la griglia delle sessioni', 'il punto interrogativo: ha una domanda per te']
+    frames.push(cap(`${v}, tendina chiusa`, `La quarta icona, dopo mano, occhio e documenti, è ${what[0]}: le altre sessioni, col numero in ambra di quelle che ti aspettano. Accanto al nome, chi ti aspetta ha ${what[1]}. La mano resta solo a Per te.`))
+    frames.push(`<section class="frame">${title(r.wait)}${bar(v, 'wait', null, r.altre)}${chat(false)}</section>`)
+    frames.push(cap(`${v}, tocco sulla quarta icona`, 'Scende la tendina con le sessioni che ti aspettano, la più vecchia in alto, ognuna col suo Rispondi.'))
+    frames.push(`<section class="frame">${title(r.wait)}${bar(v, 'wait', 'altre', r.altre)}${shade('wait', r.wait)}${chat(true)}</section>`)
+  } else if (v === 'icone') {
+    frames.push(cap('Quarta icona, le candidate', 'Dopo Per te, Risultati e Modifiche, col numero in ambra delle sessioni che ti aspettano; il tocco fa scendere la loro tendina.'))
+    frames.push(`<section class="frame">${Object.entries(ALTRE).map(([k, n]) => `<div class="cand">${bar('E', 'wait', null, k)}<p class="cname">${n}</p></div>`).join('')}</section>`)
+    frames.push(cap('Accanto al nome, le candidate per «ti aspetta»', 'Al posto della pausa e della mano; a destra lo stesso segno grande come nella home.'))
+    frames.push(`<section class="frame">${Object.entries(WAITG).map(([k, n]) => `<div class="cand">${title(k)}<p class="cname">${badge(ME.fill, k, 26)}<span>${n}</span></p></div>`).join('')}</section>`)
+  } else if (v === 'C') {
     frames.push(cap('C, due sessioni ti aspettano', 'Sotto la barra torna la riga dell\'avviso: la mano in ambra, chi ti aspetta per nome e Rispondi. La ✕ la chiude finché non arriva una richiesta nuova. Per te tiene la mano; accanto al nome la mano dice che anche questa sessione ti aspetta.'))
     frames.push(`<section class="frame">${title('hand')}${bar('C', null, null)}${alertLine('wait')}${chat(false)}</section>`)
     frames.push(cap('C, un turno finito altrove', 'La stessa riga con la bandierina verde e Apri.'))
