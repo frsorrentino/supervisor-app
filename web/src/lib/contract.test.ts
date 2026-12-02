@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readPreview } from './closeFinished'
 import { readFileSync } from 'node:fs'
-import { blankState, decodeChanges, decodeDiff, decodeState, afterOnto, uniqueById, withAfterPage, withFirstPage, tailKey, transcriptArg, withTail, type Cmd, type CmdResult, type SearchPage, type TranscriptEntry, type TranscriptPage } from './contract'
+import { blankState, decodeChanges, decodeDiff, decodeState, afterOnto, uniqueById, withAfterPage, withFirstPage, tailKey, transcriptArg, withTail, type Cmd, type CmdResult, type SearchPage, type Suggestion, type TranscriptEntry, type TranscriptPage } from './contract'
 import { newCmd } from './transport'
 
 const fixture = (n: string) => readFileSync(new URL(`../../../contract/${n}`, import.meta.url), 'utf8')
@@ -182,7 +182,15 @@ describe('contratto 1.72, il diff dal telefono (gli stessi casi di DiffContractT
     expect(s3.sessions.find(x => x.closed)!.closed!.dirty_n).toBe(2)
     const root = JSON.parse(fixture('cmd-result-sample.json'))
     const ops = (op: string) => root.cmd.filter((c: Cmd) => c.op === op).map((c: Cmd) => root.result.find((r: CmdResult) => r.id === c.id).ok)
-    expect(ops('suggestion')).toEqual([true, true, false, true, true])   // 1.87: un id che non c'è più è «already gone», ok; 1.88: choose fuori dalle opzioni, discuss, choose
+    expect(ops('suggestion')).toEqual([true, true, false, true, true, true, true, true])   // 1.87: un id che non c'è più è «already gone», ok; 1.88: choose fuori dalle opzioni, discuss, choose; 1.172: discuss, accept e never su heads_up
+    // Contratto 1.172: le note «Heads up» come suggerimenti heads_up, lette come gli altri (kind è una stringa).
+    const heads = (JSON.parse(fixture('suggestion-heads-up.json')) as { suggestions: Suggestion[] }).suggestions
+    expect(heads.map((x) => [x.id, x.kind, x.at])).toEqual([['s-022b61c0ad', 'heads_up', 1789217060], ['s-5211a7ea43', 'heads_up', 1789217040]])
+    expect(root.cmd.slice(-3).map((c: Cmd) => [c.op, c.action, c.arg, root.result.find((r: CmdResult) => r.id === c.id).text])).toEqual([
+      ['suggestion', 'discuss', 's-022b61c0ad', 'sent to atlas-shop to talk it over'],
+      ['suggestion', 'accept', 's-022b61c0ad', 'sent to atlas-shop'],
+      ['suggestion', 'never', 's-5211a7ea43', 'never again'],
+    ])
     expect(ops('close_preview')).toEqual([true, false])
     expect(ops('close')).toEqual([true, false, true, true, true, false])   // 1.120: when after, when force; 1.170: when immediate, riuscita e rifiutata
     const prev = root.cmd.find((c: Cmd) => c.op === 'close_preview')
