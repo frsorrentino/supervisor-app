@@ -103,6 +103,14 @@ internal val MasterContainer get() = V3.S1
 internal val LocalSheetRoom = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
+ * app-colonne-master-aperta-02-12 (Franz 02/12 18:34, «da correggere le colonne con master aperta e home»): il foglio della master è
+ * l'ultima colonna della plancia ([Plancia], Plancia.withMaster), come MasterSheet `column` della web. Lì [MasterSheetBox] riempie la
+ * colonna all'intera e ci resta: niente trascinamento né tocco sulla riga, niente chevron, velo o ombra; nessuno stacco dai lati (il piede
+ * compreso, [piedeFoglio]) e in alto gli angoli delle altre colonne ([MasterSheet.COLUMN_TOP_DP]).
+ */
+internal val LocalMasterColumn = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
  * Chi vuole sapere dove comincia il foglio della master, in px dalla radice (null quando non c'è più): la corsia del tablet, che non
  * mette il + né il filo accanto alle schede della home coperte dal foglio (app-posizioni-sistema-27-11 gruppo 6, come SwapPills.svelte).
  */
@@ -241,6 +249,8 @@ internal fun MasterSheetBox(
     val density = LocalDensity.current
     val off = animationsOff()
     val sheetTop = LocalSheetTop.current
+    // app-colonne-master-aperta-02-12: ultima colonna della plancia, ferma all'intera (LocalMasterColumn).
+    val column = LocalMasterColumn.current
     androidx.compose.runtime.DisposableEffect(sheetTop) { onDispose { sheetTop?.invoke(null) } }
     BoxWithConstraints(modifier.clipToBounds()) {
         val boxPx = constraints.maxHeight.toFloat()
@@ -254,7 +264,7 @@ internal fun MasterSheetBox(
         // Prima della misura, la riga di [MasterSheetHead]: 52 dp (app-maniglia-28-11: senza più la fascia della maniglia, 24 in meno).
         val rowPx = if (headPx > 0) headPx.toFloat() else with(density) { 52.dp.toPx() }
         val a = MasterSheet.anchors(boxPx + imePx, rowPx, with(density) { MasterSheet.GAP_DP.dp.toPx() })
-        val target = a.of(stop)
+        val target = if (column) a.full else a.of(stop)
         val height = remember { Animatable(target) }
         // Il dito tiene il foglio; la velocità del rilascio per la molla; un rilascio sulla stessa misura rifà comunque la corsa.
         val held = remember { booleanArrayOf(false) }
@@ -347,18 +357,18 @@ internal fun MasterSheetBox(
         val cuesNow: () -> MasterSheet.Cues = { MasterSheet.cues(MasterSheet.progress(aNow, raw()), reduced = off) }
         val shadePx = with(density) { MasterSheet.SHADE_DP.dp.toPx() }
         // app-anello-angoli-28-11: il foglio sta a 8 dp dai lati; l'ombra sopra il bordo è larga quanto lui.
-        val insetDp = MasterSheet.INSET_DP.dp
+        val insetDp = if (column) 0.dp else MasterSheet.INSET_DP.dp
         val insetPx = with(density) { insetDp.toPx() }
-        // La home, ferma: in fondo lascia il posto della riga; mentre il foglio sale arretra dal centro in alto.
-        Column(
+        // La home, ferma: in fondo lascia il posto della riga; mentre il foglio sale arretra dal centro in alto. In colonna sotto non c'è niente.
+        if (!column) Column(
             Modifier.fillMaxSize().padding(bottom = rowDp).graphicsLayer {
                 val k = cuesNow(); scaleX = k.scale; scaleY = k.scale; transformOrigin = TransformOrigin(0.5f, 0f)
             },
             content = under,
         )
         // Il velo sulla home (sulla plancia del tablet, sulla colonna sotto il foglio) e l'ombra che sfuma verso il nero sopra il bordo del
-        // foglio; non prendono tocchi.
-        Box(
+        // foglio; non prendono tocchi. In colonna non c'è niente da velare.
+        if (!column) Box(
             Modifier.fillMaxSize().drawBehind {
                 val k = cuesNow()
                 if (k.dim > 0f) drawRect(Color.Black.copy(alpha = k.dim))
@@ -372,7 +382,9 @@ internal fun MasterSheetBox(
         val bodyOn by remember { derivedStateOf { pullNow != null || height.value > aNow.row + 0.5f } }
         // app-anello-angoli-28-11 (Franz 28/11 17:45): gli angoli in alto restano tondi a ogni misura, anche all'intera, dove il foglio tocca la
         // barra dell'app (prima si squadravano negli ultimi 22 dp); in basso il foglio continua nel suo piede.
-        val sheetShape = remember { RoundedCornerShape(topStart = MasterSheet.CORNER_DP.dp, topEnd = MasterSheet.CORNER_DP.dp) }
+        // app-colonne-master-aperta-02-12: in colonna in alto gli angoli delle altre colonne.
+        val topCorner = if (column) MasterSheet.COLUMN_TOP_DP else MasterSheet.CORNER_DP
+        val sheetShape = remember(topCorner) { RoundedCornerShape(topStart = topCorner.dp, topEnd = topCorner.dp) }
         // app-barra-ibrida-28-11: quanto si stringe la riga del titolo col foglio aperto (MasterSheet.lift), letto nella misura.
         val liftMax = with(density) { MasterSheet.LIFT_DP.dp.toPx() }
         val liftNow: () -> Float = { MasterSheet.lift(aNow, raw(), liftMax) }
@@ -401,14 +413,14 @@ internal fun MasterSheetBox(
             )
             // La riga tiene sempre la sua altezza, anche col foglio tirato sotto la riga: la sua misura fa la misura «riga».
             Column(
-                Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { s -> headPx = s.height }.then(drag).handCursor()
+                Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { s -> headPx = s.height }
                     // app-maniglia-28-11: niente più maniglia; la riga del titolo si trascina tutta e un tocco su di lei fa come prima. Il
-                    // segno «foglio-maniglia» è passato al chevron.
-                    .clickable(onClickLabel = tapLabel, role = Role.Button) { onStopNow(MasterSheet.tap(stopNow)) },
+                    // segno «foglio-maniglia» è passato al chevron. In colonna (app-colonne-master-aperta-02-12) la riga sta ferma.
+                    .then(if (column) Modifier else Modifier.then(drag).handCursor().clickable(onClickLabel = tapLabel, role = Role.Button) { onStopNow(MasterSheet.tap(stopNow)) }),
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalSheetLift provides liftNow,
-                    LocalSheetChevron provides SheetChevron(chevNow, tapLabel) { onStopNow(MasterSheet.tap(stopNow)) },
+                    LocalSheetChevron provides (if (column) null else SheetChevron(chevNow, tapLabel) { onStopNow(MasterSheet.tap(stopNow)) }),
                 ) { head() }
             }
             // Prova 1447: appesa sotto la riga e opaca, alta quanto si vede o, durante il movimento, ferma; la taglia il bordo del campo.
@@ -452,7 +464,8 @@ internal class AnelloFoglio {
 @Composable
 internal fun Modifier.piedeFoglio(anello: AnelloFoglio, lavora: Boolean): Modifier {
     val r = MasterSheet.CORNER_DP.dp
-    val inset = MasterSheet.INSET_DP.dp
+    // app-colonne-master-aperta-02-12: in colonna nessuno stacco, come il foglio sopra.
+    val inset = if (LocalMasterColumn.current) 0.dp else MasterSheet.INSET_DP.dp
     val shape = remember { RoundedCornerShape(bottomStart = r, bottomEnd = r) }
     return this.fillMaxWidth().imePadding().padding(start = inset, end = inset, bottom = inset)
         .bordoMaster(lavora, pausa = { anello.fermo() }) { anello.alto() }

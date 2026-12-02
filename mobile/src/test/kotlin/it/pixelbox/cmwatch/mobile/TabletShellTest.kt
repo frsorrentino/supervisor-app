@@ -218,18 +218,19 @@ class TabletShellTest {
     // Nessuna colonna ancora: l'invito a toccare una sessione nella home.
     @Test fun tabletDeskEmpty() = paparazzi.snapshot { desk(emptyList(), emptyList()) }
     /**
-     * La plancia senza sessioni aperte come la PWA larga (app-tablet-come-pwa-03-11): quattro colonne per categoria con la cifra in testa.
-     * app-posizioni-sistema-27-11 gruppo 6: la master è il suo foglio sopra le colonne, a destra e largo quanto la colonna della home (400 dp),
-     * alla misura `stop`; le colonne restano quattro e non si spostano.
+     * La plancia senza sessioni aperte come la PWA larga (app-tablet-come-pwa-03-11): le colonne per categoria con la cifra in testa.
+     * app-colonne-master-aperta-02-12 (Franz 02/12 18:34): la master è l'ultima colonna, il suo foglio la riempie all'intera; le colonne della
+     * home sono quante ne stanno con lei a 360 dp l'una (Plancia.withMaster), le altre categorie scendono in fondo all'ultima. Prima era il
+     * foglio sopra le colonne, a destra, e copriva la terza.
      */
     @Composable
-    private fun plancia(stop: MasterSheet.Stop) = CmPhoneTheme(still = true) {
+    private fun plancia(width: Int = 1440) = CmPhoneTheme(still = true) {
         val summary = Summary.build(st, emptyList(), emptyList(), ts, zone, emptySet())
         val head = it.pixelbox.cmwatch.rules.Kpi.head(st, null, ts, zone)
         Plancia(
-            // Come MainActivity (app-home-sessioni-a-se-08-11): Sessioni, Dalla master, Lavori in una colonna sua, Risorse; a 1440 dp
-            // quattro colonne.
-            1440, listOf("sessions", "you", "work", "tools"), head = {},
+            // Come MainActivity (app-home-sessioni-a-se-08-11): Sessioni, Dalla master, Lavori in una colonna sua, Risorse; con la master a
+            // 1440 e a 1280 dp due colonne e lei.
+            width, listOf("sessions", "you", "work", "tools"), head = {},
             column = { parts ->
                 SummaryList(summary, {}, { _, _ -> }, { _, _ -> }, {}, {}, parts = parts, now = ts, kpiState = st,
                     partHead = { p -> DeskHead(if (p == "sessions") "work" else p, head, st, ts, open = summary.open.takeIf { p == "sessions" }, master = (0 to 0).takeIf { p == "you" }, progress = 0.takeIf { p == "work" }) {} },
@@ -240,17 +241,16 @@ class TabletShellTest {
                     },
                 )
             },
-            sheet = { masterSheet(stop, over = true) { _, _ -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) } },
-            sheetRoom = MasterSheet.ROW_DP.dp,
+            sheet = { masterSheet(MasterSheet.Stop.FULL, over = true) { _, _ -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) } },
         )
     }
     /**
-     * A 1440 dp le colonne sono quattro e quella delle sessioni è più stretta (app-home-sessioni-a-se-08-11): il nome di ogni sessione
-     * resta su una riga, come nelle altre viste; prima «ledger-api» andava a capo a metà.
+     * A 1440 dp la colonna delle sessioni, Dalla master con Lavori e Risorse sotto, e la master (app-colonne-master-aperta-02-12): il nome di
+     * ogni sessione resta su una riga, come nelle altre viste (app-home-sessioni-a-se-08-11: prima «ledger-api» andava a capo a metà).
      */
     @Test fun planciaEmpty() {
         val lines = mutableMapOf<String, Int>()
-        paparazzi.snapshot { androidx.compose.runtime.CompositionLocalProvider(LocalNameLines provides { n, c -> lines[n] = c }) { plancia(MasterSheet.Stop.ROW) } }
+        paparazzi.snapshot { androidx.compose.runtime.CompositionLocalProvider(LocalNameLines provides { n, c -> lines[n] = c }) { plancia() } }
         org.junit.Assert.assertTrue(lines.keys.containsAll(listOf("ledger-api", "atlas-shop", "field-notes")))
         org.junit.Assert.assertEquals(lines.keys.associateWith { 1 }, lines)
     }
@@ -269,8 +269,12 @@ class TabletShellTest {
     // lei; a metà la home sopra resta da toccare, le colonne a sinistra non si spostano.
     @Test fun deskSheetHalf() = paparazzi.snapshot { desk(listOf("atlas-shop", "ledger-api"), listOf(6, 6), sheet = MasterSheet.Stop.HALF) }
 
-    // app-posizioni-sistema-27-11 gruppo 6: il foglio della master a metà sopra la plancia, a destra; le quattro colonne restano.
-    @Test fun planciaMasterOpen() = paparazzi.snapshot { plancia(MasterSheet.Stop.HALF) }
+    // app-colonne-master-aperta-02-12 (Franz 02/12 18:34, «da correggere le colonne con master aperta e home»): a 1280 dp, come il suo tablet,
+    // la master è la terza colonna e non copre più niente; la terza categoria scende sotto la seconda.
+    @Test fun planciaMasterOpen() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = TABLET.copy(screenWidth = 2560))
+        paparazzi.snapshot { plancia(1280) }
+    }
 
     // Contratto 1.72: la vista «Modifiche» si apre nella colonna della sessione; la home e l'altra colonna restano.
     @Test fun tabletDeskChanges() = paparazzi.snapshot { desk(listOf("atlas-shop", "ledger-api"), listOf(6, 6), changes = true) }

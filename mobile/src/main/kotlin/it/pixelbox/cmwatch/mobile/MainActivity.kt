@@ -2669,7 +2669,9 @@ class MainActivity : ComponentActivity() {
         // Dalla chat della master Indietro torna alla lista delle sessioni, sempre nella home. Sul tablet anche con una sessione
         // rimasta aperta da un avviso, che lì non si vede (Franz, 09/10 21:02). app-posizioni-sistema-27-11 gruppi 4 e 6: col foglio a metà
         // o intero, sul telefono e sul tablet, Indietro lo riporta alla riga.
-        BackHandler(enabled = masterChat && (open == null || wide) && tab == StartRoute.Tab.OVERVIEW && !settingsOpen && terminal == null && !queueOpen && !searchOpen) { masterChat = false }
+        // app-colonne-master-aperta-02-12: sulla plancia senza sessioni la master è una colonna sempre aperta, e Indietro non ha niente da chiudere.
+        val masterColumn = wide && tabletCols.isEmpty() && waitOpen == null && monitorOpen == null
+        BackHandler(enabled = masterChat && !masterColumn && (open == null || wide) && tab == StartRoute.Tab.OVERVIEW && !settingsOpen && terminal == null && !queueOpen && !searchOpen) { masterChat = false }
         // Lo scorrimento della home sopravvive al cambio di contenuto del volo (09/10 17:23): tornati alla home scorrendo, la
         // lista riparte dove era.
         val homeScroll = remember { IntArray(2) }
@@ -2822,15 +2824,12 @@ class MainActivity : ComponentActivity() {
             }
             val list: @Composable () -> Unit = { listPart(null, null, null) }
             // La plancia del tablet senza sessioni aperte, come la PWA larga (Plancia.svelte, app-tablet-come-pwa-03-11): le colonne per
-            // categoria con la loro cifra in testa. app-posizioni-sistema-27-11 gruppo 6: la master è il suo foglio sopra le colonne, a destra,
-            // largo quanto la colonna della home (Tablet.homeDp) e ancorato in fondo, con le tre misure e i gesti del telefono; le colonne
-            // non si spostano e lasciano il posto della riga in fondo al loro scorrimento.
+            // categoria con la loro cifra in testa. app-colonne-master-aperta-02-12: la master è l'ultima colonna, alta e larga quanto le altre
+            // (Plancia.withMaster), sempre aperta; prima era il foglio sopra le colonne, a destra, e copriva la terza.
             if (dash) {
                 val zone = java.time.ZoneId.systemDefault()
                 val head = remember(st, kpiPage, now) { it.pixelbox.cmwatch.rules.Kpi.head(st, kpiPage, now, zone) }
                 val doneToday = remember(events, now / 3600) { it.pixelbox.cmwatch.rules.Lavori.done(events, zone, java.time.LocalDate.now(zone)).firstOrNull { d -> d.date == java.time.LocalDate.now(zone) }?.rows.orEmpty() }
-                // Quanto resta sotto la home vuota del foglio, in px: la riga della master col suo campo.
-                var sheetRoom by remember { mutableIntStateOf(0) }
                 it.pixelbox.cmwatch.mobile.ui.Plancia(
                     // Le sessioni a sé (app-home-sessioni-a-se-08-11, scelta A di Franz 08/11 18:35): la colonna Sessioni prima, poi le
                     // categorie nell'ordine della home, Lavori (Notte, In corso, Esiti e Fatto oggi) in una colonna sua.
@@ -2857,22 +2856,18 @@ class MainActivity : ComponentActivity() {
                             }
                         })
                     },
+                    // app-colonne-master-aperta-02-12 (Franz 02/12 18:34): la master è l'ultima colonna della plancia, sempre aperta; il foglio la
+                    // riempie (LocalMasterColumn) e sotto di lui non c'è la home: al suo posto una lista vuota, come prima.
                     sheet = master?.let { m -> ({
                         val hero = remember(masterEntries, m.outcome) { it.pixelbox.cmwatch.rules.MasterHome.hero(masterEntries, m) }
-                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                            val all = constraints.maxHeight
-                            // Fuori dal foglio la sua pagina è trasparente e senza tocchi: le colonne sotto si vedono e si toccano. Al posto
-                            // della home una lista vuota, che misura quanto resta sotto di lei.
-                            CompositionLocalProvider(LocalPageBg provides androidx.compose.ui.graphics.Color.Transparent) {
-                                sessionPage(
-                                    m, masterEntries, { _, _ -> Box(Modifier.fillMaxSize().onSizeChanged { z -> sheetRoom = (all - z.height).coerceAtLeast(0) }) }, true,
-                                    { MasterSheetHead(m, hero, onSpeak = { t -> speech.toggle(t, it.pixelbox.cmwatch.rules.ContextActions.MASTER) }, closed = !masterChat) },
-                                    null, !masterChat, null, null,
-                                )
-                            }
+                        CompositionLocalProvider(LocalPageBg provides androidx.compose.ui.graphics.Color.Transparent) {
+                            sessionPage(
+                                m, masterEntries, { _, _ -> Box(Modifier.fillMaxSize()) }, true,
+                                { MasterSheetHead(m, hero, onSpeak = { t -> speech.toggle(t, it.pixelbox.cmwatch.rules.ContextActions.MASTER) }, closed = false) },
+                                null, false, null, null,
+                            )
                         }
                     }) },
-                    sheetRoom = with(androidx.compose.ui.platform.LocalDensity.current) { sheetRoom.toDp() },
                 )
                 return@summaryPage
             }

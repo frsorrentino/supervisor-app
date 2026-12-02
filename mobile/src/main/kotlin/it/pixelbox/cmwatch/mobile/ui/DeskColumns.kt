@@ -223,31 +223,37 @@ internal fun DeskTools(st: State, onTalk: (String) -> Unit) {
 
 /**
  * La plancia (Plancia.svelte): la testata fuori dalla griglia, le colonne per categoria nell'ordine della home, quante ne stanno a
- * 360 dp, quelle in più in fondo all'ultima. app-posizioni-sistema-27-11 gruppo 6: la master è il suo foglio ([sheet]) sopra le colonne,
- * a destra, largo quanto la colonna della home ([sheetDp]) e ancorato in fondo; le colonne non si spostano mai e lasciano il posto della
- * riga in fondo al loro scorrimento ([sheetRoom], LocalSheetRoom). Fuori dal foglio le colonne si toccano come sempre.
+ * 360 dp, quelle in più in fondo all'ultima.
+ * app-colonne-master-aperta-02-12 (Franz 02/12 18:34, «da correggere le colonne con master aperta e home»; prima il foglio della master
+ * stava a destra sopra le colonne, largo quanto la colonna della home, e copriva la terza): la master ([sheet]) è l'ultima colonna, con la
+ * cima, l'altezza, la larghezza e lo stacco delle altre ([Plancia.GAP]); il suo foglio la riempie all'intera e ci resta (LocalMasterColumn).
+ * Quante colonne della home stanno con lei lo dice Plancia.withMaster: ogni colonna, la master compresa, almeno 360 dp; le categorie in più
+ * scendono in fondo all'ultima. Come la plancia della web (app-master-colonna-plancia-30-11), uguale sul tablet e sul telefono in orizzontale.
  */
 @Composable
 internal fun Plancia(
     widthDp: Int, order: List<String>, head: @Composable () -> Unit, column: @Composable (List<String>) -> Unit,
-    sheet: (@Composable () -> Unit)? = null, sheetDp: Int = it.pixelbox.cmwatch.rules.Tablet.homeDp(widthDp),
-    sheetRoom: androidx.compose.ui.unit.Dp = 0.dp,
+    sheet: (@Composable () -> Unit)? = null,
 ) {
-    val n = it.pixelbox.cmwatch.rules.Plancia.count(widthDp.toFloat(), null)
-    val cols = it.pixelbox.cmwatch.rules.Plancia.layout(order, n)
+    val rules = it.pixelbox.cmwatch.rules.Plancia
+    val n = if (sheet != null) rules.withMaster(widthDp.toFloat(), minOf(order.size, rules.MAX)) else rules.count(widthDp.toFloat(), null)
+    val cols = rules.layout(order, n)
+    val gap = rules.GAP.dp
     Column(Modifier.fillMaxSize().background(V3.Bg).testTag("plancia")) {
         head()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                cols.forEachIndexed { i, parts ->
-                    val shape = RoundedCornerShape(14.dp)
-                    Column(Modifier.weight(1f).bootWave(i).fillMaxHeight().clip(shape).background(V3.S1).then(if (V3.day) Modifier.border(1.dp, V3.Line, shape) else Modifier.border(1.dp, LitEdge, shape)).testTag("plancia-col")) {
-                        // Una colonna con più categorie: una dopo l'altra nello stesso scorrimento, come nella PWA.
-                        androidx.compose.runtime.CompositionLocalProvider(LocalInColumn provides true, LocalSheetRoom provides sheetRoom) { column(parts) }
-                    }
+        Row(Modifier.weight(1f).fillMaxWidth().padding(gap), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            cols.forEachIndexed { i, parts ->
+                val shape = RoundedCornerShape(14.dp)
+                Column(Modifier.weight(1f).bootWave(i).fillMaxHeight().clip(shape).background(V3.S1).then(if (V3.day) Modifier.border(1.dp, V3.Line, shape) else Modifier.border(1.dp, LitEdge, shape)).testTag("plancia-col")) {
+                    // Una colonna con più categorie: una dopo l'altra nello stesso scorrimento, come nella PWA.
+                    androidx.compose.runtime.CompositionLocalProvider(LocalInColumn provides true) { column(parts) }
                 }
             }
-            sheet?.let { s -> Box(Modifier.align(Alignment.TopEnd).width(sheetDp.dp).fillMaxHeight().testTag("plancia-foglio")) { s() } }
+            sheet?.let { s ->
+                Box(Modifier.weight(1f).fillMaxHeight().testTag("plancia-master")) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalMasterColumn provides true) { s() }
+                }
+            }
         }
     }
 }

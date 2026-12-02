@@ -56,6 +56,11 @@ object MasterSheet {
      */
     const val INSET_DP = 8f
     /**
+     * app-colonne-master-aperta-02-12: sulla plancia la master è l'ultima colonna ([Plancia.withMaster]); in alto ha gli angoli delle altre
+     * colonne (14 dp), in basso resta concentrica al campo ([CORNER_DP]). Come COLUMN_TOP della web.
+     */
+    const val COLUMN_TOP_DP = 14f
+    /**
      * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
      * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 dp, e
      * al 62 % alla conversazione della master tornano circa 200 dp a 360 × 780, fra la barra, i chip delle Azioni e il campo.

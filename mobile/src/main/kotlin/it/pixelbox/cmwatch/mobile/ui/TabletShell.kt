@@ -1228,9 +1228,13 @@ internal fun TabletBoot(seenCols: Int, widthDp: Int, master: Boolean) {
     Box(Modifier.fillMaxSize().background(V3.Bg).systemBarsPadding().testTag("avvio-scheletro")) {
         Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (seenCols == 0) {
-                repeat(it.pixelbox.cmwatch.rules.Plancia.count(widthDp.toFloat(), null).coerceAtLeast(1)) {
+                // app-colonne-master-aperta-02-12: sulla plancia la master è l'ultima colonna (Plancia.withMaster), come quella vera.
+                val plancia = it.pixelbox.cmwatch.rules.Plancia
+                val n = if (master) plancia.withMaster(widthDp.toFloat(), plancia.MAX) else plancia.count(widthDp.toFloat(), null).coerceAtLeast(1)
+                repeat(n) {
                     Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(V3.S1)) { BootRows() }
                 }
+                if (master) Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(V3.S2))
             } else {
                 // Con la master la home sta a destra, sotto il suo foglio; senza, a sinistra come la preferenza di partenza.
                 val home: @Composable () -> Unit = { Box(Modifier.width(homeW - 12.dp).fillMaxHeight().clip(shape).background(V3.S1)) { BootRows() } }
@@ -1239,7 +1243,7 @@ internal fun TabletBoot(seenCols: Int, widthDp: Int, master: Boolean) {
                 if (master) home()
             }
         }
-        if (master) Box(
+        if (master && seenCols > 0) Box(
             Modifier.align(Alignment.BottomEnd).width(homeW).height(it.pixelbox.cmwatch.rules.MasterSheet.ROW_DP.dp)
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(V3.S2),
         )
