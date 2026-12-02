@@ -1222,6 +1222,7 @@ It starts at your last message to the master.</string>
     <string name="splash_drop_column">Remove the column</string>
     <string name="splash_refused">%1$s did not close</string>
     <string name="splash_refused_ok">OK</string>
+    <string name="close_failed_late">Closing did not work: after 3 minutes it is still open and the PC did not say why. Try again, or close it at the PC.</string>
     <string name="close_refused_other">stays open: %1$s</string>
     <string name="close_after">Close when it finishes</string>
     <string name="close_force">Close anyway</string>

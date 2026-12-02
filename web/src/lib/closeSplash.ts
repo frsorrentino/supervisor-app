@@ -8,6 +8,9 @@ export const SLOW_S = 20
 export const FORCE_S = 180
 /** I motivi per cui il relay arma una chiusura (`close` con when after o force): mai una attaccata o che non gira. */
 export const ARMABLE = ['busy', 'question', 'background']
+/** Contratto 1.169: un `close_failed` conta per la chiusura chiesta da qui se non è più vecchio della richiesta, con questi secondi di
+ * tolleranza fra l'orologio del PC e quello del dispositivo. Quello di un tentativo di prima resta finché il relay non prende la nuova. */
+export const SKEW_S = 5
 
 // `refused`: il motivo per cui il relay non l'ha chiusa, già in chiaro, e `armable` se si può chiudere quando finisce o
 // comunque (app-chiudi-esito-04-11, contratto 1.120); `force`: la chiusura è un «Chiudi comunque».
@@ -18,7 +21,9 @@ export type SaveStep = 'save' | 'exit' | null
 export type Phase =
   | { kind: 'closing'; name: string; sentAt: number; delivered: boolean; slow: boolean; force: boolean; save: boolean; step: SaveStep }
   | { kind: 'closed'; name: string; at: number; byMe: boolean; save: boolean; handoff: boolean; file: string | null; reason: string | null }
-  | { kind: 'refused'; name: string; why: string; armable: boolean }
+  // `late` (contratto 1.169): una chiusura armata presa dal PC, viva oltre la scadenza senza `closing` e senza un motivo del relay;
+  // `why` è vuoto e il pannello dice che la chiusura non è riuscita.
+  | { kind: 'refused'; name: string; why: string; armable: boolean; late?: boolean }
 
 /**
  * La fase per la pagina di `name`; null = niente pannello. `lastSeen` è la sessione com'era l'ultima volta nello stato.
@@ -43,12 +48,27 @@ export function closeSplash(name: string, sessions: Session[], leaving: Leaving 
   // domanda, e torna quando è risposta.
   if (mine && s.question) return null
   if (mine) {
+    const f = failed(s, leaving!, now)
+    if (f) return f
     const force = !!leaving!.force
     const m = s.closing?.mode
     const step: SaveStep = save ? (m === 'exit' ? 'exit' : m === 'save' ? 'save' : null) : null
     return { kind: 'closing', name, sentAt: leaving!.sentAt, delivered: leaving!.delivered, slow: now - leaving!.sentAt >= (force || save ? FORCE_S + SLOW_S : SLOW_S), force, save, step }
   }
   return null
+}
+
+/**
+ * Contratto 1.169 (issue #5 di supervisor, app-chiusura-esito-02-12): la chiusura chiesta da qui non è riuscita, e il pannello lo dice
+ * invece di restare su «Salvo». Col motivo del relay (`close_failed`, mai insieme a `closing`) se è di questa richiesta (`SKEW_S`).
+ * Senza motivo, quando il PC ha preso una chiusura armata («Salva e chiudi» o «Chiudi comunque») e oltre la sua scadenza, `FORCE_S`
+ * più `SLOW_S`, la sessione è viva e senza `closing`: un relay prima della 0.8.232, o un motivo già scaduto. Come CloseSplash.kt.
+ */
+function failed(s: Session, l: Leaving, now: number): Phase | null {
+  if (s.closing) return null
+  const f = s.close_failed
+  if (f && f.at >= l.sentAt - SKEW_S && f.reason?.trim()) return { kind: 'refused', name: s.name, why: f.reason.trim(), armable: false }
+  return l.delivered && (l.save || l.force) && now - l.sentAt >= FORCE_S + SLOW_S ? { kind: 'refused', name: s.name, why: '', armable: false, late: true } : null
 }
 
 /**

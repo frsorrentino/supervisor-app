@@ -343,6 +343,8 @@ enum class CmdOp {
     val tocca: Tocca? = null,
     /** Contratto 1.120: la chiusura armata (`close` con when after o force), solo finché è armata. */
     val closing: Closing? = null,
+    /** Contratto 1.169 (issue #5 di supervisor): la chiusura armata che non è riuscita; mai insieme a [closing]. */
+    @SerialName("close_failed") val closeFailed: CloseFailed? = null,
     /** Contratto 1.153 (app-favicon-siti-18-11): l'impronta della favicon del sito (12 esadecimali), solo se il progetto ne ha una; l'immagine con l'op `favicon`. */
     val favicon: String? = null,
     /** Contratto 1.154 (D9, app-master-avvia-19-11): true sulla master del PC (`workspace.root_session_name`), con un relay precedente assente. */
@@ -373,6 +375,13 @@ enum class CmdOp {
 /** Contratto 1.120, `sessions[].closing`: mode after o force, quando è stata armata, la scadenza (null per after).
  * Contratto 1.155: mode `save` scrive il passaggio di consegne (deadline = quando chiude comunque), `exit` la sta chiudendo. */
 @Serializable data class Closing(val mode: String, val at: Long = 0, val deadline: Long? = null)
+
+/**
+ * Contratto 1.169, `sessions[].close_failed`: una chiusura armata (`close` con save, after o force) il cui ultimo passo,
+ * `supervisor close`, non è riuscito. [reason] è la sua frase nella lingua del relay, senza «supervisor close:»; [at] quando (epoch s).
+ * Va via con una nuova richiesta di chiusura, con la fine della sessione o dopo un'ora.
+ */
+@Serializable data class CloseFailed(val at: Long = 0, val reason: String = "")
 
 /** Contratto 1.111, `sessions[].tocca`: contate come le pagine (prove comprende le pause con `prova`; guarda tutti i non visti). */
 @Serializable data class Tocca(val prove: Int = 0, val decidi: Int = 0, val guarda: Int = 0, val segui: Int = 0, val rispondi: Int = 0)

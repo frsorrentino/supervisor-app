@@ -1,7 +1,10 @@
 package it.pixelbox.cmwatch.rules
 
+import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.Session
 import it.pixelbox.cmwatch.contract.SessionState
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -107,8 +110,10 @@ class CloseSplashTest {
 
     @Test fun aForcedCloseIsNotSlowBeforeIts180s() {
         val f = sent.copy(force = true)
-        assertEquals(false, (CloseSplash.of("kb", listOf(s("kb", SessionState.BUSY)), f, null, now = 1_000 + CloseSplash.FORCE_S) as CloseSplash.Phase.Closing).slow)
-        assertEquals(true, (CloseSplash.of("kb", listOf(s("kb", SessionState.BUSY)), f, null, now = 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S) as CloseSplash.Phase.Closing).slow)
+        // Armata dal relay (contratto 1.120): closing force finché non si chiude.
+        val busy = s("kb", SessionState.BUSY).copy(closing = it.pixelbox.cmwatch.contract.Closing("force", at = 1_001, deadline = 1_181))
+        assertEquals(false, (CloseSplash.of("kb", listOf(busy), f, null, now = 1_000 + CloseSplash.FORCE_S, delivered = true) as CloseSplash.Phase.Closing).slow)
+        assertEquals(true, (CloseSplash.of("kb", listOf(busy), f, null, now = 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S, delivered = true) as CloseSplash.Phase.Closing).slow)
     }
 
     // Contratto 1.155 (app-chiudi-salva-19-11): «Salva e chiudi» segue i passi del relay e dice com'è finita. Come la web.
@@ -136,4 +141,70 @@ class CloseSplashTest {
         val g = s("kb", SessionState.GONE, 1_190).copy(closed = it.pixelbox.cmwatch.contract.ClosedState(at = 1_190, reason = "salvataggio scaduto"))
         assertEquals(CloseSplash.Phase.Closed("kb", 1_190, byMe = true, save = true, reason = "salvataggio scaduto"), CloseSplash.of("kb", listOf(g), saving, null, 1_200))
     }
+
+    // Contratto 1.169 (issue #5 di supervisor, app-chiusura-esito-02-12): una chiusura armata che non riesce. Il relay toglie closing
+    // e scrive close_failed col motivo; il pannello restava su «Salvo» per sempre. Ora dice che non si è chiusa e perché, e senza
+    // motivo lo dice dopo la scadenza. Gli stessi casi della web.
+    // La fixture del relay porta solo `v` e la sessione, non uno stato intero.
+    private val failed: Session = ContractJson.json.run {
+        val root = parseToJsonElement(java.io.File("../contract/close-failed-sample.json").readText()).jsonObject
+        decodeFromJsonElement(Session.serializer(), root.getValue("sessions").jsonArray.single())
+    }
+    private val failedAt = 1_795_000_000L
+    private val failedWhy = "«atlas-shop» è aperta in una finestra, ma da qui non posso chiudere la sua scheda (la sua scheda divide la finestra con " +
+        "altre 1, e il Terminale chiude solo finestre intere): non la chiudo. Chiudi a mano la sua scheda del Terminale."
+    private fun asked(sentAt: Long, save: Boolean = true, force: Boolean = false) = CloseSplash.Leaving("atlas-shop", sentAt, cmd = "c1", save = save, force = force)
+
+    @Test fun theRelaysFixtureCarriesTheFailure() =
+        assertEquals(it.pixelbox.cmwatch.contract.CloseFailed(failedAt, failedWhy), failed.closeFailed)
+
+    @Test fun aFailedSaveSaysWhyInsteadOfStayingOnSalvo() =
+        assertEquals(CloseSplash.Phase.Refused("atlas-shop", failedWhy), CloseSplash.of("atlas-shop", listOf(failed), asked(failedAt - 60), null, failedAt + 2, delivered = true))
+
+    @Test fun aFailedForceSaysWhyToo() =
+        assertEquals(CloseSplash.Phase.Refused("atlas-shop", failedWhy), CloseSplash.of("atlas-shop", listOf(failed), asked(failedAt - 30, save = false, force = true), null, failedAt + 2, delivered = true))
+
+    // Fra l'orologio del PC e quello del telefono qualche secondo di differenza: un close_failed di poco prima della richiesta conta.
+    @Test fun aFailureAFewSecondsBeforeTheRequestByThePcClockCounts() =
+        assertEquals(CloseSplash.Phase.Refused("atlas-shop", failedWhy), CloseSplash.of("atlas-shop", listOf(failed), asked(failedAt + 3), null, failedAt + 10, delivered = true))
+
+    // Il close_failed di un tentativo di prima resta nello stato finché il relay non prende la richiesta nuova: non conta.
+    @Test fun theFailureOfAnEarlierCloseDoesNotCount() =
+        assertEquals(
+            CloseSplash.Phase.Closing("atlas-shop", failedAt + 600, delivered = true, slow = false, save = true),
+            CloseSplash.of("atlas-shop", listOf(failed), asked(failedAt + 600), null, failedAt + 602, delivered = true),
+        )
+
+    // Mai insieme a closing: riarmata dal relay, si sta chiudendo.
+    @Test fun armedAgainItIsClosing() {
+        val again = failed.copy(closing = it.pixelbox.cmwatch.contract.Closing("save", at = failedAt + 5, deadline = failedAt + 185))
+        assertEquals("save", (CloseSplash.of("atlas-shop", listOf(again), asked(failedAt - 60), null, failedAt + 10, delivered = true) as CloseSplash.Phase.Closing).step)
+    }
+
+    // Senza close_failed (un relay prima della 0.8.232, o il motivo scaduto dopo un'ora): presa dal PC e oltre la scadenza, senza
+    // closing né closed, la chiusura non è riuscita.
+    @Test fun pastTheDeadlineWithoutClosingTheCloseFailed() {
+        val p = CloseSplash.of("kb", listOf(s("kb", SessionState.IDLE)), saving, null, 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S, delivered = true)
+        assertEquals(CloseSplash.Phase.Refused("kb", "", late = true), p)
+    }
+
+    @Test fun beforeTheDeadlineOrStillArmedItIsClosing() {
+        assertEquals(false, (CloseSplash.of("kb", listOf(s("kb", SessionState.IDLE)), saving, null, 1_000 + CloseSplash.FORCE_S, delivered = true) as CloseSplash.Phase.Closing).slow)
+        assertEquals(true, (CloseSplash.of("kb", listOf(armed("save")), saving, null, 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S, delivered = true) as CloseSplash.Phase.Closing).slow)
+    }
+
+    // Il PC non ha mai risposto (spento, senza rete): ci mette più del solito, non è detto che non riesca.
+    @Test fun notDeliveredItIsOnlySlow() =
+        assertEquals(true, (CloseSplash.of("kb", listOf(s("kb", SessionState.IDLE)), saving, null, 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S, delivered = false) as CloseSplash.Phase.Closing).slow)
+
+    // Un /exit semplice non è armato: niente scadenza, resta «più del solito».
+    @Test fun aPlainExitHasNoDeadline() =
+        assertEquals(true, (CloseSplash.of("kb", listOf(s("kb", SessionState.IDLE)), sent, null, 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S, delivered = true) as CloseSplash.Phase.Closing).slow)
+
+    // Chiusa a mano dopo il motivo: il pannello dice che è chiusa.
+    @Test fun closedByHandAfterTheFailureIsClosed() =
+        assertEquals(
+            CloseSplash.Phase.Closed("atlas-shop", at = failedAt + 100, byMe = true, save = true),
+            CloseSplash.of("atlas-shop", listOf(failed.copy(state = SessionState.GONE, since = failedAt + 100)), asked(failedAt - 60), null, failedAt + 110),
+        )
 }

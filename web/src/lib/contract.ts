@@ -48,6 +48,9 @@ export type Session = {
   /** Contratto 1.120: la chiusura armata (`close` con when after o force), solo finché è armata; deadline null per after.
    * Contratto 1.155: `save` scrive il passaggio di consegne (deadline = quando chiude comunque), `exit` lo sta chiudendo. */
   closing?: { mode: 'after' | 'force' | 'save' | 'exit'; at: number; deadline: number | null } | null
+  /** Contratto 1.169 (issue #5 di supervisor): la chiusura armata che non è riuscita, col motivo di `supervisor close` nella lingua
+   * del relay e quando (epoch s); mai insieme a `closing`, va via con una nuova richiesta, con la fine della sessione o dopo un'ora. */
+  close_failed?: { at: number; reason: string } | null
   /** Contratto 1.54 e 1.55. */
   permission_mode?: string | null; resolved?: Resolved | null
   /** Contratto 1.62: attaccata e con un tasto premuto al PC negli ultimi 2 minuti. */

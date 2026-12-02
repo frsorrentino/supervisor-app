@@ -17,6 +17,12 @@ object CloseSplash {
     const val FORCE_S = 180L
     /** I motivi per cui il relay arma una chiusura (`close` con when after o force): mai una attaccata o che non gira. */
     val ARMABLE = setOf("busy", "question", "background")
+    /**
+     * Contratto 1.169: un `close_failed` conta per la chiusura chiesta da qui se non è più vecchio della richiesta, con questi secondi
+     * di tolleranza fra l'orologio del PC e quello del dispositivo. Quello di un tentativo di prima resta nello stato finché il relay
+     * non prende la richiesta nuova.
+     */
+    const val SKEW_S = 5L
 
     /**
      * La chiusura chiesta da qui: quale sessione, quando, con quale comando; [refused] è il motivo del rifiuto del relay, già
@@ -30,7 +36,11 @@ object CloseSplash {
         data class Closing(val name: String, val sentAt: Long, val delivered: Boolean, val slow: Boolean, val force: Boolean = false, val save: Boolean = false, val step: String? = null) : Phase
         /** Contratto 1.155: [handoff] e [file] = chiusa col passaggio di consegne, [reason] = il salvataggio è scaduto. */
         data class Closed(val name: String, val at: Long, val byMe: Boolean, val save: Boolean = false, val handoff: Boolean = false, val file: String? = null, val reason: String? = null) : Phase
-        data class Refused(val name: String, val why: String, val armable: Boolean = false) : Phase
+        /**
+         * [late] (contratto 1.169): una chiusura armata presa dal PC, ancora viva oltre la scadenza senza `closing` e senza un motivo
+         * del relay; [why] è vuoto e il pannello dice che la chiusura non è riuscita.
+         */
+        data class Refused(val name: String, val why: String, val armable: Boolean = false, val late: Boolean = false) : Phase
     }
 
     /**
@@ -57,12 +67,24 @@ object CloseSplash {
             // Dal vivo 08/10 19:29: dopo /exit Claude Code può chiedere cosa fare dei lavori in background; il pannello non
             // copre la domanda, e torna quando è risposta.
             mine && s.question != null -> null
-            mine -> {
+            mine -> failed(s, leaving!!, now, delivered) ?: run {
                 val step = if (save) s.closing?.mode?.takeIf { it == "save" || it == "exit" } else null
-                Phase.Closing(name, leaving!!.sentAt, delivered, slow = now - leaving.sentAt >= (if (leaving.force || save) FORCE_S + SLOW_S else SLOW_S), force = leaving.force, save = save, step = step)
+                Phase.Closing(name, leaving.sentAt, delivered, slow = now - leaving.sentAt >= (if (leaving.force || save) FORCE_S + SLOW_S else SLOW_S), force = leaving.force, save = save, step = step)
             }
             else -> null
         }
+    }
+
+    /**
+     * Contratto 1.169 (issue #5 di supervisor, app-chiusura-esito-02-12): la chiusura chiesta da qui non è riuscita, e il pannello lo
+     * dice invece di restare su «Salvo». Col motivo del relay (`close_failed`, mai insieme a `closing`) se è di questa richiesta
+     * ([SKEW_S]). Senza motivo, quando il PC ha preso una chiusura armata («Salva e chiudi» o «Chiudi comunque») e oltre la sua
+     * scadenza, [FORCE_S] più [SLOW_S], la sessione è viva e senza `closing`: un relay prima della 0.8.232, o un motivo già scaduto.
+     */
+    private fun failed(s: Session, l: Leaving, now: Long, delivered: Boolean): Phase.Refused? {
+        if (s.closing != null) return null
+        s.closeFailed?.takeIf { f -> f.at >= l.sentAt - SKEW_S && f.reason.isNotBlank() }?.let { f -> return Phase.Refused(s.name, f.reason.trim()) }
+        return Phase.Refused(s.name, "", late = true).takeIf { delivered && (l.save || l.force) && now - l.sentAt >= FORCE_S + SLOW_S }
     }
 
     /** Una riga «<nome> not closed: <motivo>» del relay (op close e /exit); [kind] è la chiave di `blocked_by`, null se nuova. */

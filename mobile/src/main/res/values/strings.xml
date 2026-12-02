@@ -1297,6 +1297,8 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <!-- app-chiudi-esito-04-11: il Chiudi rifiutato dal relay dice perché. -->
     <string name="splash_refused">%1$s non si è chiusa</string>
     <string name="splash_refused_ok">Va bene</string>
+    <!-- Contratto 1.169 (app-chiusura-esito-02-12): una chiusura armata presa dal PC, ancora aperta oltre la scadenza e senza motivo. -->
+    <string name="close_failed_late">La chiusura non è riuscita: dopo 3 minuti è ancora aperta e il PC non ha detto perché. Riprova, o chiudila dal PC.</string>
     <string name="close_refused_other">resta aperta: %1$s</string>
     <!-- Contratto 1.120: dopo un Chiudi rifiutato per lavoro, domanda o sottofondo. -->
     <string name="close_after">Chiudi quando finisce</string>

@@ -2732,6 +2732,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val masterEntries = master?.let { m -> ChatFeed.pageEntries(m.name, chatName, entriesOwner, entries, feedCache) }.orEmpty()
+            // Contratto 1.169 (app-chiusura-esito-02-12): la card della home dice anche quando la chiusura armata non riesce, come il pannello.
+            val failedClose = leaving?.takeIf { l -> l.refused == null }?.let { l ->
+                CloseSplash.of(l.name, st.sessions, l, lastSeen[l.name], now, delivered = l.cmd?.let { id -> results[id] != null } == true) as? CloseSplash.Phase.Refused
+            }?.let { f -> f.name to (if (f.late) getString(R.string.close_failed_late) else f.why) }
             // `parts`: una colonna della plancia del tablet (app-tablet-come-pwa-03-11), con la testata e il fondo di ogni categoria.
             val listPart: @Composable (List<String>?, (@Composable (String) -> Unit)?, (@Composable (String) -> Unit)?) -> Unit = { parts, partHead, partFoot ->
                 SummaryList(
@@ -2756,8 +2760,8 @@ class MainActivity : ComponentActivity() {
                         // Voce 4 di app-animazioni-seconde-26-11: «Chiudi senza salvare» parte dopo 5 s, con «Annulla» che la ferma.
                         if (save) go() else it.pixelbox.cmwatch.mobile.ui.Undo.later(scope, getString(R.string.undo_close, n), go) { if (leaving == l) leaving = null } },
                     closeSave = state?.ops?.contains("close") == true,
-                    closing = leaving?.takeIf { l -> l.refused == null }?.name,
-                    closeRefused = leaving?.let { l -> l.refused?.let { why -> l.name to why } }, closeArmable = leaving?.armable == true, onCloseSeen = { leaving = null }, onCloseArm = armClose,
+                    closing = leaving?.takeIf { l -> l.refused == null && failedClose == null }?.name,
+                    closeRefused = leaving?.let { l -> l.refused?.let { why -> l.name to why } } ?: failedClose, closeArmable = leaving?.armable == true, onCloseSeen = { leaving = null }, onCloseArm = armClose,
                     elicitations = it.pixelbox.cmwatch.rules.Elicit.open(state, now).filter { e -> e.id !in elicitSent }, onElicit = answerElicit,
                     suggestions = state?.let { st -> it.pixelbox.cmwatch.rules.Suggestions.visible(st, sugDone.toSet(), now) }, onSuggestion = answerSuggestion,
                     monitors = monitorsNow, conti = contiPage.takeIf { contiOn }, onMonitor = { id -> monitorOpen = id }, onNewMonitor = { talkDraft = getString(R.string.monitors_new_draft) },

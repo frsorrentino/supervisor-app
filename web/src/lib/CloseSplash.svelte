@@ -48,7 +48,8 @@
       <div class="ck-keys"><div class="ck-pair"><button class="ck" onclick={() => (forceAsk = false)}>{t.closeForceCancel}</button><button class="ck red" onclick={() => { forceAsk = false; onArm?.('force') }}>{t.closeForce}</button></div></div>
     {:else if phase.kind === 'refused'}
       <h3>{t.splashRefused(phase.name)}</h3>
-      <p>{phase.why}</p>
+      <!-- Contratto 1.169 (app-chiusura-esito-02-12): il motivo di close_failed, o senza motivo la chiusura armata scaduta. -->
+      <p>{phase.late ? t.closeFailedLate : phase.why}</p>
       {#if phase.armable && onArm}
         <div class="ck-keys">
           <button class="ck main" onclick={() => onArm?.('after')}>{t.closeAfter}</button>

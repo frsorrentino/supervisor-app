@@ -74,7 +74,9 @@ fun CloseSplashOverlay(
                         CloseKey(stringResource(if (column) R.string.splash_drop_column else R.string.splash_home), CloseKeyKind.TONAL, onHome, Modifier.fillMaxWidth().padding(top = 8.dp))
                     } else Text(stringResource(if (phase.save) R.string.splash_save_usually else if (phase.force) R.string.splash_force_usually else R.string.splash_usually), style = MaterialTheme.typography.labelMedium, color = Cm.text2)
                 }
-                is CloseSplash.Phase.Refused -> CloseRefusedBody(phase.name, phase.why, onArm.takeIf { phase.armable }, onDismiss)
+                // Contratto 1.169 (app-chiusura-esito-02-12): anche la chiusura armata non riuscita, col motivo del relay o, scaduta senza
+                // motivo, «La chiusura non è riuscita».
+                is CloseSplash.Phase.Refused -> CloseRefusedBody(phase.name, if (phase.late) stringResource(R.string.close_failed_late) else phase.why, onArm.takeIf { phase.armable }, onDismiss)
                 is CloseSplash.Phase.Closed -> {
                     CloseTitle(stringResource(R.string.splash_closed, phase.name))
                     CloseLine(stringResource(if (phase.byMe) R.string.splash_closed_line else R.string.splash_closed_line_other, hm(phase.at)))

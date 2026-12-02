@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import type { Session, SessionState } from './contract'
-import { closeRefusals, closeSplash, FORCE_S, ghostSession, SLOW_S } from './closeSplash'
+import { closeRefusals, closeSplash, FORCE_S, ghostSession, SLOW_S, type Leaving } from './closeSplash'
 
 // Gli stessi casi di CloseSplashTest.kt.
 const s = (n: string, state: SessionState, since = 100): Session => ({ id: n, name: n, account: 'personale', project: n, state, since })
@@ -71,8 +72,10 @@ describe('close armed', () => {
   it('a refused panel says whether it can be armed', () =>
     expect(closeSplash('kb', [s('kb', 'busy')], { ...sent(true), refused: 'sta lavorando', armable: true }, null, 1_002)).toMatchObject({ kind: 'refused', armable: true }))
   it('a forced close is not slow before its 180 s', () => {
-    expect(closeSplash('kb', [s('kb', 'busy')], { ...sent(true), force: true }, null, 1_000 + FORCE_S)).toMatchObject({ kind: 'closing', slow: false, force: true })
-    expect(closeSplash('kb', [s('kb', 'busy')], { ...sent(true), force: true }, null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ slow: true })
+    // Armata dal relay (contratto 1.120): closing force finché non si chiude.
+    const busy: Session = { ...s('kb', 'busy'), closing: { mode: 'force', at: 1_001, deadline: 1_181 } }
+    expect(closeSplash('kb', [busy], { ...sent(true), force: true }, null, 1_000 + FORCE_S)).toMatchObject({ kind: 'closing', slow: false, force: true })
+    expect(closeSplash('kb', [busy], { ...sent(true), force: true }, null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ slow: true })
   })
 })
 
@@ -101,4 +104,47 @@ describe('close with save', () => {
   it('vanished after the save reads the last sighting', () =>
     expect(closeSplash('kb', [], saving, { ...s('kb', 'gone', 1_050), closed: { at: 1_050, handoff: true, file: 'h.md' } }, 1_060))
       .toMatchObject({ kind: 'closed', handoff: true, file: 'h.md' }))
+})
+
+// Contratto 1.169 (issue #5 di supervisor, app-chiusura-esito-02-12): una chiusura armata che non riesce. Il relay toglie closing e
+// scrive close_failed col motivo; il pannello restava su «Salvo» per sempre. Ora dice che non si è chiusa e perché, e senza motivo
+// lo dice dopo la scadenza. Gli stessi casi di CloseSplashTest.kt.
+describe('close failed', () => {
+  // La fixture del relay porta solo `v` e la sessione, non uno stato intero.
+  const failed = (JSON.parse(readFileSync(new URL('../../../contract/close-failed-sample.json', import.meta.url), 'utf8')) as { sessions: Session[] }).sessions[0]
+  const at = 1_795_000_000
+  const why = '«atlas-shop» è aperta in una finestra, ma da qui non posso chiudere la sua scheda (la sua scheda divide la finestra con ' +
+    'altre 1, e il Terminale chiude solo finestre intere): non la chiudo. Chiudi a mano la sua scheda del Terminale.'
+  const asked = (sentAt: number, more: Partial<Leaving> = { save: true }): Leaving => ({ name: 'atlas-shop', sentAt, delivered: true, ...more })
+  const saving = { ...sent(true), save: true }
+  it('a failed save says why instead of staying on Salvo', () =>
+    expect(closeSplash('atlas-shop', [failed], asked(at - 60), null, at + 2)).toEqual({ kind: 'refused', name: 'atlas-shop', why, armable: false }))
+  it('a failed force says why too', () =>
+    expect(closeSplash('atlas-shop', [failed], asked(at - 30, { force: true }), null, at + 2)).toEqual({ kind: 'refused', name: 'atlas-shop', why, armable: false }))
+  // Fra l'orologio del PC e quello del telefono qualche secondo di differenza: un close_failed di poco prima della richiesta conta.
+  it('a failure a few seconds before the request by the PC clock counts', () =>
+    expect(closeSplash('atlas-shop', [failed], asked(at + 3), null, at + 10)).toEqual({ kind: 'refused', name: 'atlas-shop', why, armable: false }))
+  // Il close_failed di un tentativo di prima resta nello stato finché il relay non prende la richiesta nuova: non conta.
+  it('the failure of an earlier close does not count', () =>
+    expect(closeSplash('atlas-shop', [failed], asked(at + 600), null, at + 602)).toEqual({ kind: 'closing', name: 'atlas-shop', sentAt: at + 600, delivered: true, slow: false, force: false, save: true, step: null }))
+  // Mai insieme a closing: riarmata dal relay, si sta chiudendo.
+  it('armed again it is closing', () =>
+    expect(closeSplash('atlas-shop', [{ ...failed, closing: { mode: 'save', at: at + 5, deadline: at + 185 } }], asked(at - 60), null, at + 10)).toMatchObject({ kind: 'closing', step: 'save' }))
+  // Senza close_failed (un relay prima della 0.8.232, o il motivo scaduto dopo un'ora): presa dal PC e oltre la scadenza, senza
+  // closing né closed, la chiusura non è riuscita.
+  it('past the deadline without closing the close failed', () =>
+    expect(closeSplash('kb', [s('kb', 'idle')], saving, null, 1_000 + FORCE_S + SLOW_S)).toEqual({ kind: 'refused', name: 'kb', why: '', armable: false, late: true }))
+  it('before the deadline or still armed it is closing', () => {
+    expect(closeSplash('kb', [s('kb', 'idle')], saving, null, 1_000 + FORCE_S)).toMatchObject({ kind: 'closing', slow: false })
+    expect(closeSplash('kb', [{ ...s('kb', 'idle'), closing: { mode: 'save', at: 1_001, deadline: 1_181 } }], saving, null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ kind: 'closing', slow: true })
+  })
+  // Il PC non ha mai risposto (spento, senza rete): ci mette più del solito, non è detto che non riesca.
+  it('not delivered it is only slow', () =>
+    expect(closeSplash('kb', [s('kb', 'idle')], { ...saving, delivered: false }, null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ kind: 'closing', slow: true }))
+  // Un /exit semplice non è armato: niente scadenza, resta «più del solito».
+  it('a plain exit has no deadline', () =>
+    expect(closeSplash('kb', [s('kb', 'idle')], sent(true), null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ kind: 'closing', slow: true }))
+  // Chiusa a mano dopo il motivo: il pannello dice che è chiusa.
+  it('closed by hand after the failure is closed', () =>
+    expect(closeSplash('atlas-shop', [{ ...failed, state: 'gone', since: at + 100 }], asked(at - 60), null, at + 110)).toMatchObject({ kind: 'closed', at: at + 100, byMe: true, save: true }))
 })
