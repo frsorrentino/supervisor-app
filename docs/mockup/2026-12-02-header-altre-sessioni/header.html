@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Header altre sessioni</title>
+<!--
+  app-header-altre-sessioni-02-12 (Franz 02/12 17:32, «Non appaiono più le altre sessioni. Quello della sessione dovrebbe cambiare icona, la
+  mano alzata ha più senso per la sessione che chiede la parola»): l'header della chat di una sessione. Fino al 28/11 le altre sessioni erano
+  la pillola «Altre sessioni» col numero (la mano in ambra se qualcuna ti aspettava, la bandierina per un turno finito), che apriva l'avviso
+  con Rispondi o Apri; con la riga di icone (d5236f04) sono rimaste solo nella master. Qui oggi e due proposte, con la mano accanto al nome:
+  A, una quarta icona nella riga (le due nuvolette col numero) e Per te con la casella; B, i pallini delle sessioni che ti aspettano e Per te
+  con la campanella. Uso: header.html?w=360&p=telefono#A o ?w=369&p=web#A; #oggi, #A, #B. Colori, caratteri e misure di v3.css,
+  StatusBar.svelte, Tendina.svelte e AppShell.kt.
+-->
+<style>
+  @font-face { font-family: 'Barlow'; font-weight: 400; src: url('../../../web/src/fonts/barlow-400-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 500; src: url('../../../web/src/fonts/barlow-500-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url('../../../web/src/fonts/barlow-semi-condensed-500-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url('../../../web/src/fonts/barlow-semi-condensed-600-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url('../../../web/src/fonts/barlow-semi-condensed-700-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Geist Mono'; font-weight: 400; src: url('../../../web/src/fonts/geist-mono-400-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Geist Mono'; font-weight: 500; src: url('../../../web/src/fonts/geist-mono-500-latin.woff2') format('woff2'); }
+  :root {
+    --bg: #0B0B0B; --s1: #111111; --s2: #181818; --s3: #222222; --line: #2A2A2A;
+    --tx: #EEEEEE; --tx2: #9B9B9B; --tx3: #8A8A8A;
+    --wait: #FFB23F; --busy: #8FA8D2; --good: #71D083; --red: #FF5A5F;
+    /* La riga di prima della prova 1486: icone e stato spinti verso --tx. */
+    --icon: color-mix(in srgb, var(--tx) 62%, var(--tx2)); --state: color-mix(in srgb, var(--tx) 50%, var(--tx2)); --glyph: color-mix(in srgb, var(--tx) 30%, var(--tx2));
+    --sans: Barlow, system-ui, sans-serif; --display: 'Barlow Semi Condensed', Barlow, system-ui, sans-serif; --mono: 'Geist Mono', ui-monospace, monospace;
+    --w: 360px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--tx); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  #page { width: var(--w); padding: 4px 0 14px; display: flex; flex-direction: column; }
+  .cap { margin: 14px 14px 8px; font: 400 13.5px/19px var(--sans); color: var(--tx2); }
+  .cap b { display: block; font: 600 15px/20px var(--display); color: var(--tx); letter-spacing: .01em; margin-bottom: 2px; }
+  .frame { position: relative; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; }
+
+  /* La riga del titolo (AppShell.kt: freccia, pallino da 18, nome titleMedium semibold, ▾, poi ⋮ e ≡). */
+  .title { height: 48px; display: flex; align-items: center; padding: 0 2px 0 4px; }
+  .ib { width: 40px; height: 40px; display: grid; place-items: center; color: var(--tx); flex: none; }
+  .ib svg { width: 24px; height: 24px; }
+  .who { display: flex; align-items: center; gap: 8px; padding: 0 2px 0 10px; min-width: 0; }
+  .who .nm { font: 600 19px/1 var(--display); white-space: nowrap; }
+  .who .caret { width: 24px; height: 24px; color: var(--tx2); flex: none; }
+  .sp { flex: 1; }
+
+  /* La barra (StatusBar): alta 44 con la linea sotto, le schede a sinistra, lo stato a destra. */
+  .bar { height: 45px; display: flex; align-items: center; padding: 0 6px 0 5px; border-bottom: 1px solid var(--line); }
+  .tab { height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 7px; border-radius: 20px; color: var(--icon); font: 600 18px/1 var(--display); flex: none; }
+  .tab + .tab { margin-left: 2px; }
+  .tab > svg { width: 22px; height: 22px; flex: none; }
+  .tab .wait { color: var(--wait); } .tab .new { color: var(--good); } .tab .count { color: var(--tx2); }
+  .tab.on { background: var(--s3); box-shadow: inset 0 0 0 1px rgba(238, 238, 238, .12); color: var(--tx); }
+  .tab .lbl { font: 600 17px/1 var(--display); color: var(--tx); }
+  .faces { display: inline-flex; align-items: center; }
+  .faces svg { flex: none; border-radius: 50%; box-shadow: 0 0 0 2px var(--ring, var(--bg)); }
+  .faces svg + svg { margin-left: -4px; }
+  /* La più vecchia in cima alla pila, come in testa alla tendina. */
+  .faces svg { position: relative; } .faces svg:nth-child(1) { z-index: 3; } .faces svg:nth-child(2) { z-index: 2; }
+  .tab.on .faces { --ring: var(--s3); }
+  .state { margin-left: auto; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px; font: 500 14px/1 var(--mono); color: var(--state); white-space: nowrap; }
+  .gly { display: inline-flex; align-items: center; gap: 4px; }
+  .gly svg { width: 14px; height: 14px; color: var(--glyph); flex: none; }
+
+  /* La chat sotto. */
+  .chat { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .me { align-self: flex-end; max-width: 82%; background: var(--s3); border-radius: 18px 18px 6px 18px; padding: 10px 14px; font: 400 16px/22px var(--sans); }
+  .ai { font: 400 16px/23px var(--sans); color: var(--tx); margin: 0; }
+  .ai.dim { color: var(--tx2); }
+
+  /* La tendina (Tendina.svelte): sopra la chat, alta quanto il contenuto, il riquadro delle voci, la maniglia, il fondo arrotondato. */
+  .shade { position: relative; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); border-radius: 0 0 24px 24px; padding: 10px 12px 0; margin-bottom: -18px; box-shadow: 0 14px 28px rgba(0, 0, 0, .55); }
+  .box { border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row > svg { flex: none; }
+  .row .txt { flex: 1; min-width: 0; }
+  .row .txt b { display: block; font: 600 18px/22px var(--display); white-space: nowrap; overflow: hidden; }
+  .row .txt small { display: block; font: 400 15px/20px var(--sans); color: var(--tx2); max-height: 40px; overflow: hidden; }
+  .row .txt small i { font-style: normal; color: var(--wait); }
+  .key { flex: none; height: 38px; padding: 0 16px; border-radius: 19px; background: var(--s3); font: 600 17px/1 var(--display); color: var(--tx); display: inline-flex; align-items: center; }
+  .grip { width: 36px; height: 4px; border-radius: 2px; background: #5A5A5A; margin: 14px auto 10px; }
+  .under { padding-top: 26px; }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script>
+  // Il pallino della sessione come Badge.kt / badge.ts: tondo personale, glifo a tratto 3 su 24 in un riquadro di 0,6, nero o bianco dal
+  // contrasto WCAG. Tracciati dei glifi di Badge.paths (Lucide, ISC).
+  const GLYPH = {
+    hand: ['M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2', 'M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2', 'M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'],
+    pause: ['M9 6v12', 'M15 6v12'],
+    zap: ['M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'],
+  }
+  const lum = (hex) => { const ch = (i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }; return 0.2126 * ch(1) + 0.7152 * ch(3) + 0.0722 * ch(5) }
+  const ink = (fill) => ((lum(fill) + 0.05) / 0.05 >= 4.5 ? '#000000' : '#F2F4F7')
+  const badge = (fill, glyph, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="${fill}"/>` +
+    `<g transform="translate(4.8 4.8) scale(0.6)" fill="none" stroke="${ink(fill)}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${GLYPH[glyph].map((d) => `<path d="${d}"/>`).join('')}</g></svg>`
+
+  // Le icone della riga a tratto 1,8 su 24 (CatIcon.svelte); la casella è già lì, la campanella e le nuvolette sono di Lucide (ISC).
+  const ICON = {
+    hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+    inbox: '<path d="M4 13.5h4.2l1.3 2.5h5l1.3-2.5H20"/><path d="M6.2 5h11.6L20 13.5V19H4v-5.5z"/>',
+    bell: '<path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    diff: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 11h6M12 8v6M9 17.5h6"/>',
+    others: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+  }
+  const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`
+
+  const q = new URLSearchParams(location.search)
+  const W = Number(q.get('w') || 360)
+  const plat = q.get('p') || 'telefono'
+  document.documentElement.style.setProperty('--w', W + 'px')
+
+  // Le sessioni (della demo): questa, ledger-api, aspetta Franz; storefront e blog anche; docs-site ha appena finito un turno.
+  const ME = { name: 'ledger-api', fill: '#F5A623' }
+  const WAITING = [
+    { name: 'storefront', fill: '#3B82F6', since: '7 min', what: 'Login nella sandbox dei pagamenti' },
+    { name: 'blog', fill: '#9B59B6', since: '3 min', what: "Mandami l'immagine di copertina" },
+  ]
+  const DONE = { name: 'docs-site', fill: '#2ECC71', what: 'Guida di installazione aggiornata' }
+
+  const back = plat === 'web'
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></svg>'
+  const kebab = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="18.5" r="2"/></svg>'
+  const menu = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
+  const caret = '<svg class="caret" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>'
+  const clock = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 7v5l3.2 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  const ring = (n) => `<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#3D3D3D" stroke-width="2.2"/><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="2.2" pathLength="100" stroke-dasharray="${n} 100" transform="rotate(-90 6 6)"/></svg>`
+
+  function title(glyph) {
+    return `<div class="title"><span class="ib">${back}</span><span class="who">${badge(ME.fill, glyph, 18)}<span class="nm">${ME.name}</span>${caret}</span>` +
+      `<span class="sp"></span><span class="ib">${kebab}</span><span class="ib">${menu}</span></div>`
+  }
+  // v: oggi | A | B; others: 'wait' | 'done' | null; open: la scheda aperta.
+  function bar(v, others, open) {
+    const perte = v === 'oggi' ? 'hand' : v === 'A' ? 'inbox' : 'bell'
+    const tab = (key, inner) => `<span class="tab${open === key ? ' on' : ''}">${inner}</span>`
+    let altre = ''
+    if (others && v !== 'oggi') {
+      const n = others === 'wait' ? WAITING.length : 1
+      const tone = others === 'wait' ? 'wait' : 'count'
+      const look = v === 'A' ? icon('others')
+        : `<span class="faces">${(others === 'wait' ? WAITING.map((s) => badge(s.fill, 'hand', 20)) : [badge(DONE.fill, 'pause', 20)]).join('')}</span>`
+      altre = tab('altre', `${look}<span class="${tone}">${n}</span>`)
+    }
+    return `<div class="bar">${tab('perte', `${icon(perte)}<span class="wait">1</span>`)}${tab('ris', icon('eye'))}${tab('mod', `${icon('diff')}<span class="count">2</span>`)}${altre}` +
+      `<span class="state"><span class="gly">${clock}<span>5h 34%</span></span><span class="gly" style="color:var(--state)">${ring(21)}<span>21%</span></span></span></div>`
+  }
+  const chat = (dim) => `<div class="chat${dim ? ' under' : ''}"><div class="me">Il preventivo torna con le nuove tariffe?</div>` +
+    `<p class="ai${dim ? ' dim' : ''}">Sì: con le tariffe di dicembre il totale scende a 1.240 euro. Prima di mandarlo mi serve il tuo ok sulla voce dei trasporti.</p></div>`
+  const shade = (others) => {
+    const rows = others === 'wait'
+      ? WAITING.map((s) => `<div class="row">${badge(s.fill, 'hand', 28)}<span class="txt"><b>${s.name}</b><small><i>${s.since}</i> · ${s.what}</small></span><span class="key">Rispondi</span></div>`).join('')
+      : `<div class="row">${badge(DONE.fill, 'pause', 28)}<span class="txt"><b>${DONE.name}</b><small>Ha finito · ${DONE.what}</small></span><span class="key">Apri</span></div>`
+    return `<div class="shade"><div class="box">${rows}</div><div class="grip"></div></div>`
+  }
+
+  const v = (location.hash || '#A').slice(1)
+  const frames = []
+  const cap = (h, p) => `<p class="cap"><b>${h}</b>${p}</p>`
+  if (v === 'oggi') {
+    frames.push(cap('Oggi', 'Accanto al nome la pausa; la mano è il numero di Per te; le altre sessioni non compaiono.'))
+    frames.push(`<section class="frame">${title('pause')}${bar('oggi', null, null)}${chat(false)}</section>`)
+  } else {
+    const A = v === 'A'
+    frames.push(cap(`${v}, tendina chiusa`, A
+      ? 'Accanto al nome la mano alzata: questa sessione ti aspetta. Per te ha la casella. Le nuvolette col 2 in ambra sono le altre sessioni che ti aspettano.'
+      : 'Accanto al nome la mano alzata, come in A. Per te ha la campanella. Le altre sessioni che ti aspettano compaiono coi loro pallini, ognuno con la mano alzata.'))
+    frames.push(`<section class="frame">${title('hand')}${bar(v, 'wait', null)}${chat(false)}</section>`)
+    frames.push(cap(`${v}, tocco ${A ? 'sulle nuvolette' : 'sui pallini'}`, 'Scende la tendina con le sessioni che ti aspettano, la più vecchia in alto, ognuna col suo Rispondi.'))
+    frames.push(`<section class="frame">${title('hand')}${bar(v, 'wait', 'altre')}${shade('wait')}${chat(true)}</section>`)
+    frames.push(cap(`${v}, un turno finito altrove`, A
+      ? 'Nessuna ti aspetta ma docs-site ha appena finito: il numero è grigio e la tendina ha Apri.'
+      : 'Il pallino di docs-site col numero grigio; la tendina ha Apri.'))
+    frames.push(`<section class="frame">${title('hand')}${bar(v, 'done', 'altre')}${shade('done')}${chat(true)}</section>`)
+  }
+  document.getElementById('page').innerHTML = frames.join('')
+</script>
+</body>
+</html>
