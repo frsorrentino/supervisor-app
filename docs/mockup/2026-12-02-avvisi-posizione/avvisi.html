@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avvisi in vista</title>
+<!--
+  app-avvisi-posizione-02-12 (Franz 02/12 19:25, «credo che i suggerimenti attuali siano un po' nascosti, per quello chiedevo un nuovo
+  posizionamento, che dici?»): gli avvisi «Heads up» di Claude Code e i suggerimenti della master, oggi chiusi in fondo alla Bacheca. Due
+  proposte: A, l'avviso nella chat della sua sessione subito sotto l'esito del turno che l'ha prodotto, con Accetta, Parliamone e Scarta, e
+  un segno sulla riga della sessione nella home; B, una fascia in cima alla home col primo avviso intero e gli altri due in riga. In tutte e
+  due i suggerimenti in Bacheca si aprono da soli coi primi tre. Uso: avvisi.html?w=360&p=telefono#A o ?w=369&p=web#A; #oggi, #A, #B.
+  Colori, caratteri e misure di v3.css e dei mockup dell'header; il tasto pieno è il velo ambra dei Tasti B, uno solo per schermata.
+-->
+<style>
+  @font-face { font-family: 'Barlow'; font-weight: 400; src: url('../../../web/src/fonts/barlow-400-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 500; src: url('../../../web/src/fonts/barlow-500-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url('../../../web/src/fonts/barlow-semi-condensed-500-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url('../../../web/src/fonts/barlow-semi-condensed-600-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Geist Mono'; font-weight: 400; src: url('../../../web/src/fonts/geist-mono-400-latin.woff2') format('woff2'); }
+  @font-face { font-family: 'Geist Mono'; font-weight: 500; src: url('../../../web/src/fonts/geist-mono-500-latin.woff2') format('woff2'); }
+  :root {
+    --bg: #0B0B0B; --s1: #111111; --s2: #181818; --s3: #222222; --line: #2A2A2A;
+    --tx: #EEEEEE; --tx2: #9B9B9B; --tx3: #8A8A8A;
+    --wait: #FFB23F; --busy: #8FA8D2; --good: #71D083; --red: #FF5A5F;
+    --icon: color-mix(in srgb, var(--tx) 62%, var(--tx2));
+    --sans: Barlow, system-ui, sans-serif; --display: 'Barlow Semi Condensed', Barlow, system-ui, sans-serif; --mono: 'Geist Mono', ui-monospace, monospace;
+    --w: 360px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--tx); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  #page { width: var(--w); padding: 4px 0 14px; display: flex; flex-direction: column; }
+  .cap { margin: 14px 14px 8px; font: 400 13.5px/19px var(--sans); color: var(--tx2); }
+  .cap b { display: block; font: 600 15px/20px var(--display); color: var(--tx); margin-bottom: 2px; }
+  .frame { background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 0 12px; }
+  svg { flex: none; }
+
+  /* La chat: l'esito del turno, poi l'avviso. */
+  .outcome { margin: 0 12px; border-radius: 22px; background: var(--s2); overflow: hidden; }
+  .outcome .body { padding: 14px 16px 12px; font: 400 15.5px/22px var(--sans); }
+  .outcome .es { padding: 12px 16px 14px; background: #16211A; }
+  .outcome .es small { display: block; font: 500 12px/16px var(--mono); letter-spacing: .12em; color: var(--tx2); }
+  .outcome .es b { display: flex; gap: 10px; align-items: center; font: 600 18px/24px var(--display); margin-top: 4px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; margin: 6px 22px 0; font: 400 13px/18px var(--sans); color: var(--tx2); }
+
+  /* L'avviso: la sua carta, col tipo e l'età in testa, il testo e i tre tasti. */
+  .tip { margin: 12px 12px 0; border-radius: 18px; background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--line)); padding: 12px 14px 12px; }
+  .tip .hd { display: flex; align-items: center; gap: 8px; font: 500 12.5px/16px var(--mono); letter-spacing: .08em; color: var(--wait); }
+  .tip .hd .age { margin-left: auto; letter-spacing: 0; color: var(--tx3); }
+  .tip p { margin: 8px 0 12px; font: 400 15.5px/22px var(--sans); }
+  .keys { display: flex; gap: 8px; flex-wrap: wrap; }
+  .key { height: 38px; padding: 0 16px; border-radius: 19px; display: inline-flex; align-items: center; font: 600 16px/1 var(--display); background: var(--s3); color: var(--tx); }
+  .key.main { color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 60%, transparent); }
+  .key.quiet { background: transparent; color: var(--tx2); padding: 0 10px; }
+
+  /* La home: le righe delle sessioni, col segno degli avvisi accanto al nome. */
+  .sec { margin: 0 12px; border-radius: 18px; background: var(--s1); overflow: hidden; }
+  .sec .t { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font: 600 17px/22px var(--display); }
+  .sec .t small { font: 400 14px/18px var(--sans); color: var(--tx2); margin-left: auto; }
+  .lab { padding: 4px 14px 6px; font: 500 12px/16px var(--mono); letter-spacing: .12em; color: var(--wait); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .row .nm { font: 600 17px/22px var(--display); }
+  .row .sub { font: 400 14px/19px var(--sans); color: var(--tx2); white-space: nowrap; overflow: hidden; }
+  .row .mid { flex: 1; min-width: 0; }
+  .mark { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; color: var(--wait); font: 600 15px/1 var(--display); vertical-align: 1px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 15px; color: var(--wait); font: 600 15px/1 var(--display);
+    border: 1px solid color-mix(in srgb, var(--wait) 60%, transparent); background: color-mix(in srgb, var(--wait) 12%, transparent); }
+  .chev { color: var(--tx3); }
+
+  /* La Bacheca coi suggerimenti aperti da soli: le prime tre righe, poi «Altri N». */
+  .srow { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--line); }
+  .srow .tx { flex: 1; min-width: 0; font: 400 15px/21px var(--sans); }
+  .srow .tx small { display: block; font: 400 13px/18px var(--sans); color: var(--tx2); }
+  .more { padding: 10px 14px 12px; border-top: 1px solid var(--line); font: 500 14.5px/19px var(--sans); color: var(--tx2); }
+
+  /* B: la fascia in cima alla home. */
+  .band { margin: 0 12px; border-radius: 18px; background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--line)); overflow: hidden; }
+  .band .bt { display: flex; align-items: center; gap: 8px; padding: 11px 14px 4px; font: 600 16px/22px var(--display); color: var(--wait); }
+  .band .bt small { margin-left: auto; font: 400 13px/18px var(--mono); color: var(--tx3); }
+  .band .first { padding: 4px 14px 12px; }
+  .band .first p { margin: 2px 0 10px; font: 400 15.5px/22px var(--sans); }
+  .band .first .who { font: 400 13px/18px var(--sans); color: var(--tx2); }
+  .head { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 12px; }
+  .head b { font: 600 26px/30px var(--display); }
+  .head small { font: 400 14px/18px var(--mono); color: var(--tx2); margin-left: 10px; }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script>
+  const q = new URLSearchParams(location.search)
+  const W = Number(q.get('w') || 360)
+  document.documentElement.style.setProperty('--w', W + 'px')
+  // Il segno degli avvisi: la lampadina (Lucide «lightbulb», ISC), a tratto come le icone della home.
+  const bulb = (s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>`
+  const check = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#71D083" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+  const chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
+  const hand = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>'
+  const dot = (c) => `<svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${c}"/></svg>`
+
+  // Gli avvisi (della demo): uno di Claude Code su blog, due suggerimenti della master.
+  const TIPS = [
+    { kind: 'AVVISO DI CLAUDE CODE', who: 'blog', age: '13 min', text: 'Questa conversazione si sta allungando: conviene un handoff prima del prossimo compito.' },
+    { kind: 'SUGGERIMENTO DELLA MASTER', who: 'storefront', age: '40 min', text: 'Chiudi atlas-shop: è ferma da tre giorni e il suo compito è chiuso.' },
+    { kind: 'SUGGERIMENTO DELLA MASTER', who: 'ledger-api', age: '2 h', text: 'Lancia ledger-api sulla fase 3: la 2 è verde da stamattina.' },
+  ]
+  const keys = (main = true) => `<div class="keys"><span class="key${main ? ' main' : ''}">Accetta</span><span class="key">Parliamone</span><span class="key quiet">Scarta</span></div>`
+  const tipCard = (t, main = true) => `<div class="tip"><div class="hd">${bulb(16)}<span>${t.kind}</span><span class="age">${t.age}</span></div><p>${t.text}</p>${keys(main)}</div>`
+  const outcome = `<div class="outcome"><div class="body">Ho raccolto i numeri del post sull'edge caching e aggiornato la tabella.</div><div class="es"><small>ESITO</small><b>${check}numeri del post raccolti</b></div></div><div class="foot"><span>55 s · 288 token scritti</span><span>19:21</span></div>`
+  const sessRow = (name, fill, sub, mark) => `<div class="row">${dot(fill)}<div class="mid"><div class="nm">${name}${mark ? `<span class="mark">${bulb(16)}${mark}</span>` : ''}</div><div class="sub">${sub}</div></div><span class="pill">${hand}1</span>${chev}</div>`
+  const sessions = (marks) => `<div class="sec"><div class="t">Sessioni<small>3 ti aspettano</small></div><div class="lab">TI ASPETTANO 3</div>` +
+    sessRow('blog', '#9B59B6', "ok alla pubblicazione del post", marks ? 1 : 0) +
+    sessRow('storefront', '#3B82F6', 'Fai il login nella sandbox dei pagamenti', marks ? 1 : 0) +
+    sessRow('ledger-api', '#F5A623', 'Pubblica il deploy 2.8.0', marks ? 1 : 0) + `</div>`
+  const bacheca = (open) => `<div class="sec"><div class="t">${hand}Per te <span class="pill" style="height:24px">7</span>${chev}</div>` +
+    `<div class="t" style="border-top:1px solid var(--line)">${bulb(18)}Suggerimenti <span class="pill" style="height:24px">6</span><small>ultimo 08:03</small>${open ? '' : chev}</div>` +
+    (open ? TIPS.map((x) => `<div class="srow">${bulb(18)}<div class="tx">${x.text}<small>${x.who} · ${x.age}</small></div></div>`).join('') + '<div class="more">Altri 3</div>' : '') +
+    `<div class="t" style="border-top:1px solid var(--line)">Monitoraggi <span class="pill" style="height:24px">5</span>${chev}</div></div>`
+  const head = '<div class="head"><div><b>Supervisor</b><small>6 aperte</small></div></div>'
+  const band = `<div class="band"><div class="bt">${bulb(18)}Avvisi e suggerimenti<small>3</small></div><div class="first"><div class="who">${TIPS[0].who} · ${TIPS[0].age}</div><p>${TIPS[0].text}</p>${keys(true)}</div>` +
+    TIPS.slice(1).map((x) => `<div class="srow">${bulb(18)}<div class="tx">${x.text}<small>${x.who} · ${x.age}</small></div>${chev.replace('M6 9l6 6 6-6', 'M9 6l6 6-6 6')}</div>`).join('') + `</div>`
+
+  const v = (location.hash || '#A').slice(1)
+  const f = []
+  const cap = (h, p) => `<p class="cap"><b>${h}</b>${p}</p>`
+  if (v === 'oggi') {
+    f.push(cap('Oggi', 'Gli avvisi di Claude Code stanno nella tendina di Per te della loro sessione; i suggerimenti della master in Bacheca, chiusi: si vede solo «Suggerimenti 6».'))
+    f.push(`<section class="frame">${bacheca(false)}</section>`)
+  } else if (v === 'A') {
+    f.push(cap('A, nella chat della sua sessione', "L'avviso sta subito sotto l'esito del turno che l'ha prodotto, coi suoi tasti: Accetta (il pieno), Parliamone con la master, Scarta."))
+    f.push(`<section class="frame">${outcome}${tipCard(TIPS[0])}</section>`)
+    f.push(cap('A, nella home', 'Sulla riga della sessione la lampadina col numero dei suoi avvisi; il tocco apre la chat sull\'avviso.'))
+    f.push(`<section class="frame">${sessions(true)}</section>`)
+    f.push(cap('A e B, in Bacheca', 'I suggerimenti si aprono da soli coi primi tre; gli altri con «Altri 3».'))
+    f.push(`<section class="frame">${bacheca(true)}</section>`)
+  } else {
+    f.push(cap('B, in cima alla home', "Una fascia sopra le sessioni: l'avviso più nuovo intero coi tre tasti, gli altri due in riga; un tocco su una riga la apre lì. Nella chat niente in più."))
+    f.push(`<section class="frame">${head}${band}</section>`)
+    f.push(cap('B, sotto la fascia', 'Le sessioni come oggi, senza segni in più.'))
+    f.push(`<section class="frame">${sessions(false)}</section>`)
+    f.push(cap('A e B, in Bacheca', 'I suggerimenti si aprono da soli coi primi tre; gli altri con «Altri 3».'))
+    f.push(`<section class="frame">${bacheca(true)}</section>`)
+  }
+  document.getElementById('page').innerHTML = f.join('')
+</script>
+</body>
+</html>
