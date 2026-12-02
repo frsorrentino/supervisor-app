@@ -382,8 +382,11 @@ class Repo(
     /** Chiede al PC un file della conversazione (`file`) e lo legge da /file/<id del comando>. */
     /** `session` null: un file dichiarato in una richiesta (contratto 1.137), servito finché la richiesta è aperta. */
     /** app-condividi-subito-30-11: `onProgress` da 0 a 1 mentre arrivano i pezzi; prima, mentre il PC li prepara, niente. */
-    /** Contratto 1.171 (app-file-originali-ricevuti-02-12): [fit] chiede la versione ridotta, solo dopo un rifiuto che la offre. */
-    suspend fun openFile(session: String?, path: String, onProgress: (Float) -> Unit = {}, fit: Boolean = false): Opened {
+    /**
+     * Contratto 1.171 (app-file-originali-ricevuti-02-12): [fit] chiede la versione ridotta, solo dopo un rifiuto che la offre. Prima di
+     * [onProgress], che resta l'ultimo: chi chiama passa l'avanzamento come lambda finale.
+     */
+    suspend fun openFile(session: String?, path: String, fit: Boolean = false, onProgress: (Float) -> Unit = {}): Opened {
         val id = UUID.randomUUID().toString()
         // Contratto 1.34: a pezzi, fino a 25 MB; un relay vecchio ignora `parts` e scrive il nodo unico, letto come prima.
         return when (val d = deliver(CmdOp.FILE, session, path, id, parts = true, fit = fit)) {

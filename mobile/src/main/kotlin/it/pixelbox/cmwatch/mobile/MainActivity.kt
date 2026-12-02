@@ -1793,7 +1793,7 @@ class MainActivity : ComponentActivity() {
                             val size = { b: Long -> android.text.format.Formatter.formatShortFileSize(this@MainActivity, b) }
                             if (askShrink(it.pixelbox.cmwatch.rules.FileRefusal.name(f.path), big.bytes, big.max ?: 0, incoming = true)) {
                                 fileLoading.add(key)
-                                val small = app.repo.openFile(name, f.path, { p -> fileProgress[key] = p }, fit = true)
+                                val small = app.repo.openFile(name, f.path, fit = true) { p -> fileProgress[key] = p }
                                 fileLoading.remove(key)
                                 fileProgress.remove(key)
                                 when (small) {
