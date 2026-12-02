@@ -165,6 +165,56 @@ class MainActivity : ComponentActivity() {
     private var pairInvite by mutableStateOf<String?>(null)
 
     /**
+     * app-file-originali-02-12 (Franz 02/12 19:06): la proposta aperta per un'immagine oltre il limite, col nome, il peso e il limite in byte;
+     * il pannello ([it.pixelbox.cmwatch.mobile.ui.ShrinkOfferContent]) completa [answer] col sì («Manda ridotta») o col no.
+     */
+    private class ShrinkAsk(val name: String, val size: Long, val limit: Long, val answer: kotlinx.coroutines.CompletableDeferred<Boolean>)
+    private var shrinkAsk by mutableStateOf<ShrinkAsk?>(null)
+
+    /** Chiede se mandare ridotta un'immagine oltre il limite e aspetta la scelta; chiuso il pannello senza scegliere, è un no. */
+    private suspend fun askShrink(name: String, size: Long, limit: Long): Boolean {
+        val a = ShrinkAsk(name, size, limit, kotlinx.coroutines.CompletableDeferred())
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { shrinkAsk = a }
+        return try { a.answer.await() } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.Main) { if (shrinkAsk === a) shrinkAsk = null }
+        }
+    }
+
+    /** Un'immagine da mandare: il tipo e i byte, o perché non parte. */
+    private sealed interface Picked {
+        class Ok(val mime: String, val bytes: ByteArray) : Picked
+        object Declined : Picked
+        object Unreadable : Picked
+    }
+
+    /** Il tipo di un allegato; le copie di «Riprova» (file://) il sistema non le tipizza: lo dice l'estensione, se no JPEG come prima. */
+    private fun mimeOf(uri: Uri): String = contentResolver.getType(uri)
+        ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(uri.toString()).lowercase())
+        ?: "image/jpeg"
+
+    /** L'estensione della copia locale di un'immagine, per ritrovarne il tipo a «Riprova». */
+    private fun extOf(mime: String): String = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
+
+    /**
+     * app-file-originali-02-12 (Franz 02/12 19:06, «L'app deve accettare i file originali. Se sono troppo grandi, puoi proporre di ridurli, ma
+     * non puoi ridurli all'insaputa dell'utente o senza che lo voglia lui»): un'immagine allegata parte originale, coi suoi byte e il suo tipo,
+     * a pezzi come i file. Oltre il limite (ShareLimits, SHRINK_OFFER) si chiede, e solo col sì si riduce (ImageShrink, 1600 px JPEG q85).
+     * Prima ogni immagine era ridotta, sempre e senza dirlo.
+     */
+    private suspend fun pickImage(uri: Uri, mime: String, share: it.pixelbox.cmwatch.contract.Share?): Picked {
+        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contentResolver.openInputStream(uri)?.use { s -> s.readBytes() } }.getOrNull() }
+            ?: return Picked.Unreadable
+        if (it.pixelbox.cmwatch.rules.ShareLimits.incoming(mime, bytes.size.toLong(), share) != it.pixelbox.cmwatch.rules.ShareLimits.Incoming.SHRINK_OFFER) return Picked.Ok(mime, bytes)
+        val name = runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: uri.lastPathSegment ?: "immagine"
+        if (!askShrink(name, bytes.size.toLong(), it.pixelbox.cmwatch.rules.ShareLimits.maxFileBytes(share))) return Picked.Declined
+        val small = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { it.pixelbox.cmwatch.mobile.share.ImageShrink.jpeg(this@MainActivity, uri) }
+            ?: return Picked.Unreadable
+        return Picked.Ok("image/jpeg", small)
+    }
+
+    /**
      * Il tema scelto nelle impostazioni (app-tema-giorno-notte-11-11): lo tiene il sistema per quest'app (UiModeManager, API 31+), così
      * Compose, le risorse `values-night`, il fondo della finestra e le icone delle barre lo seguono; Automatico torna al telefono.
      */
@@ -2408,7 +2458,7 @@ class MainActivity : ComponentActivity() {
                                         // Più immagini mandate insieme si rimandano insieme, dalle loro copie (contratto 1.50).
                                         m != null && m.attachments.isNotEmpty() -> if (app.repo.beginUpload(id)) { app.chatLog.clearFailed(id); attachMany(session.name, m.attachments.map { p -> Uri.fromFile(java.io.File(p)) }, m.text, state?.share, retryId = id) }
                                         // Un'immagine rifiutata si rimanda dalla sua copia locale, con lo stesso testo.
-                                        m?.attachment != null -> if (app.repo.beginUpload(id)) { app.chatLog.clearFailed(id); attachImage(session.name, Uri.fromFile(java.io.File(m.attachment!!)), m.text, state?.share?.maxBytes ?: 0, retryId = id) }
+                                        m?.attachment != null -> if (app.repo.beginUpload(id)) { app.chatLog.clearFailed(id); attachImage(session.name, Uri.fromFile(java.io.File(m.attachment!!)), m.text, state?.share, retryId = id) }
                                         // Un testo rifiutato riparte con un id nuovo: quello vecchio ha già il suo esito sul canale. La voce resta dov'è.
                                         m != null -> runCatching { app.repo.prompt(session.name, m.text) }.getOrNull()?.let { nid -> app.chatLog.resent(id, nid) }
                                     }
@@ -3404,6 +3454,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // app-file-originali-02-12 (Franz 02/12 19:06): un'immagine oltre il limite si manda ridotta solo con «Manda ridotta»; chiuso il pannello è un no.
+        shrinkAsk?.let { a ->
+            it.pixelbox.cmwatch.mobile.ui.ShrinkOfferSheet(
+                a.name, android.text.format.Formatter.formatShortFileSize(this@MainActivity, a.size), android.text.format.Formatter.formatShortFileSize(this@MainActivity, a.limit),
+            ) { yes -> a.answer.complete(yes) }
+        }
         // La conferma di «Scarica» (Franz, 10/10 06:50).
         savedFile?.let { f ->
             ModalBottomSheet(onDismissRequest = { savedFile = null }, containerColor = it.pixelbox.cmwatch.mobile.ui.Cm.surface) {
@@ -3546,13 +3602,16 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Un allegato dalla barra di scrittura: le immagini ridotte come sempre; con un relay 1.28 (`share.any`) ogni altro
-     * file così com'è, con il suo nome. Oltre il limite si dice subito, senza leggerlo in memoria.
+     * Un allegato dalla barra di scrittura: le immagini originali (app-file-originali-02-12; oltre il limite ridotte solo col sì); con un
+     * relay 1.28 (`share.any`) ogni altro file così com'è, con il suo nome. Oltre il limite si dice subito, senza leggerlo in memoria.
      */
     private fun attachAny(session: String, uri: Uri, text: String, share: it.pixelbox.cmwatch.contract.Share?) {
-        val maxBytes = share?.maxBytes ?: 0
         val mime = contentResolver.getType(uri) ?: "application/octet-stream"
-        if (mime.startsWith("image/") || share?.any != true) { attachImage(session, uri, text, maxBytes); return }
+        if (mime.startsWith("image/")) { attachImage(session, uri, text, share); return }
+        if (share?.any != true) {
+            android.widget.Toast.makeText(this, getString(R.string.share_file_unsupported), android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val (name, size) = runCatching {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst()) (c.getString(0) ?: "file") to (if (c.isNull(1)) -1L else c.getLong(1)) else null
@@ -3611,14 +3670,22 @@ class MainActivity : ComponentActivity() {
                 val parts = mutableListOf<it.pixelbox.cmwatch.data.Repo.SharePart>()
                 val copies = mutableListOf<String>()
                 val names = mutableListOf<String>()
+                var declined = false
                 group.forEachIndexed { i, uri ->
-                    // Da «Riprova» arrivano le copie (file://), che il sistema non sa tipizzare: sono immagini JPEG.
-                    val mime = contentResolver.getType(uri) ?: "image/jpeg"
-                    if (mime.startsWith("image/") || share?.any != true) {
-                        val bytes = it.pixelbox.cmwatch.mobile.share.ImageShrink.jpeg(this@MainActivity, uri) ?: return@forEachIndexed
-                        val copy = java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id-$i.jpg").apply { writeBytes(bytes) }
-                        parts += it.pixelbox.cmwatch.data.Repo.SharePart("image/jpeg", bytes)
+                    // Da «Riprova» arrivano le copie (file://), che il sistema non sa tipizzare: il tipo lo dice l'estensione (mimeOf).
+                    val mime = mimeOf(uri)
+                    if (mime.startsWith("image/")) {
+                        // app-file-originali-02-12: l'immagine parte originale; oltre il limite solo ridotta col sì (pickImage).
+                        val img = when (val p = pickImage(uri, mime, share)) {
+                            is Picked.Ok -> p
+                            Picked.Declined -> { declined = true; return@forEachIndexed }
+                            Picked.Unreadable -> return@forEachIndexed
+                        }
+                        val copy = java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id-$i.${extOf(img.mime)}").apply { writeBytes(img.bytes) }
+                        parts += it.pixelbox.cmwatch.data.Repo.SharePart(img.mime, img.bytes)
                         copies += copy.path
+                    } else if (share?.any != true) {
+                        return@forEachIndexed
                     } else {
                         val name = runCatching {
                             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -3634,7 +3701,7 @@ class MainActivity : ComponentActivity() {
                         names += name
                     }
                 }
-                if (parts.isEmpty()) { if (k == 0) retryId?.let { r -> app.repo.failUpload(r, getString(R.string.share_unreadable)) }; return@forEachIndexed }
+                if (parts.isEmpty()) { if (k == 0) retryId?.let { r -> app.repo.failUpload(r, getString(if (declined) R.string.shrink_declined else R.string.share_unreadable)) }; return@forEachIndexed }
                 val t = if (k == 0) text else ""
                 val shown = (names.map { n -> getString(R.string.attached_file, n) } + listOfNotNull(t.takeIf { x -> x.isNotBlank() })).joinToString("\n")
                 if (k != 0 || retryId == null) app.chatLog.add(Sent(id, session, shown, System.currentTimeMillis() / 1000, attachments = copies))
@@ -3659,13 +3726,19 @@ class MainActivity : ComponentActivity() {
             val copies = mutableListOf<String>()
             val names = mutableListOf<String>()
             for ((i, uri) in group.withIndex()) {
-                val mime = contentResolver.getType(uri) ?: "image/jpeg"
-                if (mime.startsWith("image/") || !share.any) {
-                    val bytes = withContext(kotlinx.coroutines.Dispatchers.IO) { it.pixelbox.cmwatch.mobile.share.ImageShrink.jpeg(this@MainActivity, uri) }
-                        ?: return getString(R.string.share_unreadable)
-                    val copy = withContext(kotlinx.coroutines.Dispatchers.IO) { java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id-$i.jpg").apply { writeBytes(bytes) } }
-                    parts += Repo.SharePart("image/jpeg", bytes)
+                val mime = mimeOf(uri)
+                if (mime.startsWith("image/")) {
+                    // app-file-originali-02-12: l'immagine parte originale; oltre il limite solo ridotta col sì, e il no tiene la carta com'è.
+                    val img = when (val p = pickImage(uri, mime, share)) {
+                        is Picked.Ok -> p
+                        Picked.Declined -> return getString(R.string.shrink_declined)
+                        Picked.Unreadable -> return getString(R.string.share_unreadable)
+                    }
+                    val copy = withContext(kotlinx.coroutines.Dispatchers.IO) { java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id-$i.${extOf(img.mime)}").apply { writeBytes(img.bytes) } }
+                    parts += Repo.SharePart(img.mime, img.bytes)
                     copies += copy.path
+                } else if (!share.any) {
+                    return getString(R.string.share_unreadable)
                 } else {
                     val name = runCatching {
                         contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -3721,15 +3794,19 @@ class MainActivity : ComponentActivity() {
         },
     )
 
-    private fun attachImage(session: String, uri: Uri, text: String, maxBytes: Int, retryId: String? = null) {
+    private fun attachImage(session: String, uri: Uri, text: String, share: it.pixelbox.cmwatch.contract.Share?, retryId: String? = null) {
         app.scope.launch {
-            val bytes = it.pixelbox.cmwatch.mobile.share.ImageShrink.jpeg(this@MainActivity, uri)
-            if (bytes == null) { retryId?.let { r -> app.repo.failUpload(r, getString(R.string.share_unreadable)) }; return@launch }
+            // app-file-originali-02-12: l'originale, a pezzi se il relay li accetta; oltre il limite solo ridotta col sì (pickImage).
+            val img = when (val p = pickImage(uri, mimeOf(uri), share)) {
+                is Picked.Ok -> p
+                Picked.Declined -> { retryId?.let { r -> app.repo.failUpload(r, getString(R.string.shrink_declined)) }; return@launch }
+                Picked.Unreadable -> { retryId?.let { r -> app.repo.failUpload(r, getString(R.string.share_unreadable)) }; return@launch }
+            }
             // Il messaggio compare subito nella chat; caricamento, invio e rifiuto sono suoi passaggi (30/09 22:13).
             val id = retryId ?: java.util.UUID.randomUUID().toString()
-            val copy = java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id.jpg").apply { writeBytes(bytes) }
+            val copy = java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id.${extOf(img.mime)}").apply { writeBytes(img.bytes) }
             if (retryId == null) app.chatLog.add(Sent(id, session, text, System.currentTimeMillis() / 1000, attachment = copy.path))
-            runCatching { app.repo.report(session, text, "image/jpeg", bytes, maxBytes, id = id) }
+            runCatching { app.repo.report(session, text, img.mime, img.bytes, share?.maxBytes ?: 0, id = id, partsMax = share?.takeIf { s -> s.parts }?.maxPartsBytes) }
         }
     }
 

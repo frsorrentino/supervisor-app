@@ -12,15 +12,23 @@ object ShareLimits {
     /** Le chiavi e le virgolette del JSON, `mime` e un nome fino a 120 caratteri anche non ASCII (4 byte l'uno in UTF-8). */
     private const val JSON_BYTES = 1024
 
-    /** Cosa fare di un allegato condiviso da un'altra app (Franz 31/10 15:31). */
-    enum class Incoming { IMAGE, FILE, TOO_BIG, NOT_SUPPORTED }
+    /**
+     * Cosa fare di un allegato, dalla chat o condiviso da un'altra app (Franz 31/10 15:31). app-file-originali-02-12 (Franz 02/12 19:06, «L'app
+     * deve accettare i file originali. Se sono troppo grandi, puoi proporre di ridurli, ma non puoi ridurli all'insaputa dell'utente o senza
+     * che lo voglia lui»): [IMAGE] un'immagine che parte originale, byte per byte come un file (prima era sempre ridotta a 1600 px in JPEG);
+     * [SHRINK_OFFER] un'immagine oltre il tetto, che si manda ridotta solo se l'utente lo sceglie; [TOO_BIG] un altro file oltre il tetto.
+     */
+    enum class Incoming { IMAGE, FILE, TOO_BIG, SHRINK_OFFER, NOT_SUPPORTED }
 
-    /** Solo le immagini si riducono; gli altri file passano com'erano. `size` -1: il sistema non lo sa, si controlla leggendo. */
-    fun incoming(mime: String?, size: Long, share: it.pixelbox.cmwatch.contract.Share?): Incoming = when {
-        mime?.startsWith("image/") == true -> Incoming.IMAGE
-        share?.any != true -> Incoming.NOT_SUPPORTED
-        size > maxFileBytes(share) -> Incoming.TOO_BIG
-        else -> Incoming.FILE
+    /** `size` -1: il sistema non lo sa, si controlla leggendo i byte con la stessa regola. */
+    fun incoming(mime: String?, size: Long, share: it.pixelbox.cmwatch.contract.Share?): Incoming {
+        val max = maxFileBytes(share)
+        return when {
+            mime?.startsWith("image/") == true -> if (max > 0 && size > max) Incoming.SHRINK_OFFER else Incoming.IMAGE
+            share?.any != true -> Incoming.NOT_SUPPORTED
+            size > max -> Incoming.TOO_BIG
+            else -> Incoming.FILE
+        }
     }
 
     /** Contratto 1.48: con i pezzi vale il tetto sul file intero; senza, quello del nodo unico. */

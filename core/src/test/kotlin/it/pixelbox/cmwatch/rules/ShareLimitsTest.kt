@@ -44,4 +44,30 @@ class ShareLimitsTest {
     @Test fun noRelayLimitNoFile() {
         assertEquals(0L, ShareLimits.maxFileBytes(0))
     }
+
+    // app-file-originali-02-12 (Franz 02/12 19:06, «L'app deve accettare i file originali. Se sono troppo grandi, puoi proporre di ridurli,
+    // ma non puoi ridurli all'insaputa dell'utente o senza che lo voglia lui»): un'immagine parte originale come un file; oltre il tetto
+    // l'app propone di ridurla, e senza la scelta dell'utente non la riduce. Prima ogni immagine era ridotta a 1600 px in JPEG.
+    private val parts = it.pixelbox.cmwatch.contract.Share(1_500_000, any = true, parts = true, maxPartsBytes = 52_428_800, multi = 5)
+    private val single = it.pixelbox.cmwatch.contract.Share(1_500_000, any = true)
+
+    @Test fun anImageWithinTheCapGoesOriginal() {
+        assertEquals(ShareLimits.Incoming.IMAGE, ShareLimits.incoming("image/jpeg", 8_000_000, parts))
+        assertEquals(ShareLimits.Incoming.IMAGE, ShareLimits.incoming("image/png", 52_428_800, parts))
+        // La misura che il sistema non sa si controlla dopo averla letta.
+        assertEquals(ShareLimits.Incoming.IMAGE, ShareLimits.incoming("image/heic", -1, parts))
+    }
+
+    @Test fun anImageOverTheCapIsOfferedTheReductionNotReducedSilently() {
+        assertEquals(ShareLimits.Incoming.SHRINK_OFFER, ShareLimits.incoming("image/jpeg", 52_428_801, parts))
+        // Con un relay senza pezzi il tetto è quello del nodo unico (circa 843 KB): una foto da 3 MB si propone ridotta.
+        assertEquals(ShareLimits.Incoming.SHRINK_OFFER, ShareLimits.incoming("image/jpeg", 3_000_000, single))
+        assertEquals(ShareLimits.Incoming.IMAGE, ShareLimits.incoming("image/jpeg", 800_000, single))
+    }
+
+    @Test fun aFileOverTheCapIsTooBigAndCannotBeReduced() {
+        assertEquals(ShareLimits.Incoming.TOO_BIG, ShareLimits.incoming("application/pdf", 60_000_000, parts))
+        assertEquals(ShareLimits.Incoming.FILE, ShareLimits.incoming("application/pdf", 60_000, parts))
+        assertEquals(ShareLimits.Incoming.NOT_SUPPORTED, ShareLimits.incoming("application/pdf", 60_000, it.pixelbox.cmwatch.contract.Share(1_500_000)))
+    }
 }

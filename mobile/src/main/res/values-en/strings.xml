@@ -163,6 +163,12 @@
     <string name="share_sent">Sent to %1$s</string>
     <string name="share_unreadable">Image unreadable: not sent</string>
     <string name="share_too_large">Image too large even reduced: not sent</string>
+    <string name="shrink_offer_title">Image over the limit</string>
+    <string name="shrink_offer_text">%1$s is %2$s: the attachment limit is %3$s. I can send it reduced to 1600 px as JPEG; the original does not change.</string>
+    <string name="shrink_offer_yes">Send reduced</string>
+    <string name="shrink_offer_no">Don\'t send</string>
+    <string name="shrink_declined">Image over the limit: not sent</string>
+    <string name="share_image_too_big">%1$s is %2$s, over the %3$s limit: it goes only reduced, if you choose so</string>
     <string name="share_offline">No network: retry when it is back</string>
     <string name="share_failed">Sending failed: retry</string>
     <string name="chat_about_this">Chat about this</string>

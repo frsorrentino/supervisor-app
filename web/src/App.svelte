@@ -24,7 +24,7 @@
   import Features from './lib/Features.svelte'
   import DaProvare from './lib/DaProvare.svelte'
   import TiAspettaView from './lib/TiAspettaView.svelte'
-  import { WAIT_LANE, waitFileKey } from './lib/scelta'
+  import { WAIT_LANE, waitFileKey, sizeText } from './lib/scelta'
   import { decodeDecisions, decodeMonitor, decodeMonitors, decodeProve, decodeWait, readPage } from './lib/decideDecode'
   import { monitorOf, pollUntil, POLL_S, retryAfter, type RefreshCtx } from './lib/monitors'
   import type { MonitorCard, WaitFile, WaitItem } from './lib/contract'
@@ -117,6 +117,8 @@
   import Settings from './lib/Settings.svelte'
   import Feedback from './lib/Feedback.svelte'
   import LinkMenu from './lib/LinkMenu.svelte'
+  import ShrinkOffer from './lib/ShrinkOffer.svelte'
+  import { incoming as attachKind, maxFileBytes, shrinkJpeg } from './lib/shareLimits'
   import { bytesOf, deviceOf, grabTab, parseChoice, parseDraft, relayKind, relayTech, type Draft } from './lib/feedback'
   import AddDevice from './lib/AddDevice.svelte'
   import Queue from './lib/Queue.svelte'
@@ -1568,6 +1570,17 @@
       if (!r.ok) say(`✗ ${r.text}`)
     } catch { pend = { ...pend, [m.id]: 'failed' } }
   }
+  // app-file-originali-02-12 (Franz 02/12 19:06, «L'app deve accettare i file originali. Se sono troppo grandi, puoi proporre di ridurli, ma
+  // non puoi ridurli all'insaputa dell'utente o senza che lo voglia lui»): i byte di un allegato sono l'originale; un'immagine oltre il limite
+  // (shareLimits, 'shrinkOffer') parte ridotta a 1600 px in JPEG solo col sì della carta ShrinkOffer, e col no null: non parte.
+  let shrinkDlg: ShrinkOffer | undefined = $state()
+  async function payload(f: File): Promise<{ mime: string; bytes: Uint8Array } | null> {
+    const mime = f.type || 'application/octet-stream'
+    if (attachKind(mime, f.size, st.share) !== 'shrinkOffer') return { mime, bytes: new Uint8Array(await f.arrayBuffer()) }
+    const yes = shrinkDlg ? await shrinkDlg.ask(f.name, sizeText(f.size), sizeText(maxFileBytes(st.share))) : false
+    if (!yes) return null
+    return { mime: 'image/jpeg', bytes: new Uint8Array(await (await shrinkJpeg(f)).arrayBuffer()) }
+  }
   // Allegati: un messaggio per file, il testo con l'ultimo; ogni file va prima in /share/<id>, poi `report` con quell'id.
   // Contratto 1.50 (Franz, 10/10 16:52): se il relay lo sa fare, un messaggio solo per gruppo, col testo nel primo.
   async function attach(name: string, files: File[], text: string) {
@@ -1582,7 +1595,9 @@
       const sid = crypto.randomUUID()
       uploads = { ...uploads, [m.id]: { type: 'going' } }
       try {
-        await tr.share(sid, f.type || 'application/octet-stream', new Uint8Array(await f.arrayBuffer()), f.name)
+        const p = await payload(f)
+        if (!p) { uploads = { ...uploads, [m.id]: { type: 'failed', reason: t.shrinkDeclined } }; continue }
+        await tr.share(sid, p.mime, p.bytes, f.name)
       } catch (e) {
         uploads = { ...uploads, [m.id]: { type: 'failed', reason: e instanceof Error ? e.message : String(e) } }
         continue
@@ -1604,7 +1619,9 @@
     for (const f of files) {
       const sid = crypto.randomUUID()
       try {
-        await tr.share(sid, f.type || 'application/octet-stream', new Uint8Array(await f.arrayBuffer()), f.name)
+        const p = await payload(f)
+        if (!p) { uploads = { ...uploads, [m.id]: { type: 'failed', reason: t.shrinkDeclined } }; return }
+        await tr.share(sid, p.mime, p.bytes, f.name)
       } catch (e) {
         uploads = { ...uploads, [m.id]: { type: 'failed', reason: e instanceof Error ? e.message : String(e) } }
         return
@@ -1630,7 +1647,9 @@
       for (const f of group) {
         const sid = crypto.randomUUID()
         try {
-          await tr.share(sid, f.type || 'application/octet-stream', new Uint8Array(await f.arrayBuffer()), f.name)
+          const p = await payload(f)
+          if (!p) return t.shrinkDeclined
+          await tr.share(sid, p.mime, p.bytes, f.name)
         } catch (e) { return e instanceof Error ? e.message : String(e) }
         ids.push(sid)
       }
@@ -2223,6 +2242,7 @@
 
 <!-- app-copia-url-link-01-12: il menu dei link dei messaggi (clic destro o pressione lunga), uno solo, sopra tutto. -->
 <LinkMenu />
+<ShrinkOffer bind:this={shrinkDlg} />
 
 <style>
   .phone { height: 100%; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; }

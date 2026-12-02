@@ -166,6 +166,13 @@
     <string name="share_sent">Mandato a %1$s</string>
     <string name="share_unreadable">Immagine non leggibile: non mandata</string>
     <string name="share_too_large">Immagine troppo grande anche ridotta: non mandata</string>
+    <!-- app-file-originali-02-12 (Franz 02/12 19:06): un'immagine parte originale; oltre il limite si manda ridotta solo se lo scegli. -->
+    <string name="shrink_offer_title">Immagine oltre il limite</string>
+    <string name="shrink_offer_text">%1$s pesa %2$s: il limite degli allegati è %3$s. Posso mandarla ridotta a 1600 px in JPEG; l\'originale non cambia.</string>
+    <string name="shrink_offer_yes">Manda ridotta</string>
+    <string name="shrink_offer_no">Non mandarla</string>
+    <string name="shrink_declined">Immagine oltre il limite: non mandata</string>
+    <string name="share_image_too_big">%1$s pesa %2$s, oltre il limite di %3$s: parte solo ridotta, se lo scegli</string>
     <string name="share_offline">Nessuna rete: riprova quando torna</string>
     <string name="share_failed">Invio non riuscito: riprova</string>
     <string name="chat_about_this">Parliamone</string>

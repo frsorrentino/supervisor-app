@@ -132,6 +132,9 @@ const it = {
   recurring: 'Ricorrenti', recurringOpen: 'Azioni ricorrenti', attach: 'Allega', attachGallery: 'Foto dalla galleria', attachCamera: 'Scatta una foto',
   // app-allegati-carta-27-11: il testo che lega alla carta gli allegati della sua risposta, nel `report` alla sessione del compito.
   cardAttachNote: (x: string) => `Allegati alla risposta della carta «${x}»`,
+  // app-file-originali-02-12 (Franz 02/12 19:06): un'immagine parte originale; oltre il limite si manda ridotta solo se lo scegli (ShrinkOffer).
+  shrinkTitle: 'Immagine oltre il limite', shrinkYes: 'Manda ridotta', shrinkNo: 'Non mandarla', shrinkDeclined: 'Immagine oltre il limite: non mandata',
+  shrinkText: (name: string, size: string, limit: string) => `${name} pesa ${size}: il limite degli allegati è ${limit}. Posso mandarla ridotta a 1600 px in JPEG; l'originale non cambia.`,
   attachFile: 'File', removeImage: "Togli l'immagine", reopen: 'Riapri', stop: 'Ferma', masterPlaceholder: 'Scrivi alla master',
   slashConfirmTitle: (c: string, n: string) => `Mandare /${c} a ${n}?`, slashConfirmClear: 'La conversazione della sessione si svuota: il contesto riparte da zero.',
   codeLabel: 'segue un blocco di codice', readingNow: 'IN LETTURA', readingPaused: 'in pausa', readingPause: 'Pausa', readingResume: 'Riprendi la lettura', readingOpen: (n: string) => `Torna a ${n}`,
@@ -658,6 +661,8 @@ const en: typeof it = {
   boxOpen: (x: string) => `Open ${x}`, boxClose: (x: string) => `Close ${x}`, boxAppend: 'Append to the field', then: 'and then',
   recurring: 'Recurring', recurringOpen: 'Recurring actions', attach: 'Attach', attachGallery: 'Photo from the gallery', attachCamera: 'Take a photo',
   cardAttachNote: (x: string) => `Attachments to the answer of the card «${x}»`,
+  shrinkTitle: 'Image over the limit', shrinkYes: 'Send reduced', shrinkNo: "Don't send", shrinkDeclined: 'Image over the limit: not sent',
+  shrinkText: (name: string, size: string, limit: string) => `${name} is ${size}: the attachment limit is ${limit}. I can send it reduced to 1600 px as JPEG; the original does not change.`,
   attachFile: 'File', removeImage: 'Remove the image', reopen: 'Reopen', stop: 'Stop', masterPlaceholder: 'Write to the master',
   slashConfirmTitle: (c: string, n: string) => `Send /${c} to ${n}?`, slashConfirmClear: 'The conversation of the session is cleared: context starts from zero.',
   codeLabel: 'a code block follows', readingNow: 'READING', readingPaused: 'paused', readingPause: 'Pause', readingResume: 'Resume reading', readingOpen: (n: string) => `Back to ${n}`,

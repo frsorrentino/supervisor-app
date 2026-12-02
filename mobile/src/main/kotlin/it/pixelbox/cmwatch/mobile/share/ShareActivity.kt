@@ -40,9 +40,13 @@ class ShareActivity : ComponentActivity() {
                 val state = snap.state ?: return@CmPhoneTheme
                 val kind = stream?.let { ShareLimits.incoming(mime, size, state.share) }
                 val limit = ShareLimits.maxFileBytes(state.share)
+                // app-file-originali-02-12: chi aspetta il sì («Manda ridotta») o il no per un'immagine oltre il limite, e quanto pesa.
+                var offer by remember { mutableStateOf<kotlinx.coroutines.CompletableDeferred<Boolean>?>(null) }
+                var offerSize by remember { mutableLongStateOf(size) }
                 val attached = when (kind) {
                     null -> null
                     ShareLimits.Incoming.IMAGE -> ShareAttachment(getString(R.string.share_with_image), true)
+                    ShareLimits.Incoming.SHRINK_OFFER -> ShareAttachment(getString(R.string.share_image_too_big, name, sizeText(size), sizeText(limit)), true)
                     ShareLimits.Incoming.FILE -> ShareAttachment(if (size >= 0) getString(R.string.share_with_file, name, sizeText(size), sizeText(limit)) else getString(R.string.share_with_file_no_size, name, sizeText(limit)), false)
                     ShareLimits.Incoming.TOO_BIG -> ShareAttachment(getString(R.string.share_file_too_big, name, sizeText(size), sizeText(limit)), false, blocked = true)
                     ShareLimits.Incoming.NOT_SUPPORTED -> ShareAttachment(getString(R.string.share_file_unsupported), false, blocked = true)
@@ -53,10 +57,23 @@ class ShareActivity : ComponentActivity() {
                         val note = runCatching {
                             if (stream == null) {
                                 app.repo.report(session, message, null, null, state.share?.maxBytes ?: 0)
-                            } else if (kind == ShareLimits.Incoming.IMAGE) {
-                                val bytes = withContext(Dispatchers.IO) { ImageShrink.jpeg(this@ShareActivity, stream) }
+                            } else if (kind == ShareLimits.Incoming.IMAGE || kind == ShareLimits.Incoming.SHRINK_OFFER) {
+                                // app-file-originali-02-12 (Franz 02/12 19:06): l'immagine parte originale, a pezzi se il relay li accetta; oltre
+                                // il limite si chiede, e solo col sì parte ridotta a 1600 px (ImageShrink). Col no la condivisione resta aperta.
+                                val raw = withContext(Dispatchers.IO) { contentResolver.openInputStream(stream)?.use { it.readBytes() } }
                                     ?: return@runCatching getString(R.string.share_unreadable)
-                                app.repo.report(session, message, "image/jpeg", bytes, state.share?.maxBytes ?: 0)
+                                val type = mime ?: "image/jpeg"
+                                val partsMax = state.share?.takeIf { it.parts }?.maxPartsBytes
+                                if (ShareLimits.incoming(type, raw.size.toLong(), state.share) == ShareLimits.Incoming.SHRINK_OFFER) {
+                                    val ask = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                                    offerSize = raw.size.toLong()
+                                    offer = ask
+                                    val yes = try { ask.await() } finally { offer = null }
+                                    if (!yes) { sending = false; return@launch }
+                                    val small = withContext(Dispatchers.IO) { ImageShrink.jpeg(this@ShareActivity, stream) }
+                                        ?: return@runCatching getString(R.string.share_unreadable)
+                                    app.repo.report(session, message, "image/jpeg", small, state.share?.maxBytes ?: 0, partsMax = partsMax)
+                                } else app.repo.report(session, message, type, raw, state.share?.maxBytes ?: 0, partsMax = partsMax)
                             } else {
                                 // Lo stesso percorso degli allegati del tasto +: il file com'è, a pezzi se il relay li accetta.
                                 val bytes = withContext(Dispatchers.IO) { contentResolver.openInputStream(stream)?.use { it.readBytes() } }
@@ -67,7 +84,7 @@ class ShareActivity : ComponentActivity() {
                             getString(R.string.share_sent, session)
                         }.getOrElse { e ->
                             when (e) {
-                                is TransportException.TooLarge -> getString(if (kind == ShareLimits.Incoming.IMAGE) R.string.share_too_large else R.string.file_too_big, sizeText(limit))
+                                is TransportException.TooLarge -> getString(R.string.file_too_big, sizeText(limit))
                                 is TransportException.Network -> getString(R.string.share_offline)
                                 else -> getString(R.string.share_failed)
                             }
@@ -76,6 +93,7 @@ class ShareActivity : ComponentActivity() {
                         finish()
                     }
                 }
+                offer?.let { ask -> it.pixelbox.cmwatch.mobile.ui.ShrinkOfferSheet(name, sizeText(offerSize), sizeText(limit)) { yes -> ask.complete(yes) } }
             }
         }
     }
