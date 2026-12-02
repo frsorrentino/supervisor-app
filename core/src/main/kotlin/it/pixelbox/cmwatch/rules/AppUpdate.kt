@@ -21,6 +21,21 @@ object AppUpdate {
     const val ASSET = "mobile-release.apk"
     // 20: le novità sommano anche le pre-release saltate (app-changelog-aggiornamento-26-11).
     const val RELEASES_URL = "https://api.github.com/repos/$REPO/releases?per_page=20"
+    /**
+     * app-aggiornamento-tablet-02-12 (Franz 02/12 21:35, «non funziona, mi dice che c'è un aggiornamento ma cliccando non aggiorna»): la
+     * carta «Aggiornamento disponibile» sta in cima alla home e, sulla plancia del tablet, in cima alla colonna delle sessioni ([parts] null è
+     * la home intera). Prima c'era solo nella home senza colonne, e sul tablet restava la riga delle Impostazioni.
+     */
+    fun cardIn(parts: List<String>?): Boolean = parts == null || parts.firstOrNull() == "sessions"
+
+    /** Il tocco sulla riga «Aggiornamenti» delle Impostazioni: installa la release proposta, aspetta il download in corso, o controlla. */
+    enum class Tap { INSTALL, WAIT, CHECK }
+    fun tap(hasRelease: Boolean, downloading: Boolean): Tap = when {
+        downloading -> Tap.WAIT
+        hasRelease -> Tap.INSTALL
+        else -> Tap.CHECK
+    }
+
     /** Da solo l'app controlla al più ogni mezz'ora; «Controlla ora» passa sempre. Anonimo: 60 richieste l'ora. */
     const val CHECK_EVERY_S = 5 * 60L
 

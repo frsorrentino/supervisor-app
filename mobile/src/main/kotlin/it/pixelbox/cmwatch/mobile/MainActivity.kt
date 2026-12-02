@@ -956,7 +956,17 @@ class MainActivity : ComponentActivity() {
                 host = host, phoneName = app.phoneName, watchName = r?.watchName, watchPending = r?.watchPending == true, demo = demo,
                 version = version, commit = BuildConfig.GIT_COMMIT,
                 updateStatus = if (BuildConfig.SELF_UPDATE) updateStatus(updateUi) else null,
-                onCheckUpdate = if (BuildConfig.SELF_UPDATE) ({ app.updater.check(manual = true) }) else null,
+                // app-aggiornamento-tablet-02-12 (Franz 02/12 21:35): con una release proposta il tocco la installa; prima ricontrollava soltanto,
+                // e sul tablet, dove la carta della home non c'era, «Disponibile» non portava a niente.
+                onCheckUpdate = if (BuildConfig.SELF_UPDATE) ({
+                    val u = app.updater.ui.value
+                    val r = u.phase.release
+                    when (it.pixelbox.cmwatch.rules.AppUpdate.tap(r != null, u.phase is it.pixelbox.cmwatch.mobile.update.AppUpdater.Phase.Downloading)) {
+                        it.pixelbox.cmwatch.rules.AppUpdate.Tap.INSTALL -> r?.let { x -> app.updater.install(x) }
+                        it.pixelbox.cmwatch.rules.AppUpdate.Tap.WAIT -> {}
+                        it.pixelbox.cmwatch.rules.AppUpdate.Tap.CHECK -> app.updater.check(manual = true)
+                    }
+                }) else null,
                 devices = it.pixelbox.cmwatch.rules.SettingsDevices.build(
                     host, state, snap.freshness, now, app.phoneName, version, notificationsOn, r?.watchName, r?.watchPending == true, watchNear,
                 ),
@@ -3836,8 +3846,13 @@ class MainActivity : ComponentActivity() {
     private fun updateStatus(u: it.pixelbox.cmwatch.mobile.update.AppUpdater.Ui): String {
         val release = u.phase.release
         val checked = u.checkedAt
+        val p = u.phase
+        // app-aggiornamento-tablet-02-12: la riga dice sempre a che punto è e, se non è riuscito, perché.
         return when {
             u.checking -> getString(R.string.updates_checking)
+            p is it.pixelbox.cmwatch.mobile.update.AppUpdater.Phase.Downloading -> getString(R.string.update_downloading, p.percent)
+            p is it.pixelbox.cmwatch.mobile.update.AppUpdater.Phase.Failed -> getString(R.string.update_failed, getString(it.pixelbox.cmwatch.mobile.ui.updateReasonText(p.reason))) + " · " + getString(R.string.updates_tap_retry)
+            p is it.pixelbox.cmwatch.mobile.update.AppUpdater.Phase.Ready -> getString(if (u.needsPermission) R.string.update_allow else R.string.update_ready)
             u.error != null -> getString(R.string.updates_error, u.error)
             release != null -> getString(R.string.updates_available, release.name)
             checked != null -> getString(R.string.updates_none, java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochSecond(checked).atZone(java.time.ZoneId.systemDefault())))

@@ -775,7 +775,8 @@ fun SummaryList(
         }, state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = if (parts != null) 0.dp else 8.dp, bottom = 12.dp + readingRoom() + LocalSheetRoom.current),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (parts == null && update?.phase?.release != null) item(key = "update-card") { Box(moving()) { UpdateCard(update, now, onInstallUpdate, onDismissUpdate) } }
+        // app-aggiornamento-tablet-02-12: anche in cima alla colonna delle sessioni della plancia (AppUpdate.cardIn); prima sul tablet non c'era.
+        if (AppUpdate.cardIn(parts) && update?.phase?.release != null) item(key = "update-card") { Box(moving()) { UpdateCard(update, now, onInstallUpdate, onDismissUpdate) } }
         // La spunta sopra il tabellone, come nella web (app-posizioni-sistema-27-11): sotto staccava Sessioni, che al tabellone si attacca.
         if (allDone && parts == null) item(key = "all-done") { Box(moving().fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { AllDoneCheck() } }
         // Contratto 1.83: dopo 120 s la domanda torna al terminale, quindi sta sopra a tutto il resto.
@@ -2481,6 +2482,16 @@ private fun NightCount(icon: androidx.compose.ui.graphics.vector.ImageVector, te
  * con «Installa» (scarica, verifica col digest, apre l'installer di Android) e «Non ora». Mentre scarica, la barra; se
  * Android vuole prima il permesso di installare app, lo dice; se non va, il perché e «Riprova».
  */
+/** Il motivo di un aggiornamento non riuscito, per la carta della home e per la riga «Aggiornamenti» delle Impostazioni. */
+internal fun updateReasonText(r: AppUpdater.Reason): Int = when (r) {
+    AppUpdater.Reason.NO_DIGEST -> R.string.update_fail_no_digest
+    AppUpdater.Reason.BAD_DIGEST -> R.string.update_fail_bad_digest
+    AppUpdater.Reason.NETWORK -> R.string.update_fail_network
+    AppUpdater.Reason.HTTP -> R.string.update_fail_http
+    AppUpdater.Reason.PERMISSION -> R.string.update_fail_permission
+    AppUpdater.Reason.INSTALLER -> R.string.update_fail_installer
+}
+
 @Composable
 internal fun UpdateCard(u: AppUpdater.Ui, now: Long, onInstall: (AppUpdate.Release) -> Unit, onDismiss: (String) -> Unit, newsOpenAtStart: Boolean = false) {
     val p = u.phase
@@ -2536,12 +2547,7 @@ internal fun UpdateCard(u: AppUpdater.Ui, now: Long, onInstall: (AppUpdate.Relea
                 style = MaterialTheme.typography.bodyMedium, color = Cm.text2,
             )
             is AppUpdater.Phase.Failed -> Text(
-                stringResource(R.string.update_failed, stringResource(when (p.reason) {
-                    AppUpdater.Reason.NO_DIGEST -> R.string.update_fail_no_digest
-                    AppUpdater.Reason.BAD_DIGEST -> R.string.update_fail_bad_digest
-                    AppUpdater.Reason.NETWORK -> R.string.update_fail_network
-                    AppUpdater.Reason.HTTP -> R.string.update_fail_http
-                })),
+                stringResource(R.string.update_failed, stringResource(updateReasonText(p.reason))),
                 style = MaterialTheme.typography.bodyMedium, color = Cm.gone,
             )
             else -> {}

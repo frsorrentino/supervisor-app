@@ -389,10 +389,13 @@
     <string name="update_fail_bad_digest">il file non corrisponde al digest della release</string>
     <string name="update_fail_network">rete non raggiungibile</string>
     <string name="update_fail_http">GitHub ha risposto con un errore</string>
+    <string name="update_fail_permission">Android non apre la schermata del permesso di installare app</string>
+    <string name="update_fail_installer">l\'installer di Android non si apre</string>
     <string name="updates_title">Aggiornamenti</string>
     <string name="updates_checking">Controllo le release su GitHub</string>
     <string name="updates_none">Nessuna novità · controllato alle %1$s</string>
-    <string name="updates_available">Disponibile: %1$s · in cima alla home</string>
+    <string name="updates_available">Disponibile: %1$s · tocca per installare</string>
+    <string name="updates_tap_retry">tocca per riprovare</string>
     <string name="updates_error">GitHub non raggiungibile: %1$s · tocca per riprovare</string>
     <string name="updates_never">Tocca per controllare le release su GitHub</string>
     <string name="speech_rate_short">%1$s×</string>

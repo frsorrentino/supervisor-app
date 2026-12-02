@@ -102,4 +102,20 @@ class AppUpdateTest {
         assertEquals("impegni-2026-10-22.apk", AppUpdate.fileName("impegni-2026-10-22"))
         assertEquals("v0.2_rc_1.apk", AppUpdate.fileName("v0.2/rc 1"))
     }
+
+    // app-aggiornamento-tablet-02-12 (Franz 02/12 21:35, «non funziona, mi dice che c'è un aggiornamento ma cliccando non aggiorna»): sulla
+    // plancia del tablet la carta dell'aggiornamento non c'era (stava solo nella home senza colonne), e la riga «Aggiornamenti» delle
+    // Impostazioni, che diceva «Disponibile», al tocco ricontrollava soltanto.
+    @Test fun theUpdateCardIsAlsoAtTheTopOfTheSessionsColumnOfThePlancia() {
+        assertTrue(AppUpdate.cardIn(null))
+        assertTrue(AppUpdate.cardIn(listOf("sessions")))
+        assertFalse(AppUpdate.cardIn(listOf("you")))
+        assertFalse(AppUpdate.cardIn(listOf("work", "out", "tools")))
+    }
+
+    @Test fun withAReleaseTheSettingsRowInstallsItInsteadOfCheckingAgain() {
+        assertEquals(AppUpdate.Tap.INSTALL, AppUpdate.tap(hasRelease = true, downloading = false))
+        assertEquals(AppUpdate.Tap.WAIT, AppUpdate.tap(hasRelease = true, downloading = true))
+        assertEquals(AppUpdate.Tap.CHECK, AppUpdate.tap(hasRelease = false, downloading = false))
+    }
 }

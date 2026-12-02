@@ -378,10 +378,13 @@
     <string name="update_fail_bad_digest">the file does not match the release digest</string>
     <string name="update_fail_network">network unreachable</string>
     <string name="update_fail_http">GitHub answered with an error</string>
+    <string name="update_fail_permission">Android does not open the screen of the permission to install apps</string>
+    <string name="update_fail_installer">the Android installer does not open</string>
     <string name="updates_title">Updates</string>
     <string name="updates_checking">Checking the releases on GitHub</string>
     <string name="updates_none">Nothing new · checked at %1$s</string>
-    <string name="updates_available">Available: %1$s · at the top of the home</string>
+    <string name="updates_available">Available: %1$s · tap to install</string>
+    <string name="updates_tap_retry">tap to try again</string>
     <string name="updates_error">GitHub unreachable: %1$s · tap to retry</string>
     <string name="updates_never">Tap to check the releases on GitHub</string>
     <string name="speech_rate_short">%1$s×</string>

@@ -35,7 +35,8 @@ class AppUpdater(private val ctx: Context, private val scope: CoroutineScope) {
         data class Ready(override val release: AppUpdate.Release, val file: File) : Phase()
         data class Failed(override val release: AppUpdate.Release, val reason: Reason) : Phase()
     }
-    enum class Reason { NO_DIGEST, BAD_DIGEST, NETWORK, HTTP }
+    /** app-aggiornamento-tablet-02-12: anche [PERMISSION] (la schermata del permesso non si apre) e [INSTALLER] (l'installer non si apre). */
+    enum class Reason { NO_DIGEST, BAD_DIGEST, NETWORK, HTTP, PERMISSION, INSTALLER }
 
     /**
      * `checkedAt`: l'ultimo controllo riuscito (epoch s); `error`: perché l'ultimo è fallito, finché uno non riesce;
@@ -98,7 +99,9 @@ class AppUpdater(private val ctx: Context, private val scope: CoroutineScope) {
         if (!BuildConfig.SELF_UPDATE) return
         val p = ui.value.phase
         if (p is Phase.Downloading) return
-        if (p is Phase.Ready && p.release.tag == release.tag && p.file.exists()) { scope.launch { open(p.file) }; return }
+        if (p is Phase.Ready && p.release.tag == release.tag && p.file.exists()) { scope.launch { open(p.release, p.file) }; return }
+        // app-aggiornamento-tablet-02-12: dopo un installer che non si è aperto il file verificato è ancora lì: si riapre senza riscaricarlo.
+        cached(release)?.let { f -> ui.update { it.copy(phase = Phase.Ready(release, f)) }; scope.launch { open(release, f) }; return }
         if (release.sha256 == null) { ui.update { it.copy(phase = Phase.Failed(release, Reason.NO_DIGEST)) }; return }
         ui.update { it.copy(phase = Phase.Downloading(release, 0)) }
         scope.launch(Dispatchers.IO) {
@@ -140,7 +143,7 @@ class AppUpdater(private val ctx: Context, private val scope: CoroutineScope) {
             out.delete()
             if (!tmp.renameTo(out)) { ui.update { it.copy(phase = Phase.Failed(release, Reason.NETWORK)) }; return@launch }
             ui.update { it.copy(phase = Phase.Ready(release, out)) }
-            open(out)
+            open(release, out)
         }
     }
 
@@ -155,22 +158,30 @@ class AppUpdater(private val ctx: Context, private val scope: CoroutineScope) {
         if (!BuildConfig.SELF_UPDATE) return
         val u = ui.value
         val p = u.phase
-        if (u.needsPermission && p is Phase.Ready && p.file.exists() && ctx.packageManager.canRequestPackageInstalls()) scope.launch { open(p.file) }
+        if (u.needsPermission && p is Phase.Ready && p.file.exists() && ctx.packageManager.canRequestPackageInstalls()) scope.launch { open(p.release, p.file) }
     }
 
-    private suspend fun open(file: File) = withContext(Dispatchers.Main) {
+    /**
+     * L'installer di Android, o prima la schermata del permesso di installare app. app-aggiornamento-tablet-02-12 (Franz 02/12 21:35): se
+     * una delle due non si apre lo dice ([Reason.PERMISSION], [Reason.INSTALLER]), invece di non fare niente; il file resta pronto e
+     * «Riprova» lo riapre senza scaricarlo di nuovo.
+     */
+    private suspend fun open(release: AppUpdate.Release, file: File) = withContext(Dispatchers.Main) {
         if (!ctx.packageManager.canRequestPackageInstalls()) {
             ui.update { it.copy(needsPermission = true) }
-            runCatching {
+            val asked = runCatching {
                 ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+            if (asked.isFailure) ui.update { it.copy(needsPermission = false, phase = Phase.Failed(release, Reason.PERMISSION)) }
             return@withContext
         }
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_MIME)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        ui.update { it.copy(needsPermission = false) }
-        runCatching { ctx.startActivity(intent) }
+        val opened = runCatching {
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_MIME)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(intent)
+        }
+        ui.update { it.copy(needsPermission = false, phase = if (opened.isFailure) Phase.Failed(release, Reason.INSTALLER) else it.phase) }
     }
 
     /** Il digest dell'APK installato, calcolato una volta per installazione e ricordato; e quando è stato installato. */
