@@ -1,9 +1,9 @@
 import { atWork } from './contract'
-import type { SessionState } from './contract'
+import type { Session, SessionState } from './contract'
 
 // Il badge della sessione, porta di Badge.kt (core): forma = account (tondo personale, quadrato lavoro), riempimento = colore
 // della sessione (o dall'emoji, o grigio), glifo di stato Lucide nero o bianco scelto dal contrasto WCAG (≥ 4,5:1).
-export type Glyph = 'hand' | 'zap' | 'pause' | 'cross'
+export type Glyph = 'hand' | 'zap' | 'pause' | 'cross' | 'bubble'
 export type Spec = { square: boolean; fill: string; glyph: Glyph; ink: string }
 
 export const GREY = '#9B9B9B'
@@ -34,10 +34,23 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-export function badge(account: string, color: string | null | undefined, state: SessionState, icon?: string | null, kind?: string | null): Spec {
+// app-header-altre-sessioni-02-12 (Franz 02/12 23:28, «ok finestre sovrapposte», la proposta E): chi ti aspetta ha il fumetto coi puntini,
+// chiede la parola; la mano resta solo a «Per te». `asks`: una sessione ferma che ti chiede qualcosa (asks qui sotto); senza, ferma è la pausa.
+export function badge(account: string, color: string | null | undefined, state: SessionState, icon?: string | null, kind?: string | null, asks = false): Spec {
   const fill = parse(color) ?? parse(EMOJI[icon?.trim() ?? '']) ?? GREY
-  const glyph: Glyph = state === 'busy' || state === 'awaiting' ? 'zap' : state === 'idle' ? 'pause' : state === 'waiting' ? 'hand' : 'cross'
+  const glyph: Glyph = state === 'busy' || state === 'awaiting' ? 'zap' : state === 'idle' ? (asks ? 'bubble' : 'pause') : state === 'waiting' ? 'bubble' : 'cross'
   return { square: !personal(account, kind), fill, glyph, ink: contrast(BLACK, fill) >= 4.5 ? BLACK : WHITE }
+}
+
+/**
+ * Una sessione ferma che ti chiede qualcosa (Badge.asks del telefono): una domanda, needs_you o una voce che blocca, o qualcosa da decidere,
+ * provare o a cui rispondere in «Tocca a te». I risultati da guardare no. Mai una sessione chiusa.
+ */
+export function asks(s: Session): boolean {
+  if (s.state === 'gone') return false
+  if (s.question || s.needs_you?.reason?.trim() || s.turn_blocking?.text?.trim()) return true
+  const t = s.tocca
+  return !!t && t.decidi + t.prove + (t.rispondi ?? 0) > 0
 }
 
 /** Il badge respira mentre la sessione lavora (come il pallino dell'app Claude). */
@@ -49,4 +62,5 @@ export const PATHS: Record<Glyph, string[]> = {
   zap: ['M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'],
   pause: ['M9 6v12', 'M15 6v12'],
   cross: ['M18 6 6 18', 'M6 6l12 12'],
+  bubble: ['M20.5 11.6c0 4.4-3.8 8-8.5 8-1.2 0-2.4-.2-3.4-.7L4 20l1.1-3.6A7.7 7.7 0 0 1 3.5 11.6c0-4.4 3.8-8 8.5-8s8.5 3.6 8.5 8z', 'M8.4 11.7h.01', 'M12 11.7h.01', 'M15.6 11.7h.01'],
 }

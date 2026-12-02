@@ -343,6 +343,8 @@ const it = {
   closeWord: 'Chiudi',
   elsewhereWaiting: (n: string) => `${n} ti aspetta`, elsewhereWaitingMany: (n: number) => `${n} sessioni ti aspettano`, elsewhereReply: 'Rispondi', awayOpen: 'Apri', awayWhere: 'si apre nella web app, in una scheda nuova', awayMore: (n: number) => (n === 1 ? 'e un\'altra: si apre la coda' : `e altre ${n}: si apre la coda`),
   elsewhereFinished: (n: string) => `${n} ha finito`, elsewhereOpen: 'Apri',
+  // app-header-altre-sessioni-02-12: la tendina della quarta icona.
+  othersFinished: 'Ha finito', othersNone: "Nessun'altra sessione ti aspetta",
   // I box della home aperti (app-box-cliccabili-29-10).
   boxWaitingTitle: 'Ti aspettano', boxBusyTitle: 'Al lavoro adesso', boxOutcomesTitle: 'Esiti di oggi', boxSinceMidnight: 'da mezzanotte',
   boxWaitingHead: (m: string) => `Sessioni ferme finché non fai qualcosa tu: rispondere a una domanda, dare un ok, fare una cosa che solo tu puoi fare. La prima aspetta da ${m}.`,
@@ -865,6 +867,7 @@ const en: typeof it = {
   closeWord: 'Close',
   elsewhereWaiting: (n: string) => `${n} is waiting for you`, elsewhereWaitingMany: (n: number) => `${n} sessions are waiting for you`, elsewhereReply: 'Reply', awayOpen: 'Open', awayWhere: 'opens in the web app, in a new tab', awayMore: (n: number) => (n === 1 ? 'and one more: the queue opens' : `and ${n} more: the queue opens`),
   elsewhereFinished: (n: string) => `${n} has finished`, elsewhereOpen: 'Open',
+  othersFinished: 'Finished', othersNone: 'No other session is waiting for you',
   boxWaitingTitle: 'Waiting for you', boxBusyTitle: 'Working now', boxOutcomesTitle: "Today's outcomes", boxSinceMidnight: 'since midnight',
   boxWaitingHead: (m: string) => `Sessions stopped until you act: answer a question, give an ok, do something only you can do. The first has been waiting for ${m}.`,
   boxWaitingNone: 'No session is waiting for you. When one asks a question, needs an ok or needs you, it shows up here with the reason and how long it has waited.',

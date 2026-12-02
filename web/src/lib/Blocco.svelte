@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import { WINDOWS } from './elsewhere'
   import { t } from './t'
   import { ferma, molla, motore, ridotto } from './molla'
   // Un blocco della chat ridotto a una riga (app-formato-unico-12-11, variante B scelta da Franz il 12/11 alle 07:29, tavola 6 del
@@ -9,7 +10,7 @@
   // `pill` (app-riquadri-chiusi-16-11): chiuso è una pillola con icona, nome e numero, nella riga dei riquadri della sessione;
   // aperto torna il blocco intero, a tutta larghezza.
   let { icon, title, n, first = null, hint = null, open, amber = false, pill = false, stack = 0, fan = [], cls = '', testid = undefined, onToggle, extra = null, children }: {
-    icon: 'hand' | 'bolt' | 'eye' | 'warn' | 'layers' | 'flag'; title: string; n: number | string; first?: string | null; hint?: string | null; open: boolean
+    icon: 'hand' | 'bolt' | 'eye' | 'warn' | 'layers' | 'flag' | 'windows'; title: string; n: number | string; first?: string | null; hint?: string | null; open: boolean
     amber?: boolean; pill?: boolean
     /** Voce 3 di app-animazioni-seconde-26-11 (Per te a pila): chiuso, quanti bordi di voci si vedono sotto, 0-2. */
     stack?: number
@@ -58,6 +59,7 @@
     {#if icon === 'hand'}<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
     {:else if icon === 'bolt'}<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z" />
     {:else if icon === 'warn'}<path d="M12 4 3 20h18L12 4z" /><path d="M12 10v5M12 17.5h.01" />
+    {:else if icon === 'windows'}{#each WINDOWS as d}<path {d} />{/each}
     {:else if icon === 'layers'}<path d="M12 3 2.5 8 12 13l9.5-5L12 3z" /><path d="M2.5 16 12 21l9.5-5M2.5 12 12 17l9.5-5" />
     {:else if icon === 'flag'}<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><path d="M4 22v-7" />
     {:else}<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" />{/if}

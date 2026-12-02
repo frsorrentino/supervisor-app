@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Alert, Away } from './elsewhere'
   import { age } from './summary'
-  import { PATHS } from './badge'
+  import { WINDOWS } from './elsewhere'
   import { t } from './t'
   // L'avviso delle altre sessioni sotto la barra della chat (ElsewherePill dell'app): una riga sola, la mano ambra per chi
   // ti aspetta, la bandierina verde per un turno finito, con ✕. Il clic apre la sessione, o la coda delle domande quando
@@ -31,7 +31,7 @@
 {#if away}
 <div class="away v3" style="--t:{tone}">
   <div class="top">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--t)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{#each PATHS.hand as d}<path {d} />{/each}</svg>
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--t)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{#each WINDOWS as d}<path {d} />{/each}</svg>
     <b>{text}</b>
     {#if away.at && now}<span class="m">{age(away.at, now)}</span>{/if}
     <button class="x" aria-label={t.closeWord} onclick={onDismiss}><svg viewBox="0 0 24 24" width="18" height="18"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="var(--text2)" stroke-width="2" stroke-linecap="round" /></svg></button>
@@ -45,7 +45,7 @@
 {:else}
 <div class="pill v3" style="--t:{tone}; translate: {dx}px 0; opacity: {1 - Math.min(1, Math.abs(dx) / (SWIPE_PX * 2))}" role="button" tabindex="0" onclick={open} onkeydown={(e) => e.key === 'Enter' && onOpen()}
   onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--t)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{#each waiting ? PATHS.hand : FLAG as d}<path {d} />{/each}</svg>
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--t)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{#each waiting ? WINDOWS : FLAG as d}<path {d} />{/each}</svg>
   <span class="text">{text}</span>
   <span class="act">{waiting ? t.elsewhereReply : t.elsewhereOpen}</span>
   {#if waiting}<svg viewBox="0 0 24 24" width="20" height="20"><path d="M10 7l5 5-5 5" fill="none" stroke="var(--tx2)" stroke-width="2" stroke-linecap="round" /></svg>{/if}

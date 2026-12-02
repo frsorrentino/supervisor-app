@@ -46,7 +46,8 @@
   import StatusBar from './StatusBar.svelte'
   import Tendina from './Tendina.svelte'
   import SessionDetails from './SessionDetails.svelte'
-  import { notesCount, pick as pickTab, tabCounts, type SessionTab } from './sessionTabs'
+  import { altreOf, notesCount, pick as pickTab, tabCounts, type SessionTab } from './sessionTabs'
+  import OtherSessions from './OtherSessions.svelte'
   import { MINUS, pill as changesOf } from './diff'
   import RigaAzioni from './RigaAzioni.svelte'
   import { ctxChip, pickedOf, rowShown } from './sessionBottom'
@@ -213,15 +214,16 @@
   let opened = $state(0)
   let perTeN = $state(0), resNew = $state(0), resAll = $state(0)
   const changesNow = $derived(changesOf(s))
-  const counts = $derived(tabCounts(perTeN, notesN, resNew, changesNow?.files))
-  const tabLabel: Record<SessionTab, string> = { chat: t.tabChat, perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle, dettagli: t.tabDetails }
+  // app-header-altre-sessioni-02-12 (proposta E): la quarta icona conta le altre sessioni che ti aspettano, o il turno finito altrove.
+  const counts = $derived({ ...tabCounts(perTeN, notesN, resNew, changesNow?.files), ...altreOf(elsewhere) })
+  const tabLabel: Record<SessionTab, string> = { chat: t.tabChat, perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers, dettagli: t.tabDetails }
   function choose(key: string) {
     const next = pickTab(tab, key)
     if (next !== 'chat' && next !== tab) { lastTab = next; opened++ }
     tab = next
   }
   const closeTab = () => { tab = 'chat' }
-  // Alt+1…5 ed Esc valgono col fuoco in questa sessione: due sessioni affiancate non cambiano insieme.
+  // Alt+1…6 ed Esc valgono col fuoco in questa sessione: due sessioni affiancate non cambiano insieme.
   let section = $state<HTMLElement>()
   let header: Header | undefined = $state()
   function dismissNudge() {
@@ -428,7 +430,7 @@
     {#if notesN}<Blocco pill icon="warn" title={t.boxNotes} n={notesN} amber open={boxOpen(s.name, 'avvisi')} testid="chat-avvisi" onToggle={() => boxToggle(s.name, 'avvisi')}>
       <div class="inbox"><BgNote {s} />{#if onHeadsUp}<HeadsUpNote {s} now={st.ts} onPropose={onHeadsUp} />{/if}</div>
     </Blocco>{/if}
-    {#if elsewhere}<Blocco pill icon={elsewhere.type === 'waiting' ? 'hand' : 'flag'} title={t.boxOthers} n={elsewhere.type === 'waiting' ? elsewhere.sessions.length : 1} amber={elsewhere.type === 'waiting'} open={boxOpen(s.name, 'altre')} testid="chat-altre" onToggle={() => boxToggle(s.name, 'altre')}>
+    {#if elsewhere}<Blocco pill icon={elsewhere.type === 'waiting' ? 'windows' : 'flag'} title={t.boxOthers} n={elsewhere.type === 'waiting' ? elsewhere.sessions.length : 1} amber={elsewhere.type === 'waiting'} open={boxOpen(s.name, 'altre')} testid="chat-altre" onToggle={() => boxToggle(s.name, 'altre')}>
       <div class="inbox"><ElsewherePill alert={elsewhere} onOpen={onElsewhere} onDismiss={onElsewhereDismiss} away={elsewhereAway} now={st.ts} /></div>
     </Blocco>{/if}
     {#if resultsRow}{@render resultsRow(false, null)}{/if}
@@ -501,6 +503,14 @@
           {#if onChanges}{#key opened}<Changes {s} load={onChanges} bare onClose={closeTab} />{/key}
           {:else if changesNow}<p class="none">{t.changesFiles(changesNow.files)} · <b class="plus">+{changesNow.added}</b> <b class="minus">{MINUS}{changesNow.removed}</b></p>
           {:else}<p class="none">{t.changesNoneHere}</p>{/if}
+        </div>
+      {/if}
+      <!-- app-header-altre-sessioni-02-12 (Franz 02/12 23:28, proposta E): le altre sessioni che ti aspettano, la più vecchia in alto, ognuna
+           col suo Rispondi che la apre; senza, il turno finito altrove con Apri; senza niente, una riga. -->
+      {#if lastTab === 'altre'}
+        <div class="sec" data-testid="tendina-altre">
+          {#if elsewhere}<div class="card" data-rows><OtherSessions alert={elsewhere} sessions={st.sessions} now={st.ts} onOpen={(n) => { closeTab(); onPick(n) }} /></div>
+          {:else}<p class="none">{t.othersNone}</p>{/if}
         </div>
       {/if}
       {#if lastTab === 'dettagli'}

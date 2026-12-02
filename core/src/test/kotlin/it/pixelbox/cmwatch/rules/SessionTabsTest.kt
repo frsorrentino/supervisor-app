@@ -14,8 +14,10 @@ import org.junit.Test
  * web/src/lib/sessionTabs.test.ts.
  */
 class SessionTabsTest {
-    @Test fun `le schede sono cinque e stanno sempre nello stesso ordine`() {
-        assertEquals(listOf("chat", "perte", "risultati", "modifiche", "dettagli"), SessionTabs.ORDER.map { it.id })
+    // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, proposta E): dopo Modifiche la quarta icona, le altre sessioni.
+    @Test fun `le schede sono sei e stanno sempre nello stesso ordine`() {
+        assertEquals(listOf("chat", "perte", "risultati", "modifiche", "altre", "dettagli"), SessionTabs.ORDER.map { it.id })
+        assertEquals(Key.ALTRE, SessionTabs.keyOf("altre"))
         assertEquals(Key.MODIFICHE, SessionTabs.keyOf("modifiche"))
         assertNull(SessionTabs.keyOf("altro"))
     }
@@ -46,6 +48,20 @@ class SessionTabsTest {
         assertEquals(Tone.WAIT, SessionTabs.tone(Key.PERTE))
         assertEquals(Tone.NEW, SessionTabs.tone(Key.RISULTATI))
         assertEquals(Tone.COUNT, SessionTabs.tone(Key.MODIFICHE))
+    }
+
+    // Proposta E: le altre sessioni contano chi ti aspetta, in ambra; senza, un turno finito altrove, uno in grigio; senza niente, zero.
+    @Test fun `Altre sessioni conta chi ti aspetta altrove, in ambra, o il turno finito, in grigio`() {
+        val waiting = SessionTabs.altre(Elsewhere.Waiting(listOf("storefront", "blog"), listOf("w:storefront@1", "w:blog@2")))
+        assertEquals(2, waiting.first); assertTrue(waiting.second)
+        val done = SessionTabs.altre(Elsewhere.Finished("docs-site", 9))
+        assertEquals(1, done.first); assertFalse(done.second)
+        assertEquals(0 to false, SessionTabs.altre(null))
+        val c = SessionTabs.counts(0, 0, 0, null).copy(altre = 2, altreWait = true)
+        assertEquals(2, SessionTabs.count(Key.ALTRE, c))
+        assertEquals(Tone.WAIT, SessionTabs.tone(Key.ALTRE, c))
+        assertEquals(Tone.COUNT, SessionTabs.tone(Key.ALTRE, c.copy(altreWait = false)))
+        assertEquals(Tone.WAIT, SessionTabs.tone(Key.PERTE, c))
     }
 
     @Test fun `Chat e Dettagli non hanno numero`() {

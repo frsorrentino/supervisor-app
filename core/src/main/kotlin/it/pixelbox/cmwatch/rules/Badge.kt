@@ -13,7 +13,7 @@ object Badge {
      * Icone uniche ovunque (Franz, 03/10 09:01, dalla consulenza del 02/10): mano = ti aspetta, fulmine = al lavoro, pausa =
      * ferma, croce = chiusa. Il ▶ resta solo alla lettura vocale.
      */
-    enum class Glyph { HAND, ZAP, PAUSE, CROSS }
+    enum class Glyph { HAND, ZAP, PAUSE, CROSS, BUBBLE }
     data class Spec(val shape: Shape, val fill: Int, val glyph: Glyph, val glyphColor: Int)
 
     const val GREY = 0xFF9B9B9B.toInt()
@@ -29,13 +29,18 @@ object Badge {
     )
     private val SQUARES = setOf("🟧", "🟨", "🟥", "🟩", "🟦", "🟪", "⬜", "🟫")
 
-    fun of(account: String, color: String?, state: SessionState, icon: String? = null, kind: String? = null): Spec {
+    /**
+     * app-header-altre-sessioni-02-12 (Franz 02/12 23:28, «ok finestre sovrapposte», la proposta E): chi ti aspetta ha il fumetto coi
+     * puntini ([Glyph.BUBBLE]), chiede la parola; la mano resta solo a «Per te». [asks]: una sessione ferma che ti chiede qualcosa ([asks]
+     * di una Session); senza, ferma è la pausa.
+     */
+    fun of(account: String, color: String?, state: SessionState, icon: String? = null, kind: String? = null, asks: Boolean = false): Spec {
         val emoji = icon?.trim()?.takeIf { it.isNotEmpty() }
         val fill = parse(color) ?: parse(EMOJI_COLOR[emoji]) ?: GREY
         val glyph = when (state) {
             SessionState.BUSY, SessionState.AWAITING -> Glyph.ZAP
-            SessionState.IDLE -> Glyph.PAUSE
-            SessionState.WAITING -> Glyph.HAND
+            SessionState.IDLE -> if (asks) Glyph.BUBBLE else Glyph.PAUSE
+            SessionState.WAITING -> Glyph.BUBBLE
             SessionState.GONE -> Glyph.CROSS
         }
         val glyphColor = if (contrast(BLACK, fill) >= 4.5) BLACK else WHITE
@@ -59,6 +64,23 @@ object Badge {
         Glyph.ZAP -> listOf("M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z")
         Glyph.PAUSE -> listOf("M9 6v12", "M15 6v12")
         Glyph.CROSS -> listOf("M18 6 6 18", "M6 6l12 12")
+        // Il fumetto coi puntini della proposta E (dalla-master/header-altre-sessioni-02-12, E-telefono.png).
+        Glyph.BUBBLE -> listOf(
+            "M20.5 11.6c0 4.4-3.8 8-8.5 8-1.2 0-2.4-.2-3.4-.7L4 20l1.1-3.6A7.7 7.7 0 0 1 3.5 11.6c0-4.4 3.8-8 8.5-8s8.5 3.6 8.5 8z",
+            "M8.4 11.7h.01", "M12 11.7h.01", "M15.6 11.7h.01",
+        )
+    }
+
+    /**
+     * Una sessione ferma che ti chiede qualcosa (app-header-altre-sessioni-02-12): una domanda, needs_you o una voce che blocca
+     * ([StrongAlert.stop]), o qualcosa da decidere, provare o a cui rispondere in «Tocca a te» (contratto 1.111). I risultati da guardare no:
+     * non chiedono la parola. Mai una sessione chiusa.
+     */
+    fun asks(s: it.pixelbox.cmwatch.contract.Session): Boolean {
+        if (s.state == SessionState.GONE) return false
+        if (s.question != null || StrongAlert.stop(s) != null) return true
+        val t = s.tocca ?: return false
+        return t.decidi + t.prove + t.rispondi > 0
     }
 
     data class Labels(

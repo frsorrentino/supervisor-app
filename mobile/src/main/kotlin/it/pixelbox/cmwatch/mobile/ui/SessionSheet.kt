@@ -419,7 +419,8 @@ fun SessionSheet(
     if (shadeOpen && !still) androidx.activity.compose.BackHandler(onBack = closeTab)
     val headsNow = LocalHeadsUp.current?.let { a -> it.pixelbox.cmwatch.rules.HeadsUpNote.visible(s, a.dismissed) }
     val tabNotes = SessionTabs.notes(it.pixelbox.cmwatch.rules.BgSession.warns(s), headsNow != null)
-    val tabCounts = SessionTabs.counts(perTeCount, tabNotes, newResults, DiffRules.pill(s)?.files)
+    // app-header-altre-sessioni-02-12 (proposta E): la quarta icona conta le altre sessioni che ti aspettano (Elsewhere), o il turno finito altrove.
+    val tabCounts = SessionTabs.counts(perTeCount, tabNotes, newResults, DiffRules.pill(s)?.files).let { c -> SessionTabs.altre(elsewhere).let { (n, w) -> c.copy(altre = n, altreWait = w) } }
     // Il ⋮ resta in testata, accanto al nome: lo mostra la testata della pagina (PageHeader, TabletColumnHeader) con LocalHeadMore.
     val canExitNow = slash?.contains("exit") == true && s.state != SessionState.GONE
     val moreMenu: (@Composable () -> Unit)? = if (!tabsOn) null else ({
@@ -668,7 +669,7 @@ fun SessionSheet(
                 elsewhere?.let { a ->
                     val waiting = a is it.pixelbox.cmwatch.rules.Elsewhere.Waiting
                     ChatBlock(
-                        if (waiting) BlockIcon.HAND else BlockIcon.FLAG, stringResource(R.string.box_others), (a as? it.pixelbox.cmwatch.rules.Elsewhere.Waiting)?.sessions?.size ?: 1, null,
+                        if (waiting) BlockIcon.WINDOWS else BlockIcon.FLAG, stringResource(R.string.box_others), (a as? it.pixelbox.cmwatch.rules.Elsewhere.Waiting)?.sessions?.size ?: 1, null,
                         sb.isOpen(s.name, it.pixelbox.cmwatch.rules.Riquadri.Kind.ALTRE), { sb.toggle(s.name, it.pixelbox.cmwatch.rules.Riquadri.Kind.ALTRE) },
                         amber = waiting, tag = "chat-altre", pill = true,
                     ) { ElsewherePill(a, onElsewhere, onElsewhereDismiss) }
@@ -899,6 +900,12 @@ fun SessionSheet(
                         onCtx = if (canTune && choices != null && s.state != SessionState.GONE) ({ ctxOpen = true }) else null,
                     )
                     SessionTabs.Key.RISULTATI -> ShadeList { if (results != null) results() else ShadeNone(stringResource(R.string.results_none)) }
+                    // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, proposta E): le altre sessioni che ti aspettano, la più vecchia in alto, ognuna
+                    // col suo Rispondi che la apre; senza, il turno finito altrove con Apri; senza niente, una riga.
+                    SessionTabs.Key.ALTRE -> ShadeList {
+                        if (elsewhere != null) OtherSessionsShade(elsewhere, actions.sessions, now) { n -> closeTab(); actions.openSession(n) }
+                        else ShadeNone(stringResource(R.string.others_none))
+                    }
                     else -> ShadeList {
                         perTe?.invoke()
                         if (tabNotes > 0) {

@@ -1,16 +1,27 @@
 // La testata della sessione con la riga di icone e la tendina (app-posizioni-sistema-27-11, gruppo 2; proposta in
-// dalla-master/posizioni-2026-11-27, «La riga di icone» e la tabella di «Cosa sta in basso»). Le schede sono sempre cinque, nello
-// stesso ordine: Chat · Per te · Risultati · Modifiche · Dettagli. Qui le regole che non sono disegno, uguali sul telefono
+// dalla-master/posizioni-2026-11-27, «La riga di icone» e la tabella di «Cosa sta in basso»). Le schede sono sempre sei, nello
+// stesso ordine: Chat · Per te · Risultati · Modifiche · Altre sessioni · Dettagli. Qui le regole che non sono disegno, uguali sul telefono
 // (SessionTabs.kt): i numeri delle schede dagli stessi dati delle pillole e della riga dei dati di prima, il tocco che apre o chiude
 // la tendina, i tempi del centro notifiche (360 ms FAST_OUT_SLOW_IN, 32 ms fra una riga e l'altra), la tendina tirata su.
+import type { Alert } from './elsewhere'
 import type { Tone } from './iconRow'
 
-export type SessionTab = 'chat' | 'perte' | 'risultati' | 'modifiche' | 'dettagli'
-/** L'ordine delle schede, che non cambia mai: Alt+1…5 le sceglie in quest'ordine. */
-export const TABS: readonly SessionTab[] = ['chat', 'perte', 'risultati', 'modifiche', 'dettagli']
+export type SessionTab = 'chat' | 'perte' | 'risultati' | 'modifiche' | 'altre' | 'dettagli'
+/**
+ * L'ordine delle schede, che non cambia mai: Alt+1…6 le sceglie in quest'ordine. app-header-altre-sessioni-02-12 (Franz 02/12 23:28,
+ * «ok finestre sovrapposte», la proposta E): dopo Modifiche le altre sessioni, la quarta icona della riga.
+ */
+export const TABS: readonly SessionTab[] = ['chat', 'perte', 'risultati', 'modifiche', 'altre', 'dettagli']
 
-/** I numeri delle schede con un numero; Chat e Dettagli non ne hanno. */
-export type TabCounts = { perte: number; risultati: number; modifiche: number }
+/**
+ * I numeri delle schede con un numero; Chat e Dettagli non ne hanno. `altre`: le altre sessioni che ti aspettano, o 1 per un turno finito
+ * altrove; `altreWait` vero se ti aspettano (il numero in ambra).
+ */
+export type TabCounts = { perte: number; risultati: number; modifiche: number; altre?: number; altreWait?: boolean }
+
+/** Il numero e l'ambra delle altre sessioni dall'avviso di elsewhere: chi ti aspetta, o un turno finito altrove (grigio), o niente. */
+export const altreOf = (a: Alert | null | undefined): { altre: number; altreWait: boolean } =>
+  a?.type === 'waiting' ? { altre: a.sessions.length, altreWait: true } : a?.type === 'finished' ? { altre: 1, altreWait: false } : { altre: 0, altreWait: false }
 
 const n0 = (x: number | null | undefined) => Math.max(0, Math.floor(x ?? 0))
 
@@ -30,10 +41,12 @@ export const notesCount = (bg: boolean, headsUp: boolean): number => (bg ? 1 : 0
 export const newResults = (groups: readonly { unseen?: boolean | null }[]): number => groups.filter(g => !!g.unseen).length
 
 /** Il colore del numero di una scheda: ambra chi aspetta Franz, verde un risultato nuovo, grigio il conteggio dei file. */
-export const toneOf = (tab: SessionTab): Tone => (tab === 'perte' ? 'wait' : tab === 'risultati' ? 'new' : 'count')
+export const toneOf = (tab: SessionTab, c?: TabCounts): Tone =>
+  tab === 'perte' ? 'wait' : tab === 'risultati' ? 'new' : tab === 'altre' ? (c?.altreWait === false ? 'count' : 'wait') : 'count'
 
 /** Il numero di una scheda; 0 per Chat e Dettagli, che non ne hanno (a zero la riga non lo mostra). */
-export const countOf = (tab: SessionTab, c: TabCounts): number => (tab === 'perte' ? c.perte : tab === 'risultati' ? c.risultati : tab === 'modifiche' ? c.modifiche : 0)
+export const countOf = (tab: SessionTab, c: TabCounts): number =>
+  tab === 'perte' ? c.perte : tab === 'risultati' ? c.risultati : tab === 'modifiche' ? c.modifiche : tab === 'altre' ? n0(c.altre) : 0
 
 /**
  * Il tocco su una scheda (o Alt+1…5): la scheda aperta toccata di nuovo, o Chat, chiude la tendina e torna alla conversazione; un'altra

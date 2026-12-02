@@ -48,8 +48,11 @@ import it.pixelbox.cmwatch.rules.IconRowRules
 import it.pixelbox.cmwatch.rules.SessionTabs
 import it.pixelbox.cmwatch.rules.StatusBar
 
-/** Le schede della capsula, nell'ordine: Per te, Risultati, Modifiche. */
-private val LEFT = listOf(SessionTabs.Key.PERTE, SessionTabs.Key.RISULTATI, SessionTabs.Key.MODIFICHE)
+/**
+ * Le schede della capsula, nell'ordine: Per te, Risultati, Modifiche e, dalla proposta E di app-header-altre-sessioni-02-12 (Franz 02/12
+ * 23:28, «ok finestre sovrapposte»), le altre sessioni, col numero in ambra di quelle che ti aspettano.
+ */
+private val LEFT = listOf(SessionTabs.Key.PERTE, SessionTabs.Key.RISULTATI, SessionTabs.Key.MODIFICHE, SessionTabs.Key.ALTRE)
 
 /**
  * La barra della sessione (app-barra-ibrida-28-11, H1 di dalla-master/barra-ibrida-28-11.html, al posto della barra C sottile; le regole in
@@ -81,15 +84,17 @@ internal fun StatusBarRow(
     sheet: Boolean = false,
 ) {
     val hand = ImageVector.vectorResource(R.drawable.ic_hand)
+    val windows = ImageVector.vectorResource(R.drawable.ic_windows)
     val scale = LocalDensity.current.fontScale
     val used = StatusBar.used(quota?.h5)
     val labels = mapOf(
         SessionTabs.Key.PERTE to stringResource(R.string.fy_title),
         SessionTabs.Key.RISULTATI to stringResource(R.string.watch_results),
         SessionTabs.Key.MODIFICHE to stringResource(R.string.changes_title),
+        SessionTabs.Key.ALTRE to stringResource(R.string.box_others),
     )
-    val icons = mapOf(SessionTabs.Key.PERTE to hand, SessionTabs.Key.RISULTATI to Icons.Outlined.Visibility, SessionTabs.Key.MODIFICHE to Icons.Outlined.Difference)
-    val tabs = LEFT.map { k -> IconTab(k.id, icons.getValue(k), labels.getValue(k), count = SessionTabs.count(k, counts), tone = SessionTabs.tone(k)) }
+    val icons = mapOf(SessionTabs.Key.PERTE to hand, SessionTabs.Key.RISULTATI to Icons.Outlined.Visibility, SessionTabs.Key.MODIFICHE to Icons.Outlined.Difference, SessionTabs.Key.ALTRE to windows)
+    val tabs = LEFT.map { k -> IconTab(k.id, icons.getValue(k), labels.getValue(k), count = SessionTabs.count(k, counts), tone = SessionTabs.tone(k, counts)) }
     val stateDesc = listOfNotNull(
         listOfNotNull(model, effort).joinToString(" · ").takeIf { x -> x.isNotEmpty() },
         used?.let { n -> stringResource(R.string.bar_quota_used, n) },

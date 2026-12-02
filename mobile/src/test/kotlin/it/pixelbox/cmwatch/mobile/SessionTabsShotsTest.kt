@@ -5,6 +5,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import it.pixelbox.cmwatch.contract.ChangesCount
 import it.pixelbox.cmwatch.contract.ContractJson
+import it.pixelbox.cmwatch.contract.NeedsYou
 import it.pixelbox.cmwatch.contract.SessionState
 import it.pixelbox.cmwatch.contract.TranscriptEntry
 import it.pixelbox.cmwatch.contract.TranscriptTurn
@@ -14,6 +15,7 @@ import it.pixelbox.cmwatch.mobile.ui.PageHeader
 import it.pixelbox.cmwatch.mobile.ui.SessionSheet
 import it.pixelbox.cmwatch.mobile.ui.SheetActions
 import it.pixelbox.cmwatch.rules.ChatFeed
+import it.pixelbox.cmwatch.rules.Elsewhere
 import it.pixelbox.cmwatch.rules.SessionTabs
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +39,14 @@ class SessionTabsShotsTest {
     private val none = SheetActions({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
     private val menu = MenuActions(null, "", false, {}, {}, {}, {}, {})
 
-    @Composable private fun sheet(tab: SessionTabs.Key?) {
+    // app-header-altre-sessioni-02-12: atlas-shop ferma che ti chiede il login, ledger-api con la sua domanda; o atlas-shop che ha finito.
+    private fun others(asks: Boolean) = st.sessions.map { o ->
+        if (o.name != "atlas-shop") o
+        else o.copy(state = SessionState.IDLE, needsYou = if (asks) NeedsYou("Login nella sandbox dei pagamenti", st.ts - 420) else null)
+    }
+    private val waiting = Elsewhere.Waiting(listOf("atlas-shop", "ledger-api"), listOf("n:atlas-shop", "q:ledger-api"))
+
+    @Composable private fun sheet(tab: SessionTabs.Key?, elsewhere: Elsewhere.Alert? = null) {
         val s = st.sessions.first { it.state == SessionState.IDLE }.copy(context = 42, changes = ChangesCount(4, 8, 2, st.ts))
         val q = st.quota.getValue(s.account).copy(h5 = 11, resetH5 = st.ts + 3 * 3600, stale = false)
         val t = st.ts - 600
@@ -50,10 +59,10 @@ class SessionTabsShotsTest {
         )
         CmPhoneTheme(still = true) {
             SessionSheet(
-                s, st.ts, emptyList(), 120, none, choices = st.choices, ops = st.ops, canAttach = true, accountQuota = q,
+                s, st.ts, emptyList(), 120, if (elsewhere == null) none else none.copy(sessions = others(elsewhere is Elsewhere.Waiting)), choices = st.choices, ops = st.ops, canAttach = true, accountQuota = q,
                 feed = ChatFeed.merge(entries, emptyList()),
                 appBar = { PageHeader(s.name, st.sessions, 3, st.ts, {}, {}, menu) },
-                perTeCount = 3, newResults = 1, tabStart = tab,
+                perTeCount = 3, newResults = 1, tabStart = tab, elsewhere = elsewhere,
             )
         }
     }
@@ -62,6 +71,13 @@ class SessionTabsShotsTest {
     // app-barra-ibrida-28-11: una scheda aperta, col suo nome nella pillola della capsula.
     @Test fun rigaRisultatiAperta() = paparazzi.snapshot { sheet(SessionTabs.Key.RISULTATI) }
     @Test fun tendinaDettagli() = paparazzi.snapshot { sheet(SessionTabs.Key.DETTAGLI) }
+
+    // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, «ok finestre sovrapposte», proposta E): dopo Modifiche la quarta icona, le
+    // finestre sovrapposte col 2 in ambra delle sessioni che ti aspettano; la sua tendina con atlas-shop e ledger-api, ognuna col fumetto
+    // accanto al nome, da quanto aspetta in ambra, il motivo o la domanda e Rispondi. Senza chi ti aspetta il turno finito: 1 grigio e Apri.
+    @Test fun rigaAltreSessioni() = paparazzi.snapshot { sheet(null, waiting) }
+    @Test fun tendinaAltreSessioni() = paparazzi.snapshot { sheet(SessionTabs.Key.ALTRE, waiting) }
+    @Test fun tendinaAltreFinita() = paparazzi.snapshot { sheet(SessionTabs.Key.ALTRE, Elsewhere.Finished("atlas-shop", st.ts - 300)) }
 
     // app-barra-ibrida-28-11: una colonna stretta del tablet, 300 dp col testo grande; lo stato prende un passo più stretto.
     @Test fun colonnaStretta() {

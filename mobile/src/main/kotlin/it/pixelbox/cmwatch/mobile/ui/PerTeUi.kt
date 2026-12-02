@@ -73,7 +73,8 @@ import it.pixelbox.cmwatch.rules.TiAspetta
  *   apre la scheda. Titolo e contesto su una riga, tagliati senza «…».
  * - [PerTeBlock]: «Per te» in cima alla chat di una sessione, una voce per tutto ciò che aspetta la persona.
  */
-enum class BlockIcon { HAND, BOLT, EYE, WARN, LAYERS, FLAG }
+/** WINDOWS: le finestre sovrapposte delle altre sessioni (app-header-altre-sessioni-02-12): la mano resta solo a «Per te». */
+enum class BlockIcon { HAND, BOLT, EYE, WARN, LAYERS, FLAG, WINDOWS }
 
 /**
  * I riquadri della sessione aperti o chiusi, per sessione (app-riquadri-chiusi-16-11, Franz 16/11 20:02): la regola è in
@@ -151,6 +152,7 @@ private fun BlockGlyph(icon: BlockIcon, tint: Color, size: Int) {
         BlockIcon.WARN -> Icon(androidx.compose.material.icons.Icons.Rounded.WarningAmber, null, tint = tint, modifier = m)
         BlockIcon.LAYERS -> Icon(androidx.compose.material.icons.Icons.Outlined.Layers, null, tint = tint, modifier = m)
         BlockIcon.FLAG -> Icon(androidx.compose.material.icons.Icons.Outlined.Flag, null, tint = tint, modifier = m)
+        BlockIcon.WINDOWS -> Icon(painterResource(R.drawable.ic_windows), null, tint = tint, modifier = m)
     }
 }
 

@@ -1,14 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import {
   closesOnDrag, countOf, dragOffset, fastOutSlowIn, MAX_STAGGER, newResults, notesCount, pick, ROW_MS, rowDelay, SHADE_MS, shadeHeight,
-  shadeOpen, TABS, tabCounts, toneOf,
+  altreOf, shadeOpen, TABS, tabCounts, toneOf,
 } from './sessionTabs'
 
 // La testata della sessione con la riga di icone e la tendina (app-posizioni-sistema-27-11, gruppo 2). Gli stessi casi di
 // SessionTabsTest in Kotlin.
 describe('schede della sessione', () => {
-  it('le schede sono cinque e stanno sempre nello stesso ordine', () => {
-    expect(TABS).toEqual(['chat', 'perte', 'risultati', 'modifiche', 'dettagli'])
+  // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, proposta E): dopo Modifiche la quarta icona, le altre sessioni.
+  it('le schede sono sei e stanno sempre nello stesso ordine', () => {
+    expect(TABS).toEqual(['chat', 'perte', 'risultati', 'modifiche', 'altre', 'dettagli'])
+  })
+
+  // Proposta E: le altre sessioni contano chi ti aspetta, in ambra; senza, un turno finito altrove, uno in grigio; senza niente, zero.
+  it('Altre sessioni conta chi ti aspetta altrove, in ambra, o il turno finito, in grigio', () => {
+    expect(altreOf({ type: 'waiting', sessions: ['storefront', 'blog'], requests: ['w:storefront@1', 'w:blog@2'] })).toEqual({ altre: 2, altreWait: true })
+    expect(altreOf({ type: 'finished', session: 'docs-site', at: 9 })).toEqual({ altre: 1, altreWait: false })
+    expect(altreOf(null)).toEqual({ altre: 0, altreWait: false })
+    const c = { ...tabCounts(0, 0, 0, null), altre: 2, altreWait: true }
+    expect(countOf('altre', c)).toBe(2)
+    expect(toneOf('altre', c)).toBe('wait')
+    expect(toneOf('altre', { ...c, altreWait: false })).toBe('count')
+    expect(toneOf('perte', c)).toBe('wait')
   })
 
   it('Per te conta le voci che aspettano e gli avvisi, Risultati i nuovi, Modifiche i file', () => {

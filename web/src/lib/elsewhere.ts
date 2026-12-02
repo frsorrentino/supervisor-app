@@ -4,6 +4,17 @@ import { stop } from './strongAlert'
 
 // L'avviso delle altre sessioni nella chat di una sessione, porta di Elsewhere.kt: prima chi ti aspetta, poi un turno
 // finito, una volta sola e solo se recente, delle sessioni che segui o a cui hai scritto. Mai la sessione aperta.
+/**
+ * Le finestre sovrapposte, l'icona delle altre sessioni (app-header-altre-sessioni-02-12, proposta E scelta da Franz il 02/12 alle
+ * 23:28, «ok finestre sovrapposte»): la quarta icona della riga, il riquadro della master e l'avviso. La mano resta solo a «Per te».
+ * Gli stessi tracciati di ic_windows.xml del telefono.
+ */
+export const WINDOWS = [
+  'M8 7.6V5.6C8 4.7 8.7 4 9.6 4h9.8c.9 0 1.6.7 1.6 1.6v8.8c0 .9-.7 1.6-1.6 1.6H17',
+  'M4.6 8h10.8c.9 0 1.6.7 1.6 1.6v8.8c0 .9-.7 1.6-1.6 1.6H4.6C3.7 20 3 19.3 3 18.4V9.6C3 8.7 3.7 8 4.6 8z',
+  'M3 11.6h14',
+]
+
 export type Alert = { type: 'waiting'; sessions: string[]; requests: string[] } | { type: 'finished'; session: string; at: number }
 
 export const key = (a: Alert): string => (a.type === 'waiting' ? 'w:' + a.sessions.join(',') : `f:${a.session}@${a.at}`)

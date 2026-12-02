@@ -36,7 +36,8 @@ private const val SWIPE_DP = 80
 
 /**
  * L'avviso delle altre sessioni sotto la barra della chat (Franz, 02/10 20:47, variante A dei mockup): una riga sola,
- * la mano ambra per chi ti aspetta, la bandierina verde per un turno finito, con ✕. Il tocco apre la sessione, o la fila
+ * le finestre sovrapposte in ambra per chi ti aspetta (app-header-altre-sessioni-02-12: la mano resta solo a «Per te»), la bandierina
+ * verde per un turno finito, con ✕. Il tocco apre la sessione, o la fila
  * «Ti aspettano» quando sono più d'una. Franz 23/10: anche chi ti aspetta si chiude, con la ✕ o trascinando di lato;
  * torna quando arriva una richiesta nuova (`Elsewhere.seenKeys`).
  */
@@ -59,7 +60,7 @@ fun ElsewherePill(alert: Elsewhere.Alert, onOpen: () -> Unit, onDismiss: () -> U
             .draggable(rememberDraggableState { d -> dx += d }, Orientation.Horizontal, onDragStopped = { if (abs(dx) > swipePx) onDismiss() else dx = 0f }),
     ) {
         Row(Modifier.padding(start = 14.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(painterResource(if (waiting) R.drawable.ic_hand else R.drawable.ic_flag), null, tint = tone, modifier = Modifier.size(20.dp))
+            Icon(painterResource(if (waiting) R.drawable.ic_windows else R.drawable.ic_flag), null, tint = tone, modifier = Modifier.size(20.dp))
             Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = V3.Sans, fontWeight = FontWeight.Medium), color = V3.Tx,
                 maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f))
             Text(stringResource(if (waiting) R.string.elsewhere_reply else R.string.elsewhere_open), style = MaterialTheme.typography.labelLarge.copy(fontFamily = V3.Display), color = V3.Tx)

@@ -43,10 +43,12 @@
     keyScope?: HTMLElement | null
   } = $props()
 
-  const LEFT: SessionTab[] = ['perte', 'risultati', 'modifiche']
-  const ICONS: Record<string, string> = { perte: 'svg:hand', risultati: 'svg:eye', modifiche: 'svg:diff' }
-  const NAMES = $derived<Record<string, string>>({ perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle })
-  const tabs = $derived<IconTab[]>(LEFT.map((k) => ({ key: k, icon: ICONS[k], label: NAMES[k], count: countOf(k, counts), tone: toneOf(k) })))
+  // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, «ok finestre sovrapposte», proposta E): dopo Modifiche le altre sessioni, le
+  // finestre sovrapposte col numero in ambra di quelle che ti aspettano (grigio per un turno finito altrove).
+  const LEFT: SessionTab[] = ['perte', 'risultati', 'modifiche', 'altre']
+  const ICONS: Record<string, string> = { perte: 'svg:hand', risultati: 'svg:eye', modifiche: 'svg:diff', altre: 'svg:windows' }
+  const NAMES = $derived<Record<string, string>>({ perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers })
+  const tabs = $derived<IconTab[]>(LEFT.map((k) => ({ key: k, icon: ICONS[k], label: NAMES[k], count: countOf(k, counts), tone: toneOf(k, counts) })))
   // L'ambra e il rosso sono i token (prova 1486: oltre 4,5:1 sul foglio e sulla pagina); il grigio non ha colore suo: lo danno .st e .gly.
   const TONE: Record<BarTone, string> = { neutral: '', warn: 'var(--wait)', alert: 'var(--red)' }
 

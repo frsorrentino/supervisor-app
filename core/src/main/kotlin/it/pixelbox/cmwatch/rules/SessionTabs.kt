@@ -13,16 +13,27 @@ import kotlin.math.min
  */
 object SessionTabs {
     /** Le schede, con la chiave della riga di icone. */
-    enum class Key(val id: String) { CHAT("chat"), PERTE("perte"), RISULTATI("risultati"), MODIFICHE("modifiche"), DETTAGLI("dettagli") }
+    enum class Key(val id: String) { CHAT("chat"), PERTE("perte"), RISULTATI("risultati"), MODIFICHE("modifiche"), ALTRE("altre"), DETTAGLI("dettagli") }
 
-    /** L'ordine delle schede, che non cambia mai: Alt+1…5 le sceglie in quest'ordine. */
-    val ORDER: List<Key> = listOf(Key.CHAT, Key.PERTE, Key.RISULTATI, Key.MODIFICHE, Key.DETTAGLI)
+    /**
+     * L'ordine delle schede, che non cambia mai: Alt+1…6 le sceglie in quest'ordine. app-header-altre-sessioni-02-12 (Franz 02/12 23:28, «ok
+     * finestre sovrapposte», la proposta E): dopo Modifiche le altre sessioni, la quarta icona della riga.
+     */
+    val ORDER: List<Key> = listOf(Key.CHAT, Key.PERTE, Key.RISULTATI, Key.MODIFICHE, Key.ALTRE, Key.DETTAGLI)
 
     /** La scheda di una chiave della riga di icone; null se non è una scheda della sessione. */
     fun keyOf(id: String): Key? = ORDER.firstOrNull { it.id == id }
 
     /** I numeri delle schede con un numero; Chat e Dettagli non ne hanno. */
-    data class Counts(val perTe: Int, val risultati: Int, val modifiche: Int)
+    /** [altre] le altre sessioni che ti aspettano, o 1 per un turno finito altrove; [altreWait] vero se ti aspettano (il numero in ambra). */
+    data class Counts(val perTe: Int, val risultati: Int, val modifiche: Int, val altre: Int = 0, val altreWait: Boolean = false)
+
+    /** Il numero e l'ambra delle altre sessioni dall'avviso di Elsewhere: chi ti aspetta, o un turno finito altrove (grigio), o niente. */
+    fun altre(a: Elsewhere.Alert?): Pair<Int, Boolean> = when (a) {
+        is Elsewhere.Waiting -> a.sessions.size to true
+        is Elsewhere.Finished -> 1 to false
+        null -> 0 to false
+    }
 
     /**
      * I numeri delle schede, dagli stessi dati che usavano le pillole e la riga dei dati: Per te = le voci che in questa sessione
@@ -39,8 +50,9 @@ object SessionTabs {
     fun newResults(unseen: List<Boolean>): Int = unseen.count { it }
 
     /** Il colore del numero di una scheda: ambra chi aspetta Franz, verde un risultato nuovo, grigio il conteggio dei file. */
-    fun tone(key: Key): IconRowRules.Tone = when (key) {
+    fun tone(key: Key, c: Counts? = null): IconRowRules.Tone = when (key) {
         Key.PERTE -> IconRowRules.Tone.WAIT
+        Key.ALTRE -> if (c?.altreWait == false) IconRowRules.Tone.COUNT else IconRowRules.Tone.WAIT
         Key.RISULTATI -> IconRowRules.Tone.NEW
         else -> IconRowRules.Tone.COUNT
     }
@@ -50,6 +62,7 @@ object SessionTabs {
         Key.PERTE -> c.perTe
         Key.RISULTATI -> c.risultati
         Key.MODIFICHE -> c.modifiche
+        Key.ALTRE -> c.altre
         else -> 0
     }
 

@@ -633,6 +633,8 @@
     <string name="box_title">%1$s · %2$d</string>
     <string name="box_notes">Avvisi</string>
     <string name="box_others">Altre sessioni</string>
+    <string name="others_finished">Ha finito</string>
+    <string name="others_none">Nessun\'altra sessione ti aspetta</string>
     <string name="box_context">Contesto</string>
     <string name="box_open">Apri %1$s</string>
     <string name="box_close">Chiudi %1$s</string>

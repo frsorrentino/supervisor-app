@@ -38,11 +38,27 @@ class BadgeTest {
         assertEquals(Badge.Glyph.ZAP, Badge.of("personale", null, SessionState.BUSY).glyph)
         assertEquals(Badge.Glyph.ZAP, Badge.of("personale", null, SessionState.AWAITING).glyph)
         assertEquals(Badge.Glyph.PAUSE, Badge.of("personale", null, SessionState.IDLE).glyph)
-        assertEquals(Badge.Glyph.HAND, Badge.of("personale", null, SessionState.WAITING).glyph)
+        assertEquals(Badge.Glyph.BUBBLE, Badge.of("personale", null, SessionState.WAITING).glyph)
         assertEquals(Badge.Glyph.CROSS, Badge.of("personale", null, SessionState.GONE).glyph)
     }
 
     // Una sola sorgente per telefono, orologio e notifiche: i tracciati a tratto in un riquadro 24×24.
+    // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, «ok finestre sovrapposte», la proposta E): chi ti aspetta ha accanto al nome il
+    // fumetto coi puntini, chiede la parola; la mano resta solo a «Per te». La pausa resta a chi è ferma senza chiederti niente.
+    @Test fun whoWaitsForYouHasTheSpeechBubble() {
+        assertEquals(Badge.Glyph.BUBBLE, Badge.of("personale", null, SessionState.IDLE, asks = true).glyph)
+        assertEquals(Badge.Glyph.PAUSE, Badge.of("personale", null, SessionState.IDLE).glyph)
+        assertEquals(Badge.Glyph.ZAP, Badge.of("personale", null, SessionState.BUSY, asks = true).glyph)
+        val idle = it.pixelbox.cmwatch.contract.ContractJson.decodeState(it.pixelbox.cmwatch.Fixtures.stateIdle).sessions.first { it.state == SessionState.IDLE }
+            .copy(question = null, needsYou = null, turnBlocking = null, tocca = null)
+        assertFalse(Badge.asks(idle))
+        assertTrue(Badge.asks(idle.copy(needsYou = it.pixelbox.cmwatch.contract.NeedsYou("serve il login", 1))))
+        assertTrue(Badge.asks(idle.copy(turnBlocking = it.pixelbox.cmwatch.contract.TurnBlocking("ok alla pubblicazione", 1))))
+        assertTrue(Badge.asks(idle.copy(tocca = it.pixelbox.cmwatch.contract.Tocca(prove = 1))))
+        assertFalse(Badge.asks(idle.copy(tocca = it.pixelbox.cmwatch.contract.Tocca(guarda = 3))))
+        assertFalse(Badge.asks(idle.copy(state = SessionState.GONE, needsYou = it.pixelbox.cmwatch.contract.NeedsYou("serve il login", 1))))
+    }
+
     @Test fun everyGlyphHasItsStrokePaths() {
         Badge.Glyph.entries.forEach { g ->
             val paths = Badge.paths(g)
