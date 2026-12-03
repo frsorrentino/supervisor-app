@@ -118,4 +118,15 @@ class AppUpdateTest {
         assertEquals(AppUpdate.Tap.WAIT, AppUpdate.tap(hasRelease = true, downloading = true))
         assertEquals(AppUpdate.Tap.CHECK, AppUpdate.tap(hasRelease = false, downloading = false))
     }
+
+    // app-tablet-controllo-aggiornamenti-03-12 (Franz 03/12 22:10, «perché nell'app sul tablet non ricevo le pre-release?»): il tablet resta
+    // aperto sulla plancia e controllava solo tornando in primo piano. Con l'app aperta un controllo ogni 10 minuti (passa sempre dal
+    // cancello di CHECK_EVERY_S), e telefono e tablet sulla stessa rete, al massimo, restano ben sotto le 60 richieste anonime l'ora.
+    @Test fun anOpenAppChecksEveryTenMinutesWithinTheAnonymousBudget() {
+        assertEquals(600L, AppUpdate.OPEN_EVERY_S)
+        assertTrue(AppUpdate.OPEN_EVERY_S >= AppUpdate.CHECK_EVERY_S)
+        // Il tetto per dispositivo è il cancello: 12 l'ora; due dispositivi 24, meno della metà di 60.
+        assertEquals(12, AppUpdate.maxChecksPerHour())
+        assertTrue(2 * AppUpdate.maxChecksPerHour() <= 30)
+    }
 }
