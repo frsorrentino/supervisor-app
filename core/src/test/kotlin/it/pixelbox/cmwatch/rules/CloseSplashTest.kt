@@ -126,12 +126,14 @@ class CloseSplashTest {
         assertEquals(emptyList<CloseSplash.Refusal>(), CloseSplash.refusals("kb si chiude appena finisce"))
     }
 
+    // app-chiudi-subito-02-12: il tetto è closing.deadline (1_181), non più 180 s fissi dalla richiesta.
     @Test fun aForcedCloseIsNotSlowBeforeIts180s() {
         val f = sent.copy(force = true)
         // Armata dal relay (contratto 1.120): closing force finché non si chiude.
         val busy = s("kb", SessionState.BUSY).copy(closing = it.pixelbox.cmwatch.contract.Closing("force", at = 1_001, deadline = 1_181))
         assertEquals(false, (CloseSplash.of("kb", listOf(busy), f, null, now = 1_000 + CloseSplash.FORCE_S, delivered = true) as CloseSplash.Phase.Closing).slow)
-        assertEquals(true, (CloseSplash.of("kb", listOf(busy), f, null, now = 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S, delivered = true) as CloseSplash.Phase.Closing).slow)
+        assertEquals(false, (CloseSplash.of("kb", listOf(busy), f, null, now = 1_181 + CloseSplash.SLOW_S - 1, delivered = true) as CloseSplash.Phase.Closing).slow)
+        assertEquals(true, (CloseSplash.of("kb", listOf(busy), f, null, now = 1_181 + CloseSplash.SLOW_S, delivered = true) as CloseSplash.Phase.Closing).slow)
     }
 
     // Contratto 1.155 (app-chiudi-salva-19-11): «Salva e chiudi» segue i passi del relay e dice com'è finita. Come la web.
@@ -147,7 +149,7 @@ class CloseSplashTest {
 
     @Test fun aSaveIsNotSlowBeforeIts180Seconds() {
         assertEquals(false, (CloseSplash.of("kb", listOf(armed("save")), saving, null, 1_000 + CloseSplash.FORCE_S) as CloseSplash.Phase.Closing).slow)
-        assertEquals(true, (CloseSplash.of("kb", listOf(armed("save")), saving, null, 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S) as CloseSplash.Phase.Closing).slow)
+        assertEquals(true, (CloseSplash.of("kb", listOf(armed("save")), saving, null, 1_181 + CloseSplash.SLOW_S) as CloseSplash.Phase.Closing).slow)
     }
 
     @Test fun goneWithAHandoffSaysWhereItIs() {
@@ -208,7 +210,7 @@ class CloseSplashTest {
 
     @Test fun beforeTheDeadlineOrStillArmedItIsClosing() {
         assertEquals(false, (CloseSplash.of("kb", listOf(s("kb", SessionState.IDLE)), saving, null, 1_000 + CloseSplash.FORCE_S, delivered = true) as CloseSplash.Phase.Closing).slow)
-        assertEquals(true, (CloseSplash.of("kb", listOf(armed("save")), saving, null, 1_000 + CloseSplash.FORCE_S + CloseSplash.SLOW_S, delivered = true) as CloseSplash.Phase.Closing).slow)
+        assertEquals(true, (CloseSplash.of("kb", listOf(armed("save")), saving, null, 1_181 + CloseSplash.SLOW_S, delivered = true) as CloseSplash.Phase.Closing).slow)
     }
 
     // Il PC non ha mai risposto (spento, senza rete): ci mette più del solito, non è detto che non riesca.

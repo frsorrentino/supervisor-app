@@ -88,7 +88,7 @@ describe('close armed', () => {
     // Armata dal relay (contratto 1.120): closing force finché non si chiude.
     const busy: Session = { ...s('kb', 'busy'), closing: { mode: 'force', at: 1_001, deadline: 1_181 } }
     expect(closeSplash('kb', [busy], { ...sent(true), force: true }, null, 1_000 + FORCE_S)).toMatchObject({ kind: 'closing', slow: false, force: true })
-    expect(closeSplash('kb', [busy], { ...sent(true), force: true }, null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ slow: true })
+    expect(closeSplash('kb', [busy], { ...sent(true), force: true }, null, 1_181 + SLOW_S)).toMatchObject({ slow: true })
   })
 })
 
@@ -106,7 +106,7 @@ describe('close with save', () => {
     expect(closeSplash('kb', [arm('save')], sent(true), null, 1_010)).toMatchObject({ save: false, step: null }))
   it('a save is not slow before its 180 s', () => {
     expect(closeSplash('kb', [arm('save')], saving, null, 1_000 + FORCE_S)).toMatchObject({ slow: false })
-    expect(closeSplash('kb', [arm('save')], saving, null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ slow: true })
+    expect(closeSplash('kb', [arm('save')], saving, null, 1_181 + SLOW_S)).toMatchObject({ slow: true })
   })
   it('gone with a handoff says where it is', () =>
     expect(closeSplash('kb', [{ ...s('kb', 'gone', 1_050), closed: { at: 1_050, handoff: true, file: 'docs/handoff-2026-11-20.md' } }], saving, null, 1_060))
@@ -149,7 +149,7 @@ describe('close failed', () => {
     expect(closeSplash('kb', [s('kb', 'idle')], saving, null, 1_000 + FORCE_S + SLOW_S)).toEqual({ kind: 'refused', name: 'kb', why: '', armable: false, late: true }))
   it('before the deadline or still armed it is closing', () => {
     expect(closeSplash('kb', [s('kb', 'idle')], saving, null, 1_000 + FORCE_S)).toMatchObject({ kind: 'closing', slow: false })
-    expect(closeSplash('kb', [{ ...s('kb', 'idle'), closing: { mode: 'save', at: 1_001, deadline: 1_181 } }], saving, null, 1_000 + FORCE_S + SLOW_S)).toMatchObject({ kind: 'closing', slow: true })
+    expect(closeSplash('kb', [{ ...s('kb', 'idle'), closing: { mode: 'save', at: 1_001, deadline: 1_181 } }], saving, null, 1_181 + SLOW_S)).toMatchObject({ kind: 'closing', slow: true })
   })
   // Il PC non ha mai risposto (spento, senza rete): ci mette più del solito, non è detto che non riesca.
   it('not delivered it is only slow', () =>
