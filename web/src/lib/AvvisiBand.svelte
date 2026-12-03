@@ -77,8 +77,8 @@
     <div class="bt">
       <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span><small data-testid="avvisi-contatore">{isOpen ? `${index + 1}/${cards.length}` : total}</small><SectionArrow up={isOpen} /></button>
       {#if isOpen && cards.length > 1}
-        <button class="nav" type="button" aria-label={t.noticesPrev} data-testid="avvisi-prima" disabled={index === 0} onclick={() => go(-1)}><span class="ms" aria-hidden="true">chevron_left</span></button>
-        <button class="nav" type="button" aria-label={t.noticesNext} data-testid="avvisi-dopo" disabled={index === cards.length - 1} onclick={() => go(1)}><span class="ms" aria-hidden="true">chevron_right</span></button>
+        <button class="nav" type="button" aria-label={t.noticesPrev} data-testid="avvisi-prima" disabled={index === 0} onclick={() => go(-1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+        <button class="nav" type="button" aria-label={t.noticesNext} data-testid="avvisi-dopo" disabled={index === cards.length - 1} onclick={() => go(1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
       {/if}
     </div>
     {#if isOpen}
@@ -110,7 +110,7 @@
   /* Chiusa, la riga col numero ha lo stesso respiro sopra e sotto. */
   .btog[aria-expanded="false"] { padding-bottom: 11px; }
   .btog small { margin-left: auto; font: 400 13px/18px var(--mono); color: var(--tx3); font-variant-numeric: tabular-nums; }
-  /* ‹ › solo sul web largo; sul telefono si scorre col dito. */
+  /* ‹ › solo sul web largo; sul telefono si scorre col dito. Disegnate: il font dei simboli è ridotto e non ha chevron_left/right. */
   .nav { display: none; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; }
   .nav:disabled { color: var(--tx3); opacity: .45; cursor: default; }
   @media (hover: hover) and (pointer: fine) { .nav:not(:disabled):hover { background: var(--s2); } }
