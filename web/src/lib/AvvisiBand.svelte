@@ -28,7 +28,8 @@
   // sale la successiva). ‹ › e i tasti freccia lanciano la scheda; con «riduci movimento» il passaggio è immediato. Il mazzo è alto come la
   // scheda più alta (le schede stanno nella stessa cella della griglia), così niente salta.
   // `week`: com'è andata la settimana dei suggerimenti (Kpi13), che stava nella sezione della Bacheca: qui in piccolo nella riga del titolo,
-  // aperta o chiusa (master 03/12), la percentuale in verde e sotto la barra coi colori di Kpi13. Come WeekMini in AvvisiBand.kt.
+  // aperta o chiusa (master 03/12). Franz 03/12 14:42 («stile e posizione della percentuale non mi convincono»): testo grigio come il
+  // riassunto della riga Sessioni, prima del contatore, «39 % accettati · 1/6»; dove non ci sta, «39 % · 1/6». Come in AvvisiBand.kt.
   let { shown, all = null, total, now, onAnswer, week = null }: {
     shown: Suggestion[]; all?: Suggestion[] | null; total: number; now: number; week?: KpiSuggestions | null
     onAnswer: (s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', choice?: string) => void
@@ -119,9 +120,29 @@
     else go()
   }
   // Chi riguarda: la sessione della nota; per un suggerimento della master il suo tipo.
-  const TONE: Record<string, string> = { accepted: 'var(--good)', discussed: 'var(--busy)', later: 'var(--b-week)', never: 'var(--stale)', expired: 'var(--b-track)' }
   const rate = $derived(week ? acceptRate(week) : null)
-  const weekParts = $derived(week ? (['accepted', 'discussed', 'later', 'never', 'expired'] as const).map(k => ({ k, n: week[k] })).filter(p => p.n > 0) : [])
+  const count = $derived(isOpen ? `${counter[0]}/${counter[1]}` : String(total))
+  const sumLong = $derived([rate != null ? t.noticesRateLong(rate) : null, count].filter(Boolean).join(' · '))
+  const sumShort = $derived([rate != null ? t.noticesRateShort(rate) : null, count].filter(Boolean).join(' · '))
+  // La versione lunga solo se ci sta fra il titolo intero e la freccia: la misura su una copia nascosta.
+  let titleEl = $state<HTMLElement | null>(null)
+  let arrowEl = $state<HTMLElement | null>(null)
+  let measEl = $state<HTMLElement | null>(null)
+  let measShortEl = $state<HTMLElement | null>(null)
+  // 2 la lunga, 1 la corta, 0 solo il contatore (a 320 nemmeno la corta sta accanto al titolo intero).
+  let fits = $state(2)
+  function fit() {
+    if (!titleEl || !arrowEl || !measEl || !measShortEl) return
+    const room = arrowEl.getBoundingClientRect().left - titleEl.getBoundingClientRect().right - 16
+    fits = measEl.offsetWidth <= room ? 2 : measShortEl.offsetWidth <= room ? 1 : 0
+  }
+  $effect(() => { void sumLong; void titleEl; queueMicrotask(fit) })
+  $effect(() => {
+    if (!titleEl || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(titleEl.parentElement ?? titleEl)
+    return () => ro.disconnect()
+  })
   const whoOf = (s: Suggestion) => who(s) ?? t.sugKind[s.kind] ?? t.sugKindOther
 </script>
 
@@ -130,7 +151,7 @@
 {#if cards.length}
   <section class="band" data-testid="avvisi-fascia" aria-label={t.noticesTitle}>
     <div class="bt">
-      <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span>{#if rate != null}<span class="wk" data-testid="avvisi-kpi" role="img" aria-label={t.kpi13Rate(rate)}><b>{rate}%</b><span class="wkbar">{#each weekParts as p (p.k)}<i style:flex-grow={p.n} style:background={TONE[p.k]}></i>{/each}</span></span>{/if}<small data-testid="avvisi-contatore">{isOpen ? `${counter[0]}/${counter[1]}` : total}</small><SectionArrow up={isOpen} /></button>
+      <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span class="tt" bind:this={titleEl}>{t.noticesTitle}</span><small data-testid="avvisi-contatore">{fits === 2 ? sumLong : fits === 1 ? sumShort : count}</small><span class="ar" bind:this={arrowEl}><SectionArrow up={isOpen} /></span><span class="meas" bind:this={measEl} aria-hidden="true">{sumLong}</span><span class="meas" bind:this={measShortEl} aria-hidden="true">{sumShort}</span></button>
       {#if isOpen && cards.length > 1}
         <button class="nav" type="button" aria-label={t.noticesPrev} data-testid="avvisi-prima" onclick={() => go(-1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
         <button class="nav" type="button" aria-label={t.noticesNext} data-testid="avvisi-dopo" onclick={() => go(1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
@@ -168,13 +189,12 @@
   .btog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 11px 4px 8px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 16px/22px var(--display); color: var(--wait); }
   /* Chiusa, la riga col numero ha lo stesso respiro sopra e sotto. */
   .btog[aria-expanded="false"] { padding-bottom: 11px; }
-  /* La settimana in piccolo: larga 30 px, così il titolo resta intero. */
-  .wk { margin-left: auto; flex: none; width: 30px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .wk b { font: 400 11px/13px var(--mono); color: var(--good); }
-  .wkbar { display: flex; gap: 1px; width: 100%; height: 3px; }
-  .wkbar i { display: block; flex-basis: 0; height: 100%; border-radius: 1.5px; }
-  .btog .wk + small { margin-left: 0; }
-  .btog small { margin-left: auto; font: 400 13px/18px var(--mono); color: var(--tx3); font-variant-numeric: tabular-nums; }
+  .btog { position: relative; }
+  .btog .tt { flex: none; }
+  /* Lo stile del riassunto della riga Sessioni (.sec .rt in Home.svelte): grigio, 14. */
+  .btog small { margin-left: auto; font: 400 14px/18px var(--sans); color: var(--tx2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ar { display: flex; flex: none; }
+  .meas { position: absolute; visibility: hidden; white-space: nowrap; font: 400 14px/18px var(--sans); pointer-events: none; }
   /* ‹ › solo sul web largo; sul telefono si scorre col dito. Disegnate: il font dei simboli è ridotto e non ha chevron_left/right. */
   .nav { display: none; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; }
   @media (hover: hover) and (pointer: fine) { .nav:hover { background: var(--s2); } }

@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -98,7 +99,9 @@ import kotlin.math.roundToInt
  * come la scheda più alta (le schede stanno nello stesso Box), così niente salta. [startAt]: la scheda in cima all'inizio, per i provini.
  *
  * [week]: com'è andata la settimana dei suggerimenti (Kpi13, contratto 1.96/1.164), che stava nella sezione della Bacheca: qui in piccolo
- * nella riga del titolo, aperta o chiusa ([WeekMini], master 03/12).
+ * nella riga del titolo, aperta o chiusa (master 03/12). Franz 03/12 14:42 («stile e posizione della percentuale non mi convincono»): non più
+ * verde con la barretta, ma testo grigio come il riassunto della riga Sessioni, prima del contatore, «39 % accettati · 1/6»; dove non ci
+ * sta, «39 % · 1/6».
  */
 @Composable
 internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, startAt: Int = 0, open: Boolean = true, onToggle: (() -> Unit)? = null, week: it.pixelbox.cmwatch.contract.KpiSuggestions? = null) {
@@ -149,14 +152,29 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
     Column(Modifier.fillMaxWidth().background(V3.S1, bandShape).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), bandShape).testTag("avvisi-fascia")) {
         val head = Modifier.fillMaxWidth().clip(bandShape).then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
         // Chiusa, la riga col numero ha lo stesso respiro sopra e sotto; con la freccia il margine destro è quello delle righe del tabellone.
-        Row(head.padding(start = 14.dp, end = if (onToggle != null) 10.dp else 14.dp, top = 11.dp, bottom = if (open) 8.dp else 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(bulb, null, Modifier.size(18.dp), tint = V3.Wait)
-            Text(stringResource(R.string.notices_title), Modifier.weight(1f), style = V3.Name.copy(fontSize = 16.sp, lineHeight = 22.sp, color = V3.Wait), maxLines = 1, overflow = TextOverflow.Clip)
-            week?.let { WeekMini(it) }
-            // Aperta il contatore della scheda in cima, «2/5»; chiusa il numero.
+        BoxWithConstraints(head) {
+            val title = stringResource(R.string.notices_title)
+            val titleStyle = V3.Name.copy(fontSize = 16.sp, lineHeight = 22.sp, color = V3.Wait)
+            // Lo stile del riassunto della riga Sessioni (BoardRow): grigio, 14.
+            val sumStyle = V3.Small.copy(fontSize = 14.sp, lineHeight = 18.sp, color = V3.Tx2)
+            // Aperta il contatore della scheda in cima, «2/5»; chiusa il numero. Prima, la settimana dei suggerimenti.
             val (cur, tot) = frame.let { deck.counter() }
-            Text(if (open) stringResource(R.string.notices_counter, cur, tot) else v.total.toString(), Modifier.testTag("avvisi-contatore"), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
-            if (onToggle != null) SectionArrow(open)
+            val count = if (open) stringResource(R.string.notices_counter, cur, tot) else v.total.toString()
+            val rate = week?.let { w -> it.pixelbox.cmwatch.rules.Kpi.acceptRate(w) }
+            val long = listOfNotNull(rate?.let { r -> stringResource(R.string.notices_rate_long, r) }, count).joinToString(" · ")
+            val short = listOfNotNull(rate?.let { r -> stringResource(R.string.notices_rate_short, r) }, count).joinToString(" · ")
+            // La versione lunga solo se ci sta col titolo intero: margini, lampadina, spazi e freccia.
+            val measurer = rememberTextMeasurer()
+            val fixed = (14 + (if (onToggle != null) 10 else 14) + 18 + 8 + 8 + (if (onToggle != null) 8 + 28 else 0)).dp
+            val room = constraints.maxWidth - measurer.measure(title, titleStyle).size.width - with(LocalDensity.current) { fixed.roundToPx() }
+            // A 320 nemmeno la corta sta accanto al titolo intero: allora solo il contatore.
+            val shown = when { measurer.measure(long, sumStyle).size.width <= room -> long; measurer.measure(short, sumStyle).size.width <= room -> short; else -> count }
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = if (onToggle != null) 10.dp else 14.dp, top = 11.dp, bottom = if (open) 8.dp else 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(bulb, null, Modifier.size(18.dp), tint = V3.Wait)
+                Text(title, Modifier.weight(1f), style = titleStyle, maxLines = 1, overflow = TextOverflow.Clip)
+                Text(shown, Modifier.testTag("avvisi-contatore"), style = sumStyle, maxLines = 1, softWrap = false)
+                if (onToggle != null) SectionArrow(open)
+            }
         }
         if (open) {
             // Sotto, il posto per le due schede che spuntano.
@@ -208,23 +226,6 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * «% accettati» dei 7 giorni in piccolo (Kpi13, master 03/12): la percentuale in verde e sotto la barra di come sono finiti i suggerimenti,
- * coi colori di Kpi13; largo 30 dp, così il titolo resta intero anche a 320. Niente se nella settimana non ce ne sono stati.
- */
-@Composable
-private fun WeekMini(s: it.pixelbox.cmwatch.contract.KpiSuggestions) {
-    val rate = it.pixelbox.cmwatch.rules.Kpi.acceptRate(s) ?: return
-    val parts = listOf(s.accepted to Cm.briefGood, s.discussed to Cm.busy, s.later to Cm.briefWeek, s.never to Cm.stale, s.expired to Cm.briefTrack)
-    val label = stringResource(R.string.kpi13_rate, rate)
-    Column(Modifier.width(30.dp).semantics { contentDescription = label }.testTag("avvisi-kpi"), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("$rate%", style = TextStyle(fontFamily = V3.Mono, fontSize = 11.sp, lineHeight = 13.sp, color = Cm.briefGood), maxLines = 1, softWrap = false)
-        Row(Modifier.padding(top = 2.dp).fillMaxWidth().height(3.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-            parts.forEach { (n, c) -> if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().clip(RoundedCornerShape(1.5.dp)).background(c)) }
         }
     }
 }

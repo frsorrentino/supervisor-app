@@ -2107,6 +2107,9 @@ It starts at your last message to the master.</string>
     <string name="monitor_example_text">example data, not real</string>
     <string name="sug_open_chart">Open the chart</string>
     <string name="notices_title">Notices and suggestions</string>
+    <!-- app-suggerimenti-mazzo-03-12: la settimana dei suggerimenti prima del contatore, lunga e corta. -->
+    <string name="notices_rate_long">%1$d%% accepted</string>
+    <string name="notices_rate_short">%1$d%%</string>
     <string name="sug_discard">Discard</string>
     <string name="sug_remedy">Remedy</string>
     <string name="sug_others">%1$d more</string>
