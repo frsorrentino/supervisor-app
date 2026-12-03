@@ -350,15 +350,17 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 12%, transparent); will-change: transform, width, height; pointer-events: none; }
   /* app-barra-leggibile-28-11: le icone a riposo --tx al 70 % col grigio (#D5D5D5 di notte, 13:1 sul foglio; statusBar.ICON_MIX), da 24
      (prima 22 e 20, --tx2 a 6,4:1); i numeri da 15 in --tx (prima 12,5 in --tx2). */
-  .it { position: relative; z-index: 1; display: flex; align-items: center; flex: none; height: 40px; padding: 0 11px; border-radius: 999px;
+  /* app-header-altre-sessioni-02-12 (Franz 03/12 13:17, scelta A della master): il disegno da 22 a 18 e il margine cresce di quanto cala il
+     disegno, così il bersaglio resta 44x40 largo e 36x40 stretto, come prima. */
+  .it { position: relative; z-index: 1; display: flex; align-items: center; flex: none; height: 40px; padding: 0 13px; border-radius: 999px;
     color: color-mix(in srgb, var(--tx) 35%, var(--tx2)); white-space: nowrap; transition: color .25s; }
   .it:global(.on) { color: var(--tx); }
   .it:focus-visible { outline: 2px solid var(--tx2); outline-offset: -2px; }
   .ic { display: flex; flex: none; will-change: transform; }
   /* app-barra-leggibile-28-11, prova 1486 (Franz 23:08, «un po' troppo, serve via di mezzo»): a metà strada, icone da 22 a --tx al 35 % col
      grigio (#B8B8B8, 9,5:1, statusBar.ICON_MIX), numeri da 14 a --tx al 50 % (#C5C5C5, statusBar.TEXT_MIX). */
-  .ic .ms { font-size: 22px; }
-  .ic :global(svg) { width: 22px; height: 22px; }
+  .ic .ms { font-size: 18px; }
+  .ic :global(svg) { width: 18px; height: 18px; }
   .nm { display: block; box-sizing: border-box; overflow: hidden; white-space: nowrap; width: 0; opacity: 0; font: 600 15px/40px var(--display); letter-spacing: .005em; }
   .nmi { display: inline-block; }
   .n { margin-left: 6px; font: 500 14px/1 var(--mono); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--tx) 50%, var(--tx2)); }
@@ -366,12 +368,12 @@
   .n.new { color: var(--good); }
   /* app-barra-leggibile-28-11: stretta, le schede tengono 7 per lato e le icone la loro misura (prima 20). */
   @media (max-width: 400px) {
-    .it { padding: 0 7px; }
+    .it { padding: 0 9px; }
   }
   /* app-posizioni-sistema-27-11 gruppo 2: stretta anche in una colonna stretta della plancia, non solo sul telefono; la sessione (.chat) è
      il contenitore. Con la misura della finestra, in una colonna da 300 px su uno schermo largo le schede uscivano dalla colonna. */
   @container (max-width: 400px) {
-    .it { padding: 0 7px; }
+    .it { padding: 0 9px; }
   }
   @media (prefers-reduced-motion: reduce) { .it { transition: none; } }
 </style>

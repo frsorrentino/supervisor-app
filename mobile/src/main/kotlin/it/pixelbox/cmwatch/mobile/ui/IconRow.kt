@@ -270,8 +270,9 @@ internal class RowRest(val closed: Float, val name: Float)
 internal fun iconRowRest(tabs: List<IconTab>, tight: Boolean): RowRest {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = LocalDensity.current
-    val pad = if (tight) 7f else 11f
-    val icon = 22f
+    // app-header-altre-sessioni-02-12 (Franz 03/12 13:17, scelta A della master): il disegno da 22 a 18, la scheda larga come prima.
+    val pad = if (tight) 9f else 13f
+    val icon = 18f
     return with(density) {
         var fixed = 0f
         var name = 0f
@@ -314,13 +315,15 @@ private fun IconRowTab(
             .selectable(selected = selected, interactionSource = null, indication = null, role = Role.Tab, onClick = onClick)
             .handCursor()
             .testTag("riga-icone-${tab.key}")
-            .padding(horizontal = if (tight) 7.dp else 11.dp),
+            // app-header-altre-sessioni-02-12 (Franz 03/12 13:17, «ridurre leggermente le icone», scelta A della master): il disegno da 22
+            // a 18 e il margine cresce di quanto cala il disegno, così il bersaglio resta 36x40 stretto e 44x40 largo, come prima.
+            .padding(horizontal = if (tight) 9.dp else 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             tab.icon, contentDescription = null, tint = color,
-            // app-barra-leggibile-28-11, prova 1486: da 22, a metà strada fra 20 e 24.
-            modifier = Modifier.size(22.dp).graphicsLayer { val s = pop.value; scaleX = s; scaleY = s },
+            // app-barra-leggibile-28-11, prova 1486: da 22, a metà strada fra 20 e 24. Dal 03/12 18 (app-header-altre-sessioni-02-12).
+            modifier = Modifier.size(18.dp).graphicsLayer { val s = pop.value; scaleX = s; scaleY = s },
         )
         Text(tab.label, style = NameStyle, color = color, maxLines = 1, softWrap = false, modifier = Modifier.reveal(gap) { open.value })
         if (badge != null) {
