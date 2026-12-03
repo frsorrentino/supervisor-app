@@ -72,7 +72,7 @@ class SwipeDeckTest {
         assertTrue(l[0].z > l[1].z)
     }
 
-    @Test fun `una freccia lancia la scheda; con il movimento ridotto il passaggio è immediato`() {
+    @Test fun `una freccia lancia la scheda, con il movimento ridotto il passaggio è immediato`() {
         val deck = SwipeDeck(listOf("a", "b", "c"), reduced = true)
         deck.fling(1, 360f)
         assertEquals(listOf("b", "c", "a"), ids(deck))
@@ -80,7 +80,7 @@ class SwipeDeckTest {
         assertEquals(listOf(0f, 1f, 2f), deck.order.map { it.d.x })
     }
 
-    @Test fun `una scheda risposta esce e chi resta tiene il suo posto; una nuova entra in fondo`() {
+    @Test fun `una scheda risposta esce e chi resta tiene il suo posto, una nuova entra in fondo`() {
         val deck = SwipeDeck(listOf("a", "b", "c"))
         deck.sync(listOf("b", "c"))
         assertEquals(listOf("b", "c"), ids(deck))
