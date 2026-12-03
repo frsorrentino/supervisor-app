@@ -780,10 +780,12 @@
   const closePreviewCtx = getContext<((names: string[]) => Promise<Preview | null>) | undefined>('close-preview')
   let nowOk = $state<string | null>(null)
   let nowAsk = $state<string | null>(null)
+  // closeRefused si ricrea a ogni aggiornamento: l'effetto segue solo il nome della rifiutata, così la conferma aperta resta.
+  const refusedName = $derived(closeRefused?.armable ? closeRefused.name : null)
   $effect(() => {
-    const n = closeRefused?.armable ? closeRefused.name : null
+    const n = refusedName
     untrack(() => { nowOk = null; nowAsk = null })
-    if (n && closeNow) void closePreviewCtx?.([n]).then(p => { if (closeRefused?.name === n && immediateOk(p)) nowOk = n })
+    if (n && closeNow) void closePreviewCtx?.([n]).then(p => { if (refusedName === n && immediateOk(p)) nowOk = n })
   })
   // Contratto 1.90, la sezione «Sistema» (Franz 28/10 13:19): compatta in verde, aperta da sola in giallo e in rosso;
   // il tocco sull'intestazione vale finché il livello non cambia. Ogni tasto chiede conferma nella card, come «Chiudi».

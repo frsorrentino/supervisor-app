@@ -4,6 +4,8 @@
   import StepProgress from './StepProgress.svelte'
   import { closeStep } from './animazioni'
   import { t } from './t'
+  import { getContext } from 'svelte'
+  import { immediateOk, type Preview } from './closeFinished'
   // Il pannello di chiusura sopra la pagina della sessione (CloseSplash.kt; Franz, 08/10 18:29, variante A): la pagina resta
   // sotto, velata. «Si sta chiudendo» con i passi veri; «è chiusa» con l'ora, «Riapri» e «Torna alla home», e dopo 3 s il
   // ritorno da solo, con la barra che si consuma. In una colonna della plancia toglie la colonna.
@@ -15,6 +17,18 @@
   // coi tasti della chiusura di v3.css (.ck). Come CloseSplash.kt.
   let { phase, onHome, onDismiss = onHome, onReopen = null, onArm = null, column = false }: { phase: Phase; onHome: () => void; onDismiss?: () => void; onReopen?: (() => void) | null; onArm?: ((when: 'after' | 'force') => void) | null; column?: boolean } = $props()
   let forceAsk = $state(false)
+  // app-chiudi-subito-02-12 (contratto 1.170): rifiutata perché al lavoro, anche «Chiudi subito» se il relay lo prende, dopo la conferma.
+  const closeNow = getContext<((name: string) => void) | undefined>('close-now')
+  const preview = getContext<((names: string[]) => Promise<Preview | null>) | undefined>('close-preview')
+  let nowAsk = $state(false)
+  let nowOk = $state(false)
+  // La fase si ricrea a ogni aggiornamento: l'effetto segue solo il nome della rifiutata, così la conferma aperta resta.
+  const refused = $derived(phase.kind === 'refused' && phase.armable && closeNow ? phase.name : null)
+  $effect(() => {
+    const n = refused
+    nowOk = false; nowAsk = false
+    if (n) void preview?.([n]).then(p => { if (refused === n) nowOk = immediateOk(p) })
+  })
   const hm = (at: number) => new Date(at * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   $effect(() => {
     if (phase.kind !== 'closed') return
@@ -42,6 +56,10 @@
         <small class="slow">{t.splashSlow}</small>
         <div class="ck-keys"><button class="ck" onclick={onHome}>{column ? t.splashDrop : t.splashHome}</button></div>
       {:else}<small>{phase.save ? t.splashSaveUsually : phase.force ? t.splashForceUsually : t.splashUsually}</small>{/if}
+    {:else if phase.kind === 'refused' && nowAsk && closeNow}
+      <h3>{t.closeNowAsk(phase.name)}</h3>
+      <p>{t.closeNowWhat}</p>
+      <div class="ck-keys"><div class="ck-pair"><button class="ck" onclick={() => (nowAsk = false)}>{t.closeForceCancel}</button><button class="ck red" data-testid="chiudi-subito-si" onclick={() => { nowAsk = false; closeNow?.(phase.name) }}>{t.closeNow}</button></div></div>
     {:else if phase.kind === 'refused' && forceAsk && onArm}
       <h3>{t.closeForceAsk(phase.name)}</h3>
       <p>{t.closeForceWhat}</p>
@@ -54,6 +72,7 @@
         <div class="ck-keys">
           <button class="ck main" onclick={() => onArm?.('after')}>{t.closeAfter}</button>
           <div class="ck-pair"><button class="ck" onclick={onDismiss}>{t.closeKeep}</button><button class="ck red" onclick={() => (forceAsk = true)}>{t.closeForce}</button></div>
+          {#if nowOk}<button class="ck red" data-testid="chiudi-subito" onclick={() => (nowAsk = true)}>{t.closeNow}</button>{/if}
         </div>
       {:else}
         <div class="ck-keys"><button class="ck main" onclick={onDismiss}>{t.splashRefusedOk}</button></div>
