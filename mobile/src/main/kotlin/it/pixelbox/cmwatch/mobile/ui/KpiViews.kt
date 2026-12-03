@@ -326,10 +326,15 @@ internal fun BoardRow(drag: Modifier, title: String, icon: androidx.compose.ui.g
         if (number != null) { Spacer(Modifier.width(10.dp)); Text(number, style = V3.Meter.copy(color = ink ?: V3.Tx2), maxLines = 1) }
         else right?.let { Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { OneLineText(it, V3.Small.copy(fontSize = 14.sp, lineHeight = 18.sp, color = ink ?: V3.Tx2)) } }
         dot?.let { c -> Box(Modifier.padding(start = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c)) }
-        if (open != null) Icon(if (open) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
+        if (open != null) SectionArrow(open)
         else if (nav) Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
     }
 }
+
+/** La freccia che apre e chiude una voce: la riga Sessioni, le righe del tabellone e la sottosezione «Avvisi e suggerimenti» (AvvisiBand). */
+@Composable
+internal fun SectionArrow(open: Boolean) =
+    Icon(if (open) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
 
 @Composable
 internal fun SlotRow(drag: Modifier, title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, count: String? = null, right: String? = null, tag: String? = null, open: Boolean? = null, dot: Color? = null, nav: Boolean = false, hot: Boolean = false, names: List<String>? = null, onToggle: () -> Unit) {
@@ -343,7 +348,7 @@ internal fun SlotRow(drag: Modifier, title: String, icon: androidx.compose.ui.gr
             count?.let { SectionCount(it, hot, V3.Name.copy(fontSize = 12.5.sp), Modifier.padding(start = 6.dp)) }
             Spacer(Modifier.weight(1f))
             dot?.let { c -> Box(Modifier.padding(end = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c)) }
-            if (open != null) Icon(if (open) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
+            if (open != null) SectionArrow(open)
             else if (nav) Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
         }
         if (!names.isNullOrEmpty()) SlotNames(names)
@@ -371,7 +376,7 @@ internal fun SlotInfoRow(drag: Modifier, title: String, icon: androidx.compose.u
                 Spacer(Modifier.width(10.dp))
                 Text(number, style = V3.Meter.copy(color = numberTone ?: V3.Tx), maxLines = 1)
             }
-            Icon(if (open) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
+            SectionArrow(open)
         }
         if (names != null) SlotNames(names)
         else note?.let { Text(it, style = V3.Small.copy(fontSize = 14.sp, lineHeight = 17.sp)) }

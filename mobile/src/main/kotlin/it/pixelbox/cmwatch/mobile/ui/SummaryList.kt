@@ -270,9 +270,11 @@ fun SummaryList(
     val sentOrder = rememberSentOrder(kpiState?.homeOrder)
     val savedOrder = sentOrder.shown
     // La home per categorie (Franz 02/11 16:44, app-home-categorie-02-11): l'ordine piatto è quello delle sezioni dentro le categorie.
-    val cats = it.pixelbox.cmwatch.rules.HomeCats.decode(savedOrder)
+    // app-avvisi-posizione-02-12 (Franz 03/12: «suggerimenti non dovrebbe più apparire in bacheca»): i suggerimenti stanno solo nella
+    // sottosezione «Avvisi e suggerimenti» di Sessioni, né in Bacheca né sul tabellone. L'ordine salvato li tiene: qui non si mostrano.
+    val cats = it.pixelbox.cmwatch.rules.HomeCats.decode(savedOrder).map { c -> c.copy(sections = c.sections - "suggestions") }
     // Lo spazio in cima (app-home-in-cima-02-11): le voci di qualsiasi categoria che Franz tiene sopra le categorie, poi il bordo.
-    val up = it.pixelbox.cmwatch.rules.HomeCats.top(savedOrder)
+    val up = it.pixelbox.cmwatch.rules.HomeCats.top(savedOrder) - "suggestions"
     val homeOrder = it.pixelbox.cmwatch.rules.HomeCats.flat(up, cats)
     val catsNow by androidx.compose.runtime.rememberUpdatedState(cats)
     val upNow by androidx.compose.runtime.rememberUpdatedState(up)
@@ -366,6 +368,19 @@ fun SummaryList(
             }
         }
     }
+    // app-avvisi-posizione-02-12 (03/12): la sottosezione «Avvisi e suggerimenti» si chiude con la freccia e lo stato resta sul dispositivo;
+    // un avviso Heads up nuovo la riapre da sola, un suggerimento nuovo cambia solo il numero (Suggestions.bandSeen).
+    var bandOpen by remember { mutableStateOf(runCatching { prefs?.getBoolean("avvisi_aperti", true) }.getOrNull() ?: true) }
+    val bandIds = suggestions?.all.orEmpty().map { x -> x.id }
+    androidx.compose.runtime.LaunchedEffect(bandIds) {
+        val all = suggestions?.all.orEmpty()
+        if (all.isEmpty()) return@LaunchedEffect
+        val seen = runCatching { prefs?.getStringSet("avvisi_visti", null) }.getOrNull().orEmpty()
+        val r = it.pixelbox.cmwatch.rules.Suggestions.bandSeen(all, seen)
+        if (r.reopen) bandOpen = true
+        runCatching { prefs?.edit()?.let { e -> if (r.reopen) e.putBoolean("avvisi_aperti", true); e.putStringSet("avvisi_visti", r.seen).apply() } }
+    }
+    val toggleBand = { bandOpen = !bandOpen; runCatching { prefs?.edit()?.putBoolean("avvisi_aperti", bandOpen)?.apply() }; Unit }
     var lavoriOpen by remember { section("lavori") }
     var pluginsOpen by remember { section("plugins") }
     var laterOpen by remember(f) { f.state("later", false) }
@@ -508,7 +523,8 @@ fun SummaryList(
                 val fy = if (!uni || "decisioni" in up) 0 else perTeRows
                 val d = if (uni || "decisioni" in up) 0 else tc?.decidi ?: 0
                 val p = if (uni || "prove" in up) 0 else tc?.prove ?: 0
-                val s = if ("suggestions" in up) 0 else suggestions?.takeIf { x -> x.shown.isNotEmpty() }?.total ?: 0
+                // I suggerimenti non stanno più in Bacheca (app-avvisi-posizione-02-12): non contano nella sua riga.
+                val s = 0
                 // Prima raccolta che aspetta te accende la riga anche lei (app-bug-notte-03-11).
                 val pr = kpiState?.primaRaccolta?.takeIf { x -> !uni && it.pixelbox.cmwatch.rules.PrimaRaccolta.asking(x) && "decisioni" !in up }
                 // I Monitoraggi solo quando uno è da guardare, in ambra; altrimenti non contano (app-monitoraggi-09-11).
@@ -790,8 +806,6 @@ fun SummaryList(
         if (allDone && parts == null) item(key = "all-done") { Box(moving().fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { AllDoneCheck() } }
         // Contratto 1.83: dopo 120 s la domanda torna al terminale, quindi sta sopra a tutto il resto.
         if (parts == null) elicitations.forEach { e -> item(key = "elicit-${e.id}") { Box(moving()) { ElicitationCard(e, now, onElicit) } } }
-        // app-avvisi-posizione-02-12, proposta B (la consigliata, 03/12): gli avvisi e i suggerimenti in una fascia sopra le sessioni.
-        if (parts == null) suggestions?.takeIf { it.shown.isNotEmpty() }?.let { v -> item(key = "avvisi-fascia") { Box(moving()) { AvvisiBand(v, now, onSuggestion) } } }
         // Niente barra «N ti aspetta(no)» in cima (app-per-te-ti-aspetta-05-11, Franz 05/11 13:48, scelta A, come la web): chi
         // aspetta lo dicono il riquadro e «Ti aspettano»; nelle sessioni resta la scheda con Rispondi (ElsewherePill).
         // Strada B (Franz 23/10 23:08, mockup del 23/10): un lavoro di una sessione aperta sta nella sua scheda, come gli ok;
@@ -915,7 +929,7 @@ fun SummaryList(
         val closedGroup = outsidePlaced.groups.firstOrNull { g -> g.category == OutsideSessions.Category.CLOSED }
         // Contratto 1.84 (scheda A): i suggerimenti dopo le sessioni (Franz 30/10 16:44), fuori dal numero di chi aspetta: un consiglio non blocca nessuno.
         val sug = suggestions?.takeIf { it.shown.isNotEmpty() }
-        val sugAt = sug?.let { java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochSecond(it.shown.first().at).atZone(zone)) }
+        val bandShown = sug != null
         // La voce nello slot sta solo lì, anche mentre la si trascina fuori: torna in elenco al rilascio, così niente cambia altezza.
         val listSkip = pin
         // Durante il trascinamento di una categoria le categorie seguono l'ordine del dito, ognuna con le sue sezioni.
@@ -930,10 +944,15 @@ fun SummaryList(
         // app-posizioni-sistema-27-11 (Franz 27/11 21:27): la prima riga è Sessioni, poi le voci che Franz ci mette (HomeCats.board).
         // Sotto Sessioni c'è un corpo anche chiusa, finché si vede la scheda di quella appena chiusa.
         val boardKeys = it.pixelbox.cmwatch.rules.HomeCats.board(liveTop.filter { k -> k != listSkip }, sessionsInBoard)
-        val bodyBelow: (String) -> Boolean = { k -> (k == "sessions" && sessionsLive && (sessionsOpen || justClosed != null)) || (k == "esiti" && esitiOpen) || (k == "lavori" && lavoriOpen) }
+        val bodyBelow: (String) -> Boolean = { k -> (k == "sessions" && ((sessionsLive && (sessionsOpen || justClosed != null)) || bandShown)) || (k == "esiti" && esitiOpen) || (k == "lavori" && lavoriOpen) }
         // Senza il tabellone (lo stato non c'è ancora) la prima riga non ha niente a cui attaccarsi.
         val boardAbove: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> (i == 0 && kpiState != null) || (i > 0 && !bodyBelow(boardKeys[i - 1])) } }
         val boardBelow: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> i >= 0 && i < boardKeys.size - 1 && !bodyBelow(k) } }
+        // app-avvisi-posizione-02-12 (Franz 03/12): «Avvisi e suggerimenti» è la prima sottosezione di Sessioni, sotto la sua riga e sopra
+        // «Ti aspettano», uguale nella home e in cima alla colonna Sessioni della plancia. Resta anche con Sessioni chiusa o senza sessioni.
+        val renderBand: () -> Unit = {
+            sug?.let { v -> item(key = "avvisi-fascia") { Box(movingIn("sessions")()) { AvvisiBand(v, now, onSuggestion, open = bandOpen, onToggle = toggleBand) } } }
+        }
         val renderSessions: () -> Unit = {
         val moving = movingIn("sessions")
         if (sessionsLive) {
@@ -954,6 +973,7 @@ fun SummaryList(
                     SlotRow(Modifier, stringResource(R.string.home_sec_sessions), androidx.compose.material.icons.Icons.Outlined.PlayCircle, model.open.toString(), line.ifEmpty { null }, "home-sez-sessioni", sessionsOpen, dot = if (waitRows.isNotEmpty()) V3.Wait else null, names = boardNames) { if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) toggle() }
                 }
             }
+            renderBand()
             val listOpen = parts != null || sessionsOpen
             // La pillola del filtro acceso dal tabellone, con la × che lo toglie.
             if (listOpen && bf != null) item(key = "board-filter") { Box(moving()) { BoardFilterPill(stringResource(if (bf == it.pixelbox.cmwatch.rules.Kpi.BoardFilter.WAITING) R.string.board_filter_waiting else R.string.board_filter_busy)) { f.boardFilter = null } } }
@@ -973,16 +993,6 @@ fun SummaryList(
                 }
             }
         }
-        }
-        val renderSuggestions: () -> Unit = {
-        val moving = movingIn("suggestions")
-            if (sug != null) {
-                // Una sezione come le altre (Franz 30/10 17:33): titolo, numero, freccina; da chiusa resta il numero, la barra dei 7 giorni sta dentro.
-                dragPresent += "suggestions"
-                item(key = "sec-suggestions") { Box(moving()) { V3Section(sectionDrag("suggestions"), stringResource(R.string.sug_title), androidx.compose.material.icons.Icons.Outlined.AutoAwesome, sug.total.toString(), sugAt?.let { at -> if (suggestionsOpen) at else stringResource(R.string.home_last_at, at) }, "home-sez-suggerimenti", suggestionsOpen, hot = true) { suggestionsOpen = !suggestionsOpen; save("suggestions", suggestionsOpen) } } }
-                // app-suggerimenti-push-27-11: «% accettati» dai numeri della push (contratto 1.164), se no dall'op kpi come prima.
-                if (suggestionsOpen) item(key = "suggestions") { Column(moving(), verticalArrangement = Arrangement.spacedBy(8.dp)) { SuggestionsCard(sug, onSuggestion); it.pixelbox.cmwatch.rules.Kpi.suggestions7d(kpiState, kpiData)?.let { Kpi13(it) } } }
-            }
         }
         val renderNotte: () -> Unit = {
             val g = nightGroup
@@ -1161,10 +1171,6 @@ fun SummaryList(
         val slotFor: @Composable (String) -> Unit = { pin ->
             val icons = androidx.compose.material.icons.Icons.Outlined
             when (pin) {
-                "suggestions" -> if (sug != null) {
-                    SlotInfoRow(slotDrag("suggestions"), stringResource(R.string.sug_title), icons.AutoAwesome, "home-sez-suggerimenti", count = sug.total.toString(), names = slotSuggestionNames(sug.all), open = suggestionsOpen) { suggestionsOpen = !suggestionsOpen; save("suggestions", suggestionsOpen) }
-                    FoldIn(suggestionsOpen) { Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { SuggestionsCard(sug, onSuggestion); it.pixelbox.cmwatch.rules.Kpi.suggestions7d(kpiState, kpiData)?.let { Kpi13(it) } } }
-                }
                 "lavori" -> if (showLavori && lavoriInfo != null) LavoriSlotRow(lavoriInfo, now, slotDrag("lavori"), lavoriOpen) { lavoriOpen = !lavoriOpen; save("lavori", lavoriOpen) }
                 else if (showLavori && (foryou != null || outside.isNotEmpty())) SlotRow(slotDrag("lavori"), stringResource(R.string.lavori_title), icons.Checklist, lavoriCount?.toString(), right = if (lavoriOpen) null else lavoriLine, tag = "home-sez-lavori", open = lavoriOpen) { lavoriOpen = !lavoriOpen; save("lavori", lavoriOpen) }
                 "usage" -> if (hasUsage) {
@@ -1203,6 +1209,8 @@ fun SummaryList(
                 // Chiuse sta sotto le sessioni, in fondo (scelta 2, Franz 02/11 17:43): sotto la lista aperta di Sessioni; senza sessioni è
                 // lei la riga di Sessioni nel tabellone, così resta raggiungibile (app-posizioni-sistema-27-11). Plugin e skill dentro Sistema.
                 "sessions" -> {
+                    // Senza sessioni vive la sottosezione sta in cima alla colonna della plancia, e nella home sotto la riga di Chiuse.
+                    if (!sessionsLive && parts != null) renderBand()
                     renderSessions()
                     if (listSkip != "closed" && (parts != null || (sessionsLive && sessionsOpen))) renderClosed()
                     else if (parts == null && !sessionsLive) closedGroup?.let { g ->
@@ -1212,8 +1220,8 @@ fun SummaryList(
                             }
                         }
                     }
+                    if (!sessionsLive && parts == null) renderBand()
                 }
-                "suggestions" -> renderSuggestions()
                 "notte" -> renderNotte()
                 "lavori" -> renderLavori()
                 "esiti" -> renderEsiti()
@@ -1227,7 +1235,6 @@ fun SummaryList(
         fun renderBoard(k: String) {
             if (k == listSkip) return
             val has = when (k) {
-                "suggestions" -> sug != null
                 "lavori" -> showLavori && (foryou != null || outside.isNotEmpty())
                 "usage" -> hasUsage
                 "system" -> system != null
@@ -1253,8 +1260,6 @@ fun SummaryList(
                 elicitations.forEach { e -> item(key = "elicit-${e.id}") { Box(Modifier.animateItem()) { ElicitationCard(e, now, onElicit) } } }
                 if (allDone) item(key = "all-done") { Box(Modifier.animateItem().fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { AllDoneCheck() } }
             }
-            // Sulla plancia la fascia degli avvisi sta in cima alla colonna delle sessioni (app-avvisi-posizione-02-12, proposta B).
-            if (part == "sessions") suggestions?.takeIf { it.shown.isNotEmpty() }?.let { v -> item(key = "avvisi-fascia") { Box(Modifier.animateItem()) { AvvisiBand(v, now, onSuggestion) } } }
             // La colonna Sessioni (app-home-sessioni-a-se-08-11): le sessioni stanno a sé, con Chiuse.
             val keys = if (part == "sessions") listOf("sessions") else (up.filter { k -> catFor(k) == part } + cats.firstOrNull { c -> c.id == part }?.sections.orEmpty()).distinct()
             val before = dragPresent.size
@@ -2752,12 +2757,6 @@ internal class SentOrder(relay: List<String>?) {
 /** Mai `remember` con una chiave: il gesto gira in `pointerInput(Unit)` e cattura l'oggetto della prima volta (Franz 01/11 19:38). */
 @Composable
 internal fun rememberSentOrder(relay: List<String>?): SentOrder = remember { SentOrder(relay) }.also { it.relay = relay }
-
-@Composable
-private fun slotSuggestionNames(all: List<it.pixelbox.cmwatch.contract.Suggestion>): List<String> {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    return remember(all) { it.pixelbox.cmwatch.rules.SlotInfo.suggestionNames(all) { k -> ctx.getString(sugKindLabel(k)) } }
-}
 
 /** Le schede di sessione della home e dove stanno: il filo del tablet ci mette accanto le pillole + e ›. */
 internal val LocalSessionSpots = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.snapshots.SnapshotStateMap<String, androidx.compose.ui.geometry.Rect>?> { null }

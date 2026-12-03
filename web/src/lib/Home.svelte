@@ -19,13 +19,12 @@
   import Kpi18 from './Kpi18.svelte'
   import Kpi10 from './Kpi10.svelte'
   import Kpi12 from './Kpi12.svelte'
-  import Kpi13 from './Kpi13.svelte'
   import Kpi17 from './Kpi17.svelte'
   import Kpi7 from './Kpi7.svelte'
   import Kpi4 from './Kpi4.svelte'
   import PluginsSection from './PluginsSection.svelte'
   import type { KpiData, PluginsPage } from './contract'
-  import { suggestions7d, day as kpiDay, dayFigures, HANDOFF, boardFold, boardMatch, boardShown, boardTap, head as kpiHead, resultsOf, hourly, midnight, outcomes as kpiOutcomes, split as kpiSplit, todayShare, turnsOf, waitingSince } from './kpi'
+  import { day as kpiDay, dayFigures, HANDOFF, boardFold, boardMatch, boardShown, boardTap, head as kpiHead, resultsOf, hourly, midnight, outcomes as kpiOutcomes, split as kpiSplit, todayShare, turnsOf, waitingSince } from './kpi'
   import { before as kBefore, nextStep as kNext, results as kResultsOf, task as kTask } from './sessionK'
   import type { TimelinePage } from './contract'
   import { actionOf, consumersLine, isOpen as sysIsOpen, num as sysNum, summaryLine, type Manual } from './system'
@@ -48,6 +47,7 @@
   import { expiry, since } from './durations'
   import { lavoriInfo, pluginsInfo, systemInfo } from './slotInfo'
   import SlotNames from './SlotNames.svelte'
+  import SectionArrow from './SectionArrow.svelte'
   import OkInfo from './OkInfo.svelte'
   import SceltaCards from './SceltaCards.svelte'
   import type { WaitCardsHost } from './scelta'
@@ -209,7 +209,6 @@
   } = $props()
   // app-suggerimenti-push-27-11: «% accettati» dei sette giorni dalla push (contratto 1.164), che cambia appena Franz accetta;
   // senza il campo, dall'op kpi come prima.
-  const sugg7 = $derived(suggestions7d(st, kpiData))
   const today = todayIso()
   // L'ordine nuovo vale subito, finché il relay non lo conferma.
   let sentOrder = $state<{ from: string; cats: Cat[]; pin: HomeSection | null; top: HomeKey[] } | null>(null)
@@ -217,10 +216,12 @@
   // La home per categorie (Franz 02/11 16:44, app-home-categorie-02-11; HomeCats.kt nell'app): l'ordine piatto è quello delle
   // sezioni dentro le categorie; le chiavi senza sezione qui (Da guardare, Rendiconti, Pagella finché non esistono) non si disegnano.
   // Anche le colonne della plancia seguono l'ordine salvato dentro ogni categoria; aperte o chiuse lì non conta.
-  const cats = $derived(sentOrder && sentOrder.from === savedKey && !part ? sentOrder.cats : decodeCats(st.home_order))
+  // app-avvisi-posizione-02-12 (Franz 03/12: «suggerimenti non dovrebbe più apparire in bacheca»): i suggerimenti stanno solo nella
+  // sottosezione «Avvisi e suggerimenti» di Sessioni, né in Bacheca né sul tabellone. L'ordine salvato li tiene: qui non si mostrano.
+  const cats = $derived((sentOrder && sentOrder.from === savedKey && !part ? sentOrder.cats : decodeCats(st.home_order)).map(c => ({ ...c, sections: c.sections.filter(k => k !== 'suggestions') })))
   // Lo spazio in cima (app-home-in-cima-02-11): voci di qualsiasi categoria sopra le categorie, poi il bordo (EDGE) nell'ordine
   // piatto. Nella plancia larga stanno nella fascia sopra le colonne (part 'top') e le colonne non le ripetono.
-  const up = $derived(sentOrder && sentOrder.from === savedKey && !part ? sentOrder.top : topOf(st.home_order))
+  const up = $derived((sentOrder && sentOrder.from === savedKey && !part ? sentOrder.top : topOf(st.home_order)).filter(k => k !== 'suggestions'))
   // Le sezioni che la home sa disegnare: l'ordine salvato di sempre più Da guardare, che esiste dal contratto 1.106.
   const SHOWN: string[] = [...DEFAULT_ORDER, 'da_guardare', 'notte', 'monitors', 'rendiconti', 'pagella']
   const pagN = $derived(pagellaRows(conti?.pagella).length)
@@ -438,7 +439,8 @@
       // Con la lista unica le righe di «Per te» al posto di decisioni e prove (app-riall-2-viste-16-11).
       const tc = tcu, d = unified || up.includes('decisioni') ? 0 : tc.decidi, p = unified || up.includes('prove') ? 0 : tc.prove
       const f = unified && !up.includes('decisioni') ? perTeRows : 0
-      const s = up.includes('suggestions') || !suggestions || !suggestionsN ? 0 : (suggestionsTotal ?? suggestionsN)
+      // I suggerimenti non stanno più in Bacheca (app-avvisi-posizione-02-12): non contano nella sua riga.
+      const s = 0
       // Prima raccolta che aspetta te accende la riga anche lei (app-bug-notte-03-11).
       // Con la lista unica la prima raccolta è una voce senza sessione di «Per te» (contratto 1.151): niente pezzo a parte.
       const pr = !unified && !up.includes('decisioni') && primaAsking(st.prima_raccolta)
@@ -886,7 +888,7 @@
     <button class="usageslot" class:draggable={!!onHomeOrder} data-sec-head={key} aria-expanded={o.isOpen ?? !!open[key]} data-testid={testid} onclick={() => { if (dragJustEnded) return; if (o.onclick) o.onclick(); else toggleSec(key) }} onpointerdown={(e) => secDown(key, e)} oncontextmenu={(e) => { if (onHomeOrder) e.preventDefault() }}>
       <span class="ustop">{#if icon.startsWith('svg:')}<CatIcon name={icon.slice(4)} />{:else}<span class="ms">{icon}</span>{/if}<b>{title}</b>{#if count}<small class:hot={o.hot}>{count}</small>{/if}
         {#if info.bar}<span class="usbar">{#each info.bar as [pct, tone]}<i style="width:{pct}%;background:{tone}"></i>{/each}</span>{:else}<span class="sp"></span>{/if}
-        {#if o.dot}<b class="sysdot" style:background={o.dot}></b>{/if}{#if info.number}<span class="uspct">{info.number}</span>{/if}<span class="ms tog" class:up={!o.nav && (o.isOpen ?? open[key])}>{o.nav ? 'chevron_right' : 'expand_more'}</span></span>
+        {#if o.dot}<b class="sysdot" style:background={o.dot}></b>{/if}{#if info.number}<span class="uspct">{info.number}</span>{/if}<SectionArrow up={o.isOpen ?? !!open[key]} nav={!!o.nav} /></span>
       {#if info.names}<SlotNames names={info.names} />{:else if info.line}<span class="usnote"><OneLine parts={oneLineParts(info.line).map(text => ({ text }))} start /></span>{:else if info.note}<span class="usnote">{info.note}</span>{/if}
     </button>
   {:else if part && !o.onclick && !GROUPS.has(key)}
@@ -897,14 +899,14 @@
     <!-- L'unica struttura delle voci della home (Franz 31/10 17:04). -->
     <button class="sec" class:hot={o.hot} class:compact={key === listSkip} class:draggable={!!onHomeOrder && !part && !fixedKey(key)} data-sec-head={key} aria-expanded={o.nav ? undefined : (o.isOpen ?? !!open[key])} data-testid={testid} onclick={() => { if (dragJustEnded) return; if (o.onclick) o.onclick(); else toggleSec(key) }} onpointerdown={(e) => secDown(key, e)} oncontextmenu={(e) => { if (onHomeOrder) e.preventDefault() }}>
       <span class="ic">{#if icon.startsWith('svg:')}<CatIcon name={icon.slice(4)} />{:else}<span class="ms" aria-hidden="true">{icon}</span>{/if}</span><span class="st">{title}</span>{#if count}<small>{count}</small>{/if}
-      <span class="sp"></span>{#if o.dot}<b class="sysdot" style:background={o.dot}></b>{/if}{#if right}<span class="rt"><OneLine parts={oneLineParts(right).map(text => ({ text }))} /></span>{/if}<span class="ms tog" class:up={!o.nav && (o.isOpen ?? open[key])}>{o.nav ? 'chevron_right' : 'expand_more'}</span>
+      <span class="sp"></span>{#if o.dot}<b class="sysdot" style:background={o.dot}></b>{/if}{#if right}<span class="rt"><OneLine parts={oneLineParts(right).map(text => ({ text }))} /></span>{/if}<SectionArrow up={o.isOpen ?? !!open[key]} nav={!!o.nav} />
     </button>
   {/if}
 {/snippet}
 
 <!-- app-entrata-home-27-11: alla prima apertura della pagina i blocchi `data-entra` entrano dall'alto uno dopo l'altro (entrataHome.ts). -->
 <section class="home" class:part={!!part} class:topdrag={topDrag} use:entrataHome={entrata}>
-{#snippet secOf(k: HomeSection)}{#if k === 'prima_raccolta'}{@render secNuove(k)}{:else if k === 'seguiti'}{@render secNuove(k)}{:else if k === 'prove'}{@render secNuove(k)}{:else if k === 'decisioni'}{@render secNuove(k)}{:else if k === 'sessions'}{@render secSessions()}{@render secClosed()}{:else if k === 'suggestions'}{@render secSuggestions()}{:else if k === 'notte'}{@render secNotte()}{:else if k === 'lavori'}{@render secLavori()}{:else if k === 'esiti'}{@render secEsiti()}{:else if k === 'usage'}{@render secUsage()}{:else if k === 'system'}{@render secSystem()}{#if listSkip !== 'plugins' && !up.includes('system')}{@render secPlugins()}{/if}{:else if k === 'plugins'}{@render secPlugins()}{:else if (k as string) === 'da_guardare'}{@render secNuove(k)}{:else if (k as string) === 'monitors'}{@render secMonitors()}{:else if (k as string) === 'rendiconti'}{@render secConti()}{:else if (k as string) === 'pagella'}{@render secPagella()}{:else}{@render secClosed()}{/if}{/snippet}
+{#snippet secOf(k: HomeSection)}{#if k === 'prima_raccolta'}{@render secNuove(k)}{:else if k === 'seguiti'}{@render secNuove(k)}{:else if k === 'prove'}{@render secNuove(k)}{:else if k === 'decisioni'}{@render secNuove(k)}{:else if k === 'sessions'}{@render secSessions()}{@render secClosed()}{:else if k === 'notte'}{@render secNotte()}{:else if k === 'lavori'}{@render secLavori()}{:else if k === 'esiti'}{@render secEsiti()}{:else if k === 'usage'}{@render secUsage()}{:else if k === 'system'}{@render secSystem()}{#if listSkip !== 'plugins' && !up.includes('system')}{@render secPlugins()}{/if}{:else if k === 'plugins'}{@render secPlugins()}{:else if (k as string) === 'da_guardare'}{@render secNuove(k)}{:else if (k as string) === 'monitors'}{@render secMonitors()}{:else if (k as string) === 'rendiconti'}{@render secConti()}{:else if (k as string) === 'pagella'}{@render secPagella()}{:else}{@render secClosed()}{/if}{/snippet}
 <!-- app-rendiconti-2-02-11: Rendiconti in Lavori, coi clienti del mese; Pagella in Risorse, solo con righe da 10 casi in su. -->
 {#snippet secConti()}{#if conti && newBody && shows('work')}{@render sec('rendiconti', t.contiTitle, 'svg:inbox', String(conti.clienti.length), 'home-rendiconti', !open['rendiconti'] ? monthName(conti.mese) : null)}{@render nuovaBody('rendiconti' as HomeSection)}{/if}{/snippet}
 {#snippet secPagella()}{#if pagN && newBody && shows('tools')}{@render sec('pagella', t.pagellaTitle, 'svg:chart', String(pagN), 'home-pagella')}{@render nuovaBody('pagella' as HomeSection)}{/if}{/snippet}
@@ -930,8 +932,6 @@
   <!-- Contratto 1.83: dopo 120 s la domanda torna al terminale, quindi sta sopra a tutto il resto. -->
   {#if allDone && (!part || part === 'you')}<div class="alldone" data-testid="tutto-fatto"><svg viewBox="0 0 24 24" width="32" height="32"><path pathLength="1" d="M5 12.5l5 5L20 7" /></svg></div>{/if}
   {#if !part || part === 'you'}{#each elicitations as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={!part} />{/each}{/if}
-  <!-- app-avvisi-posizione-02-12, proposta B (la consigliata, 03/12): gli avvisi e i suggerimenti in una fascia sopra le sessioni. -->
-  {#if band && (!part || part === 'sessions')}<div class="hband" data-entra data-testid="home-avvisi">{@render band()}</div>{/if}
 <!-- Proposta 7 (compito app-kpi-piccole-25-10): tre cifre in testa alla home, prima delle sezioni. Il primo box è l'unico
      avviso di chi aspetta: niente più banner giallo né «N per te» qui (app-home-riordino-29-10). -->
 {#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={usageCell} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
@@ -950,15 +950,9 @@
 {/snippet}
 <!-- Contratto 1.84 (scheda A): i suggerimenti della master dopo le sessioni, fuori da «Ti aspettano» e dal suo
      numero, a filo e non pieni: un consiglio non blocca nessuno (correzione 1 del 30/10). -->
-{#if part === 'you' && !(suggestions && suggestionsN) && !(newBody && (st.decisions?.n || (st.prove && st.prove.n + st.prove.ko + st.prove.red > 0)))}<p class="wnote">{t.deskYouEmpty}</p>{/if}
+{#if part === 'you' && !(newBody && (st.decisions?.n || (st.prove && st.prove.n + st.prove.ko + st.prove.red > 0)))}<p class="wnote">{t.deskYouEmpty}</p>{/if}
 <!-- I suggerimenti come sezione richiudibile (Franz 30/10 17:33), dopo le sessioni (16:44): la barra dei 7 giorni sta dentro.
      Nella plancia restano nella colonna «Richiede te». -->
-{#snippet secSuggestions()}
-{#if shows('you') && suggestions && suggestionsN}
-  {@render sec('suggestions', t.sugTitle, 'auto_awesome', String(suggestionsTotal ?? suggestionsN), 'home-sez-suggerimenti', !part && !open.suggestions && suggestionsAt ? t.homeLastAt(hhmm(suggestionsAt)) : null, { hot: true })}
-  {#if open.suggestions}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="sugg">{@render suggestions()}</div>{#if sugg7}<Kpi13 s={sugg7} />{/if}</div></div>{/if}
-{/if}
-{/snippet}
 <!-- I Monitoraggi (app-monitoraggi-09-11): l'ultima sezione di Dalla master; il numero si accende quando uno è da guardare. -->
 {#snippet secMonitors()}
 <!-- C'è appena il riassunto dice n > 0, con le righe in arrivo finché le schede non ci sono (app-monitoraggi-attesa-10-11). -->
@@ -967,7 +961,12 @@
   {#if open.monitors}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin">{#if ms.loading || !monitors}<div class="monload" data-testid="monitor-in-arrivo"><span class="spin" aria-hidden="true"></span>{t.monitorsLoading}</div>{:else}<MonitorsList items={monitors} onOpen={onMonitor} onNew={onNewMonitor} />{/if}</div></div>{/if}
 {/if}
 {/snippet}
+<!-- app-avvisi-posizione-02-12 (Franz 03/12): «Avvisi e suggerimenti» è la prima sottosezione di Sessioni, sotto la sua riga e sopra
+     «Ti aspettano», uguale nella home stretta, nel tabellone e in cima alla colonna Sessioni della plancia. Resta anche con Sessioni chiusa
+     o senza sessioni vive; la sua freccia la chiude e la riapre. -->
+{#snippet bandSub()}{#if band && showsSessions}<div class="hband" data-testid="home-avvisi">{@render band()}</div>{/if}{/snippet}
 {#snippet secSessions()}
+{#if showsSessions && !sessionsAny}{@render bandSub()}{/if}
 {#if showsSessions && sessionsAny}
   <!-- Lo stesso numero di «N aperte» in testata: le sessioni vive, senza la master (app-home-nomi-02-11, punto 6). -->
   {@const waitN = waitRows.filter(r => r.session.name !== 'master').length}
@@ -975,6 +974,7 @@
        che Franz ci mette, con la freccia che apre e chiude la lista. Nella colonna Sessioni della plancia niente riga «Sessioni N»: la
        testata della colonna la dice già (bozza 19). -->
   {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(model.open), 'home-sez-sessioni', [waitN ? t.homeSessionsWaiting(waitN) : '', ...sessionsLine.split(' · ')].filter(Boolean).slice(0, 2).join(' · ') || null, { dot: waitRows.length ? 'var(--wait)' : null })}{/if}
+  {@render bandSub()}
   {#if justClosed}
     <div class="card just" style:view-transition-name="page-fly">
       <div class="jrow"><Badge s={justClosed.s} size={24} /><span class="jcol"><b>{justClosed.s.name}</b><small>{justClosed.line}</small></span></div>
@@ -2003,6 +2003,9 @@
   .inslot { gap: 0; border-top: 1px solid var(--line); }
   /* Le righe In cima nel tabellone (app-utilizzo-una-barra-03-11): righe compatte separate da un filo, la stessa scheda dei tre numeri. */
   .inboard { gap: 0; border-top: 1px solid var(--line); }
+  /* app-avvisi-posizione-02-12: la sottosezione «Avvisi e suggerimenti» sotto la riga Sessioni, una carta dentro il tabellone. */
+  .hband { margin: 0 0 8px; }
+  .inboard > .hband { margin: 0 8px 8px; }
   .inboard > :global(.sec), .inboard > :global(.secwrap > .sec), .inslot > :global(.secwrap > .sec) { margin: 0; min-height: 46px; padding: 6px 12px 6px 0; font-size: 15.5px; }
   .inboard > :global(.sec .ic), .inboard > :global(.secwrap > .sec .ic), .inslot > :global(.secwrap > .sec .ic) { width: 44px; margin-right: 4px; }
   .usagerow .usmeter { flex: 1; min-width: 40px; margin: 0 12px; }
@@ -2102,6 +2105,7 @@
   .sec .sysdot { flex: none; margin-right: 6px; }
   .secwrap { display: contents; }
   .sec .tog { color: var(--tx3); margin-left: 6px; transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .sec > :global(.tog) { margin-left: 6px; }
   .usageslot .tog { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
   .sec .tog.up, .usageslot .tog.up { transform: rotate(180deg); }
   @media (prefers-reduced-motion: reduce) { .sec .tog, .usageslot .tog { transition: none; } }
@@ -2208,7 +2212,6 @@
   .sval { font: 400 12.5px var(--mono); color: var(--tx); text-align: right; text-wrap: balance; }
   .srows + .exp.full { border-top: 1px solid var(--line); }
   .wnote { padding: 12px 12px 12px 60px; }
-  .sugg { margin-top: 10px; }
   /* Effetto D: la home dà il suo scorrimento alla testata, che si compatta (AppBar). Il tabellone resta sempre pieno: sbiadiva
      scorrendo e diventava illeggibile (Franz 04/11 17:30, app-home-niente-dissolvenza-04-11). */
   .home { scroll-timeline: --home-scroll block; }

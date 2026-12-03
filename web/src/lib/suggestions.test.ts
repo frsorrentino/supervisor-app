@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { State, Suggestion } from './contract'
-import { KINDS, bandOpen, known, options, others, remedy, visible, who } from './suggestions'
+import { HEADS_UP, KINDS, bandOpen, bandSeen, known, options, others, remedy, visible, who } from './suggestions'
 
 const sg = (id: string, at: number, expires_at: number | null = null): Suggestion => ({ id, kind: 'cleanup', key: `k-${id}`, text: id, prompt: `p ${id}`, at, expires_at })
 const st = (suggestions?: Suggestion[]) => ({ suggestions } as unknown as State)
@@ -57,6 +57,16 @@ describe('Suggerimenti della master (contratto 1.84, scheda A)', () => {
     // La voce toccata non c'è più (risposta da un altro dispositivo, scaduta): si apre la prima.
     expect(bandOpen(v, 'andata')).toBe('a')
     expect(bandOpen(visible(st(), new Set(), 0), 'a')).toBe(null)
+  })
+  // app-avvisi-posizione-02-12 (03/12): chiusa, la sottosezione si riapre per un avviso Heads up nuovo, non per un suggerimento nuovo.
+  it('la sottosezione si riapre solo per un avviso Heads up nuovo', () => {
+    const note = q('n1', 2, 30, HEADS_UP)
+    const idea = q('i1', 4, 20, 'idea')
+    expect(bandSeen([note, idea], [])).toEqual({ reopen: true, seen: ['n1'] })
+    expect(bandSeen([note, idea, q('i2', 4, 40, 'idea')], ['n1'])).toEqual({ reopen: false, seen: ['n1'] })
+    expect(bandSeen([note, q('n2', 2, 50, HEADS_UP)], ['n1'])).toEqual({ reopen: true, seen: ['n1', 'n2'] })
+    // Una nota uscita si dimentica; senza note non si riapre niente.
+    expect(bandSeen([idea], ['n1'])).toEqual({ reopen: false, seen: [] })
   })
   // Contratto 1.172: una nota heads_up dice la sua sessione e il rimedio; le altre voci no, anche con quei campi.
   it('una nota heads_up ha la sua sessione e il rimedio', () => {

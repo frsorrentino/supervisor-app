@@ -49,4 +49,15 @@ object Suggestions {
 
     /** Le voci oltre le prime tre, per «Altri N» in Bacheca, dove i suggerimenti si aprono da soli coi primi tre (proposte A e B). */
     fun others(v: Visible): Int = (v.total - v.shown.size).coerceAtLeast(0)
+
+    /**
+     * La sottosezione «Avvisi e suggerimenti» chiusa si riapre da sola per un avviso Heads up nuovo (app-avvisi-posizione-02-12, 03/12); un
+     * suggerimento nuovo cambia solo il numero. [seen]: gli id delle note già viste su questo dispositivo. Torna se riaprire e gli id da
+     * ricordare, le note di adesso: quelle uscite si dimenticano, così il ricordo non cresce.
+     */
+    data class BandSeen(val reopen: Boolean, val seen: Set<String>)
+    fun bandSeen(all: List<Suggestion>, seen: Set<String>): BandSeen {
+        val heads = all.filter { it.kind == HEADS_UP }.map { it.id }.toSet()
+        return BandSeen(heads.any { it !in seen }, heads)
+    }
 }

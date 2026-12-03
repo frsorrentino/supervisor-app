@@ -76,6 +76,17 @@ class SuggestionsTest {
         assertEquals(null, Suggestions.bandOpen(Suggestions.visible(st(null), emptySet(), 0), "a"))
     }
 
+    // app-avvisi-posizione-02-12 (03/12): chiusa, la sottosezione si riapre per un avviso Heads up nuovo, non per un suggerimento nuovo.
+    @Test fun bandReopensOnlyForANewHeadsUp() {
+        val note = q("n1", 2, 30, Suggestions.HEADS_UP)
+        val idea = q("i1", 4, 20, "idea")
+        assertEquals(Suggestions.BandSeen(true, setOf("n1")), Suggestions.bandSeen(listOf(note, idea), emptySet()))
+        assertEquals(Suggestions.BandSeen(false, setOf("n1")), Suggestions.bandSeen(listOf(note, idea, q("i2", 4, 40, "idea")), setOf("n1")))
+        assertEquals(Suggestions.BandSeen(true, setOf("n1", "n2")), Suggestions.bandSeen(listOf(note, q("n2", 2, 50, Suggestions.HEADS_UP)), setOf("n1")))
+        // Una nota uscita si dimentica; senza note non si riapre niente.
+        assertEquals(Suggestions.BandSeen(false, emptySet()), Suggestions.bandSeen(listOf(idea), setOf("n1")))
+    }
+
     // Contratto 1.172: una nota heads_up dice la sua sessione e il rimedio; le altre voci no, anche con quei campi.
     @Test fun headsUpHasItsSessionAndRemedy() {
         val list = Json.parseToJsonElement(Fixtures.read("suggestion-heads-up.json")).jsonObject.getValue("suggestions").jsonArray

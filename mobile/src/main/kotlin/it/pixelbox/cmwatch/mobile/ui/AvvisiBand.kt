@@ -56,11 +56,17 @@ import kotlinx.coroutines.launch
  * rimedio che Accetta le manda, e i tasti Accetta (il velo ambra dei Tasti B), Parliamone e Scarta; le altre sono righe, e un tocco su una
  * riga la apre lì. Una `choice` ha le sue opzioni al posto di Accetta. Come AvvisiBand.svelte. [onAnswer] riceve accept, discuss, discard
  * (Scarta: «never» per il relay, dopo 5 s con «Annulla», in MainActivity come Mai) o choose con l'opzione.
+ *
+ * Dal 03/12 (Franz, ritocchi della B) è la prima sottosezione di Sessioni, sotto la sua riga e sopra «Ti aspettano», e la sola casa dei
+ * suggerimenti: in Bacheca non ci sono più, quindi qui «Altri N» mostra la coda intera. [open]/[onToggle]: la riga del titolo la chiude e
+ * la apre con la freccia della riga Sessioni ([SectionArrow]); chiusa resta la riga col numero. Senza [onToggle] (i provini) è sempre aperta.
  */
 @Composable
-internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, openAtStart: String? = null) {
+internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, openAtStart: String? = null, open: Boolean = true, onToggle: (() -> Unit)? = null) {
     // [openAtStart]: la voce aperta all'inizio, per i provini del tocco su una riga; nell'app la prima.
     var tapped by remember { mutableStateOf(openAtStart) }
+    // «Altri N»: la coda intera, che prima stava in Bacheca.
+    var every by remember { mutableStateOf(false) }
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     // Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna.
@@ -72,22 +78,32 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
         scope.launch { delay(3_000); leaving.remove(s.id) }
         Unit
     }
-    val shown = v.shown.filter { it.id !in leaving }
+    val shown = (if (every) v.all else v.shown).filter { it.id !in leaving }
     if (shown.isEmpty()) return
-    val open = Suggestions.bandOpen(v.copy(shown = shown), tapped)
+    val opened = Suggestions.bandOpen(v.copy(shown = shown), tapped)
+    val othersN = if (every) 0 else Suggestions.others(v)
     val bulb = ImageVector.vectorResource(R.drawable.ic_bulb)
     // Le misure del mockup della scelta (docs/mockup/2026-12-02-avvisi-posizione/avvisi.html, #B): la carta col filo ambra.
     val shape = RoundedCornerShape(18.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), shape).testTag("avvisi-fascia")) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val head = Modifier.fillMaxWidth().then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
+        // Chiusa, la riga col numero ha lo stesso respiro sopra e sotto; con la freccia il margine destro è quello delle righe del tabellone.
+        Row(head.padding(start = 14.dp, end = if (onToggle != null) 10.dp else 14.dp, top = 11.dp, bottom = if (open) 4.dp else 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(bulb, null, Modifier.size(18.dp), tint = V3.Wait)
             Text(stringResource(R.string.notices_title), Modifier.weight(1f), style = V3.Name.copy(fontSize = 16.sp, lineHeight = 22.sp, color = V3.Wait), maxLines = 1, overflow = TextOverflow.Clip)
             Text(v.total.toString(), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
+            if (onToggle != null) SectionArrow(open)
         }
-        shown.forEachIndexed { i, s ->
-            // Il filo divide le voci; la prima, sotto il titolo, non ne ha.
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
-            if (s.id == open) BandOpenItem(s, now, answer) else BandRow(s, now, bulb) { tapped = s.id }
+        if (open) {
+            shown.forEachIndexed { i, s ->
+                // Il filo divide le voci; la prima, sotto il titolo, non ne ha.
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
+                if (s.id == opened) BandOpenItem(s, now, answer) else BandRow(s, now, bulb) { tapped = s.id }
+            }
+            if (othersN > 0) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
+                Box(Modifier.padding(horizontal = 4.dp, vertical = 2.dp).testTag("avvisi-altri")) { SugText(stringResource(R.string.sug_others, othersN)) { every = true } }
+            }
         }
     }
 }

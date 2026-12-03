@@ -39,9 +39,10 @@ class AvvisiBandTest {
 
     private fun visible(xs: List<Suggestion>) = Suggestions.visible(State(v = 1, ts = now, host = "pc", sessions = emptyList(), suggestions = xs), emptySet(), now)
 
-    private fun band(xs: List<Suggestion>, open: String? = null) = paparazzi.snapshot {
+    // Nell'app la fascia è la sottosezione di Sessioni con la freccia (03/12): i provini la disegnano così, aperta o chiusa.
+    private fun band(xs: List<Suggestion>, open: String? = null, shut: Boolean = false) = paparazzi.snapshot {
         CmPhoneTheme(still = true) {
-            Column(Modifier.background(V3.Bg).padding(12.dp)) { AvvisiBand(visible(xs), now, { _, _, _ -> }, openAtStart = open) }
+            Column(Modifier.background(V3.Bg).padding(12.dp)) { AvvisiBand(visible(xs), now, { _, _, _ -> }, openAtStart = open, open = !shut, onToggle = {}) }
         }
     }
 
@@ -64,6 +65,11 @@ class AvvisiBandTest {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "it", screenWidth = (320 * 2.75).toInt()))
         band(notes + idea)
     }
+
+    // Chiusa (app-avvisi-posizione-02-12, 03/12): resta la riga col titolo, il numero e la freccia in giù.
+    @Test fun fasciaChiusa() = band(notes + idea, shut = true)
+    // Oltre le prime tre voci, «Altri 2» in fondo: la coda intera sta qui, non più in Bacheca.
+    @Test fun fasciaAltri() = band(notes + listOf(idea, cleanup, recurring))
 
     // In Bacheca i suggerimenti si aprono da soli coi primi tre; il resto con «Altri 2».
     @Test fun bachecaAltri() = paparazzi.snapshot {

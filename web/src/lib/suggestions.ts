@@ -38,3 +38,12 @@ export const remedy = (s: Suggestion): string | null => (s.kind === HEADS_UP ? s
 
 // Le voci oltre le prime tre, per «Altri N» in Bacheca, dove i suggerimenti si aprono da soli coi primi tre (proposte A e B).
 export const others = (v: { shown: Suggestion[]; total: number }): number => Math.max(0, v.total - v.shown.length)
+
+// La sottosezione «Avvisi e suggerimenti» chiusa si riapre da sola per un avviso Heads up nuovo (app-avvisi-posizione-02-12, 03/12); un
+// suggerimento nuovo cambia solo il numero. `seen`: gli id delle note già viste su questo dispositivo. Torna se riaprire e gli id da
+// ricordare, le note di adesso: quelle uscite si dimenticano, così il ricordo non cresce. Come Suggestions.bandSeen.
+export function bandSeen(all: Suggestion[], seen: Iterable<string>): { reopen: boolean; seen: string[] } {
+  const had = new Set(seen)
+  const heads = [...new Set(all.filter(s => s.kind === HEADS_UP).map(s => s.id))]
+  return { reopen: heads.some(id => !had.has(id)), seen: heads }
+}
