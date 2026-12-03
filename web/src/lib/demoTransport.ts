@@ -211,6 +211,9 @@ export class DemoTransport implements Transport {
           if (!ses) return ko(`no session ${cmd.session}`)
           // /exit chiude davvero, così il pannello di chiusura arriva in fondo; /clear svuota la conversazione di prova.
           if (cmd.arg === 'exit') {
+            // Come il relay: una sessione al lavoro non si chiude con /exit; il rifiuto apre «Chiudi quando finisce», «Chiudi comunque» e,
+            // col relay 1.170, «Chiudi subito» (app-chiudi-subito-02-12).
+            if (ses.state === 'busy') return ko(`${ses.name} not closed: it is working`)
             this.replace({ ...ses, state: 'gone', since: t, question: null, needs_you: null, turn_blocking: null })
             // Chiusa, non aspetta più nessuno: il relay la toglie da `attention` (15/10: il banner la contava ancora).
             this.set({ ...this.st, attention: (this.st.attention ?? []).filter(a => a.session !== ses.name) })
