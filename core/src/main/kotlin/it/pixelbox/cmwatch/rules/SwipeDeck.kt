@@ -113,6 +113,19 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         c.x.t = 0f; c.y.t = 0f
     }
 
+    /**
+     * Il gesto interrotto (ACTION_CANCEL, pointercancel: la pagina che parte a scorrere, il sistema che se lo prende): la scheda non vola
+     * mai, torna al suo posto (Franz 03/12 21:09).
+     */
+    fun cancel() {
+        val g = drag ?: return
+        drag = null
+        val c = g.card
+        if (reduced) { c.x.reset(0f); c.y.reset(0f); return }
+        tune(c.x, RETURN_K, RETURN_C); tune(c.y, RETURN_K, RETURN_C)
+        c.x.t = 0f; c.y.t = 0f
+    }
+
     /** Lancia la scheda in cima ([dir] -1 a sinistra, 1 a destra): va in fondo al mazzo e la successiva diventa la prima. */
     fun fling(dir: Int, width: Float, vx: Float = 0f, vy: Float = 0f) {
         val c = top ?: return

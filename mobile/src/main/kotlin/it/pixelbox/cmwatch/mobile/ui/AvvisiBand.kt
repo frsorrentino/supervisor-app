@@ -195,7 +195,8 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             // strato in cima (TopLayer, alla radice) nel suo posto di riposo, misurato qui sulla radice; nel mazzo resta il suo posto,
             // invisibile. Il gesto resta al mazzo, che lo riceve dall'inizio: lo strato non ha gesti. Senza strato (i provini) resta dov'è.
             val layer = LocalTopLayer.current
-            val density = LocalDensity.current
+            // Non `density`: dentro pointerInput coprirebbe quella dello scope del gesto.
+            val dens = LocalDensity.current
             var slot by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             var slotSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
             val floating = frame.let { deck.order.filter { c -> c.flying || (deck.dragging && c === deck.top) }.map { c -> c.id } }.takeIf { layer != null }.orEmpty()
@@ -207,7 +208,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                             val l = deck.order.firstOrNull { o -> o.id == s.id }?.let { deck.look(it) }
                             Box(
                                 Modifier.offset { androidx.compose.ui.unit.IntOffset(slot.x.roundToInt(), slot.y.roundToInt()) }
-                                    .size(with(density) { slotSize.width.toDp() }, with(density) { slotSize.height.toDp() })
+                                    .size(with(dens) { slotSize.width.toDp() }, with(dens) { slotSize.height.toDp() })
                                     .graphicsLayer {
                                         if (l != null) {
                                             translationX = l.x.dp.toPx(); translationY = l.y.dp.toPx()
@@ -238,7 +239,8 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                         detectHorizontalDragGestures(
                             onDragStart = { held = false },
                             onDragEnd = { if (held) deck.up(screenW); held = false; wake++ },
-                            onDragCancel = { if (held) deck.up(screenW); held = false; wake++ },
+                            // Il gesto interrotto non lancia: la scheda torna al suo posto (Franz 03/12 21:09).
+                            onDragCancel = { if (held) deck.cancel(); held = false; wake++ },
                             onHorizontalDrag = { change, _ ->
                                 change.consume()
                                 if (!held) {

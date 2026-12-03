@@ -140,6 +140,16 @@
   }
   // Lo strato sopra la pagina: il nodo va in fondo al body finché c'è.
   function portal(node: HTMLElement) { document.body.appendChild(node); return { destroy() { node.remove() } } }
+  // Il gesto interrotto (pointercancel) non lancia: la scheda torna al suo posto (Franz 03/12 21:09).
+  function cancelPress(e: PointerEvent) {
+    if (!press || e.pointerId !== press.id) return
+    const on = press.on
+    press = null
+    if (!on) return
+    dragging = false
+    deck.cancel()
+    wake()
+  }
   // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
   function click(e: MouseEvent) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false } }
   function answer(s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', option?: string) {
@@ -208,7 +218,7 @@
     </div>
     {#if isOpen}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="deck" class:dragging class:float={floating.size > 0} bind:this={deckEl} style:padding-bottom="{10 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" style:min-height={floating.size && rest ? `${rest.inner}px` : undefined} tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
+      <div class="deck" class:dragging class:float={floating.size > 0} bind:this={deckEl} style:padding-bottom="{10 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" style:min-height={floating.size && rest ? `${rest.inner}px` : undefined} tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancelPress} onclickcapture={click}>
         {#each cards as s (s.id)}
           {@const l = looks.get(s.id)}
           {@const fl = floating.has(s.id) && !!rest}

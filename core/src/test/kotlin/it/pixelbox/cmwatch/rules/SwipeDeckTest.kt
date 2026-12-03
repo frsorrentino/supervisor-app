@@ -44,6 +44,17 @@ class SwipeDeckTest {
         assertTrue(deck.settled())
     }
 
+    @Test fun `un gesto interrotto non lancia mai, anche oltre la soglia, e la scheda torna al suo posto`() {
+        val deck = SwipeDeck(listOf("a", "b"))
+        deck.down(100f, 50f, upperHalf = true, now = 0f)
+        deck.move(300f, 50f, 100f)
+        deck.cancel()
+        assertEquals(listOf("a", "b"), ids(deck))
+        run(deck, 2f)
+        assertEquals(0f, deck.top!!.x.x, 0.01f)
+        assertTrue(deck.settled())
+    }
+
     @Test fun `un lancio veloce sotto la soglia vola via lo stesso`() {
         val deck = SwipeDeck(listOf("a", "b"))
         deck.down(100f, 50f, upperHalf = false, now = 0f)

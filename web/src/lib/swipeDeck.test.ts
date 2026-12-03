@@ -35,6 +35,15 @@ describe('Swipe deck', () => {
     run(deck, 2)
     expect(deck.settled()).toBe(true)
   })
+  it('un gesto interrotto non lancia mai, anche oltre la soglia, e la scheda torna al suo posto', () => {
+    const deck = new SwipeDeck(['a', 'b'])
+    deck.down(100, 50, true, 0)
+    deck.move(300, 50, 100)
+    deck.cancel()
+    expect(ids(deck)).toEqual(['a', 'b'])
+    run(deck, 2)
+    expect(deck.settled()).toBe(true)
+  })
   it('un lancio veloce sotto la soglia vola via lo stesso', () => {
     const deck = new SwipeDeck(['a', 'b'])
     deck.down(100, 50, false, 0)

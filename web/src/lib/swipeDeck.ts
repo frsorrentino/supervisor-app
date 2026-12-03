@@ -93,6 +93,17 @@ export class SwipeDeck {
     c.x.t = 0; c.y.t = 0
   }
 
+  /** Il gesto interrotto (pointercancel): la scheda non vola mai, torna al suo posto (Franz 03/12 21:09). Come SwipeDeck.cancel. */
+  cancel() {
+    const g = this.drag
+    if (!g) return
+    this.drag = null
+    const c = g.card
+    if (this.reduced) { reset(c.x, 0); reset(c.y, 0); return }
+    tune(c.x, RETURN); tune(c.y, RETURN)
+    c.x.t = 0; c.y.t = 0
+  }
+
   /** Lancia la scheda in cima (`dir` -1 a sinistra, 1 a destra): va in fondo al mazzo e la successiva diventa la prima. */
   fling(dir: number, width: number, vx = 0, vy = 0) {
     const c = this.top
