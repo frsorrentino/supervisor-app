@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -178,7 +179,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                 if (onToggle != null) SectionArrow(open)
                 if (arrows) {
                     val fling = { dir: Int -> deck.reduced = off; deck.fling(dir, screenW); frame++; wake++; Unit }
-                    DeckArrow(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.notices_prev), "avvisi-prima") { fling(-1) }
+                    DeckArrow(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.notices_prev), "avvisi-prima") { fling(-1) }
                     DeckArrow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.notices_next), "avvisi-dopo") { fling(1) }
                 }
             }
