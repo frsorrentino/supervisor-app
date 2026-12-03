@@ -137,7 +137,7 @@
   import { build as overviewOf } from './lib/overview'
   import ReadingPill from './lib/ReadingPill.svelte'
   import CloseSplash from './lib/CloseSplash.svelte'
-  import { closeRefusals, closeSplash, ghostSession, type Leaving } from './lib/closeSplash'
+  import { closeRefusals, closeSplash, deadlineToKeep, ghostSession, type Leaving } from './lib/closeSplash'
   import { askedSession, askedWait } from './lib/sessionLinks'
   import { afterAnswer, backTo } from './lib/tiAspetta'
   import MonitorView from './lib/MonitorView.svelte'
@@ -407,6 +407,8 @@
   }
   // Contratto 1.161 (issue #4): il dialogo di Chiudi legge `close_preview` per non offrirlo su un lavoro in sottofondo.
   setContext('close-preview', (names: string[]) => (st.ops?.includes('close_preview') ? closePreview(names) : Promise.resolve(null)))
+  // app-chiudi-subito-02-12 (contratto 1.170): «Chiudi subito» della finestra di chiusura e della scheda del rifiuto, dopo la conferma.
+  setContext('close-now', (name: string) => { if (st.ops?.includes('close')) void arm(name, 'immediate') })
   // Il relay chiude quelle che può e dice perché le altre restano (`<nome> not closed: <motivo>`): l'avviso conta solo le chiuse.
   async function closeMany(names: string[]) {
     const r = await run(newCmd('close', null, names.join(',')))
@@ -416,11 +418,14 @@
     say([...(done > 0 ? [`✓ ${t.closedSaved(done)}`] : []), ...rf.map(x => `✗ ${t.closeRefusedSay(x.name, x.why)}`)].join(' · '))
   }
   /** Contratto 1.120: «Chiudi quando finisce» (after) o «Chiudi comunque» (force, già confermato) dopo un Chiudi rifiutato. */
-  async function arm(name: string, when: 'after' | 'force') {
+  async function arm(name: string, when: 'after' | 'force' | 'immediate') {
     const r = await run(newCmd('close', null, name, undefined, undefined, { when }))
     if (!r?.ok) return
     const rf = refusals(r.text)
     if (rf.length) { say(rf.map(x => `✗ ${t.closeRefusedSay(x.name, x.why)}`).join(' · ')); return }
+    // «Chiudi subito»: il relay la chiude adesso e lo dice («<nome>: chiusa subito, senza passaggio di consegne»); il pannello segue
+    // la chiusura come un Chiudi qualsiasi, che finisce in pochi secondi.
+    if (when === 'immediate') { say(`✓ ${r.text.trim().split('\n').pop() ?? name}`); leaving = { name, sentAt: nowS(), delivered: true }; return }
     say(`✓ ${when === 'after' ? t.closeArmedAfter(name) : t.closeArmedForce(name)}`)
     // Quando finisce: la pagina resta com'è e la card lo dice (sessions[].closing); comunque: il pannello segue la chiusura.
     if (when === 'force') leaving = { name, sentAt: nowS(), delivered: true, force: true }
@@ -877,6 +882,14 @@
   // Chiusa una sessione, la sua pagina non sparisce (Franz, 08/10 18:06): resta com'era l'ultima volta, chiusa, sotto il
   // pannello di chiusura (`CloseSplash`), che dopo 3 s riporta alla home o toglie la colonna.
   let leaving = $state<Leaving | null>(null)
+  // app-chiudi-subito-02-12 (contratto 1.170): la `closing.deadline` vista resta nella chiusura, così il tetto dei tempi è quello del relay
+  // anche quando `closing` sparisce (closeSplash.cap).
+  $effect(() => {
+    const l = leaving
+    if (!l) return
+    const d = deadlineToKeep(st.sessions.find(x => x.name === l.name), l)
+    if (d != null) leaving = { ...l, deadline: d }
+  })
   let lastSeen = $state<Record<string, Session>>({})
   $effect(() => { const next = { ...untrack(() => lastSeen) }; for (const x of st.sessions) next[x.name] = x; lastSeen = next })
   const ghost = (n: string): Session => ghostSession(n, lastSeen)

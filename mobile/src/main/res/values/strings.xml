@@ -1330,6 +1330,10 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="close_force_ask">Chiudere %1$s comunque?</string>
     <string name="close_force_what">Ferma il turno e i lavori in sottofondo, scrive un breve passaggio di consegne e si chiude a fine turno o entro 3 minuti.</string>
     <string name="close_force_cancel">Annulla</string>
+    <!-- app-chiudi-subito-02-12 (contratto 1.170): la chiusura immediata, senza passaggio di consegne, dopo la conferma. -->
+    <string name="close_now">Chiudi subito</string>
+    <string name="close_now_ask">Chiudere %1$s subito?</string>
+    <string name="close_now_what">Si ferma adesso, senza passaggio di consegne: il turno e i lavori in sottofondo si interrompono.</string>
     <string name="closing_after">si chiude appena finisce</string>
     <string name="closing_force">si ferma e si chiude dopo il passaggio di consegne</string>
     <string name="splash_force_usually">a fine turno o entro 3 minuti</string>

@@ -1320,12 +1320,20 @@ class MainActivity : ComponentActivity() {
         // La sessione chiusa dal telefono con «Chiudi la sessione»: appena è chiusa si torna alla home (dal vivo 03/10 19:57:
         // la sua pagina restava nera).
         var leaving by remember { mutableStateOf<CloseSplash.Leaving?>(null) }
+        // app-chiudi-subito-02-12 (contratto 1.170): la `closing.deadline` vista resta nella chiusura, così il tetto dei tempi è quello del
+        // relay anche quando `closing` sparisce (CloseSplash.cap).
+        LaunchedEffect(state, leaving) {
+            val l = leaving ?: return@LaunchedEffect
+            CloseSplash.deadlineToKeep(state?.sessions?.firstOrNull { it.name == l.name }, l)?.let { d -> leaving = l.copy(deadline = d) }
+        }
         // Contratto 1.120: dopo un Chiudi rifiutato, «Chiudi quando finisce» (after) o «Chiudi comunque» (force, già confermato).
         // Quando finisce la pagina resta com'è e la card lo dice; comunque il pannello segue la chiusura fino a 180 s.
         val armClose: (String, String) -> Unit = { n, w ->
             scope.launch {
                 val id = runCatching { app.repo.closeWhen(n, w) }.getOrNull() ?: return@launch
                 if (w == "force") leaving = CloseSplash.Leaving(n, System.currentTimeMillis() / 1000, id, force = true)
+                // app-chiudi-subito-02-12 (contratto 1.170): «Chiudi subito» la chiude adesso; il pannello la segue come un Chiudi qualsiasi.
+                else if (w == "immediate") leaving = CloseSplash.Leaving(n, System.currentTimeMillis() / 1000, id)
                 else if (leaving?.name == n) leaving = null
             }
         }
@@ -3205,6 +3213,8 @@ class MainActivity : ComponentActivity() {
             it.pixelbox.cmwatch.mobile.ui.LocalTaskLinks provides it.pixelbox.cmwatch.mobile.ui.TaskLinks(remember(state?.commitments) { it.pixelbox.cmwatch.rules.ChatNames.names(state) }) { open = null; tab = StartRoute.Tab.LAVORI },
             // Contratto 1.161 (issue #4): il Chiudi di una sessione legge prima `close_preview`, per non offrirlo su un lavoro in sottofondo.
             it.pixelbox.cmwatch.mobile.ui.LocalClosePreview provides closeRead,
+            // app-chiudi-subito-02-12: «Chiudi subito» della carta di chiusura, dopo la sua conferma.
+            it.pixelbox.cmwatch.mobile.ui.LocalCloseNow provides (if (state?.ops?.contains("close") == true) ({ n: String -> armClose(n, "immediate") }) else null),
             LocalSpeaking provides speaking, LocalSpeakingBlock provides speakingBlock, it.pixelbox.cmwatch.mobile.ui.LocalSpeakingWord provides speakingWord, LocalBlocksOf provides speech::blocksOf,
             it.pixelbox.cmwatch.mobile.ui.LocalSpeakText provides { t: String -> speech.toggle(t) },
             it.pixelbox.cmwatch.mobile.ui.LocalApprovalClose provides closeTask,

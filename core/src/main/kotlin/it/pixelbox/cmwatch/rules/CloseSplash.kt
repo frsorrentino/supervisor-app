@@ -13,7 +13,10 @@ object CloseSplash {
     const val CLOSED_SHOW_MS = 3_000L
     /** Oltre questi secondi senza conferma il pannello dice che ci sta mettendo più del solito. */
     const val SLOW_S = 20L
-    /** Contratto 1.120: «Chiudi comunque» si chiude a fine turno o entro 180 s; «più del solito» solo dopo. */
+    /**
+     * Contratto 1.120: «Chiudi comunque» si chiude a fine turno o entro 180 s; «più del solito» solo dopo. app-chiudi-subito-02-12
+     * (contratto 1.170): il tetto vero è `closing.deadline` del relay (close.save_timeout_s della configurazione); 180 resta per chi non la dà.
+     */
     const val FORCE_S = 180L
     /** I motivi per cui il relay arma una chiusura (`close` con when after o force): mai una attaccata o che non gira. */
     val ARMABLE = setOf("busy", "question", "background")
@@ -27,9 +30,16 @@ object CloseSplash {
     /**
      * La chiusura chiesta da qui: quale sessione, quando, con quale comando; [refused] è il motivo del rifiuto del relay, già
      * in chiaro (app-chiudi-esito-04-11), e [armable] se si può chiudere quando finisce o comunque (contratto 1.120);
-     * [force]: la chiusura è un «Chiudi comunque».
+     * [force]: la chiusura è un «Chiudi comunque». [deadline]: l'ultima `closing.deadline` vista per questa chiusura (epoch s), che resta
+     * quando `closing` sparisce (app-chiudi-subito-02-12).
      */
-    data class Leaving(val name: String, val sentAt: Long, val cmd: String?, val refused: String? = null, val armable: Boolean = false, val force: Boolean = false, val save: Boolean = false)
+    data class Leaving(val name: String, val sentAt: Long, val cmd: String?, val refused: String? = null, val armable: Boolean = false, val force: Boolean = false, val save: Boolean = false, val deadline: Long? = null)
+
+    /** Quanti secondi ha una chiusura armata dalla richiesta: da `closing.deadline` ([s] o quella tenuta in [l]), se no [FORCE_S]. */
+    fun cap(s: Session?, l: Leaving): Long = (s?.closing?.deadline ?: l.deadline)?.let { (it - l.sentAt).coerceAtLeast(0) } ?: FORCE_S
+
+    /** La `closing.deadline` da tenere in [l]: quella della sessione se c'è ed è nuova, altrimenti null (niente da cambiare). */
+    fun deadlineToKeep(s: Session?, l: Leaving?): Long? = s?.closing?.deadline?.takeIf { l != null && s.name == l.name && it != l.deadline }
 
     sealed interface Phase {
         /** Contratto 1.155: [save] = «Salva e chiudi»; [step] "save" scrive il passaggio di consegne, "exit" la chiude. */
@@ -69,7 +79,7 @@ object CloseSplash {
             mine && s.question != null -> null
             mine -> failed(s, leaving!!, now, delivered) ?: run {
                 val step = if (save) s.closing?.mode?.takeIf { it == "save" || it == "exit" } else null
-                Phase.Closing(name, leaving.sentAt, delivered, slow = now - leaving.sentAt >= (if (leaving.force || save) FORCE_S + SLOW_S else SLOW_S), force = leaving.force, save = save, step = step)
+                Phase.Closing(name, leaving.sentAt, delivered, slow = now - leaving.sentAt >= (if (leaving.force || save) cap(s, leaving) + SLOW_S else SLOW_S), force = leaving.force, save = save, step = step)
             }
             else -> null
         }
@@ -84,7 +94,7 @@ object CloseSplash {
     private fun failed(s: Session, l: Leaving, now: Long, delivered: Boolean): Phase.Refused? {
         if (s.closing != null) return null
         s.closeFailed?.takeIf { f -> f.at >= l.sentAt - SKEW_S && f.reason.isNotBlank() }?.let { f -> return Phase.Refused(s.name, f.reason.trim()) }
-        return Phase.Refused(s.name, "", late = true).takeIf { delivered && (l.save || l.force) && now - l.sentAt >= FORCE_S + SLOW_S }
+        return Phase.Refused(s.name, "", late = true).takeIf { delivered && (l.save || l.force) && now - l.sentAt >= cap(null, l) + SLOW_S }
     }
 
     /** Una riga «<nome> not closed: <motivo>» del relay (op close e /exit); [kind] è la chiave di `blocked_by`, null se nuova. */

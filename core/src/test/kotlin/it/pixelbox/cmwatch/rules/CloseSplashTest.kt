@@ -15,6 +15,24 @@ class CloseSplashTest {
     private fun s(n: String, st: SessionState, since: Long = 100) = Session(id = n, name = n, account = "personale", project = n, state = st, since = since)
     private val sent = CloseSplash.Leaving("kb", sentAt = 1_000, cmd = "c1")
 
+    // app-chiudi-subito-02-12 (contratto 1.170): il tetto di una chiusura armata è closing.deadline; 180 s solo senza.
+    @Test fun anArmedCloseIsSlowOnlyAfterItsDeadline() {
+        val force = CloseSplash.Leaving("kb", sentAt = 1_000, cmd = "c1", force = true)
+        val armed = s("kb", SessionState.BUSY).copy(closing = it.pixelbox.cmwatch.contract.Closing("force", at = 1_000, deadline = 1_060))
+        assertEquals(60L, CloseSplash.cap(armed, force))
+        val slowAt = 1_000 + 60 + CloseSplash.SLOW_S
+        assertEquals(false, (CloseSplash.of("kb", listOf(armed), force, null, slowAt - 1, delivered = true) as CloseSplash.Phase.Closing).slow)
+        assertEquals(true, (CloseSplash.of("kb", listOf(armed), force, null, slowAt, delivered = true) as CloseSplash.Phase.Closing).slow)
+        // Senza closing.deadline vale il tetto di prima, 180 s; quella vista resta nella chiusura quando closing sparisce.
+        assertEquals(CloseSplash.FORCE_S, CloseSplash.cap(s("kb", SessionState.BUSY), force))
+        assertEquals(1_060L, CloseSplash.deadlineToKeep(armed, force))
+        assertEquals(null, CloseSplash.deadlineToKeep(armed, force.copy(deadline = 1_060)))
+        assertEquals(60L, CloseSplash.cap(s("kb", SessionState.BUSY), force.copy(deadline = 1_060)))
+        // Passata la sua scadenza, viva e senza closing: la chiusura non è riuscita.
+        val late = CloseSplash.of("kb", listOf(s("kb", SessionState.BUSY)), force.copy(deadline = 1_060), null, slowAt, delivered = true)
+        assertEquals(CloseSplash.Phase.Refused("kb", "", late = true), late)
+    }
+
     @Test fun aLiveSessionWithoutExitShowsNothing() =
         assertNull(CloseSplash.of("kb", listOf(s("kb", SessionState.IDLE)), leaving = null, lastSeen = null, now = 1_010))
 

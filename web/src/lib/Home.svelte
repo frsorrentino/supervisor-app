@@ -87,7 +87,7 @@
   // La home del telefono (SummaryList.kt): ogni sessione una card nei gruppi del bisogno; il tocco apre la sessione, ▼ la
   // apre sul posto. La domanda ha le opzioni subito, chi ha finito i consigli come tasti, sotto la barretta del contesto.
   import type { Snippet } from 'svelte'
-  import { candidates as finishedOf, closable as closableOf, type Preview } from './closeFinished'
+  import { candidates as finishedOf, closable as closableOf, immediateOk, type Preview } from './closeFinished'
   import type { NightPage } from './night'
   import { total as seguitiTotal } from './seguiti'
   import { decisions as decBits, prove as proveBits, seguiti as seguitiBits, type Bit } from './homeRight'
@@ -774,6 +774,17 @@
   let confirming = $state<string | null>(null)
   /** La conferma di «Chiudi comunque» nella card (contratto 1.120). */
   let forceAsk = $state<string | null>(null)
+  // app-chiudi-subito-02-12 (contratto 1.170): nella scheda del rifiuto di una sessione al lavoro anche «Chiudi subito», se il relay lo
+  // prende (close_preview → modes con immediate), dopo la conferma «Chiudere <nome> subito?» nello stile pericoloso.
+  const closeNow = getContext<((name: string) => void) | undefined>('close-now')
+  const closePreviewCtx = getContext<((names: string[]) => Promise<Preview | null>) | undefined>('close-preview')
+  let nowOk = $state<string | null>(null)
+  let nowAsk = $state<string | null>(null)
+  $effect(() => {
+    const n = closeRefused?.armable ? closeRefused.name : null
+    untrack(() => { nowOk = null; nowAsk = null })
+    if (n && closeNow) void closePreviewCtx?.([n]).then(p => { if (closeRefused?.name === n && immediateOk(p)) nowOk = n })
+  })
   // Contratto 1.90, la sezione «Sistema» (Franz 28/10 13:19): compatta in verde, aperta da sola in giallo e in rosso;
   // il tocco sull'intestazione vale finché il livello non cambia. Ogni tasto chiede conferma nella card, come «Chiudi».
   const sys = $derived(st.system ?? null)
@@ -1444,7 +1455,15 @@
         <div class="clean"><span class="closing" role="status"><i class="spin" aria-hidden="true"></i>{t.splashClosing(s.name)}</span></div>
       {/if}
       <!-- Il Chiudi dà sempre un esito (Franz, 04/11): rifiutata, la card dice perché finché non tocchi «Va bene». -->
-      {#if closeRefused?.name === s.name && forceAsk === s.name && onCloseArm}
+      {#if closeRefused?.name === s.name && nowAsk === s.name && closeNow}
+        <div class="ckbox" role="group" aria-label={t.closeNowAsk(s.name)} data-testid="chiudi-subito-conferma">
+          <span><b>{t.closeNowAsk(s.name)}</b> {t.closeNowWhat}</span>
+          <div class="ck-keys"><div class="ck-pair">
+            <button class="ck" onclick={(e) => { e.stopPropagation(); nowAsk = null }}>{t.closeForceCancel}</button>
+            <button class="ck red" data-testid="chiudi-subito-si" onclick={(e) => { e.stopPropagation(); nowAsk = null; closeNow(s.name) }}>{t.closeNow}</button>
+          </div></div>
+        </div>
+      {:else if closeRefused?.name === s.name && forceAsk === s.name && onCloseArm}
         <div class="ckbox" role="group" aria-label={t.closeForceAsk(s.name)}>
           <span>{t.closeForceWhat}</span>
           <div class="ck-keys"><div class="ck-pair">
@@ -1462,6 +1481,7 @@
                 <button class="ck" onclick={(e) => { e.stopPropagation(); onCloseSeen() }}>{t.closeKeep}</button>
                 <button class="ck red" onclick={(e) => { e.stopPropagation(); forceAsk = s.name }}>{t.closeForce}</button>
               </div>
+              {#if nowOk === s.name}<button class="ck red" data-testid="chiudi-subito" onclick={(e) => { e.stopPropagation(); nowAsk = s.name }}>{t.closeNow}</button>{/if}
             {:else}<button class="ck main" onclick={(e) => { e.stopPropagation(); onCloseSeen() }}>{t.splashRefusedOk}</button>{/if}
           </div></div>
       {/if}

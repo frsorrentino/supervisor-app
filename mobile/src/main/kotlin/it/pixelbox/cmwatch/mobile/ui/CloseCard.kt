@@ -136,15 +136,45 @@ internal fun CloseAskBody(s: Session, save: Boolean, onKeep: () -> Unit, onClose
     // «Lascia aperta».
     val preview = LocalClosePreview.current
     var blocked by androidx.compose.runtime.remember(s.name) { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    androidx.compose.runtime.LaunchedEffect(s.name, preview) { blocked = preview?.invoke(listOf(s.name))?.sessions?.firstOrNull { it.name == s.name }?.blockedBy }
+    // app-chiudi-subito-02-12 (contratto 1.170): «Chiudi subito» per una sessione al lavoro o ferma su una domanda, se il relay lo prende
+    // (close_preview → modes con immediate), dopo la conferma; per una sessione ferma niente tasto nuovo.
+    var nowOk by androidx.compose.runtime.remember(s.name) { androidx.compose.runtime.mutableStateOf(false) }
+    var nowAsk by androidx.compose.runtime.remember(s.name) { androidx.compose.runtime.mutableStateOf(false) }
+    val closeNow = LocalCloseNow.current
+    androidx.compose.runtime.LaunchedEffect(s.name, preview) {
+        val p = preview?.invoke(listOf(s.name))
+        blocked = p?.sessions?.firstOrNull { it.name == s.name }?.blockedBy
+        nowOk = p?.immediate == true
+    }
+    val showNow = nowOk && closeNow != null && (blocked == "busy" || blocked == "question" || s.state == it.pixelbox.cmwatch.contract.SessionState.BUSY)
+    if (showNow && nowAsk) { CloseNowAsk(s.name, inCard, onCancel = { nowAsk = false }, onClose = { nowAsk = false; closeNow!!(s.name) }); return }
     if (!it.pixelbox.cmwatch.rules.VociAssenti.close(s, blocked)) {
         CloseBlockedNote(if (s.atPc) "at_pc" else blocked)
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp)) { CloseKey(stringResource(R.string.close_keep), CloseKeyKind.TONAL, onKeep, Modifier.fillMaxWidth()) }
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CloseKey(stringResource(R.string.close_keep), CloseKeyKind.TONAL, onKeep, Modifier.fillMaxWidth())
+            if (showNow) CloseKey(stringResource(R.string.close_now), CloseKeyKind.DANGER, { nowAsk = true }, Modifier.fillMaxWidth().testTag("chiudi-subito"))
+        }
         return
     }
     if (!inCard) Text(stringResource(if (save) R.string.close_what_save else R.string.close_what), style = MaterialTheme.typography.bodyMedium, color = V3.Tx2, modifier = Modifier.padding(top = 8.dp))
     CloseAskKeys(save, if (inCard) stringResource(R.string.cleanup_close_short) else stringResource(R.string.cleanup_close, s.name), onKeep, onClose)
+    if (showNow) CloseKey(stringResource(R.string.close_now), CloseKeyKind.DANGER, { nowAsk = true }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("chiudi-subito"))
 }
+
+/** La conferma di «Chiudi subito» (app-chiudi-subito-02-12): «Chiudere <nome> subito?», cosa succede, Annulla e il tasto pericoloso. */
+@Composable
+internal fun CloseNowAsk(name: String, inCard: Boolean, onCancel: () -> Unit, onClose: () -> Unit) {
+    if (inCard) CloseLine(stringResource(R.string.close_now_ask, name), V3.Tx) else CloseTitle(stringResource(R.string.close_now_ask, name))
+    Text(stringResource(R.string.close_now_what), style = MaterialTheme.typography.bodyMedium, color = V3.Tx2)
+    CloseKeyPair(
+        { CloseKey(stringResource(R.string.close_force_cancel), CloseKeyKind.TONAL, onCancel) },
+        { CloseKey(stringResource(R.string.close_now), CloseKeyKind.DANGER, onClose, Modifier.testTag("chiudi-subito-si")) },
+        Modifier.padding(top = 12.dp),
+    )
+}
+
+/** «Chiudi subito» di una sessione (contratto 1.170): manda `close` con when immediate; null senza l'op. */
+val LocalCloseNow = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** La lettura `close_preview` del Chiudi (contratto 1.161); null senza l'op. */
 val LocalClosePreview = androidx.compose.runtime.staticCompositionLocalOf<(suspend (List<String>) -> it.pixelbox.cmwatch.rules.CloseFinished.Preview?)?> { null }
@@ -168,7 +198,13 @@ internal fun CloseBlockedNote(reason: String?) = Surface(Modifier.fillMaxWidth()
 @Composable
 internal fun CloseRefusedBody(name: String, why: String, onArm: ((String) -> Unit)?, onDismiss: () -> Unit, inCard: Boolean = false) {
     var forceAsk by remember(name, why) { mutableStateOf(false) }
-    if (forceAsk && onArm != null) {
+    // app-chiudi-subito-02-12 (contratto 1.170): rifiutata perché al lavoro, anche «Chiudi subito» se il relay lo prende, dopo la conferma.
+    var nowAsk by remember(name, why) { mutableStateOf(false) }
+    var nowOk by remember(name) { mutableStateOf(false) }
+    val preview = LocalClosePreview.current
+    androidx.compose.runtime.LaunchedEffect(name, preview, onArm != null) { nowOk = onArm != null && preview?.invoke(listOf(name))?.immediate == true }
+    if (nowAsk && onArm != null) CloseNowAsk(name, inCard, onCancel = { nowAsk = false }, onClose = { nowAsk = false; onArm("immediate") })
+    else if (forceAsk && onArm != null) {
         if (inCard) CloseLine(stringResource(R.string.close_force_ask, name), V3.Tx) else CloseTitle(stringResource(R.string.close_force_ask, name))
         Text(stringResource(R.string.close_force_what), style = MaterialTheme.typography.bodyMedium, color = V3.Tx2)
         CloseKeyPair(
@@ -186,6 +222,7 @@ internal fun CloseRefusedBody(name: String, why: String, onArm: ((String) -> Uni
                 { CloseKey(stringResource(R.string.close_keep), CloseKeyKind.TONAL, onDismiss) },
                 { CloseKey(stringResource(R.string.close_force), CloseKeyKind.DANGER, { forceAsk = true }) },
             )
+            if (nowOk) CloseKey(stringResource(R.string.close_now), CloseKeyKind.DANGER, { nowAsk = true }, Modifier.fillMaxWidth().testTag("chiudi-subito"))
         } else CloseKey(stringResource(R.string.splash_refused_ok), CloseKeyKind.MAIN, onDismiss, Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }

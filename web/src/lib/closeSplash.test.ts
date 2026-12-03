@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { Session, SessionState } from './contract'
-import { closeRefusals, closeSplash, FORCE_S, ghostSession, SLOW_S, type Leaving } from './closeSplash'
+import { cap, closeRefusals, closeSplash, deadlineToKeep, FORCE_S, ghostSession, SLOW_S, type Leaving } from './closeSplash'
 
 // Gli stessi casi di CloseSplashTest.kt.
 const s = (n: string, state: SessionState, since = 100): Session => ({ id: n, name: n, account: 'personale', project: n, state, since })
 const sent = (delivered = false) => ({ name: 'kb', sentAt: 1_000, delivered })
 
 describe('closeSplash', () => {
+  // app-chiudi-subito-02-12 (contratto 1.170): il tetto di una chiusura armata è closing.deadline; 180 s solo senza. Come CloseSplashTest.
+  it('an armed close is slow only after its deadline', () => {
+    const force: Leaving = { name: 'kb', sentAt: 1_000, delivered: true, force: true }
+    const armed = { ...s('kb', 'busy'), closing: { mode: 'force' as const, at: 1_000, deadline: 1_060 } }
+    expect(cap(armed, force)).toBe(60)
+    const slowAt = 1_000 + 60 + SLOW_S
+    expect(closeSplash('kb', [armed], force, null, slowAt - 1)).toMatchObject({ kind: 'closing', slow: false })
+    expect(closeSplash('kb', [armed], force, null, slowAt)).toMatchObject({ kind: 'closing', slow: true })
+    expect(cap(s('kb', 'busy'), force)).toBe(FORCE_S)
+    expect(deadlineToKeep(armed, force)).toBe(1_060)
+    expect(deadlineToKeep(armed, { ...force, deadline: 1_060 })).toBe(null)
+    expect(closeSplash('kb', [s('kb', 'busy')], { ...force, deadline: 1_060 }, null, slowAt)).toEqual({ kind: 'refused', name: 'kb', why: '', armable: false, late: true })
+  })
   it('a live session without exit shows nothing', () => expect(closeSplash('kb', [s('kb', 'idle')], null, null, 1_010)).toBeNull())
   it('after exit the session is closing until the PC confirms', () => {
     expect(closeSplash('kb', [s('kb', 'idle')], sent(), null, 1_002)).toEqual({ kind: 'closing', name: 'kb', sentAt: 1_000, delivered: false, slow: false, force: false, save: false, step: null })

@@ -22,7 +22,11 @@ object CloseFinished {
         @SerialName("dirty_n") val dirtyN: Int? = null, val dirty: List<String>? = null,
     )
     @Serializable data class Row(val name: String, val closable: Boolean = false, @SerialName("blocked_by") val blockedBy: String? = null, val save: Saved? = null)
-    @Serializable data class Preview(val sessions: List<Row> = emptyList())
+    /** [modes] (contratto 1.170): i `when` che il relay prende per `close`; «Chiudi subito» c'è solo con [IMMEDIATE] (app-chiudi-subito-02-12). */
+    @Serializable data class Preview(val sessions: List<Row> = emptyList(), val modes: List<String>? = null) {
+        val immediate: Boolean get() = modes?.contains(IMMEDIATE) == true
+    }
+    const val IMMEDIATE = "immediate"
 
     /** Il testo dell'op `close_preview`; null se non si legge. */
     fun read(text: String?): Preview? = runCatching { ContractJson.json.decodeFromString(Preview.serializer(), text.orEmpty()) }.getOrNull()

@@ -443,9 +443,18 @@ ${it.caption ?? ''}`.trim() }))
             if (!x || x.state === 'gone') return { name: n, closable: false, blocked_by: null }
             if (x.state === 'busy') return { name: n, closable: false, blocked_by: 'busy' }
             return { name: n, closable: true, blocked_by: null, save: { outcome: x.outcome?.short ?? null, next: x.next_steps?.[0]?.text ?? null, session_id: `demo-${x.id}`, dirty_n: n === 'docs' ? 2 : 0, dirty: n === 'docs' ? ['README.md', 'docs/api.md'] : [] } }
-          }) }))
+          }), modes: ['now', 'after', 'force', 'immediate'] }))
         }
         case 'close': {
+          // Contratto 1.170 (app-chiudi-subito-02-12): «Chiudi subito» la chiude adesso, anche al lavoro, senza passaggio di consegne.
+          if (cmd.when === 'immediate') {
+            const x = s.sessions.find(y => y.name === cmd.arg?.trim())
+            if (!x || x.state === 'gone') return ko(`${cmd.arg} not closed: it is not running`)
+            const at = Math.round(Date.now() / 1000)
+            this.replace({ ...x, state: 'gone', since: at, closing: null, question: null, needs_you: null, turn_blocking: null,
+              closed: { at, outcome: x.outcome?.short ?? null, next: x.next_steps?.[0]?.text ?? null, session_id: `demo-${x.id}`, handoff: false } })
+            return ok(`closed: ${x.name}\n${x.name}: closed at once, without a handoff`)
+          }
           // Contratto 1.155: «Salva e chiudi» passa dai due passi del relay (closing save, poi exit) e si chiude col passaggio
           // di consegne, così la demo mostra il pannello intero.
           if (cmd.save) {

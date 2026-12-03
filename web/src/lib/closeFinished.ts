@@ -10,13 +10,15 @@ export const candidates = (rows: Row[], now: number): Session[] =>
 
 export type Saved = { outcome?: string | null; next?: string | null; session_id?: string | null; dirty_n?: number | null; dirty?: string[] | null }
 export type PreviewRow = { name: string; closable: boolean; blocked_by?: 'busy' | 'question' | 'background' | 'attached' | string | null; save?: Saved | null }
-export type Preview = { sessions: PreviewRow[] }
+// `modes` (contratto 1.170): i `when` che il relay prende per `close`; «Chiudi subito» c'è solo con `immediate` (app-chiudi-subito-02-12).
+export type Preview = { sessions: PreviewRow[]; modes?: string[] | null }
+export const immediateOk = (p: Preview | null | undefined): boolean => !!p?.modes?.includes('immediate')
 
 /** Il testo dell'op `close_preview`; null se non si legge. */
 export function readPreview(text: string | null | undefined): Preview | null {
   try {
     const p = JSON.parse(text ?? '')
-    return p && Array.isArray(p.sessions) ? { sessions: p.sessions.filter((x: PreviewRow) => typeof x?.name === 'string') } : null
+    return p && Array.isArray(p.sessions) ? { sessions: p.sessions.filter((x: PreviewRow) => typeof x?.name === 'string'), ...(Array.isArray(p.modes) ? { modes: p.modes.filter((m: unknown) => typeof m === 'string') } : {}) } : null
   } catch { return null }
 }
 

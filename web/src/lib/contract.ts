@@ -508,7 +508,7 @@ export type Cmd = {
   /** Contratto 1.121, `feedback_app`: primo passo kind, text, tech e la schermata (share, solo con screenshot_ok); secondo hash e choice. */
   tech?: Record<string, string>; share?: string; screenshot_ok?: boolean; hash?: string
   /** Contratto 1.120, `close`: now (o assente), after = quando finisce, force = comunque. */
-  when?: 'now' | 'after' | 'force'
+  when?: 'now' | 'after' | 'force' | 'immediate'
   /** Contratto 1.155, `close`: true = «Salva e chiudi», prima il passaggio di consegne se serve. */
   save?: boolean
   /** Contratto 1.63: `prompt` da consegnare a quest'ora (epoch s). Contratto 1.64: `project_new`, conferma e primo messaggio. */

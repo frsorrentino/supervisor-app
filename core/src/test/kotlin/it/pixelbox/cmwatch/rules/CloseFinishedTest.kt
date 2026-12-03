@@ -24,4 +24,17 @@ class CloseFinishedTest {
         assertEquals(listOf("curriculum"), CloseFinished.closable(p!!))
         assertNull(CloseFinished.read("rotto"))
     }
+
+    // app-chiudi-subito-02-12 (contratto 1.170): close_preview dice i modi che il relay prende; «Chiudi subito» solo con immediate.
+    @Test fun previewSaysIfTheRelayClosesAtOnce() {
+        val text = it.pixelbox.cmwatch.contract.ContractJson.json.parseToJsonElement(java.io.File("../contract/cmd-result-sample.json").readText())
+            .let { r -> (r as kotlinx.serialization.json.JsonObject)["result"] as kotlinx.serialization.json.JsonArray }
+            .map { x -> x as kotlinx.serialization.json.JsonObject }
+            .first { x -> x["id"].toString().contains("0842") }["text"].let { t -> (t as kotlinx.serialization.json.JsonPrimitive).content }
+        val p = CloseFinished.read(text)!!
+        assertEquals(listOf("now", "after", "force", "immediate"), p.modes)
+        assertEquals(true, p.immediate)
+        // Un relay prima della 1.170 non dice i modi: niente tasto.
+        assertEquals(false, CloseFinished.read("""{"sessions": []}""")!!.immediate)
+    }
 }

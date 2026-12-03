@@ -4,7 +4,8 @@ import type { Session } from './contract'
 // Dopo /exit dice che si sta chiudendo, con i passi veri; poi che è chiusa e a che ora, e dopo 3 s si torna alla home.
 export const CLOSED_SHOW_MS = 3_000
 export const SLOW_S = 20
-/** Contratto 1.120: «Chiudi comunque» si chiude a fine turno o entro 180 s; il pannello dice «più del solito» solo dopo. */
+/** Contratto 1.120: «Chiudi comunque» si chiude a fine turno o entro 180 s; il pannello dice «più del solito» solo dopo.
+ *  app-chiudi-subito-02-12 (contratto 1.170): il tetto vero è `closing.deadline` del relay; 180 resta per chi non la dà. */
 export const FORCE_S = 180
 /** I motivi per cui il relay arma una chiusura (`close` con when after o force): mai una attaccata o che non gira. */
 export const ARMABLE = ['busy', 'question', 'background']
@@ -15,7 +16,16 @@ export const SKEW_S = 5
 // `refused`: il motivo per cui il relay non l'ha chiusa, già in chiaro, e `armable` se si può chiudere quando finisce o
 // comunque (app-chiudi-esito-04-11, contratto 1.120); `force`: la chiusura è un «Chiudi comunque».
 // `save`: «Salva e chiudi» (contratto 1.155), prima il passaggio di consegne se serve, entro 180 s.
-export type Leaving = { name: string; sentAt: number; delivered: boolean; refused?: string | null; armable?: boolean; force?: boolean; save?: boolean }
+// `deadline`: l'ultima `closing.deadline` vista per questa chiusura (epoch s), che resta quando `closing` sparisce (app-chiudi-subito-02-12).
+export type Leaving = { name: string; sentAt: number; delivered: boolean; refused?: string | null; armable?: boolean; force?: boolean; save?: boolean; deadline?: number | null }
+/** Quanti secondi ha una chiusura armata dalla richiesta: da `closing.deadline` (della sessione o tenuta in `l`), se no FORCE_S. Come CloseSplash.cap. */
+export const cap = (s: Session | null | undefined, l: Leaving): number => {
+  const d = s?.closing?.deadline ?? l.deadline
+  return d != null ? Math.max(0, d - l.sentAt) : FORCE_S
+}
+/** La `closing.deadline` da tenere in `l`: quella della sessione se c'è ed è nuova, altrimenti null. */
+export const deadlineToKeep = (s: Session | null | undefined, l: Leaving | null): number | null =>
+  s?.closing?.deadline != null && l && s.name === l.name && s.closing.deadline !== l.deadline ? s.closing.deadline : null
 /** Dove è arrivato un «Salva e chiudi»: `save` scrive il passaggio di consegne, `exit` lo chiude (closing.mode). */
 export type SaveStep = 'save' | 'exit' | null
 export type Phase =
@@ -53,7 +63,7 @@ export function closeSplash(name: string, sessions: Session[], leaving: Leaving 
     const force = !!leaving!.force
     const m = s.closing?.mode
     const step: SaveStep = save ? (m === 'exit' ? 'exit' : m === 'save' ? 'save' : null) : null
-    return { kind: 'closing', name, sentAt: leaving!.sentAt, delivered: leaving!.delivered, slow: now - leaving!.sentAt >= (force || save ? FORCE_S + SLOW_S : SLOW_S), force, save, step }
+    return { kind: 'closing', name, sentAt: leaving!.sentAt, delivered: leaving!.delivered, slow: now - leaving!.sentAt >= (force || save ? cap(s, leaving!) + SLOW_S : SLOW_S), force, save, step }
   }
   return null
 }
@@ -68,7 +78,7 @@ function failed(s: Session, l: Leaving, now: number): Phase | null {
   if (s.closing) return null
   const f = s.close_failed
   if (f && f.at >= l.sentAt - SKEW_S && f.reason?.trim()) return { kind: 'refused', name: s.name, why: f.reason.trim(), armable: false }
-  return l.delivered && (l.save || l.force) && now - l.sentAt >= FORCE_S + SLOW_S ? { kind: 'refused', name: s.name, why: '', armable: false, late: true } : null
+  return l.delivered && (l.save || l.force) && now - l.sentAt >= cap(null, l) + SLOW_S ? { kind: 'refused', name: s.name, why: '', armable: false, late: true } : null
 }
 
 /**
