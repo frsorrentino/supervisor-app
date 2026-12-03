@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,10 +106,12 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
     val pad = 14.dp
     // Quanto si vede della scheda dopo: abbastanza per capire che scorre.
     val peek = 22.dp
-    var stepPx by remember { mutableFloatStateOf(0f) }
-    val scroll = rememberScrollState()
-    androidx.compose.runtime.LaunchedEffect(stepPx) { if (startAt > 0 && stepPx > 0f) scroll.scrollTo((startAt * stepPx).toInt()) }
-    val index by remember(cards.size) {
+    // La larghezza prima di tutto: il passo fra due schede serve già al primo fotogramma (la scheda di partenza, il contatore).
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val cardW = if (cards.size > 1) maxWidth - pad - gap - peek else maxWidth - pad * 2
+    val stepPx = with(density) { (cardW + gap).toPx() }
+    val scroll = rememberScrollState((startAt * stepPx).roundToInt())
+    val index by remember(cards.size, stepPx) {
         derivedStateOf {
             when {
                 stepPx <= 0f -> 0
@@ -120,7 +121,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
         }
     }
     // L'aggancio: il dito lascia e la scheda più vicina (o la successiva, con uno slancio) si mette al suo posto.
-    val snapFling = remember(scroll, off) {
+    val snapFling = remember(scroll, off, stepPx) {
         object : FlingBehavior {
             override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
                 if (stepPx <= 0f) return initialVelocity
@@ -144,9 +145,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             Text(if (open) stringResource(R.string.notices_counter, index + 1, cards.size) else v.total.toString(), Modifier.testTag("avvisi-contatore"), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
             if (onToggle != null) SectionArrow(open)
         }
-        if (open) BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardW = if (cards.size > 1) maxWidth - pad - gap - peek else maxWidth - pad * 2
-            androidx.compose.runtime.SideEffect { stepPx = with(density) { (cardW + gap).toPx() } }
+        if (open) {
             Row(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Max).horizontalScroll(scroll, flingBehavior = snapFling).padding(start = pad, end = pad, bottom = 12.dp).testTag("avvisi-carosello"),
                 horizontalArrangement = Arrangement.spacedBy(gap),
@@ -159,6 +158,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             }
         }
     }
+}
 }
 
 /** Chi riguarda la voce: la sessione di una nota; per un suggerimento della master il suo tipo. */
