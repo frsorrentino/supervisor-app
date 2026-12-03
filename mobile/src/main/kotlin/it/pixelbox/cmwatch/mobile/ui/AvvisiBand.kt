@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -150,6 +151,8 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
     }
     val pad = 14.dp
     val bandShape = V3.Shape
+    // La scheda aperta per intero oltre il tetto di sei righe, se una.
+    var expanded by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth().background(V3.S1, bandShape).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), bandShape).testTag("avvisi-fascia")) {
         val head = Modifier.fillMaxWidth().clip(bandShape).then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
         // Chiusa, la riga col numero ha lo stesso respiro sopra e sotto; con la freccia il margine destro è quello delle righe del tabellone.
@@ -189,7 +192,9 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             val below = if (cards.size >= 3) 20.dp else if (cards.size == 2) 10.dp else 0.dp
             Box(
                 // Sopra la fila dei tasti che viene dopo: la scheda trascinata in giù non ci finisce sotto (Franz 03/12 20:46).
-                Modifier.fillMaxWidth().zIndex(1f).padding(start = pad, end = pad, bottom = 10.dp + below).testTag("avvisi-mazzo")
+                // Franz 03/12 21:03: tutte le schede della stessa misura, quella della più alta (col tetto di Capped): il Box alla misura
+                // intrinseca, le schede a tutta altezza.
+                Modifier.fillMaxWidth().zIndex(1f).padding(start = pad, end = pad, bottom = 10.dp + below).height(IntrinsicSize.Max).testTag("avvisi-mazzo")
                     .pointerInput(deck) {
                         // La presa parte dopo lo slancio orizzontale del sistema: il dito in verticale scorre la home. La scheda si prende al
                         // primo movimento, coi tempi dell'evento come i movimenti dopo: con l'orologio di sistema per la presa e quello degli
@@ -221,7 +226,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                             // Ogni scheda ferma il tocco per quelle sotto (si prende senza consumarlo): sul testo della prima un dito non
                             // arriva ai tasti di quella sotto, e il trascinamento del mazzo lo riceve intero. Prima lo strato sopra le schede
                             // sotto lo consumava, e il mazzo, vedendolo preso, lasciava perdere: il dito non lanciava la scheda (Franz 03/12 16:04).
-                            Modifier.fillMaxWidth().zIndex((l?.z ?: 0).toFloat()).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                            Modifier.fillMaxWidth().fillMaxHeight().zIndex((l?.z ?: 0).toFloat()).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                                 .graphicsLayer {
                                     if (l != null) {
                                         translationX = l.x.dp.toPx(); translationY = l.y.dp.toPx()
@@ -231,9 +236,15 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                                 }
                                 .background(V3.S2)
                                 // Ogni scheda sotto è un passo più scura (brightness dell'originale): il nero sopra.
-                                .drawWithContent { drawContent(); if (l != null && l.dim > 0f) drawRect(Color.Black.copy(alpha = l.dim)) },
+                                .drawWithContent { drawContent(); if (l != null && l.dim > 0f) drawRect(Color.Black.copy(alpha = l.dim)) }
+                                // Un tocco sulla scheda in cima apre il testo intero oltre il tetto, un altro lo richiude.
+                                .then(if (l?.top == true) Modifier.clickable(interactionSource = null, indication = null) { expanded = if (expanded == s.id) null else s.id } else Modifier),
                         ) {
-                            BandCard(s, now, answer)
+                            // Franz 03/12 21:03: il testo della scheda sotto si confondeva con quello sopra. Le schede sotto mostrano solo la
+                            // superficie, oscurata; il testo entra in dissolvenza quando la scheda arriva in cima (e resta su quella in volo).
+                            val shows = l != null && (l.top || c?.flying == true)
+                            val textAlpha by androidx.compose.animation.core.animateFloatAsState(if (shows) 1f else 0f, if (off) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "testo-scheda")
+                            Box(Modifier.graphicsLayer { alpha = textAlpha }) { Capped(CARD_CAP, expanded == s.id) { BandCard(s, now, answer) } }
                             // Le schede sotto si vedono e basta: niente tocchi alle opzioni di una scelta, niente lettura. Lo strato prende il tocco
                             // senza consumarlo, così il mazzo lo riceve.
                             if (l != null && !l.top) Box(Modifier.matchParentSize().clearAndSetSemantics { }.pointerInput(Unit) {
@@ -257,6 +268,35 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                 Box(Modifier.testTag("avviso-scarta")) { SugText(stringResource(R.string.sug_discard)) { act("discard") } }
             }
         }
+    }
+}
+
+/** Il tetto della scheda: la riga di chi e quando più circa sei righe di testo, coi margini (Franz 03/12 21:03). */
+private val CARD_CAP = 176.dp
+
+/**
+ * Il contenuto fino a [cap]; oltre, tagliato e sfumato in fondo nel colore della scheda (niente «…» nel corpo dei testi, regola del 12/09),
+ * a meno che [open]. La misura intera la dice il contenuto, così il Box del mazzo prende l'altezza della più alta col tetto.
+ */
+@Composable
+private fun Capped(cap: androidx.compose.ui.unit.Dp, open: Boolean, content: @Composable () -> Unit) {
+    // Scritto nella misura, letto nel disegno dello stesso fotogramma: niente ricomposizione.
+    val over = remember { BooleanArray(1) }
+    androidx.compose.ui.layout.Layout(
+        content,
+        Modifier.clipToBounds().drawWithContent {
+            drawContent()
+            if (over[0] && !open) {
+                val h = 28.dp.toPx()
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, V3.S2), startY = size.height - h, endY = size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h))
+            }
+        },
+    ) { ms, c ->
+        val p = ms.first().measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+        val capPx = cap.roundToPx()
+        over[0] = p.height > capPx
+        val h = (if (open) p.height else minOf(p.height, capPx)).coerceIn(c.minHeight, c.maxHeight)
+        layout(p.width, h) { p.place(0, 0) }
     }
 }
 

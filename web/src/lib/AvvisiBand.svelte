@@ -129,6 +129,15 @@
     const s = cards.find(c => c.id === deck.top?.id)
     if (s) answer(s, action)
   }
+  // La scheda aperta per intero oltre il tetto, se una; e chi va oltre il tetto (data-over), per la sfumatura in fondo.
+  let expanded = $state<string | null>(null)
+  function overflow(node: HTMLElement) {
+    const f = () => node.toggleAttribute('data-over', node.scrollHeight > node.clientHeight + 1)
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(f)
+    ro?.observe(node)
+    f()
+    return { destroy() { ro?.disconnect() } }
+  }
   // Lo strato sopra la pagina: il nodo va in fondo al body finché c'è.
   function portal(node: HTMLElement) { document.body.appendChild(node); return { destroy() { node.remove() } } }
   // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
@@ -177,11 +186,15 @@
 
 {#snippet cardBody(s: Suggestion)}
   {@const fix = remedy(s)}
+  <!-- Franz 03/12 21:03: schede della stessa misura col tetto di circa sei righe; oltre, il testo sfuma in fondo (niente «…» nel corpo
+       dei testi) e un tocco sulla scheda in cima lo apre intero. -->
+  <div class="cap" class:open={expanded === s.id} use:overflow>
   <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
   <p class="text">{s.text}</p>
   {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
   <!-- Una scelta della master tiene le sue opzioni nella scheda, come pastiglie: sono il contenuto della domanda. -->
   {#if options(s).length}<div class="opts">{#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{/each}</div>{/if}
+  </div>
 {/snippet}
 
 {#if cards.length}
@@ -201,7 +214,9 @@
           {@const fl = floating.has(s.id) && !!rest}
           <!-- Le schede sotto si vedono e basta: niente tocchi, niente lettura. In mano o in volo la scheda sta nello strato sopra la
                pagina (sotto, fuori dal mazzo); qui resta il suo posto, invisibile, così il mazzo non cambia altezza. -->
-          <article class="acard" style:visibility={fl ? 'hidden' : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={fl || (l != null && !l.top)} aria-hidden={l != null && !l.top ? 'true' : undefined}
+          <!-- Franz 03/12 21:03: sotto, solo la superficie oscurata; il testo entra in dissolvenza quando la scheda arriva in cima. -->
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+          <article class="acard" class:under={!l?.top} onclick={() => { if (l?.top) expanded = expanded === s.id ? null : s.id }} style:visibility={fl ? 'hidden' : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={fl || (l != null && !l.top)} aria-hidden={l != null && !l.top ? 'true' : undefined}
             style:transform={l && !fl ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
             style:opacity={l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
             {@render cardBody(s)}
@@ -254,6 +269,12 @@
      schede che spuntano. Isolato: lo z-index delle schede resta dentro. pan-y: il dito in verticale scorre la pagina. */
   .deck { display: grid; padding: 0 14px 12px; touch-action: pan-y; outline: none; isolation: isolate; box-sizing: content-box; }
   /* In mano o in volo: fuori dal flusso, sopra a tutto (la barra della master compresa), mai tagliata. */
+  /* La riga di chi e quando più circa sei righe di testo (18 + 2 + 6 x 22). */
+  .cap { max-height: 152px; overflow: hidden; transition: opacity 180ms ease-out; }
+  .cap.open { max-height: none; }
+  .cap[data-over]:not(.open) { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+  .acard.under .cap { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .cap { transition: none; } }
   .flayer { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
   .acard.floating { position: fixed; }
   /* Da ferma il mazzo tiene dentro di sé lo z-index delle schede; con una scheda fuori dal flusso no, se no resterebbe chiusa lì. */
