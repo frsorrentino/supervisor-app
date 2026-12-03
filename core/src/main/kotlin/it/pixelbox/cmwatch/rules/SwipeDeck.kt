@@ -57,6 +57,8 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
 
     val top: Card? get() = order.firstOrNull()
     val dragging: Boolean get() = drag != null
+    /** Un dito sulla scheda o una scheda in volo: i tasti fissi sotto il mazzo ignorano il tocco (Franz 03/12 20:11). */
+    val moving: Boolean get() = drag != null || order.any { it.flying }
 
     /** La coda cambia (una scheda risposta esce, una nuova arriva): chi resta tiene le sue molle, le nuove entrano in fondo. */
     fun sync(next: List<String>) {

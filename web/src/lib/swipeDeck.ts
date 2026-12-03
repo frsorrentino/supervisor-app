@@ -40,6 +40,8 @@ export class SwipeDeck {
 
   get top(): Card | undefined { return this.order[0] }
   get dragging(): boolean { return this.drag != null }
+  /** Un puntatore sulla scheda o una scheda in volo: i tasti fissi sotto il mazzo ignorano il tocco (Franz 03/12 20:11). */
+  get moving(): boolean { return this.drag != null || this.order.some(c => c.flying) }
 
   /** La coda cambia (una scheda risposta esce, una nuova arriva): chi resta tiene le sue molle, le nuove entrano in fondo. */
   sync(next: string[]) {

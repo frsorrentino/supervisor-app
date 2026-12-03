@@ -188,20 +188,24 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             // Sotto, il posto per le due schede che spuntano.
             val below = if (cards.size >= 3) 20.dp else if (cards.size == 2) 10.dp else 0.dp
             Box(
-                Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = 12.dp + below).testTag("avvisi-mazzo")
+                Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = 10.dp + below).testTag("avvisi-mazzo")
                     .pointerInput(deck) {
-                        // La presa parte dopo lo slancio orizzontale del sistema: un tocco sui tasti resta un tocco, il dito in verticale
-                        // scorre la home.
+                        // La presa parte dopo lo slancio orizzontale del sistema: il dito in verticale scorre la home. La scheda si prende al
+                        // primo movimento, coi tempi dell'evento come i movimenti dopo: con l'orologio di sistema per la presa e quello degli
+                        // eventi per il resto la velocità del lancio veniva a caso (03/12 sera, AvvisiMazzoGestureTest).
+                        var held = false
                         detectHorizontalDragGestures(
-                            onDragStart = { o ->
-                                deck.reduced = off
-                                deck.down(o.x / density, o.y / density, upperHalf = o.y < size.height / 2f, now = android.os.SystemClock.uptimeMillis().toFloat())
-                                wake++
-                            },
-                            onDragEnd = { deck.up(screenW); wake++ },
-                            onDragCancel = { deck.up(screenW); wake++ },
+                            onDragStart = { held = false },
+                            onDragEnd = { if (held) deck.up(screenW); held = false; wake++ },
+                            onDragCancel = { if (held) deck.up(screenW); held = false; wake++ },
                             onHorizontalDrag = { change, _ ->
                                 change.consume()
+                                if (!held) {
+                                    deck.reduced = off
+                                    val p = change.previousPosition
+                                    held = deck.down(p.x / density, p.y / density, upperHalf = p.y < size.height / 2f, now = change.previousUptimeMillis.toFloat())
+                                    wake++
+                                }
                                 deck.move(change.position.x / density, change.position.y / density, change.uptimeMillis.toFloat())
                             },
                         )
@@ -229,14 +233,27 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                                 .drawWithContent { drawContent(); if (l != null && l.dim > 0f) drawRect(Color.Black.copy(alpha = l.dim)) },
                         ) {
                             BandCard(s, now, answer)
-                            // Le schede sotto si vedono e basta: niente tocchi ai loro tasti, niente lettura. Lo strato prende il tocco senza
-                            // consumarlo, così il mazzo lo riceve.
+                            // Le schede sotto si vedono e basta: niente tocchi alle opzioni di una scelta, niente lettura. Lo strato prende il tocco
+                            // senza consumarlo, così il mazzo lo riceve.
                             if (l != null && !l.top) Box(Modifier.matchParentSize().clearAndSetSemantics { }.pointerInput(Unit) {
                                 awaitPointerEventScope { while (true) awaitPointerEvent() }
                             })
                         }
                     }
                 }
+            }
+            // Franz 03/12 20:10-20:11: «i tasti li terrei proprio fuori dalle schede», «sempre fuori e sempre fermi. Uguali per tutte le
+            // schede». Una fila sotto il mazzo che agisce sulla scheda in cima; mentre una scheda è in mano o in volo il tocco si ignora,
+            // senza cambiare aspetto.
+            frame.let { }
+            val act = { action: String -> if (!deck.moving) cards.firstOrNull { c -> c.id == deck.top?.id }?.let { s -> answer(s, action, null) }; Unit }
+            Row(
+                Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = 12.dp).testTag("avvisi-tasti"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.testTag("avviso-accetta")) { V3Pill(stringResource(R.string.sug_accept), filled = true) { act("accept") } }
+                Box(Modifier.testTag("avviso-parliamone")) { V3Pill(stringResource(R.string.sug_discuss)) { act("discuss") } }
+                Box(Modifier.testTag("avviso-scarta")) { SugText(stringResource(R.string.sug_discard)) { act("discard") } }
             }
         }
     }
@@ -267,12 +284,11 @@ private fun BandCard(s: Suggestion, now: Long, answer: (Suggestion, String, Stri
                 Modifier.padding(top = 6.dp), style = V3.Body.copy(fontSize = 14.sp, lineHeight = 20.sp, color = V3.Tx2),
             )
         }
-        FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val opts = Suggestions.options(s)
-            if (opts.isEmpty()) Box(Modifier.testTag("avviso-accetta")) { V3Pill(stringResource(R.string.sug_accept), filled = true) { answer(s, "accept", null) } }
-            else opts.forEach { o -> V3Pill(o) { answer(s, "choose", o) } }
-            Box(Modifier.testTag("avviso-parliamone")) { V3Pill(stringResource(R.string.sug_discuss)) { answer(s, "discuss", null) } }
-            Box(Modifier.testTag("avviso-scarta")) { SugText(stringResource(R.string.sug_discard)) { answer(s, "discard", null) } }
+        // Una scelta della master tiene le sue opzioni nella scheda, come pastiglie: sono il contenuto della domanda. I tre tasti fissi
+        // restano sotto il mazzo.
+        val opts = Suggestions.options(s)
+        if (opts.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            opts.forEach { o -> V3Pill(o) { answer(s, "choose", o) } }
         }
     }
 }

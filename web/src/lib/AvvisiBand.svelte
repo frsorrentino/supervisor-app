@@ -110,6 +110,12 @@
     deck.up(innerWidth)
     wake()
   }
+  // I tasti fissi agiscono sulla scheda in cima; con una scheda in mano o in volo il tocco si ignora.
+  function act(action: 'accept' | 'never' | 'discuss') {
+    if (deck.moving) return
+    const s = cards.find(c => c.id === deck.top?.id)
+    if (s) answer(s, action)
+  }
   // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
   function click(e: MouseEvent) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false } }
   function answer(s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', option?: string) {
@@ -165,7 +171,7 @@
     </div>
     {#if isOpen}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="deck" class:dragging bind:this={deckEl} style:padding-bottom="{12 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
+      <div class="deck" class:dragging bind:this={deckEl} style:padding-bottom="{10 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
         {#each cards as s (s.id)}
           {@const fix = remedy(s)}
           {@const l = looks.get(s.id)}
@@ -176,13 +182,18 @@
             <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
             <p class="text">{s.text}</p>
             {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
-            <div class="keys">
-              {#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{:else}<button class="ck main" data-testid="avviso-accetta" onclick={() => answer(s, 'accept')}>{t.sugAccept}</button>{/each}
-              <button class="ck" data-testid="avviso-parliamone" onclick={() => answer(s, 'discuss')}>{t.sugDiscuss}</button>
-              <button class="ck quiet" data-testid="avviso-scarta" onclick={() => answer(s, 'never')}>{t.sugDiscard}</button>
-            </div>
+            <!-- Una scelta della master tiene le sue opzioni nella scheda, come pastiglie: sono il contenuto della domanda. -->
+            {#if options(s).length}<div class="opts">{#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{/each}</div>{/if}
           </article>
         {/each}
+      </div>
+      <!-- Franz 03/12 20:10-20:11: «i tasti li terrei proprio fuori dalle schede», «sempre fuori e sempre fermi. Uguali per tutte le
+           schede». Una fila sotto il mazzo che agisce sulla scheda in cima; mentre una scheda è in mano o in volo il tocco si ignora,
+           senza cambiare aspetto. -->
+      <div class="keys" data-testid="avvisi-tasti">
+        <button class="ck main" data-testid="avviso-accetta" onclick={() => act('accept')}>{t.sugAccept}</button>
+        <button class="ck" data-testid="avviso-parliamone" onclick={() => act('discuss')}>{t.sugDiscuss}</button>
+        <button class="ck quiet" data-testid="avviso-scarta" onclick={() => act('never')}>{t.sugDiscard}</button>
       </div>
     {/if}
   </section>
@@ -216,7 +227,9 @@
   .text { margin: 2px 0 0; font: 400 15.5px/22px var(--sans); color: var(--tx); overflow-wrap: anywhere; }
   .fix { margin: 6px 0 0; font: 400 14px/20px var(--sans); color: var(--tx2); overflow-wrap: anywhere; }
   .fix b { font-weight: 500; color: var(--tx); }
-  .keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .keys { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .opts .ck { min-height: 40px; padding: 0 14px; }
   .keys .ck { min-height: 44px; padding: 0 16px; }
   .ck.quiet { background: transparent; color: var(--tx2); padding: 0 10px; }
 </style>
