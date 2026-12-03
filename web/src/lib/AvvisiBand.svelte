@@ -129,6 +129,8 @@
     const s = cards.find(c => c.id === deck.top?.id)
     if (s) answer(s, action)
   }
+  // Lo strato sopra la pagina: il nodo va in fondo al body finché c'è.
+  function portal(node: HTMLElement) { document.body.appendChild(node); return { destroy() { node.remove() } } }
   // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
   function click(e: MouseEvent) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false } }
   function answer(s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', option?: string) {
@@ -173,6 +175,15 @@
 
 {#snippet bulb()}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></svg>{/snippet}
 
+{#snippet cardBody(s: Suggestion)}
+  {@const fix = remedy(s)}
+  <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
+  <p class="text">{s.text}</p>
+  {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
+  <!-- Una scelta della master tiene le sue opzioni nella scheda, come pastiglie: sono il contenuto della domanda. -->
+  {#if options(s).length}<div class="opts">{#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{/each}</div>{/if}
+{/snippet}
+
 {#if cards.length}
   <section class="band" data-testid="avvisi-fascia" aria-label={t.noticesTitle}>
     <div class="bt">
@@ -186,18 +197,14 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div class="deck" class:dragging class:float={floating.size > 0} bind:this={deckEl} style:padding-bottom="{10 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" style:min-height={floating.size && rest ? `${rest.inner}px` : undefined} tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
         {#each cards as s (s.id)}
-          {@const fix = remedy(s)}
           {@const l = looks.get(s.id)}
-          <!-- Le schede sotto si vedono e basta: niente tocchi, niente lettura. -->
-          {@const fl = floating.has(s.id) && rest}
-          <article class="acard" class:floating={!!fl} style:left={fl ? `${rest!.left}px` : undefined} style:top={fl ? `${rest!.top}px` : undefined} style:width={fl ? `${rest!.width}px` : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={l != null && !l.top} aria-hidden={l != null && !l.top ? 'true' : undefined}
-            style:transform={l ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
+          {@const fl = floating.has(s.id) && !!rest}
+          <!-- Le schede sotto si vedono e basta: niente tocchi, niente lettura. In mano o in volo la scheda sta nello strato sopra la
+               pagina (sotto, fuori dal mazzo); qui resta il suo posto, invisibile, così il mazzo non cambia altezza. -->
+          <article class="acard" style:visibility={fl ? 'hidden' : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={fl || (l != null && !l.top)} aria-hidden={l != null && !l.top ? 'true' : undefined}
+            style:transform={l && !fl ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
             style:opacity={l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
-            <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
-            <p class="text">{s.text}</p>
-            {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
-            <!-- Una scelta della master tiene le sue opzioni nella scheda, come pastiglie: sono il contenuto della domanda. -->
-            {#if options(s).length}<div class="opts">{#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{/each}</div>{/if}
+            {@render cardBody(s)}
           </article>
         {/each}
       </div>
@@ -211,6 +218,19 @@
       </div>
     {/if}
   </section>
+  <!-- Franz 03/12 20:46: la scheda in mano o in volo sopra tutta l'interfaccia, colonne della plancia e barra della master comprese: uno
+       strato attaccato alla pagina (portal), fisso nel posto di riposo della scheda, che nessun contenitore taglia. -->
+  {#if floating.size && rest}
+    <div class="flayer" use:portal aria-hidden="true">
+      {#each cards.filter(c => floating.has(c.id)) as s (s.id)}
+        {@const l = looks.get(s.id)}
+        <article class="acard floating" style:left="{rest.left}px" style:top="{rest.top}px" style:width="{rest.width}px"
+          style:transform={l ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined} style:opacity={l?.alpha}>
+          {@render cardBody(s)}
+        </article>
+      {/each}
+    </div>
+  {/if}
 {/if}
 
 <style>
@@ -234,7 +254,8 @@
      schede che spuntano. Isolato: lo z-index delle schede resta dentro. pan-y: il dito in verticale scorre la pagina. */
   .deck { display: grid; padding: 0 14px 12px; touch-action: pan-y; outline: none; isolation: isolate; box-sizing: content-box; }
   /* In mano o in volo: fuori dal flusso, sopra a tutto (la barra della master compresa), mai tagliata. */
-  .acard.floating { position: fixed; z-index: 1000; }
+  .flayer { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+  .acard.floating { position: fixed; }
   /* Da ferma il mazzo tiene dentro di sé lo z-index delle schede; con una scheda fuori dal flusso no, se no resterebbe chiusa lì. */
   .deck.float { isolation: auto; }
   .deck:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wait) 50%, transparent); border-radius: var(--angolo); }
