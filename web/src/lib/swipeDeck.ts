@@ -12,6 +12,8 @@ export const DEPTH: [number, number] = [260, 22] // S(i, 260, 22) di deck.js
 export const THRESHOLD = 110 // --deck-threshold
 export const FLING_V = 700
 export const LAND_S = 0.42
+export const SOFT: [number, number] = [260, 24] // --spring-soft: il lancio delle frecce e dei tasti, che parte da fermo
+export const SOFT_TILT = 0.02 // la sua inclinazione, un terzo di quella del dito
 
 export type Spring = { x: number; v: number; t: number; k: number; c: number }
 const S = (x: number, [k, c]: [number, number]): Spring => ({ x, v: 0, t: x, k, c })
@@ -21,7 +23,7 @@ const reset = (s: Spring, to: number) => { s.x = to; s.t = to; s.v = 0 }
 const tune = (s: Spring, [k, c]: [number, number]) => { s.k = k; s.c = c }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
-export type Card = { id: string; x: Spring; y: Spring; d: Spring; grabSign: number; flying: boolean }
+export type Card = { id: string; x: Spring; y: Spring; d: Spring; grabSign: number; flying: boolean; soft: boolean }
 export type Look = { x: number; y: number; rotation: number; scale: number; alpha: number; dim: number; z: number; top: boolean; text: number }
 
 export class SwipeDeck {
@@ -36,7 +38,7 @@ export class SwipeDeck {
     this.reduced = reduced
     this.order = ids.map((id, i) => SwipeDeck.card(id, i))
   }
-  private static card(id: string, depth: number): Card { return { id, x: S(0, DRAG), y: S(0, DRAG), d: S(depth, DEPTH), grabSign: 1, flying: false } }
+  private static card(id: string, depth: number): Card { return { id, x: S(0, DRAG), y: S(0, DRAG), d: S(depth, DEPTH), grabSign: 1, flying: false, soft: false } }
 
   get top(): Card | undefined { return this.order[0] }
   get dragging(): boolean { return this.drag != null }
@@ -105,7 +107,7 @@ export class SwipeDeck {
   }
 
   /** Lancia la scheda in cima (`dir` -1 a sinistra, 1 a destra): va in fondo al mazzo e la successiva diventa la prima. */
-  fling(dir: number, width: number, vx = 0, vy = 0) {
+  fling(dir: number, width: number, vx = 0, vy = 0, soft = false) {
     const c = this.top
     if (!c || c.flying) return
     // Le schede sotto erano salite col trascinamento: la salita resta nelle loro molle, così non ricadono di un livello per risalire.
@@ -118,6 +120,17 @@ export class SwipeDeck {
       return
     }
     c.flying = true
+    if (soft) {
+      // Franz 03/12 21:51: con le frecce e i tasti «troppo rapida»: senza gesto la scheda parte da ferma con --spring-soft ed esce di lato in
+      // circa 400 ms, appena inclinata; la successiva sale nello stesso tempo. Come SwipeDeck.fling(soft).
+      c.soft = true
+      c.grabSign = 1
+      tune(c.x, SOFT); tune(c.y, SOFT)
+      c.x.v = 0
+      c.x.t = dir * (width / 2 + 360)
+      this.timers.push({ left: LAND_S, card: c })
+      return
+    }
     // Smorzata abbastanza da continuare la corsa invece di tornare indietro.
     tune(c.x, [70, 17]); tune(c.y, [70, 17])
     c.x.v = dir * Math.max(Math.abs(vx), 1500)
@@ -155,7 +168,7 @@ export class SwipeDeck {
     // se il puntatore torna indietro torna scura.
     const q = this.order[1] === c && this.drag && t ? clamp(Math.abs(t.x.x) / THRESHOLD, 0, 1) : 0
     return {
-      x: c.x.x, y: c.y.x + dd * 16, rotation: c.x.x * 0.065 * c.grabSign, scale: 1 - dd * 0.055,
+      x: c.x.x, y: c.y.x + dd * 16, rotation: c.x.x * (c.soft ? SOFT_TILT : 0.065) * c.grabSign, scale: 1 - dd * 0.055,
       alpha: clamp(3.6 - depth, 0, 1), dim: depth > 0.01 ? dd * 0.22 * (1 - q) : 0, z: c.flying ? 50 : 40 - Math.round(c.d.t), top: isTop,
       // Il testo (Franz 03/12 21:03 e 21:49): pieno sulla scheda in cima e su quella in volo; su quella subito sotto compare mentre la prima
       // si trascina, col passo della sua salita; sulle altre niente.
@@ -165,6 +178,7 @@ export class SwipeDeck {
 
   private land(c: Card) {
     c.flying = false
+    c.soft = false
     tune(c.x, DRAG); tune(c.y, DRAG)
     reset(c.x, 0); reset(c.y, 0)
     // Ricompare da più in fondo dell'ultima.

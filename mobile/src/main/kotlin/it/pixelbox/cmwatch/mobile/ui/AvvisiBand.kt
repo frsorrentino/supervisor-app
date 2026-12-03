@@ -184,7 +184,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                 Text(shown, Modifier.testTag("avvisi-contatore"), style = sumStyle, maxLines = 1, softWrap = false)
                 if (onToggle != null) SectionArrow(open)
                 if (arrows) {
-                    val fling = { dir: Int -> deck.reduced = off; deck.fling(dir, screenW); frame++; wake++; Unit }
+                    val fling = { dir: Int -> deck.reduced = off; deck.fling(dir, screenW, soft = true); frame++; wake++; Unit }
                     DeckArrow(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.notices_prev), "avvisi-prima") { fling(-1) }
                     DeckArrow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.notices_next), "avvisi-dopo") { fling(1) }
                 }

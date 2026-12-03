@@ -4,11 +4,28 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 // app-suggerimenti-mazzo-03-12 (Franz 03/12 14:34): lo Swipe deck di designbookmark, fedele (deck.js + motion.js).
 class SwipeDeckTest {
     private fun run(deck: SwipeDeck, seconds: Float) { var t = 0f; while (t < seconds) { deck.frame(1f / 60f); t += 1f / 60f } }
     private fun ids(deck: SwipeDeck) = deck.order.map { it.id }
+
+    @Test fun `con una freccia la scheda parte da ferma, esce in circa 400 ms e si inclina poco`() {
+        val deck = SwipeDeck(listOf("a", "b"))
+        deck.fling(1, 360f, soft = true)
+        val a = deck.order.last()
+        assertEquals(0f, a.x.v, 0f)
+        run(deck, 0.1f)
+        // Dopo un decimo di secondo è ancora in corsa, senza lo slancio di un lancio col dito.
+        assertTrue(a.x.x > 20f && a.x.x < 450f)
+        assertTrue(abs(deck.look(a).rotation) < a.x.x * 0.03f)
+        run(deck, 0.3f)
+        assertTrue(a.x.x > 360f / 2f + 160f)   // fuori di lato entro 400 ms
+        run(deck, 2f)
+        assertTrue(deck.settled())
+        assertEquals(false, a.soft)
+    }
 
     @Test fun `le molle e la soglia dell'originale`() {
         assertEquals(900f, SwipeDeck.DRAG_K, 0f); assertEquals(50f, SwipeDeck.DRAG_C, 0f)

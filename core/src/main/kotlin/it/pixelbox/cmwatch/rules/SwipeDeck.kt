@@ -37,6 +37,8 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         /** Presa dalla metà alta 1, dalla bassa -1: il verso in cui si inclina. */
         var grabSign = 1f
         var flying = false
+        /** Lanciata da una freccia o da un tasto: parte da ferma con la molla morbida e si inclina poco (Franz 03/12 21:51). */
+        var soft = false
     }
 
     /** Come disegnare una scheda: spostamento, rotazione in gradi, scala, opacità, quanto scurirla (0-1, il nero sopra), ordine. */
@@ -127,7 +129,7 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
     }
 
     /** Lancia la scheda in cima ([dir] -1 a sinistra, 1 a destra): va in fondo al mazzo e la successiva diventa la prima. */
-    fun fling(dir: Int, width: Float, vx: Float = 0f, vy: Float = 0f) {
+    fun fling(dir: Int, width: Float, vx: Float = 0f, vy: Float = 0f, soft: Boolean = false) {
         val c = top ?: return
         if (c.flying) return
         // Le schede sotto erano salite col trascinamento: la salita resta nelle loro molle, così non ricadono di un livello per risalire.
@@ -140,6 +142,17 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
             return
         }
         c.flying = true
+        if (soft) {
+            // Franz 03/12 21:51: con le frecce e i tasti «troppo rapida»: senza gesto la scheda parte da ferma con --spring-soft e
+            // esce di lato in circa 400 ms, appena inclinata; la successiva sale nello stesso tempo.
+            c.soft = true
+            c.grabSign = 1f
+            tune(c.x, SOFT_K, SOFT_C); tune(c.y, SOFT_K, SOFT_C)
+            c.x.v = 0f
+            c.x.t = dir * (width / 2f + 360f)
+            timers += Timer(LAND_S, c)
+            return
+        }
         // Smorzata abbastanza da continuare la corsa invece di tornare indietro.
         tune(c.x, 70f, 17f); tune(c.y, 70f, 17f)
         c.x.v = dir * max(abs(vx), 1500f)
@@ -176,7 +189,7 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         val next = order.getOrNull(1) === c && drag != null && t != null
         val q = if (next) (abs(t!!.x.x) / THRESHOLD).coerceIn(0f, 1f) else 0f
         return Look(
-            x = c.x.x, y = c.y.x + dd * 16f, rotation = c.x.x * 0.065f * c.grabSign, scale = 1f - dd * 0.055f,
+            x = c.x.x, y = c.y.x + dd * 16f, rotation = c.x.x * (if (c.soft) SOFT_TILT else 0.065f) * c.grabSign, scale = 1f - dd * 0.055f,
             alpha = (3.6f - depth).coerceIn(0f, 1f), dim = if (depth > 0.01f) dd * 0.22f * (1f - q) else 0f,
             z = if (c.flying) 50 else 40 - c.d.t.roundToInt(), top = isTop,
             // Il testo (Franz 03/12 21:03 e 21:49): pieno sulla scheda in cima e su quella in volo; su quella subito sotto compare mentre la
@@ -187,6 +200,7 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
 
     private fun land(c: Card) {
         c.flying = false
+        c.soft = false
         tune(c.x, DRAG_K, DRAG_C); tune(c.y, DRAG_K, DRAG_C)
         c.x.reset(0f); c.y.reset(0f)
         // Ricompare da più in fondo dell'ultima.
@@ -210,6 +224,11 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         const val THRESHOLD = 110f
         /** Un lancio più veloce di così (px/s) vola via anche sotto la soglia. */
         const val FLING_V = 700f
+        /** --spring-soft: il lancio delle frecce e dei tasti, che parte da fermo. */
+        const val SOFT_K = 260f
+        const val SOFT_C = 24f
+        /** L'inclinazione di quel lancio, gradi per px: un terzo di quella del dito. */
+        const val SOFT_TILT = 0.02f
         /** Dopo quanto la scheda lanciata atterra in fondo al mazzo. */
         const val LAND_S = 0.42f
     }
