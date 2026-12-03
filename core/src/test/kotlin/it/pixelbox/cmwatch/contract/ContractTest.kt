@@ -576,7 +576,7 @@ class ContractTest {
         val s = ContractJson.decodeState(Fixtures.stateQuestion)
         val atlas = s.sessions.single { it.name == "atlas-shop" }
         assertEquals("active", atlas.lowPriority)
-        assertEquals("Checkout tests green, release tagged", atlas.goal!!.text)
+        assertEquals("Checkout green, tagged", atlas.goal!!.text)
         assertEquals(1789210700L, atlas.goal!!.since)
         assertEquals(false, atlas.goal!!.met)
         assertEquals("offered", s.sessions.single { it.name == "ledger-api" }.lowPriority)

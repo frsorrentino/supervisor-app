@@ -21,7 +21,7 @@
       "question": null,
       "outcome": {
         "short": "Seeds and admin page reviewed",
-        "full": "Esito: seeds reviewed, 42 tests green.",
+        "full": "Esito: 42 tests green.",
         "at": 1789213900
       },
       "next": "Test deploy on staging",
@@ -277,7 +277,10 @@
     "results",
     "result_seen",
     "result_note",
-    "max_sessions_set"
+    "max_sessions_set",
+    "subagents",
+    "silence",
+    "standby"
   ],
   "slash": [
     "compact",
@@ -401,14 +404,14 @@
       "at": 1789207800,
       "kind": "push",
       "project": "personal/atlas-shop",
-      "text": "origin/checkout",
+      "text": "checkout",
       "url": "https://gh.io/a/tree/checkout"
     }
   ],
   "commitments": [
     {
       "task": "ledger-migrations-011",
-      "title": "Migrations on staging",
+      "title": "Staging migration",
       "short": "Migrations",
       "project": "work/clients/ledger-api",
       "session": "ledger-api",
@@ -554,7 +557,7 @@
       "id": "s-8b3f6a1d47",
       "kind": "deadline",
       "key": "deadline:ledger-invoice-2026-09",
-      "text": "ledger-api invoice due Friday",
+      "text": "invoice due Friday",
       "at": 1789207180,
       "expires_at": 1789250380,
       "rank": 2,
