@@ -951,7 +951,8 @@ fun SummaryList(
         // app-avvisi-posizione-02-12 (Franz 03/12): «Avvisi e suggerimenti» è la prima sottosezione di Sessioni, sotto la sua riga e sopra
         // «Ti aspettano», uguale nella home e in cima alla colonna Sessioni della plancia. Resta anche con Sessioni chiusa o senza sessioni.
         val renderBand: () -> Unit = {
-            sug?.let { v -> item(key = "avvisi-fascia") { Box(movingIn("sessions")()) { AvvisiBand(v, now, onSuggestion, open = bandOpen, onToggle = toggleBand, week = it.pixelbox.cmwatch.rules.Kpi.suggestions7d(kpiState, kpiData)) } } }
+            // Franz 03/12 20:46: la scheda trascinata o lanciata finiva sotto le voci dopo nella lista: la fascia sta sopra le altre voci.
+            sug?.let { v -> item(key = "avvisi-fascia") { Box(movingIn("sessions")().zIndex(1f)) { AvvisiBand(v, now, onSuggestion, open = bandOpen, onToggle = toggleBand, week = it.pixelbox.cmwatch.rules.Kpi.suggestions7d(kpiState, kpiData)) } } }
         }
         val renderSessions: () -> Unit = {
         val moving = movingIn("sessions")

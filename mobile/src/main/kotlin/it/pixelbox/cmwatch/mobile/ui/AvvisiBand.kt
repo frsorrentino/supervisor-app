@@ -188,7 +188,8 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             // Sotto, il posto per le due schede che spuntano.
             val below = if (cards.size >= 3) 20.dp else if (cards.size == 2) 10.dp else 0.dp
             Box(
-                Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = 10.dp + below).testTag("avvisi-mazzo")
+                // Sopra la fila dei tasti che viene dopo: la scheda trascinata in giù non ci finisce sotto (Franz 03/12 20:46).
+                Modifier.fillMaxWidth().zIndex(1f).padding(start = pad, end = pad, bottom = 10.dp + below).testTag("avvisi-mazzo")
                     .pointerInput(deck) {
                         // La presa parte dopo lo slancio orizzontale del sistema: il dito in verticale scorre la home. La scheda si prende al
                         // primo movimento, coi tempi dell'evento come i movimenti dopo: con l'orologio di sistema per la presa e quello degli

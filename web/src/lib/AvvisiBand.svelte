@@ -66,9 +66,21 @@
   $effect(() => { const ids = cards.map(s => s.id); untrack(() => { deck.sync(ids); frameN++; wake() }) })
   $effect(() => () => cancelAnimationFrame(raf))
   const looks = $derived.by(() => { void frameN; return new Map(deck.order.map(c => [c.id, deck.look(c)])) })
+  // Franz 03/12 20:46: «le card al trascinamento finivano sotto altri elementi dell'interfaccia». La scheda in mano o in volo esce dal
+  // flusso: fissa sullo schermo nel suo posto di riposo, sopra tutto, e nessun contenitore (il tabellone ha overflow hidden) la taglia. Il
+  // mazzo intanto tiene la sua altezza, così niente salta.
+  let rest = $state<{ left: number; top: number; width: number; inner: number } | null>(null)
+  function grabRest() {
+    if (!deckEl) return
+    const r = deckEl.getBoundingClientRect()
+    const cs = getComputedStyle(deckEl)
+    const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight), pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom)
+    rest = { left: r.left + pl, top: r.top + pt, width: r.width - pl - pr, inner: r.height - pt - pb }
+  }
+  const floating = $derived.by(() => { void frameN; return new Set(deck.order.filter(c => c.flying || (deck.dragging && c === deck.top)).map(c => c.id)) })
   const counter = $derived.by(() => { void frameN; return deck.counter() })
   // ‹ › e i tasti freccia lanciano la scheda a sinistra o a destra, come nell'originale.
-  function go(dir: number) { deck.reduced = reducedMotion(); deck.fling(dir, innerWidth); frameN++; wake() }
+  function go(dir: number) { grabRest(); deck.reduced = reducedMotion(); deck.fling(dir, innerWidth); frameN++; wake() }
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowRight') { e.preventDefault(); go(1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
   }
@@ -91,6 +103,7 @@
     if (!press.on) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_PX) return
       deck.reduced = reducedMotion()
+      grabRest()
       if (!deck.down(press.x, press.y, press.upper, e.timeStamp)) { press = null; return }
       press.on = true
       dragged = true
@@ -171,12 +184,13 @@
     </div>
     {#if isOpen}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="deck" class:dragging bind:this={deckEl} style:padding-bottom="{10 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
+      <div class="deck" class:dragging class:float={floating.size > 0} bind:this={deckEl} style:padding-bottom="{10 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" style:min-height={floating.size && rest ? `${rest.inner}px` : undefined} tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
         {#each cards as s (s.id)}
           {@const fix = remedy(s)}
           {@const l = looks.get(s.id)}
           <!-- Le schede sotto si vedono e basta: niente tocchi, niente lettura. -->
-          <article class="acard" data-card={s.id} data-testid="avviso-{s.id}" inert={l != null && !l.top} aria-hidden={l != null && !l.top ? 'true' : undefined}
+          {@const fl = floating.has(s.id) && rest}
+          <article class="acard" class:floating={!!fl} style:left={fl ? `${rest!.left}px` : undefined} style:top={fl ? `${rest!.top}px` : undefined} style:width={fl ? `${rest!.width}px` : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={l != null && !l.top} aria-hidden={l != null && !l.top ? 'true' : undefined}
             style:transform={l ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
             style:opacity={l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
             <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
@@ -218,7 +232,11 @@
   @media (min-width: 600px) { .nav { display: grid; } }
   /* Il mazzo: tutte le schede nella stessa cella della griglia, così è alto come la più alta e niente salta; sotto, il posto per le due
      schede che spuntano. Isolato: lo z-index delle schede resta dentro. pan-y: il dito in verticale scorre la pagina. */
-  .deck { display: grid; padding: 0 14px 12px; touch-action: pan-y; outline: none; isolation: isolate; }
+  .deck { display: grid; padding: 0 14px 12px; touch-action: pan-y; outline: none; isolation: isolate; box-sizing: content-box; }
+  /* In mano o in volo: fuori dal flusso, sopra a tutto (la barra della master compresa), mai tagliata. */
+  .acard.floating { position: fixed; z-index: 1000; }
+  /* Da ferma il mazzo tiene dentro di sé lo z-index delle schede; con una scheda fuori dal flusso no, se no resterebbe chiusa lì. */
+  .deck.float { isolation: auto; }
   .deck:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wait) 50%, transparent); border-radius: var(--angolo); }
   @media (hover: hover) and (pointer: fine) { .deck { cursor: grab; } }
   .deck.dragging { cursor: grabbing; user-select: none; }
