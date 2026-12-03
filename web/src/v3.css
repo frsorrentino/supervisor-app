@@ -169,6 +169,9 @@
   --steps-bg: var(--s1); --steps-fail: color-mix(in srgb, var(--red) 12%, var(--s1)); --steps-dot: var(--tx3);
   --sans: Barlow, system-ui, sans-serif; --display: 'Barlow Semi Condensed', Barlow, system-ui, sans-serif;
   --mono: 'Geist Mono', ui-monospace, monospace;
+  /* app-angoli-uniformi-03-12: il raggio unico di colonne, foglio della master, schede, fascia degli avvisi, bolle e casella di testo; tasti
+     e pastiglie restano a pillola. Lo stesso in angoli.ts e nell'app (Angoli.DP). */
+  --angolo: 14px;
   font-family: var(--sans); color: var(--tx); background: var(--bg); -webkit-font-smoothing: antialiased;
 }
 /* I dialoghi, ovunque si aprano (app-menu-v3-30-10): stesso fondo, titoli in Barlow Semi Condensed. La doppia :root vince sui
@@ -184,7 +187,7 @@
 .v3 .vsec .ic { width: 52px; flex: none; display: flex; justify-content: center; margin-right: 8px; color: var(--tx2); }
 .v3 .vsec small { font: 600 15px var(--display); color: var(--tx2); margin-left: 8px; }
 .v3 .vsec .rt { margin-left: auto; font: 400 14px var(--sans); color: var(--tx2); }
-.v3 .vlist { margin: 0 12px; background: var(--s1); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.v3 .vlist { margin: 0 12px; background: var(--s1); border: 1px solid var(--line); border-radius: var(--angolo); overflow: hidden; }
 .v3 .vrow { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); width: 100%; text-align: left; color: var(--tx); text-decoration: none; }
 .v3 .vrow:first-child { border-top: 0; }
 .v3 button.vrow:hover, .v3 a.vrow:hover { background: var(--s2); }

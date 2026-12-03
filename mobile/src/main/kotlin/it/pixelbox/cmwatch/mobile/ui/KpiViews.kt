@@ -297,7 +297,7 @@ internal fun Modifier.pullUp(gap: androidx.compose.ui.unit.Dp): Modifier = layou
  */
 @Composable
 internal fun BoardCard(modifier: Modifier = Modifier, above: Boolean = false, below: Boolean = false, content: @Composable () -> Unit) {
-    val r = 14.dp
+    val r = V3.Corner
     val shape = RoundedCornerShape(topStart = if (above) 0.dp else r, topEnd = if (above) 0.dp else r, bottomStart = if (below) 0.dp else r, bottomEnd = if (below) 0.dp else r)
     androidx.compose.foundation.layout.Column(modifier.then(if (above) Modifier.pullUp(8.dp) else Modifier).fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, V3.Line, shape)) {
         androidx.compose.runtime.CompositionLocalProvider(LocalSlotLine provides false, LocalBoardRow provides true) { content() }

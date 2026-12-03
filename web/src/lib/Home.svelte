@@ -2109,7 +2109,7 @@
   .usageslot .tog { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
   .sec .tog.up, .usageslot .tog.up { transform: rotate(180deg); }
   @media (prefers-reduced-motion: reduce) { .sec .tog, .usageslot .tog { transition: none; } }
-  .card { background: var(--s1); border-radius: 14px; padding: 12px; gap: 6px; }
+  .card { background: var(--s1); border-radius: var(--angolo); padding: 12px; gap: 6px; }
   .card.waiting { background: var(--s2); }
   .card.r { flex-direction: row; align-items: flex-start; gap: 8px; padding: 12px 12px 12px 0; }
   .card.r .cnt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -2145,7 +2145,7 @@
   @keyframes rt-wave { 50% { opacity: 0.3; } }
   @media (prefers-reduced-motion: reduce) { .rt .wv { animation: none; } }
   .card.on { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 45%, transparent); }
-  .list { background: var(--s1); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .list { background: var(--s1); border: 1px solid var(--line); border-radius: var(--angolo); overflow: hidden; display: flex; flex-direction: column; }
   .list .card { background: none; border-radius: 0; }
   .list .cw + .cw .card { border-top: 1px solid var(--line); }
   .list .card:hover, .list .card:focus-visible { box-shadow: none; background: var(--s2); }

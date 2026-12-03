@@ -1289,7 +1289,7 @@ private fun Composer(
                     maxLines = if (oneLine) 1 else 2, softWrap = !oneLine, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                 )
             },
-            // app-bordo-master-27-11: una pillola con gli angoli da 24 dp, per la master e per le sessioni, come nel mockup.
+            // app-bordo-master-27-11: una pillola con gli angoli da 24 dp, per la master e per le sessioni; dal 03/12 il raggio unico, 14.
             shape = RoundedCornerShape(it.pixelbox.cmwatch.rules.BordoMaster.ANGOLO_DP.dp),
             // app-bordo-foglio-28-11: il campo della master è la pillola delle sessioni (l'anello e il raggio corrono attorno al suo foglio);
             // resta il cursore nel corallo di Claude.
@@ -1709,7 +1709,7 @@ private fun MineBubble(m: Sent, status: ChatRules.Status, reason: String?, actio
     // Tutta la larghezza meno un margine a sinistra, non una colonna stretta (Franz, 30/09 22:17).
     Column(Modifier.fillMaxWidth().padding(start = 24.dp), horizontalAlignment = Alignment.End) {
         Surface(
-            color = F3.you, shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp),
+            color = F3.you, shape = RoundedCornerShape(V3.Corner, V3.Corner, 6.dp, V3.Corner),
             modifier = Modifier,
         ) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1756,7 +1756,7 @@ private fun UserBubble(e: TranscriptEntry, onResend: (String) -> Unit) {
             "web" -> R.string.origin_web
             else -> null
         }
-        Surface(color = F3.you, shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)) {
+        Surface(color = F3.you, shape = RoundedCornerShape(V3.Corner, V3.Corner, 6.dp, V3.Corner)) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RequestMeta(from?.let { stringResource(it) }, e.at)
                 Quotable(text, e.at) { SelectionContainer { QuotedText(text) } }
@@ -3330,7 +3330,8 @@ private fun TurnRowBody(
         val arr = remember(t.answer?.id) { t.answer?.let { a -> if (!stillShot && gate?.claim(a.id, a.at) == true) Arrival(a.id) else null } }
         androidx.compose.runtime.SideEffect { if (arr != null && arr.running) gate?.publish(arr) }
         if (t.work.isNotEmpty() || t.answer != null) V3Theme {
-            val shape = RoundedCornerShape(22.dp)
+            // app-angoli-uniformi-03-12: il raggio unico (era 22).
+            val shape = V3.Shape
             Column(Modifier.fillMaxWidth().testTag("chat-scheda").clip(shape).then(if (V3.day) Modifier.border(1.dp, V3.Line, shape) else Modifier)) {
                 if (t.work.isNotEmpty()) WorkZone(t, flash, focus, actions)
                 t.answer?.let { AnswerZones(it, flash == it.id, actions, arr) }

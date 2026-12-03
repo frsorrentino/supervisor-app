@@ -1114,8 +1114,8 @@ private fun Columns(
                             alpha = appear.value
                         }
                         // Il pannello della sessione è una scheda come quelle della home: il loro grigio e il loro bordo.
-                        .clip(RoundedCornerShape(14.dp)).background(V3.S1)
-                        .border(1.dp, if (dragging) Cm.actionIcon.copy(alpha = 0.55f) else Cm.line, RoundedCornerShape(14.dp))
+                        .clip(V3.Shape).background(V3.S1)
+                        .border(1.dp, if (dragging) Cm.actionIcon.copy(alpha = 0.55f) else Cm.line, V3.Shape)
                         .pointerInput(name) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -1223,7 +1223,7 @@ private fun SwapPill(name: String, swap: SwapPills, modifier: Modifier) {
  */
 @Composable
 internal fun TabletBoot(seenCols: Int, widthDp: Int, master: Boolean) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = V3.Shape
     val homeW = Tablet.homeDp(widthDp).dp
     Box(Modifier.fillMaxSize().background(V3.Bg).systemBarsPadding().testTag("avvio-scheletro")) {
         Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1245,7 +1245,7 @@ internal fun TabletBoot(seenCols: Int, widthDp: Int, master: Boolean) {
         }
         if (master && seenCols > 0) Box(
             Modifier.align(Alignment.BottomEnd).width(homeW).height(it.pixelbox.cmwatch.rules.MasterSheet.ROW_DP.dp)
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(V3.S2),
+                .clip(RoundedCornerShape(topStart = V3.Corner, topEnd = V3.Corner)).background(V3.S2),
         )
     }
 }

@@ -8,6 +8,7 @@
 // fondo del posto che lo contiene, in px CSS (sul telefono in dp); le velocità in px al secondo, positive verso l'alto.
 
 import { ANGOLO_PX } from './bordoMaster'
+import { ANGOLO } from './angoli'
 
 export type Stop = 'row' | 'half' | 'full'
 export const STOPS: readonly Stop[] = ['row', 'half', 'full']
@@ -31,13 +32,15 @@ export const FIELD_GAP = 12
  * Franz 30/11 12:40, «usiamo lo stesso grado di arrotondamento anche agli angoli sopra della master»: lo stesso raggio anche in alto, dove
  * l'intestazione resta dentro la curva (a 16 dal bordo a sinistra, il chevron a 9 a destra, il contenuto da 4 a 8 sotto la cima).
  */
-export const CORNER = ANGOLO_PX + FIELD_GAP
+// app-angoli-uniformi-03-12: il raggio unico (angoli.ts) su tutti e quattro gli angoli, come colonne, schede e campo; non più concentrico.
+export const CORNER = ANGOLO
 /**
  * app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto il lettore della voce sta subito sopra il campo, nel
  * suo posto (la conversazione sale, niente resta coperto), a FIELD_GAP dal bordo ai lati come il campo; i suoi angoli sono concentrici a
  * quelli del foglio, il raggio del foglio meno la distanza, come quelli del campo: 36 − 12 = 24. Le stesse regole in Kotlin.
  */
-export const READER_CORNER = CORNER - FIELD_GAP
+// app-angoli-uniformi-03-12: gli angoli del campo, il raggio unico.
+export const READER_CORNER = ANGOLO_PX
 /** Fra il lettore e il campo sotto di lui la stessa distanza che fra il campo e il bordo. */
 export const READER_GAP = FIELD_GAP
 /**
@@ -45,7 +48,7 @@ export const READER_GAP = FIELD_GAP
  * colonna, con la cima, l'altezza, la larghezza e la distanza delle altre. In alto ha i loro angoli (le schede da 14, Plancia.svelte `.col`),
  * in basso resta concentrica al campo (CORNER), come le colonne delle sessioni (Desk.svelte).
  */
-export const COLUMN_TOP = 14
+export const COLUMN_TOP = ANGOLO
 /**
  * Con la master in colonna ogni colonna della plancia, la master compresa, è larga almeno 360 px (Franz 30/11 19:02, «Almeno 360 px»: a
  * 293 px la riga di una sessione tagliava il ✋ e la freccia). Le colonne della home che non stanno scendono in fondo all'ultima, come oggi:

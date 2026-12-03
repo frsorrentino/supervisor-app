@@ -1,3 +1,4 @@
+import { ANGOLO } from './angoli'
 // Il bordo della master (app-bordo-master-27-11; Franz 27/11 22:21: un Border Beam come quello di Magic UI, «Reverse», che distingua la
 // master dalle sessioni; dei tre posti proposti la master ha consigliato A, il campo di testo: dalla-master/bordo-master-2026-11-27/
 // bordo-master.html, con tutti i valori nella nota). Sul campo della master un anello fermo di 1,5 px di #93A696, al 12 % sempre (dal 28/11 il 30 %, app-anello-visibile-28-11); mentre
@@ -12,8 +13,8 @@
 export const COLORE = '#93A696'
 /** L'anello: 1,5 px, sempre acceso e fermo. */
 export const SPESSORE_PX = 1.5
-/** Il raggio degli angoli del campo, che è una pillola per la master e per le sessioni (il bordo del foglio segue i suoi angoli). */
-export const ANGOLO_PX = 24
+/** Il raggio degli angoli del campo, per la master e per le sessioni: era 24, una pillola; dal 03/12 il raggio unico (angoli.ts). */
+export const ANGOLO_PX = ANGOLO
 /**
  * L'anello da fermo, e mentre lavora con «riduci movimento». app-anello-visibile-28-11 (Franz 28/11 22:22, «anello più visibile da
  * ferma»): al 12 % aveva contrasto 1,19 sul fondo del foglio, meno del bordo grigio delle sessioni (1,32), e sembrava sparito. Al 30 %

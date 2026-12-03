@@ -611,14 +611,14 @@
   .turn { width: 100%; max-width: 780px; align-self: center; font-size: 16px; line-height: 25px; color: var(--tx);
           --fyou: color-mix(in srgb, var(--busy) 13%, var(--bg)); --fok: color-mix(in srgb, var(--good) 10%, var(--bg)); --fseam: #131313; --fpaper: var(--s2); --ftile: var(--bg); }
   :global(html.theme-day) .turn { --fyou: color-mix(in srgb, var(--busy) 9%, #FFFFFF); --fok: color-mix(in srgb, var(--good) 9%, #FFFFFF); --fseam: #F7F7F7; --fpaper: #FFFFFF; --ftile: #FFFFFF; }
-  .bubble { background: var(--fyou); width: fit-content; max-width: 86%; margin-left: auto; border-radius: 20px 20px 6px 20px; padding: 10px 16px 12px; }
+  .bubble { background: var(--fyou); width: fit-content; max-width: 86%; margin-left: auto; border-radius: var(--angolo) var(--angolo) 6px var(--angolo); padding: 10px 16px 12px; }
   .bubble .m { font-size: 12.5px; line-height: 16px; color: var(--tx2); margin-bottom: 4px; }
   .bubble .t { font-family: var(--display); font-weight: 600; font-size: 19px; line-height: 25px; }
   /* Una richiesta lunga si legge come testo, non come titolo. */
   .bubble .t.long { font-family: inherit; font-weight: 400; font-size: 16px; line-height: 25px; }
   .me + .scard { margin-top: 10px; }
   .autoh { margin: 0 6px 8px; font-size: 12.5px; line-height: 16px; color: var(--tx3); }
-  .scard { border-radius: 22px; overflow: hidden; }
+  .scard { border-radius: var(--angolo); overflow: hidden; }
   :global(html.theme-day) .scard { box-shadow: 0 0 0 1px var(--line); margin: 1px; }
   .z { background: var(--zbg); }
   .zw { --zbg: var(--fseam); padding: 18px; }

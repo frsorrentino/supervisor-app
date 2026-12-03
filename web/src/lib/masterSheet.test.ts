@@ -56,9 +56,9 @@ describe('foglio della master', () => {
   })
 
   // app-anello-angoli-28-11: niente più angoli che si squadrano all'intera (prima corner(), 0 all'intera e tondi negli ultimi 22 px).
-  it("il foglio sta a 8 px dai lati e dal fondo con i quattro angoli tondi da 36, e all'intera tocca la barra dell'app", () => {
+  it("il foglio sta a 8 px dai lati e dal fondo con i quattro angoli tondi da 14, e all'intera tocca la barra dell'app", () => {
     expect(INSET_PX).toBe(8)
-    expect(CORNER).toBe(36)
+    expect(CORNER).toBe(14)
     // Il posto di 700 px meno gli 8 del fondo: l'intera arriva in cima, alla barra, senza stacco.
     const dentro = anchors(700 - INSET_PX, 170)
     expect(dentro.full).toBe(692)
@@ -66,18 +66,18 @@ describe('foglio della master', () => {
     expect(dentro.half).toBeCloseTo(692 * HALF_SHARE, 6)
   })
 
-  // app-bordo-master-30-11 (Franz 30/11 11:35 e 12:40): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso concentrici
-  // ai suoi, e lo stesso raggio anche in alto.
-  it('la pillola sta a 12 px dal bordo su tre lati e i quattro angoli del foglio sono il suo raggio più la distanza', () => {
+  // app-bordo-master-30-11 (Franz 30/11 11:35): il campo alla stessa distanza dal bordo sui tre lati. app-angoli-uniformi-03-12 (Franz 03/12):
+  // campo, foglio e colonna della master col raggio unico.
+  it('il campo sta a 12 px dal bordo su tre lati e foglio, colonna e campo hanno il raggio unico', () => {
     expect(FIELD_GAP).toBe(12)
-    expect(ANGOLO_PX).toBe(24)
-    expect(CORNER).toBe(ANGOLO_PX + FIELD_GAP)
+    expect(ANGOLO_PX).toBe(14)
+    expect(CORNER).toBe(ANGOLO_PX)
+    expect(COLUMN_TOP).toBe(CORNER)
   })
 
   // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore sopra il campo, coi suoi angoli concentrici al foglio.
-  it('il lettore della voce ha gli angoli del campo, concentrici al foglio, e sta a 12 px dal campo', () => {
-    expect(READER_CORNER).toBe(24)
-    expect(READER_CORNER + FIELD_GAP).toBe(CORNER)
+  it('il lettore della voce ha gli angoli del campo e sta a 12 px dal campo', () => {
+    expect(READER_CORNER).toBe(14)
     expect(READER_CORNER).toBe(ANGOLO_PX)
     expect(READER_GAP).toBe(FIELD_GAP)
   })

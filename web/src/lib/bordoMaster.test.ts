@@ -6,7 +6,8 @@ describe('bordo della master', () => {
   it('i valori della nota del mockup', () => {
     expect(COLORE).toBe('#93A696')
     expect(SPESSORE_PX).toBe(1.5)
-    expect(ANGOLO_PX).toBe(24)
+    // app-angoli-uniformi-03-12: il campo ha il raggio unico, 14.
+    expect(ANGOLO_PX).toBe(14)
     // app-bordo-foglio-28-11: attorno a tutto il foglio, il raggio è lungo 320.
     expect(RAGGIO_PX).toBe(320)
     expect(GIRO_MS).toBe(15_000)

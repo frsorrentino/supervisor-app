@@ -622,7 +622,7 @@
   .chat.master :global(.play), .chat.master :global(.box) { background: var(--master-highest); }
   .chat.master :global(.box) { border: 0; }
   .chat.master :global(.box .row) { border-top-color: var(--line); }
-  .chat.master > :global(.bar) { margin-top: 10px; padding-top: 10px; border-radius: 28px 28px 0 0; background: var(--master-high); }
+  .chat.master > :global(.bar) { margin-top: 10px; padding-top: 10px; border-radius: var(--angolo) var(--angolo) 0 0; background: var(--master-high); }
   .chat { display: flex; flex-direction: column; height: 100%; min-width: 0; position: relative; container-type: inline-size; }
   /* Gli hover nella master: un passo sopra il suo fondo celeste, non il grigio delle altre sessioni (Franz, 07/10 14:49). */
   .chat.master > :global(header .ib:hover), .chat.master > :global(header .ctxb:not(:disabled):hover),
@@ -638,7 +638,7 @@
   .toend button.news { width: auto; padding: 0 12px 0 16px; border-radius: 22px; display: flex; gap: 6px; align-items: center; font: 600 14px var(--display); color: var(--tx); animation: nn-in var(--spring-bounce-t) var(--spring-bounce) both; }
   @keyframes nn-in { from { transform: scale(.9); opacity: 0; } }
   /* app-trova-messaggi-20-11: il tasto dei miei messaggi sopra «Torna all'ultimo»; la barra del salto al posto del campo. */
-  .mjbar { display: flex; align-items: center; gap: 6px; margin: 8px 12px max(8px, env(safe-area-inset-bottom)); padding: 6px 6px 6px 18px; border-radius: 28px; background: var(--s2); border: 1px solid var(--line); box-shadow: 0 -8px 24px rgb(0 0 0 / .35); }
+  .mjbar { display: flex; align-items: center; gap: 6px; margin: 8px 12px max(8px, env(safe-area-inset-bottom)); padding: 6px 6px 6px 18px; border-radius: var(--angolo); background: var(--s2); border: 1px solid var(--line); box-shadow: 0 -8px 24px rgb(0 0 0 / .35); }
   .mjl { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .mjl b { font: 600 15px/1.2 var(--display); color: var(--text); }
   .mjl small { font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums; }

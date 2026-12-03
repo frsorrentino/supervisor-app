@@ -107,7 +107,9 @@ internal object V3 {
     val Meter get() = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 12.5.sp, lineHeight = 17.sp, color = Tx2)
     val RailText = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 16.sp)
     val Rail = 52.dp
-    val Shape = RoundedCornerShape(14.dp)
+    /** app-angoli-uniformi-03-12: il raggio unico di colonne, foglio della master, schede, fascia degli avvisi, bolle e casella (Angoli.DP). */
+    val Corner = it.pixelbox.cmwatch.rules.Angoli.DP.dp
+    val Shape = RoundedCornerShape(Corner)
 
     fun tone(g: it.pixelbox.cmwatch.rules.Rail.Glyph) = when (g) {
         it.pixelbox.cmwatch.rules.Rail.Glyph.WAITING -> Wait

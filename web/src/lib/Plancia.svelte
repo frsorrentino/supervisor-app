@@ -49,5 +49,5 @@
   /* app-master-colonna-plancia-30-11: il posto della master nella griglia, alto e largo quanto le altre colonne; il foglio lo riempie. */
   .mcol { position: relative; min-width: 0; min-height: 0; }
   .topband { flex: none; max-height: 40%; overflow-y: auto; border-top: 1px solid var(--line); }
-  .col { min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 24px; border-radius: 14px; --lit-bg: var(--s1); --lit-angle: 150deg; }
+  .col { min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 24px; border-radius: var(--angolo); --lit-bg: var(--s1); --lit-angle: 150deg; }
 </style>

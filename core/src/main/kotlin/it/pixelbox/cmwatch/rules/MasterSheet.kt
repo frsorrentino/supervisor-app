@@ -37,15 +37,17 @@ object MasterSheet {
      * app-bordo-master-30-11: in basso concentrico alla pillola del campo, il suo raggio ([BordoMaster.ANGOLO_DP]) più la distanza,
      * 24 + 12 = 36; Franz 30/11 12:40, «usiamo lo stesso grado di arrotondamento anche agli angoli sopra della master»: lo stesso raggio
      * anche in alto, dove l'intestazione resta dentro la curva (a 16 dal bordo a sinistra, il chevron a 9 a destra, il contenuto da 4 a 8
-     * sotto la cima).
+     * sotto la cima). app-angoli-uniformi-03-12: il raggio unico ([Angoli.DP]) su tutti e quattro gli angoli, come colonne, schede e campo;
+     * non più concentrico al campo.
      */
-    const val CORNER_DP = BordoMaster.ANGOLO_DP + FIELD_GAP_DP
+    const val CORNER_DP = Angoli.DP
     /**
      * app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto il lettore della voce sta subito sopra il campo,
      * nel suo posto (la conversazione sale, niente resta coperto), a [FIELD_GAP_DP] dal bordo ai lati come il campo; i suoi angoli sono
      * concentrici a quelli del foglio, il raggio del foglio meno la distanza, come quelli del campo: 36 − 12 = 24. Le stesse regole sul web.
+     * app-angoli-uniformi-03-12: gli angoli del campo, il raggio unico.
      */
-    const val READER_CORNER_DP = CORNER_DP - FIELD_GAP_DP
+    const val READER_CORNER_DP = BordoMaster.ANGOLO_DP
     /** Fra il lettore e il campo sotto di lui la stessa distanza che fra il campo e il bordo. */
     const val READER_GAP_DP = FIELD_GAP_DP
     /**
@@ -57,9 +59,9 @@ object MasterSheet {
     const val INSET_DP = 8f
     /**
      * app-colonne-master-aperta-02-12: sulla plancia la master è l'ultima colonna ([Plancia.withMaster]); in alto ha gli angoli delle altre
-     * colonne (14 dp), in basso resta concentrica al campo ([CORNER_DP]). Come COLUMN_TOP della web.
+     * colonne (14 dp), in basso resta concentrica al campo ([CORNER_DP]). Come COLUMN_TOP della web. Dal 03/12 il raggio unico ([Angoli.DP]).
      */
-    const val COLUMN_TOP_DP = 14f
+    const val COLUMN_TOP_DP = Angoli.DP
     /**
      * Metà: il foglio alto il 62 % del posto. Era il 58 % del mockup approvato (m/b-foglio.html, `meta: H * .42`); con la barra di stato
      * (app-barra-stato-28-11) e la maniglia nella sua fascia (app-foglio-master-testata-28-11) la testata aperta è cresciuta di 39 dp, e

@@ -83,7 +83,7 @@
 
 <style>
   /* Le misure del mockup approvato per la scelta (docs/mockup/2026-12-02-avvisi-posizione/avvisi.html, #B): la carta col filo ambra. */
-  .band { border-radius: 18px; background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--line)); overflow: hidden; }
+  .band { border-radius: var(--angolo); background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--line)); overflow: hidden; }
   .bt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 10px 4px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 16px/22px var(--display); color: var(--wait); }
   /* Chiusa, la riga col numero ha lo stesso respiro sopra e sotto. */
   .bt[aria-expanded="false"] { padding-bottom: 11px; }

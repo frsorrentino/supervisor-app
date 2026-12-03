@@ -243,7 +243,7 @@ internal fun Plancia(
         head()
         Row(Modifier.weight(1f).fillMaxWidth().padding(gap), horizontalArrangement = Arrangement.spacedBy(gap)) {
             cols.forEachIndexed { i, parts ->
-                val shape = RoundedCornerShape(14.dp)
+                val shape = V3.Shape
                 Column(Modifier.weight(1f).bootWave(i).fillMaxHeight().clip(shape).background(V3.S1).then(if (V3.day) Modifier.border(1.dp, V3.Line, shape) else Modifier.border(1.dp, LitEdge, shape)).testTag("plancia-col")) {
                     // Una colonna con più categorie: una dopo l'altra nello stesso scorrimento, come nella PWA.
                     androidx.compose.runtime.CompositionLocalProvider(LocalInColumn provides true) { column(parts) }

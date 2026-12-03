@@ -162,7 +162,7 @@
      (app-superfici-plancia-07-11). */
   /* app-bordo-master-30-11 (Franz 30/11 11:35, «con la curvatura giusta»): gli angoli in basso sono concentrici alla pillola del campo, che
      sta a 12 dentro il bordo da 1 su tre lati (Composer `.bar`): 24 + 12 + 1 = 37; in alto restano da 18. */
-  .col { position: absolute; top: 10px; bottom: 10px; border-radius: 18px 18px 37px 37px; border: 1px solid var(--line); overflow: hidden; --bg: var(--s1); background: var(--bg);
+  .col { position: absolute; top: 10px; bottom: 10px; border-radius: var(--angolo); border: 1px solid var(--line); overflow: hidden; --bg: var(--s1); background: var(--bg);
     transition: left .32s cubic-bezier(.2, .8, .2, 1), width .32s cubic-bezier(.2, .8, .2, 1), scale .2s, box-shadow .2s; animation: appear .22s ease-out; }
   .resizing .col, .resizing .tabslot { transition: none; }
   /* Durante il volo scheda↔colonna (html.fx-open/fx-close) la colonna è già alla sua misura quando la transizione la fotografa:
@@ -171,7 +171,7 @@
   .tabslot { position: absolute; top: 6px; height: calc(env(titlebar-area-height, 40px) - 5px); z-index: 3; display: flex;
     transition: left .32s cubic-bezier(.2, .8, .2, 1), max-width .32s cubic-bezier(.2, .8, .2, 1); }
   .tabslot.dragging { transition: none; z-index: 4; }
-  .landslot { position: absolute; top: 10px; bottom: 10px; z-index: 1; border: 2px dashed var(--wait); border-radius: 18px; background: color-mix(in srgb, var(--wait) 8%, transparent); transition: left .32s cubic-bezier(.2, .8, .2, 1), width .32s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+  .landslot { position: absolute; top: 10px; bottom: 10px; z-index: 1; border: 2px dashed var(--wait); border-radius: var(--angolo); background: color-mix(in srgb, var(--wait) 8%, transparent); transition: left .32s cubic-bezier(.2, .8, .2, 1), width .32s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { .landslot { transition: none; } }
   .col.dragging { transition: scale .2s, box-shadow .2s; z-index: 2; scale: 1.025; box-shadow: 0 18px 50px rgb(0 0 0 / .6); border-color: color-mix(in srgb, var(--icon) 55%, transparent); }
   /* Solo dissolvenza: niente scala che riparte dopo il volo (app-sessione-apertura-06-11). Una volta comparsa, la colonna non
@@ -182,7 +182,7 @@
   .border { position: absolute; top: 0; bottom: 0; width: 12px; cursor: col-resize; display: grid; place-items: center; touch-action: none; }
   .border i { width: 4px; height: 40px; border-radius: 2px; background: var(--line); }
   .border:hover i, .border.on i { background: var(--icon); }
-  .override { position: absolute; inset: 10px; border-radius: 18px; border: 1px solid rgb(255 255 255 / .12); overflow: hidden; background: var(--bg); }
+  .override { position: absolute; inset: 10px; border-radius: var(--angolo); border: 1px solid rgb(255 255 255 / .12); overflow: hidden; background: var(--bg); }
   .cols.dash { background-image: none; }
   .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text2); padding: 40px; text-align: center; }
   @media (prefers-reduced-motion: reduce) { .col, .tabslot { transition: none; animation: none; } }

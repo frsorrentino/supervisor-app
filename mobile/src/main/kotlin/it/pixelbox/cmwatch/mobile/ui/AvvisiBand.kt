@@ -84,7 +84,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
     val othersN = if (every) 0 else Suggestions.others(v)
     val bulb = ImageVector.vectorResource(R.drawable.ic_bulb)
     // Le misure del mockup della scelta (docs/mockup/2026-12-02-avvisi-posizione/avvisi.html, #B): la carta col filo ambra.
-    val shape = RoundedCornerShape(18.dp)
+    val shape = V3.Shape
     Column(Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), shape).testTag("avvisi-fascia")) {
         val head = Modifier.fillMaxWidth().then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
         // Chiusa, la riga col numero ha lo stesso respiro sopra e sotto; con la freccia il margine destro è quello delle righe del tabellone.

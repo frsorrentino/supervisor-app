@@ -293,7 +293,7 @@
   .qx { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; }
   .qx:hover { background: var(--s2); }
   /* app-bordo-master-27-11: il campo è una pillola con gli angoli da 24 px, per la master e per le sessioni, come nel mockup. */
-  .field { display: flex; align-items: center; gap: 4px; border: 1px solid rgb(255 255 255 / .25); border-radius: 24px; padding: 0 8px 0 4px; min-height: 56px; }
+  .field { display: flex; align-items: center; gap: 4px; border: 1px solid rgb(255 255 255 / .25); border-radius: var(--angolo); padding: 0 8px 0 4px; min-height: 56px; }
   .field:focus-within { border-color: var(--icon); border-width: 2px; padding: 0 7px 0 3px; }
   /* Il campo della master nel corallo di Claude, come il filo della sua barra (Franz, 06/10 09:45). */
   /* app-bordo-foglio-28-11: il campo della master è la pillola delle sessioni; l'anello e il raggio della master corrono attorno al suo foglio

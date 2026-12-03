@@ -159,9 +159,9 @@ class MasterSheetTest {
     }
 
     // app-anello-angoli-28-11: niente più angoli che si squadrano all'intera (prima corner(), 0 all'intera e tondi negli ultimi 22 dp).
-    @Test fun `il foglio sta a 8 dp dai lati e dal fondo con i quattro angoli tondi da 36, e all'intera tocca la barra dell'app`() {
+    @Test fun `il foglio sta a 8 dp dai lati e dal fondo con i quattro angoli tondi da 14, e all'intera tocca la barra dell'app`() {
         assertEquals(8f, MasterSheet.INSET_DP, 0f)
-        assertEquals(36f, MasterSheet.CORNER_DP, 0f)
+        assertEquals(14f, MasterSheet.CORNER_DP, 0f)
         // Il posto di 700 dp meno gli 8 del fondo: l'intera arriva in cima, alla barra, senza stacco.
         val dentro = MasterSheet.anchors(700f - MasterSheet.INSET_DP, 170f)
         assertEquals(692f, dentro.full, 0f)
@@ -169,18 +169,18 @@ class MasterSheetTest {
         assertEquals(692f * MasterSheet.HALF_SHARE, dentro.half, 0.001f)
     }
 
-    // app-bordo-master-30-11 (Franz 30/11 11:35 e 12:40): la pillola alla stessa distanza dal bordo sui tre lati, gli angoli in basso
-    // concentrici ai suoi, e lo stesso raggio anche in alto.
-    @Test fun `la pillola sta a 12 dp dal bordo su tre lati e i quattro angoli del foglio sono il suo raggio più la distanza`() {
+    // app-bordo-master-30-11 (Franz 30/11 11:35): il campo alla stessa distanza dal bordo sui tre lati. app-angoli-uniformi-03-12 (Franz 03/12):
+    // campo, foglio e colonna della master col raggio unico.
+    @Test fun `il campo sta a 12 dp dal bordo su tre lati e foglio, colonna e campo hanno il raggio unico`() {
         assertEquals(12f, MasterSheet.FIELD_GAP_DP, 0f)
-        assertEquals(24f, BordoMaster.ANGOLO_DP, 0f)
-        assertEquals(BordoMaster.ANGOLO_DP + MasterSheet.FIELD_GAP_DP, MasterSheet.CORNER_DP, 0f)
+        assertEquals(Angoli.DP, BordoMaster.ANGOLO_DP, 0f)
+        assertEquals(Angoli.DP, MasterSheet.CORNER_DP, 0f)
+        assertEquals(Angoli.DP, MasterSheet.COLUMN_TOP_DP, 0f)
     }
 
     // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore sopra il campo, coi suoi angoli concentrici al foglio.
-    @Test fun `il lettore della voce ha gli angoli del campo, concentrici al foglio, e sta a 12 dp dal campo`() {
-        assertEquals(24f, MasterSheet.READER_CORNER_DP, 0f)
-        assertEquals(MasterSheet.CORNER_DP, MasterSheet.READER_CORNER_DP + MasterSheet.FIELD_GAP_DP, 0f)
+    @Test fun `il lettore della voce ha gli angoli del campo e sta a 12 dp dal campo`() {
+        assertEquals(14f, MasterSheet.READER_CORNER_DP, 0f)
         assertEquals(BordoMaster.ANGOLO_DP, MasterSheet.READER_CORNER_DP, 0f)
         assertEquals(MasterSheet.FIELD_GAP_DP, MasterSheet.READER_GAP_DP, 0f)
     }
