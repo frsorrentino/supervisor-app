@@ -141,10 +141,12 @@
     fits = measEl.offsetWidth <= room ? 2 : measShortEl.offsetWidth <= room ? 1 : 0
   }
   $effect(() => { void sumLong; void titleEl; queueMicrotask(fit) })
+  // Si rimisura quando cambia la riga, il titolo o le copie: i caratteri arrivano dopo, e prima della loro misura vera il testo è più largo.
   $effect(() => {
-    if (!titleEl || typeof ResizeObserver === 'undefined') return
+    if (!titleEl || !measEl || !measShortEl || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(fit)
-    ro.observe(titleEl.parentElement ?? titleEl)
+    for (const el of [titleEl.parentElement ?? titleEl, titleEl, measEl, measShortEl]) ro.observe(el)
+    void document.fonts?.ready.then(fit)
     return () => ro.disconnect()
   })
   const whoOf = (s: Suggestion) => who(s) ?? t.sugKind[s.kind] ?? t.sugKindOther
