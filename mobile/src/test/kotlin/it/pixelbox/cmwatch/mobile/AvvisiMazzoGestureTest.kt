@@ -81,7 +81,8 @@ class AvvisiMazzoGestureTest {
         lateinit var view: ComposeView
         view = ComposeView(paparazzi.context).apply {
             setContent {
-                CmPhoneTheme(still = true) {
+                // Animazioni accese: con `still` il tema le dice spente e il lancio è immediato, senza volo da aspettare.
+                CmPhoneTheme {
                     LazyColumn(Modifier.fillMaxSize().background(V3.Bg).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { Box(Modifier.fillMaxWidth().height(120.dp)) }
                         item { AvvisiBand(visible, now, { s, action, _ -> answered += s.id to action }, open = true, onToggle = {}) }
