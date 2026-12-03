@@ -108,7 +108,8 @@
   import { page as nightPage, showHomeNight, type NightReport } from './lib/night'
   import TodayPanel from './lib/TodayPanel.svelte'
   import { usageRows } from './lib/usageToday'
-  import { visible as visibleSuggestions } from './lib/suggestions'
+  import { HEADS_UP, visible as visibleSuggestions } from './lib/suggestions'
+  import AvvisiBand from './lib/AvvisiBand.svelte'
   import SuggestionsCard from './lib/SuggestionsCard.svelte'
   import { readPreview, type Preview } from './lib/closeFinished'
   import Search from './lib/Search.svelte'
@@ -386,15 +387,17 @@
   async function suggest(x: Suggestion, action: 'accept' | 'later' | 'never' | 'discuss' | 'choose', choice?: string) {
     // «Parliamone» (Franz 25/10 07:36; contratto 1.88): l'op suggestion con discuss, così il registro la vede; la voce resta
     // per Accetta. Se il relay non la prende, il prompt fisso di prima alla master.
+    // Contratto 1.172: per una nota «Heads up» il relay manda Parliamone alla sua sessione, e si apre quella; se non la prende, lo dice.
+    const to = x.kind === HEADS_UP && x.session ? x.session : null
     if (action === 'discuss') {
-      pick(MASTER)
+      pick(to ?? MASTER)
       const d = await run(newCmd('suggestion', null, x.id, undefined, undefined, { action }))
-      if (!d?.ok) sendTo(MASTER, t.sugDiscussPrompt(x.text))
+      if (!d?.ok) { if (to) say(`✗ ${d?.text ?? t.sugDiscuss}`); else sendTo(MASTER, t.sugDiscussPrompt(x.text)) }
       return
     }
     sugDone = new Set([...sugDone, x.id])
     const r = await run(newCmd('suggestion', null, x.id, undefined, undefined, { action, ...(choice ? { choice } : {}) }))
-    if (r?.ok) say(`✓ ${action === 'accept' || action === 'choose' ? t.sugSent : action === 'later' ? t.sugHidden : t.sugNeverDone}`)
+    if (r?.ok) say(`✓ ${action === 'accept' || action === 'choose' ? (to ? t.sugSentTo(to) : t.sugSent) : action === 'later' ? t.sugHidden : t.sugNeverDone}`)
     else sugDone = new Set([...sugDone].filter(id => id !== x.id))
   }
   const sug = $derived(visibleSuggestions(st, sugDone, now))
@@ -2014,7 +2017,7 @@
   onAll={() => { watchSession = null; watchOpenId = null; openPage('guardare') }} onOpen={(r) => { watchSession = null; watchOpenId = r.id; openPage('guardare') }} />{/snippet}
 <!-- app-entrata-home-27-11: la home dell'app entra a blocchi alla prima apertura della pagina, col primo stato; le colonne no. -->
 {#snippet homeView(part: 'sessions' | 'you' | 'work' | 'out' | 'tools' | 'top' | null)}<Home st={stShown} {part} entrata={part ? null : ready ? 'via' : 'attesa'} {perTeRows} {perTeOpen} onPerTeToggle={perTeToggle} {perTeFocus} perTeBySession={Object.fromEntries(perTeG.filter(g => g.session).map(g => [g.session, g.voci.length]))} perTeFirst={perTeG[0]?.voci[0]?.title ?? null} {monitors} conti={st.ops?.includes('conti') ? contiPage : null} monitorsSum={stShown.monitors ?? null} onMonitor={openMonitor} onNewMonitor={() => talk(t.monitorsNewDraft)} onMine={mineGo} onRestart={handoff} onHomeOrder={!part && st.ops?.includes('home_order') ? (a) => saveHomeOrder(a, false) : null} afterSessions={part === 'work' ? deskTasks : undefined} selected={[]} onPick={card} onAnswer={answer} onStep={(n, x) => { pick(n); sendTo(n, x) }} usage={quotaPanels} usageBlock={usageV3}
-        night={nightBoxShown ? nightModel : undefined} {nightTitle} {justClosed} closing={leaving && !leaving.refused && !failedClose ? leaving.name : null} closeRefused={leaving?.refused ? { name: leaving.name, why: leaving.refused, armable: !!leaving.armable } : failedClose} onCloseArm={arm} onCloseSeen={() => (leaving = null)} elicitations={openElicitations(st, now).filter(e => !elicitSent.has(e.id))} onElicit={elicit} newBody={sectionBody} suggestionNames={suggestionNamesOf(sug.all, k => t.sugKind[k] ?? t.sugKindOther)} suggestionsAt={sug.shown[0]?.at} suggestions={sugCard} suggestionsN={sug.shown.length} suggestionsTotal={sug.total} onClosePreview={st.ops?.includes('close_preview') && st.ops?.includes('close') ? closePreview : null} onCloseMany={closeMany} onSystem={tr && !demo ? sysAct : null} {kpiPage} {kpiData} onBox={(b) => openPage(`box-${b}`)} onQuota={() => openPage('overview')} pluginsLoad={tr && st.ops?.includes('plugins') ? pluginsLoad : null} pluginsRun={tr && st.ops?.includes('plugin_update') ? pluginsRun : null} onNight={() => openPage('night')}
+        night={nightBoxShown ? nightModel : undefined} {nightTitle} {justClosed} closing={leaving && !leaving.refused && !failedClose ? leaving.name : null} closeRefused={leaving?.refused ? { name: leaving.name, why: leaving.refused, armable: !!leaving.armable } : failedClose} onCloseArm={arm} onCloseSeen={() => (leaving = null)} elicitations={openElicitations(st, now).filter(e => !elicitSent.has(e.id))} onElicit={elicit} newBody={sectionBody} suggestionNames={suggestionNamesOf(sug.all, k => t.sugKind[k] ?? t.sugKindOther)} suggestionsAt={sug.shown[0]?.at} suggestions={sugCard} band={sug.shown.length ? bandCard : null} suggestionsN={sug.shown.length} suggestionsTotal={sug.total} onClosePreview={st.ops?.includes('close_preview') && st.ops?.includes('close') ? closePreview : null} onCloseMany={closeMany} onSystem={tr && !demo ? sysAct : null} {kpiPage} {kpiData} onBox={(b) => openPage(`box-${b}`)} onQuota={() => openPage('overview')} pluginsLoad={tr && st.ops?.includes('plugins') ? pluginsLoad : null} pluginsRun={tr && st.ops?.includes('plugin_update') ? pluginsRun : null} onNight={() => openPage('night')}
         onApprove={approve} {todo} {sessionTodo} onApprovalClose={closeApproval} onDone={attentionDone} onOk={(n, x) => sendTo(n, x)} onClose={(n, save) => (save ? cmd(n)('close', 'save') : cmd(n)('slash', 'exit'))} closeSave={!!st.ops?.includes('close')} onSessionCmd={(n, op, arg) => cmd(n)(op, arg)} agenda={agenda.page} {donePages} onLavori={() => openPage('lavori')} onEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
         {usageFocus} onUsageFocused={() => (usageFocus = 0)} onSpeak={(x) => toggle(x)}
         {events} sent={scheduled} {read} {now} onService={service} lastNight={nightModel} onReopen={st.ops?.includes('reopen') ? (n) => cmd(n)('reopen') : null} onJump={(n, entry) => { openPage(null); pick(n); void jumpTo(n, entry) }} />{/snippet}
@@ -2103,7 +2106,9 @@
   {#if s}<ColumnTab {s} r={rowOf[name]} {now} onGrab={grab} onFocus={() => focusColumn(name)} onClose={() => setCols(cols.filter(c => c !== name))} />{/if}
 {/snippet}
 
-{#snippet sugCard()}{#if sug.shown.length}<SuggestionsCard shown={sug.shown} onAnswer={suggest} />{/if}{/snippet}
+{#snippet sugCard()}{#if sug.shown.length}<SuggestionsCard shown={sug.shown} all={sug.all} onAnswer={suggest} />{/if}{/snippet}
+<!-- app-avvisi-posizione-02-12, proposta B: la fascia in cima alla home, con le stesse voci della scheda in Bacheca. -->
+{#snippet bandCard()}<AvvisiBand shown={sug.shown} total={sug.total} {now} onAnswer={suggest} />{/snippet}
 {#snippet lavoriLeft()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="desk" part="left" suggestionsAt={sug.shown[0]?.at} suggestions={sugCard} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
   onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => pick(n)} {donePages} onLoadDay={loadDone} />{/snippet}
 {#snippet lavoriRight()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" part="right" kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}

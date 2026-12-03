@@ -340,6 +340,9 @@ export function world(now: number): World {
     plugins: { checked_at: now - 2400, accounts: [{ account: 'personal', updates: ['docs-helper@demo', 'release-notes@demo'] }] },
     // Contratto 1.84 (scheda A): tre suggerimenti della master del giro delle 8 o delle 19, uno per tipo.
     suggestions: [
+      // Contratto 1.172: la nota «Heads up» di blog (la stessa di `heads_up` della sessione) col suo rimedio; nella fascia in cima alla home
+      // (app-avvisi-posizione-02-12, proposta B) è la prima, aperta coi tasti.
+      { id: 'sg-hu', kind: 'heads_up', key: 'heads_up:blog:demo', text: en ? 'This conversation is getting long: a handoff would help before the next task.' : 'Questa conversazione si sta allungando: conviene un handoff prima del prossimo compito.', at: now - 780, rank: 2, source: 'script', session: 'blog', remedy: en ? 'Ask blog to write a handoff now and start the next task from it.' : 'Chiedi a blog di scrivere adesso un handoff e di ripartire da lì col prossimo compito.' },
       { id: 'sg-1', kind: 'recurring', key: 'recurring:ci-storefront', text: en ? 'storefront: you often ask how the CI went, add it to Recurring?' : 'storefront: chiedi spesso com\'è andata la CI, la aggiungo ai Ricorrenti?', prompt: 'Add «how did the storefront CI go» to Recurring', at: now - 900 },
       { id: 'sg-2', kind: 'cleanup', key: 'cleanup:paused:docs', text: en ? 'admin-panel: two tasks paused for 2 days, archive them?' : 'admin-panel: due compiti in pausa da 2 giorni, li archivio?', prompt: 'Archive the two tasks paused for 2 days', at: now - 900 },
       { id: 'sg-3', kind: 'deadline', key: 'deadline:cron:blog', text: en ? 'blog: the nightly cron never ran, turn it on tonight?' : 'blog: il cron notturno non è mai partito, lo attivo stasera?', prompt: 'Turn on the blog nightly cron', at: now - 900 },

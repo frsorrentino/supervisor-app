@@ -1,8 +1,12 @@
 package it.pixelbox.cmwatch.rules
 
+import it.pixelbox.cmwatch.Fixtures
 import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.State
 import it.pixelbox.cmwatch.contract.Suggestion
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,7 +23,9 @@ class SuggestionsTest {
     }
 
     @Test fun knownKinds() {
-        assertEquals(12, Suggestions.KINDS.size)
+        assertEquals(13, Suggestions.KINDS.size)
+        // Contratto 1.172: le note «Heads up» hanno il loro nome, «Avviso di Claude Code», non il neutro.
+        assertEquals(true, Suggestions.known("heads_up"))
         // Contratto 1.94: le note di claude-observe di un plugin, nella fixture dopo l'attesa esterna.
         assertEquals(true, Suggestions.known("observe"))
         assertEquals("observe:chrome-bridge:2026-W38", ContractJson.decodeState(it.pixelbox.cmwatch.Fixtures.stateStale).suggestions!!.single { it.kind == "observe" }.key)
@@ -58,5 +64,36 @@ class SuggestionsTest {
         assertEquals(emptyList<String>(), Suggestions.options(q("c", 2, 0, "choice", listOf("A"))))
         assertEquals(emptyList<String>(), Suggestions.options(q("c", 2, 0, "choice", listOf("A", "B", "C", "D", "E"))))
         assertEquals(emptyList<String>(), Suggestions.options(q("i", 2, 0, "idea", listOf("A", "B"))))
+    }
+
+    // app-avvisi-posizione-02-12, proposta B: la fascia in cima alla home apre la voce toccata, altrimenti la prima.
+    @Test fun bandOpensTheTappedOneOrTheFirst() {
+        val v = Suggestions.visible(st(listOf(q("a", 2, 30), q("b", 4, 20, "idea"), q("c", 6, 10, "waiting"))), emptySet(), 0)
+        assertEquals("a", Suggestions.bandOpen(v, null))
+        assertEquals("b", Suggestions.bandOpen(v, "b"))
+        // La voce toccata non c'è più (risposta da un altro dispositivo, scaduta): si apre la prima.
+        assertEquals("a", Suggestions.bandOpen(v, "andata"))
+        assertEquals(null, Suggestions.bandOpen(Suggestions.visible(st(null), emptySet(), 0), "a"))
+    }
+
+    // Contratto 1.172: una nota heads_up dice la sua sessione e il rimedio; le altre voci no, anche con quei campi.
+    @Test fun headsUpHasItsSessionAndRemedy() {
+        val list = Json.parseToJsonElement(Fixtures.read("suggestion-heads-up.json")).jsonObject.getValue("suggestions").jsonArray
+            .map { ContractJson.json.decodeFromJsonElement(Suggestion.serializer(), it) }
+        assertEquals(listOf("atlas-shop", "orbit-docs"), list.map { Suggestions.who(it) })
+        assertEquals("Ask atlas-shop to review this choice: if a way avoids the risk it takes it, otherwise it says why it keeps it.", Suggestions.remedy(list[0]))
+        assertEquals(null, Suggestions.who(list[0].copy(kind = "idea")))
+        assertEquals(null, Suggestions.remedy(list[0].copy(kind = "idea")))
+        assertEquals(null, Suggestions.remedy(list[0].copy(remedy = "  ")))
+        assertEquals("Ask it again", Suggestions.remedy(list[0].copy(remedy = "Ask it\n again")))
+        // Nella coda le due note (rank 2) stanno prima di un'idea (rank 4), la più recente in cima.
+        val v = Suggestions.visible(st(list + q("i", 4, 1789217099, "idea")), emptySet(), 0)
+        assertEquals(listOf("s-022b61c0ad", "s-5211a7ea43", "i"), v.shown.map { it.id })
+    }
+
+    // In Bacheca i suggerimenti si aprono da soli coi primi tre; «Altri N» conta il resto.
+    @Test fun othersBeyondTheFirstThree() {
+        assertEquals(2, Suggestions.others(Suggestions.visible(st((1..5).map { q("u$it", 4, 100L - it, "unsaved") }), emptySet(), 0)))
+        assertEquals(0, Suggestions.others(Suggestions.visible(st(listOf(q("a", 2, 3))), emptySet(), 0)))
     }
 }

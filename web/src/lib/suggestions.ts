@@ -5,8 +5,10 @@ import type { State, Suggestion } from './contract'
 // Contratto 1.88 (la coda, Franz 26/10 20:44): prima per `rank` (assente o fuori 0-9 = 5), poi dalla più recente; fra le
 // tre al massimo due dello stesso tipo, ma se la coda non ha altro si riempie con le scartate.
 export const MAX_SHOWN = 3
-// I quattro del 1.84 e i sei della coda (documento suggerimenti-coda, §8.1); un tipo fuori lista si mostra neutro.
-export const KINDS = ['recurring', 'cleanup', 'deadline', 'quota', 'choice', 'followup', 'unsaved', 'waiting', 'idea', 'proposal', 'observe', 'reminder'] as const
+// Contratto 1.172: la nota «Heads up» che Claude Code scrive sopra il campo di una sessione, col suo rimedio.
+export const HEADS_UP = 'heads_up'
+// I quattro del 1.84 e i sei della coda (documento suggerimenti-coda, §8.1), più le note del 1.172; un tipo fuori lista si mostra neutro.
+export const KINDS = ['recurring', 'cleanup', 'deadline', 'quota', 'choice', 'followup', 'unsaved', 'waiting', 'idea', 'proposal', 'observe', 'reminder', HEADS_UP] as const
 export const known = (kind: string) => (KINDS as readonly string[]).includes(kind)
 
 export const MAX_PER_KIND = 2
@@ -22,3 +24,17 @@ export function visible(st: State, done: Set<string>, now: number): { shown: Sug
 
 // I tasti di una `choice`: le sue 2-4 etichette; altrimenti nessuno, e la voce ha Accetta come le altre.
 export const options = (s: Suggestion): string[] => (s.kind === 'choice' && s.options && s.options.length >= 2 && s.options.length <= 4 ? s.options : [])
+
+// La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12): le voci della scheda
+// nel loro ordine, una aperta per intero coi tasti Accetta, Parliamone e Scarta, le altre in riga; un tocco su una riga la apre lì. Aperta
+// quella toccata finché c'è; se non c'è più (risposta, scaduta, tolta da un altro dispositivo) la prima. Come Suggestions.bandOpen.
+export const bandOpen = (v: { shown: Suggestion[] }, tapped: string | null): string | null => (v.shown.find(s => s.id === tapped) ?? v.shown[0])?.id ?? null
+
+// Di chi parla la voce: la sessione di una nota `heads_up`; le altre non ne hanno, e la riga dice il tipo.
+export const who = (s: Suggestion): string | null => (s.kind === HEADS_UP && s.session?.trim() ? s.session.trim() : null)
+
+// Il rimedio che Accetta manda alla sessione di una nota `heads_up`, su una riga; null per le altre voci o se manca.
+export const remedy = (s: Suggestion): string | null => (s.kind === HEADS_UP ? s.remedy?.replace(/\s+/g, ' ').trim() || null : null)
+
+// Le voci oltre le prime tre, per «Altri N» in Bacheca, dove i suggerimenti si aprono da soli coi primi tre (proposte A e B).
+export const others = (v: { shown: Suggestion[]; total: number }): number => Math.max(0, v.total - v.shown.length)

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +63,8 @@ import it.pixelbox.cmwatch.rules.Suggestions
 internal fun SuggestionsCard(v: Suggestions.Visible, onAnswer: (Suggestion, String, String?) -> Unit) {
     // «Altre risposte» (app-home-riordino-29-10): Parliamone, Non ora e Mai dietro un tocco; prima erano dodici tasti in tre voci.
     var more by remember { mutableStateOf(setOf<String>()) }
+    // app-avvisi-posizione-02-12 (proposte A e B): in Bacheca i suggerimenti si aprono da soli coi primi tre; «Altri N» mostra la coda intera.
+    var every by remember { mutableStateOf(false) }
     // Nello stile «Studio e Diretta» (30/10): una lista a filo col binario; il tipo è l'icona grigia a sinistra e la parola sopra il testo.
     // Voce 12: la voce esce nel verso della scelta, la successiva sale con la molla. Il tocco vale subito; se la voce resta, torna.
     val off = animationsOff()
@@ -77,32 +80,37 @@ internal fun SuggestionsCard(v: Suggestions.Visible, onAnswer: (Suggestion, Stri
     }
     // Le voci come righe (app-richiede-te-righe-02-11): pallino ambra, la prima frase, a destra il tipo, sotto il resto; il tocco
     // apre il testo intero coi tasti. Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna.
-    val shown = v.shown.filter { it.id !in leaving }
-    ItemList(shown.map { ItemRows.suggestion(it) }, "suggerimento", right = { r -> itemRight(r) { k -> stringResource(sugKindLabel(k)) } }) { r ->
-        val s = shown.firstOrNull { it.id == r.key } ?: return@ItemList
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            // app-play-lettura-ovunque-27-11: aperta, il resto del testo col ▶ accanto se va oltre una riga.
-            ItemRows.split(s.text).second?.let { LongText(it, style = V3.Body) }
-            FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // Contratto 1.132: la voce di un monitoraggio porta il link della sua scheda, che l'app apre dentro (app-monitoraggi-09-11).
-                s.link?.let { l -> val uri = androidx.compose.ui.platform.LocalUriHandler.current; SugText(stringResource(R.string.sug_open_chart)) { uri.openUri(l) } }
-                // Contratto 1.138: la pagina della soglia scattata, nel browser.
-                it.pixelbox.cmwatch.rules.Monitors.pageUrl(s.url)?.let { u -> val uri = androidx.compose.ui.platform.LocalUriHandler.current; SugText(stringResource(R.string.monitor_open_page)) { uri.openUri(u) } }
-                if (s.id in more) {
-                    SugText(stringResource(R.string.sug_discuss)) { answer(s, "discuss", null) }
-                    SugText(stringResource(R.string.sug_later)) { answer(s, "later", null) }
-                    SugText(stringResource(R.string.sug_never)) { answer(s, "never", null) }
-                } else SugText(stringResource(R.string.sug_more)) { more = more + s.id }
-                val opts = Suggestions.options(s)
-                if (opts.isEmpty()) V3Pill(stringResource(R.string.sug_accept)) { answer(s, "accept", null) }
-                else opts.forEach { o -> V3Pill(o) { answer(s, "choose", o) } }
+    val shown = (if (every) v.all else v.shown).filter { it.id !in leaving }
+    val othersN = if (every) 0 else Suggestions.others(v)
+    Column {
+        ItemList(shown.map { ItemRows.suggestion(it) }, "suggerimento", right = { r -> itemRight(r) { k -> stringResource(sugKindLabel(k)) } }) { r ->
+            val s = shown.firstOrNull { it.id == r.key } ?: return@ItemList
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // app-play-lettura-ovunque-27-11: aperta, il resto del testo col ▶ accanto se va oltre una riga.
+                ItemRows.split(s.text).second?.let { LongText(it, style = V3.Body) }
+                FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Contratto 1.132: la voce di un monitoraggio porta il link della sua scheda, che l'app apre dentro (app-monitoraggi-09-11).
+                    s.link?.let { l -> val uri = androidx.compose.ui.platform.LocalUriHandler.current; SugText(stringResource(R.string.sug_open_chart)) { uri.openUri(l) } }
+                    // Contratto 1.138: la pagina della soglia scattata, nel browser.
+                    it.pixelbox.cmwatch.rules.Monitors.pageUrl(s.url)?.let { u -> val uri = androidx.compose.ui.platform.LocalUriHandler.current; SugText(stringResource(R.string.monitor_open_page)) { uri.openUri(u) } }
+                    if (s.id in more) {
+                        SugText(stringResource(R.string.sug_discuss)) { answer(s, "discuss", null) }
+                        SugText(stringResource(R.string.sug_later)) { answer(s, "later", null) }
+                        SugText(stringResource(R.string.sug_never)) { answer(s, "never", null) }
+                    } else SugText(stringResource(R.string.sug_more)) { more = more + s.id }
+                    val opts = Suggestions.options(s)
+                    if (opts.isEmpty()) V3Pill(stringResource(R.string.sug_accept)) { answer(s, "accept", null) }
+                    else opts.forEach { o -> V3Pill(o) { answer(s, "choose", o) } }
+                }
             }
         }
+        if (othersN > 0) Box(Modifier.padding(top = 2.dp).testTag("suggerimenti-altri")) { SugText(stringResource(R.string.sug_others, othersN)) { every = true } }
     }
 }
 
+/** Il tasto di testo delle risposte (Parliamone, Non ora, Mai; Scarta nella fascia in cima alla home, AvvisiBand). */
 @Composable
-private fun SugText(text: String, onClick: () -> Unit) {
+internal fun SugText(text: String, onClick: () -> Unit) {
     val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(onClick = onClick, interactionSource = press, modifier = Modifier.pressScale(press), shape = CircleShape, color = Color.Transparent, contentColor = V3.Tx2) {
         Text(text, style = V3.Name.copy(fontSize = 15.sp, color = V3.Tx2), maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
@@ -123,5 +131,6 @@ internal fun sugKindLabel(kind: String): Int = when (kind) {
     "proposal" -> R.string.sug_kind_proposal
     "observe" -> R.string.sug_kind_observe
     "reminder" -> R.string.sug_kind_reminder
+    Suggestions.HEADS_UP -> R.string.sug_kind_heads_up
     else -> R.string.sug_kind_other
 }

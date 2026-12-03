@@ -62,6 +62,9 @@ class ContractTest {
         assertEquals(listOf("s-022b61c0ad", "s-5211a7ea43"), list.map { it.id })
         assertTrue(list.all { it.kind == "heads_up" && it.key.startsWith("heads_up:") && it.text.isNotBlank() })
         assertEquals(listOf(1789217060L, 1789217040L), list.map { it.at })
+        // I campi nuovi, letti dall'app della fascia in cima alla home (app-avvisi-posizione-02-12): la sessione e il rimedio da proporle.
+        assertEquals(listOf("atlas-shop", "orbit-docs"), list.map { it.session })
+        assertTrue(list.all { it.remedy!!.startsWith("Ask ${it.session} to review this choice") })
         val root = Json.parseToJsonElement(Fixtures.cmdResult).jsonObject
         val cmds = root.getValue("cmd").jsonArray.map { ContractJson.json.decodeFromJsonElement(Cmd.serializer(), it) }
         val results = root.getValue("result").jsonArray.map { ContractJson.json.decodeFromJsonElement(CmdResult.serializer(), it) }

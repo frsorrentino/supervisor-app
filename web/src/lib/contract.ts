@@ -95,11 +95,14 @@ export type NextStep = { text: string; blocking: boolean }
 export type Advice = { model: string; effort: string; reason: string; switch_cost_tokens: number; at: number; source: string; when: 'now' | 'next_task'; differs: boolean }
 /** Contratto 1.37: un compito che aspetta l'ok; `deploy` = esce in produzione. */
 /** Contratto 1.81: `options` = le 2-4 etichette fra cui scegliere (un tasto per opzione al posto di «Approva»); assente = solo un ok. */
-export type SuggestionKind = 'recurring' | 'cleanup' | 'deadline' | 'quota' | 'choice' | 'followup' | 'unsaved' | 'waiting' | 'idea' | 'proposal' | 'reminder'
+export type SuggestionKind = 'recurring' | 'cleanup' | 'deadline' | 'quota' | 'choice' | 'followup' | 'unsaved' | 'waiting' | 'idea' | 'proposal' | 'reminder' | 'heads_up'
 // Contratto 1.88: rank (0-9, 0 in cima; assente = 5), source, options sulle choice; prompt non più nello stato.
 export type Suggestion = { id: string; kind: SuggestionKind | string; key: string; text: string; prompt?: string; at: number; expires_at?: number | null; rank?: number | null; source?: 'script' | 'master' | string | null; options?: string[] | null; link?: string | null
   /** Contratto 1.138: per una voce di kind monitor, la pagina della soglia scattata (`link` resta la scheda nell'app). */
-  url?: string | null }
+  url?: string | null
+  /** Contratto 1.172: per una voce `heads_up` (la nota «Heads up» che Claude Code scrive sopra il campo di una sessione) la sessione che
+   *  l'ha scritta e il rimedio da proporle, in inglese; assenti sulle altre voci. */
+  session?: string | null; remedy?: string | null }
 export type UsageToday = { session: string; account: string; tokens: number; share: number }
 /** Contratto 1.99: `untested`, `undo`, `undo_how`, `precedent`, `also`, ognuno solo se dichiarato: assente vuol dire «non dichiarato». */
 export type Approval = { task: string; title: string; what: string; where: string; deploy: boolean; requested_at: number; advice?: WaitAdvice | null; options?: string[]; untested?: string | null; undo?: string | null; undo_how?: string | null; precedent?: { task: string; short?: string | null; relation: string } | null; also?: { task: string; short?: string | null }[] | null; wid?: string | null; silence_until?: number | null

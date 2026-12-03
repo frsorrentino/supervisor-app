@@ -447,6 +447,11 @@ enum class CmdOp {
     val link: String? = null,
     /** Contratto 1.138: per una voce di kind monitor, la pagina della soglia scattata (`link` resta la scheda nell'app). */
     val url: String? = null,
+    /**
+     * Contratto 1.172: per una voce `heads_up` (la nota «Heads up» che Claude Code scrive sopra il campo di una sessione) la sessione che
+     * l'ha scritta e il rimedio da proporle, in inglese; assenti sulle altre voci.
+     */
+    val session: String? = null, val remedy: String? = null,
 )
 
 /** Contratto 1.84: una sessione nei token di oggi; `share` = la parte sul totale dell'account (0..1). */

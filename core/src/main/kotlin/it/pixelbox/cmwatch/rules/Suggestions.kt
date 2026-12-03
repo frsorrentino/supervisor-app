@@ -11,8 +11,10 @@ import it.pixelbox.cmwatch.contract.Suggestion
  */
 object Suggestions {
     const val MAX_SHOWN = 3
-    /** I quattro del 1.84 e i sei della coda (documento suggerimenti-coda, §8.1); un tipo fuori lista si mostra neutro. */
-    val KINDS = listOf("recurring", "cleanup", "deadline", "quota", "choice", "followup", "unsaved", "waiting", "idea", "proposal", "observe", "reminder")
+    /** Contratto 1.172: la nota «Heads up» che Claude Code scrive sopra il campo di una sessione, col suo rimedio. */
+    const val HEADS_UP = "heads_up"
+    /** I quattro del 1.84 e i sei della coda (documento suggerimenti-coda, §8.1), più le note del 1.172; un tipo fuori lista si mostra neutro. */
+    val KINDS = listOf("recurring", "cleanup", "deadline", "quota", "choice", "followup", "unsaved", "waiting", "idea", "proposal", "observe", "reminder", HEADS_UP)
     fun known(kind: String) = kind in KINDS
     data class Visible(val shown: List<Suggestion>, val total: Int, val all: List<Suggestion> = shown)
 
@@ -31,4 +33,20 @@ object Suggestions {
 
     /** I tasti di una `choice`: le sue 2-4 etichette; altrimenti nessuno, e la voce ha Accetta come le altre. */
     fun options(s: Suggestion): List<String> = s.options?.takeIf { s.kind == "choice" && it.size in 2..4 }.orEmpty()
+
+    /**
+     * La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12): le voci della
+     * scheda nel loro ordine, una aperta per intero coi tasti Accetta, Parliamone e Scarta, le altre in riga; un tocco su una riga la apre
+     * lì. Aperta quella toccata finché c'è; se non c'è più (risposta, scaduta, tolta da un altro dispositivo) la prima.
+     */
+    fun bandOpen(v: Visible, tapped: String?): String? = v.shown.firstOrNull { it.id == tapped }?.id ?: v.shown.firstOrNull()?.id
+
+    /** Di chi parla la voce: la sessione di una nota `heads_up`; le altre non ne hanno, e la riga dice il tipo. */
+    fun who(s: Suggestion): String? = s.session?.trim()?.takeIf { s.kind == HEADS_UP && it.isNotEmpty() }
+
+    /** Il rimedio che Accetta manda alla sessione di una nota `heads_up`, su una riga; null per le altre voci o se manca. */
+    fun remedy(s: Suggestion): String? = s.remedy?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { s.kind == HEADS_UP && it.isNotEmpty() }
+
+    /** Le voci oltre le prime tre, per «Altri N» in Bacheca, dove i suggerimenti si aprono da soli coi primi tre (proposte A e B). */
+    fun others(v: Visible): Int = (v.total - v.shown.size).coerceAtLeast(0)
 }

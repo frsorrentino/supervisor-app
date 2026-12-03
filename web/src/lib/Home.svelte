@@ -100,7 +100,7 @@
   import { looking as monitorsLooking, sectionOf as monitorsSection } from './monitors'
   import type { MonitorCard, MonitorsSummary } from './contract'
   import { entrataHome, type Entrata } from './entrataHome'
-  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null }: {
+  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
     suggestionNames?: string[]
     /** I corpi delle voci del programma del 01/11, gli stessi delle pagine: si aprono sul posto (Franz 02/11 08:05). */
     newBody?: Snippet<[string]>
@@ -140,6 +140,9 @@
     /** Contratto 1.84 (scheda A): la scheda dei suggerimenti della master, dopo chi ti aspetta; assente nel cruscotto.
      *  `suggestionsN`: quanti ne mostra, perché «Ti aspettano» compaia anche quando ci sono solo loro. */
     suggestions?: Snippet; suggestionsN?: number; suggestionsTotal?: number; suggestionsAt?: number
+    /** app-avvisi-posizione-02-12, proposta B: la fascia «Avvisi e suggerimenti» in cima alla home (AvvisiBand), sopra il tabellone; sulla
+     *  plancia in cima alla colonna delle sessioni. */
+    band?: Snippet | null
     /** I Monitoraggi (app-monitoraggi-09-11): l'ultima sezione di Dalla master; null o vuota = la sezione non c'è. */
     monitors?: MonitorCard[] | null; monitorsSum?: MonitorsSummary | null; onMonitor?: (id: string) => void; onNewMonitor?: () => void
     /** app-rendiconti-2-02-11 (contratto 1.103): la pagina dei conti; Rendiconti c'è col relay che la sa leggere, Pagella da 10 casi in su. */
@@ -494,7 +497,8 @@
   // devono apparire chiuse, sia da app che da PWA»); restano aperte le sessioni, che stanno a sé. Lo stato salvato fino a ieri
   // (home-sections-2) teneva anche le aperture di partenza, non distinguibili da quelle scelte: si riparte una volta da chiuse.
   const SEC = 'home-sections-3'
-  const SEC_START = { suggestions: false, sessions: true, lavori: false, esiti: false, usage: false, night: false, monitors: false }
+  // app-avvisi-posizione-02-12 (proposte A e B): i suggerimenti in Bacheca si aprono da soli, coi primi tre.
+  const SEC_START = { suggestions: true, sessions: true, lavori: false, esiti: false, usage: false, night: false, monitors: false }
   // Nella PWA larga le voci In cima si aprono una volta nella loro colonna (app-in-cima-largo-03-11).
   $effect(() => { if (part && part !== 'top') for (const k of up) if (catFor(k) === part && !untrack(() => open[k])) open[k] = true })
   let open = $state<Record<string, boolean>>((() => { try { return { ...SEC_START, ...JSON.parse(localStorage.getItem(SEC) ?? '{}') } } catch { return { ...SEC_START } } })())
@@ -505,6 +509,8 @@
   // app-titolo-sessioni-24-11 (Franz 24/11 09:41: «di base solo la sezione sessioni deve essere aperta»): all'aggiornamento Sessioni
   // si apre una volta, anche se era stata chiusa sul tabellone; le categorie si chiudono una volta da homeCats (rev:8). Dopo si ricorda.
   try { if (!localStorage.getItem('home-sessioni-titolo')) { open = { ...open, sessions: true }; localStorage.setItem(SEC, JSON.stringify(open)); localStorage.setItem('home-sessioni-titolo', '1') } } catch { /* senza memoria vale SEC_START */ }
+  // app-avvisi-posizione-02-12: all'aggiornamento i suggerimenti si aprono una volta, anche se erano stati chiusi; dopo si ricorda.
+  try { if (!localStorage.getItem('home-suggerimenti-aperti')) { open = { ...open, suggestions: true }; localStorage.setItem(SEC, JSON.stringify(open)); localStorage.setItem('home-suggerimenti-aperti', '1') } } catch { /* senza memoria vale SEC_START */ }
   // app-tabellone-filtro-25-11: il filtro apre Sessioni senza ricordarlo; togliendolo si torna come prima.
   let sessionsByFilter = false
   $effect(() => {
@@ -924,6 +930,8 @@
   <!-- Contratto 1.83: dopo 120 s la domanda torna al terminale, quindi sta sopra a tutto il resto. -->
   {#if allDone && (!part || part === 'you')}<div class="alldone" data-testid="tutto-fatto"><svg viewBox="0 0 24 24" width="32" height="32"><path pathLength="1" d="M5 12.5l5 5L20 7" /></svg></div>{/if}
   {#if !part || part === 'you'}{#each elicitations as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={!part} />{/each}{/if}
+  <!-- app-avvisi-posizione-02-12, proposta B (la consigliata, 03/12): gli avvisi e i suggerimenti in una fascia sopra le sessioni. -->
+  {#if band && (!part || part === 'sessions')}<div class="hband" data-entra data-testid="home-avvisi">{@render band()}</div>{/if}
 <!-- Proposta 7 (compito app-kpi-piccole-25-10): tre cifre in testa alla home, prima delle sezioni. Il primo box è l'unico
      avviso di chi aspetta: niente più banner giallo né «N per te» qui (app-home-riordino-29-10). -->
 {#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={usageCell} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}

@@ -94,7 +94,8 @@ describe('demo_allineata', () => {
   it('demo_allineata: ogni suggerimento ha un progetto della demo prima dei due punti', () => {
     const names = new Set(st.sessions.map(s => s.name))
     expect(st.suggestions!.length).toBeGreaterThan(0)
-    for (const s of st.suggestions!) expect(names, s.text).toContain(s.text.split(':')[0])
+    // Una nota «Heads up» (contratto 1.172) dice la sua sessione in `session`, non nel testo.
+    for (const s of st.suggestions!) expect(names, s.text).toContain(s.kind === 'heads_up' ? s.session : s.text.split(':')[0])
   })
   it('demo_allineata: in chat si vedono il riquadro, Non provato e il nome di un compito', () => {
     const text = w.transcripts.master.find(e => e.id === 'a0')!.text ?? ''

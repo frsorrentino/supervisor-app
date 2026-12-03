@@ -2157,6 +2157,15 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="monitor_every">ogni %s</string>
     <string name="monitor_example_text">dati d\'esempio, non veri</string>
     <string name="sug_open_chart">Apri il grafico</string>
+    <!-- app-avvisi-posizione-02-12, proposta B: la fascia in cima alla home e i suggerimenti aperti da soli in Bacheca. -->
+    <string name="notices_title">Avvisi e suggerimenti</string>
+    <string name="sug_discard">Scarta</string>
+    <string name="sug_remedy">Rimedio</string>
+    <string name="sug_others">Altri %1$d</string>
+    <string name="undo_discard">Scartato: %1$s</string>
+    <string name="sug_sent_to">mandato a %1$s</string>
+    <string name="sug_sent_to_ad">mandato ad %1$s</string>
+    <string name="sug_kind_heads_up">Avviso di Claude Code</string>
     <string name="monitor_limit">limite %s</string>
     <string name="monitor_yes">sì</string>
     <string name="monitor_no">no</string>

@@ -168,7 +168,8 @@ fun SummaryList(
     // Esiti sta dentro Sessioni e parte chiusa (app-home-tre-categorie-06-11).
     // Di partenza le voci sono chiuse col loro riassunto (app-home-voci-chiuse-10-11, Franz 10/11 21:28: «Di base, le voci della home
     // devono apparire chiuse, sia da app che da PWA»); restano aperte le sessioni, che stanno a sé. Una voce toccata si ricorda.
-    startOpen: Set<String> = setOf("sessions"),
+    // app-avvisi-posizione-02-12 (proposte A e B): i suggerimenti in Bacheca si aprono da soli, coi primi tre.
+    startOpen: Set<String> = setOf("sessions", "suggestions"),
     /**
      * La sessione appena chiusa dal pannello di chiusura, con la riga «chiusa alle …» (Franz, 08/10 18:59, volo al contrario):
      * la sua card in cima alle sessioni è dove la pagina atterra tornando alla home; poi si richiude da sola.
@@ -356,7 +357,15 @@ fun SummaryList(
     }
     var usageOpen by remember { section("usage") }
     var esitiOpen by remember { section("esiti") }
-    var suggestionsOpen by remember { section("suggestions") }
+    // app-avvisi-posizione-02-12: all'aggiornamento i suggerimenti si aprono una volta, anche se erano stati chiusi; dopo si ricorda.
+    var suggestionsOpen by remember {
+        section("suggestions").also { s ->
+            if (parts == null && "suggestions" in startOpen && prefs != null && runCatching { !prefs.getBoolean("suggerimenti_aperti", false) }.getOrDefault(false)) {
+                s.value = true
+                runCatching { prefs.edit().putBoolean("suggestions", true).putBoolean("suggerimenti_aperti", true).apply() }
+            }
+        }
+    }
     var lavoriOpen by remember { section("lavori") }
     var pluginsOpen by remember { section("plugins") }
     var laterOpen by remember(f) { f.state("later", false) }
@@ -781,6 +790,8 @@ fun SummaryList(
         if (allDone && parts == null) item(key = "all-done") { Box(moving().fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { AllDoneCheck() } }
         // Contratto 1.83: dopo 120 s la domanda torna al terminale, quindi sta sopra a tutto il resto.
         if (parts == null) elicitations.forEach { e -> item(key = "elicit-${e.id}") { Box(moving()) { ElicitationCard(e, now, onElicit) } } }
+        // app-avvisi-posizione-02-12, proposta B (la consigliata, 03/12): gli avvisi e i suggerimenti in una fascia sopra le sessioni.
+        if (parts == null) suggestions?.takeIf { it.shown.isNotEmpty() }?.let { v -> item(key = "avvisi-fascia") { Box(moving()) { AvvisiBand(v, now, onSuggestion) } } }
         // Niente barra «N ti aspetta(no)» in cima (app-per-te-ti-aspetta-05-11, Franz 05/11 13:48, scelta A, come la web): chi
         // aspetta lo dicono il riquadro e «Ti aspettano»; nelle sessioni resta la scheda con Rispondi (ElsewherePill).
         // Strada B (Franz 23/10 23:08, mockup del 23/10): un lavoro di una sessione aperta sta nella sua scheda, come gli ok;
@@ -1242,6 +1253,8 @@ fun SummaryList(
                 elicitations.forEach { e -> item(key = "elicit-${e.id}") { Box(Modifier.animateItem()) { ElicitationCard(e, now, onElicit) } } }
                 if (allDone) item(key = "all-done") { Box(Modifier.animateItem().fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { AllDoneCheck() } }
             }
+            // Sulla plancia la fascia degli avvisi sta in cima alla colonna delle sessioni (app-avvisi-posizione-02-12, proposta B).
+            if (part == "sessions") suggestions?.takeIf { it.shown.isNotEmpty() }?.let { v -> item(key = "avvisi-fascia") { Box(Modifier.animateItem()) { AvvisiBand(v, now, onSuggestion) } } }
             // La colonna Sessioni (app-home-sessioni-a-se-08-11): le sessioni stanno a sé, con Chiuse.
             val keys = if (part == "sessions") listOf("sessions") else (up.filter { k -> catFor(k) == part } + cats.firstOrNull { c -> c.id == part }?.sections.orEmpty()).distinct()
             val before = dragPresent.size

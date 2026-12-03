@@ -2217,22 +2217,30 @@ class MainActivity : ComponentActivity() {
         val sugDone = remember { mutableStateListOf<String>() }
         // «Parliamone» (Franz 25/10 07:36; contratto 1.88): l'op suggestion con discuss, così il registro la vede; la voce resta
         // per Accetta. Se il relay non la prende, il prompt fisso di prima alla master.
-        val answerSuggestion: (it.pixelbox.cmwatch.contract.Suggestion, String, String?) -> Unit = { sg, action, choice -> if (action == "discuss") {
-            open = null; masterChat = true
+        val answerSuggestion: (it.pixelbox.cmwatch.contract.Suggestion, String, String?) -> Unit = { sg, action, choice ->
+            // Contratto 1.172: per una nota «Heads up» il relay manda Parliamone e Accetta alla sua sessione; Parliamone apre quella.
+            val to = it.pixelbox.cmwatch.rules.Suggestions.who(sg)
+            if (action == "discuss") {
+            if (to != null) open = to else { open = null; masterChat = true }
             scope.launch {
                 val id = runCatching { app.repo.suggestion(sg.id, "discuss") }.getOrNull()
                 val r = id?.let { kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(it) }[it] } }
-                if (r?.ok != true) sendPrompt(it.pixelbox.cmwatch.rules.ContextActions.MASTER, getString(R.string.sug_discuss_prompt, sg.text.trim().let { x -> if (x.endsWith('.') || x.endsWith('?') || x.endsWith('!')) x else "$x." }))
+                if (r?.ok != true && to != null) android.widget.Toast.makeText(this@MainActivity, r?.text ?: getString(R.string.sug_refused), android.widget.Toast.LENGTH_LONG).show()
+                else if (r?.ok != true) sendPrompt(it.pixelbox.cmwatch.rules.ContextActions.MASTER, getString(R.string.sug_discuss_prompt, sg.text.trim().let { x -> if (x.endsWith('.') || x.endsWith('?') || x.endsWith('!')) x else "$x." }))
             }
         } else { sugDone.add(sg.id)
             // Voce 4 di app-animazioni-seconde-26-11: Non ora e Mai partono dopo 5 s, con «Annulla» che rimette la voce.
             val go: () -> Unit = { scope.launch {
-            val id = runCatching { app.repo.suggestion(sg.id, action, choice) }.getOrNull()
+            // Scarta della fascia in cima alla home (app-avvisi-posizione-02-12) è «never» per il relay, con l'Annulla che dice «Scartato».
+            val id = runCatching { app.repo.suggestion(sg.id, if (action == "discard") "never" else action, choice) }.getOrNull()
             val r = id?.let { kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(it) }[it] } }
-            if (r?.ok == true) android.widget.Toast.makeText(this@MainActivity, getString(when (action) { "accept", "choose" -> R.string.sug_sent; "later" -> R.string.sug_hidden; else -> R.string.sug_never_done }), android.widget.Toast.LENGTH_SHORT).show()
+            if (r?.ok == true) android.widget.Toast.makeText(this@MainActivity, when {
+                to != null && (action == "accept" || action == "choose") -> getString(if (it.pixelbox.cmwatch.rules.Preposition.ad(to)) R.string.sug_sent_to_ad else R.string.sug_sent_to, to)
+                else -> getString(when (action) { "accept", "choose" -> R.string.sug_sent; "later" -> R.string.sug_hidden; else -> R.string.sug_never_done })
+            }, android.widget.Toast.LENGTH_SHORT).show()
             else { sugDone.remove(sg.id); android.widget.Toast.makeText(this@MainActivity, r?.text ?: getString(R.string.sug_refused), android.widget.Toast.LENGTH_LONG).show() }
         } }
-            if (action == "later" || action == "never") it.pixelbox.cmwatch.mobile.ui.Undo.later(scope, getString(if (action == "later") R.string.undo_later else R.string.undo_never, sg.text.trim().lineSequence().first()), go) { sugDone.remove(sg.id) }
+            if (action == "later" || action == "never" || action == "discard") it.pixelbox.cmwatch.mobile.ui.Undo.later(scope, getString(when (action) { "later" -> R.string.undo_later; "discard" -> R.string.undo_discard; else -> R.string.undo_never }, sg.text.trim().lineSequence().first()), go) { sugDone.remove(sg.id) }
             else go()
         } }
         val doneForPerson: (it.pixelbox.cmwatch.contract.Commitment) -> Unit = { c ->
