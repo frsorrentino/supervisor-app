@@ -56,7 +56,7 @@ class AppUpdater(private val ctx: Context, private val scope: CoroutineScope) {
     /** Contratto 1.99: se la build di una prova è già su questo telefono; lo decide l'app, il relay non lo sa. */
     fun buildOf(tag: String): it.pixelbox.cmwatch.rules.BancoProva.Build = it.pixelbox.cmwatch.rules.BancoProva.build(tag, releases, installed().installedAt)
 
-    /** Da solo, all'apertura dell'app: non più di una volta ogni mezz'ora. */
+    /** Da solo, all'apertura dell'app e ogni 10 minuti mentre è aperta: non più di una volta ogni 5 minuti ([AppUpdate.CHECK_EVERY_S]). */
     fun checkIfDue(now: Long = System.currentTimeMillis() / 1000) {
         if (!BuildConfig.SELF_UPDATE) return
         if (AppUpdate.due(prefs.getLong(CHECKED, 0), now)) check()

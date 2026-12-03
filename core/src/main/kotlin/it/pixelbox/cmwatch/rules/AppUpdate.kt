@@ -36,8 +36,17 @@ object AppUpdate {
         else -> Tap.CHECK
     }
 
-    /** Da solo l'app controlla al più ogni mezz'ora; «Controlla ora» passa sempre. Anonimo: 60 richieste l'ora. */
+    /** Da sola l'app controlla al più ogni 5 minuti (il cancello di [due]); «Controlla ora» passa sempre. Anonimo: 60 richieste l'ora. */
     const val CHECK_EVERY_S = 5 * 60L
+
+    /**
+     * app-tablet-controllo-aggiornamenti-03-12 (Franz 03/12 22:10): con l'app aperta, un controllo ogni 10 minuti; prima si controllava solo
+     * tornando in primo piano, e il tablet fermo sulla plancia non lo faceva mai. Passa dal cancello di [CHECK_EVERY_S].
+     */
+    const val OPEN_EVERY_S = 10 * 60L
+
+    /** Il massimo di controlli da soli in un'ora per dispositivo: il cancello; due sulla stessa rete restano sotto la metà delle 60. */
+    fun maxChecksPerHour(): Int = (3600 / CHECK_EVERY_S).toInt()
 
     data class Release(
         val tag: String, val name: String, val publishedAt: Long, val prerelease: Boolean, val url: String, val size: Long,

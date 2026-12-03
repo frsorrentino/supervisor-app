@@ -31,6 +31,7 @@ import it.pixelbox.cmwatch.mobile.ui.ModalBottomSheet
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import it.pixelbox.cmwatch.contract.CmdOp
 import it.pixelbox.cmwatch.contract.SessionState
@@ -314,6 +315,16 @@ class MainActivity : ComponentActivity() {
         themeChoice = it.pixelbox.cmwatch.rules.AppTheme.fromKey(themePrefs.getString("choice", null))
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) intent?.let(::route)
+        // app-tablet-controllo-aggiornamenti-03-12 (Franz 03/12 22:10): con l'app aperta un controllo ogni 10 minuti, finché è almeno STARTED;
+        // il tablet fermo sulla plancia controllava solo all'avvio (onStart). Il cancello di checkIfDue resta: al più ogni 5 minuti.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(it.pixelbox.cmwatch.rules.AppUpdate.OPEN_EVERY_S * 1000)
+                    app.updater.checkIfDue()
+                }
+            }
+        }
         val rotating = savedInstanceState?.getBoolean(KEY_ROTATING) == true
         launchId = savedInstanceState?.getString(KEY_LAUNCH)?.takeIf { rotating } ?: java.util.UUID.randomUUID().toString()
         enableEdgeToEdge()
