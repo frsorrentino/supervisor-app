@@ -87,6 +87,13 @@ class SuggestionsTest {
         assertEquals(Suggestions.BandSeen(false, emptySet()), Suggestions.bandSeen(listOf(idea), setOf("n1")))
     }
 
+    // Il carosello (03/12 11:57): prima gli avvisi Heads up, poi i suggerimenti, ognuno dal più recente; tutta la coda.
+    @Test fun carouselPutsHeadsUpFirstThenTheNewest() {
+        val xs = listOf(q("i1", 4, 10, "idea"), q("n1", 2, 20, Suggestions.HEADS_UP), q("c1", 5, 40), q("n2", 2, 30, Suggestions.HEADS_UP), q("r1", 6, 50, "recurring"))
+        assertEquals(listOf("n2", "n1", "r1", "c1", "i1"), Suggestions.carousel(xs).map { it.id })
+        assertEquals(emptyList<String>(), Suggestions.carousel(emptyList()).map { it.id })
+    }
+
     // Contratto 1.172: una nota heads_up dice la sua sessione e il rimedio; le altre voci no, anche con quei campi.
     @Test fun headsUpHasItsSessionAndRemedy() {
         val list = Json.parseToJsonElement(Fixtures.read("suggestion-heads-up.json")).jsonObject.getValue("suggestions").jsonArray

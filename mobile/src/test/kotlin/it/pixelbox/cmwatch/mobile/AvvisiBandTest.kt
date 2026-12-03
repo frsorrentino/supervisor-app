@@ -40,17 +40,17 @@ class AvvisiBandTest {
     private fun visible(xs: List<Suggestion>) = Suggestions.visible(State(v = 1, ts = now, host = "pc", sessions = emptyList(), suggestions = xs), emptySet(), now)
 
     // Nell'app la fascia è la sottosezione di Sessioni con la freccia (03/12): i provini la disegnano così, aperta o chiusa.
-    private fun band(xs: List<Suggestion>, open: String? = null, shut: Boolean = false) = paparazzi.snapshot {
+    private fun band(xs: List<Suggestion>, at: Int = 0, shut: Boolean = false) = paparazzi.snapshot {
         CmPhoneTheme(still = true) {
-            Column(Modifier.background(V3.Bg).padding(12.dp)) { AvvisiBand(visible(xs), now, { _, _, _ -> }, openAtStart = open, open = !shut, onToggle = {}) }
+            Column(Modifier.background(V3.Bg).padding(12.dp)) { AvvisiBand(visible(xs), now, { _, _, _ -> }, startAt = at, open = !shut, onToggle = {}) }
         }
     }
 
-    // La prima nota aperta: atlas-shop e da quanto, il testo, il rimedio che Accetta le manda, Accetta col velo ambra, Parliamone, Scarta;
-    // sotto in riga l'altra nota e un'idea della master, col suo tipo al posto della sessione.
+    // Il carosello (03/12 11:57): la prima nota intera, atlas-shop e da quanto, il testo, il rimedio, Accetta col velo ambra, Parliamone,
+    // Scarta; a destra il bordo della scheda dopo, accanto al titolo «1/3».
     @Test fun fasciaNotaAperta() = band(notes + idea)
-    // Un tocco sulla seconda riga la apre lì e chiude la prima in riga.
-    @Test fun fasciaSecondaAperta() = band(notes + idea, open = "s-5211a7ea43")
+    // Scorsa alla seconda: «2/3», l'altra nota, alta come la prima.
+    @Test fun fasciaSecondaAperta() = band(notes + idea, at = 1)
     // Una scelta della master aperta: le sue opzioni al posto di Accetta, poi Parliamone e Scarta; niente rimedio.
     @Test fun fasciaScelta() = band(listOf(choice, cleanup, idea))
 
@@ -68,7 +68,7 @@ class AvvisiBandTest {
 
     // Chiusa (app-avvisi-posizione-02-12, 03/12): resta la riga col titolo, il numero e la freccia in giù.
     @Test fun fasciaChiusa() = band(notes + idea, shut = true)
-    // Oltre le prime tre voci, «Altri 2» in fondo: la coda intera sta qui, non più in Bacheca.
+    // Tutta la coda nel carosello, non più in Bacheca: cinque voci, le note prima, «1/5».
     @Test fun fasciaAltri() = band(notes + listOf(idea, cleanup, recurring))
 
     // In Bacheca i suggerimenti si aprono da soli coi primi tre; il resto con «Altri 2».

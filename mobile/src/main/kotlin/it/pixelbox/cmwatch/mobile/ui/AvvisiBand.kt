@@ -1,6 +1,20 @@
 package it.pixelbox.cmwatch.mobile.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +62,10 @@ import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.Suggestions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.round
+import kotlin.math.roundToInt
 
 /**
  * La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12; la scheda di scelta
@@ -58,15 +76,17 @@ import kotlinx.coroutines.launch
  * (Scarta: «never» per il relay, dopo 5 s con «Annulla», in MainActivity come Mai) o choose con l'opzione.
  *
  * Dal 03/12 (Franz, ritocchi della B) è la prima sottosezione di Sessioni, sotto la sua riga e sopra «Ti aspettano», e la sola casa dei
- * suggerimenti: in Bacheca non ci sono più, quindi qui «Altri N» mostra la coda intera. [open]/[onToggle]: la riga del titolo la chiude e
- * la apre con la freccia della riga Sessioni ([SectionArrow]); chiusa resta la riga col numero. Senza [onToggle] (i provini) è sempre aperta.
+ * suggerimenti: in Bacheca non ci sono più. [open]/[onToggle]: la riga del titolo la chiude e la apre con la freccia della riga Sessioni
+ * ([SectionArrow]); chiusa resta la riga col numero. Senza [onToggle] (i provini) è sempre aperta.
+ *
+ * Il carosello (Franz 03/12 11:57, «i suggerimenti siano scorrevoli orizzontalmente uno alla volta», scelte della master): tutta la coda
+ * una scheda alla volta, prima gli avvisi Heads up e poi i suggerimenti dal più recente ([Suggestions.carousel]); si scorre col dito e si
+ * aggancia a una scheda, si vede il bordo della successiva, accanto al titolo «2/5». Ogni scheda ha i suoi tasti; dopo Accetta o Scarta la
+ * scheda esce ed entra la successiva al suo posto. Tutte alte come la più alta, così niente salta; niente scorrimento da solo, e con le
+ * animazioni ridotte l'aggancio è immediato. [startAt]: la scheda in vista all'inizio, per i provini.
  */
 @Composable
-internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, openAtStart: String? = null, open: Boolean = true, onToggle: (() -> Unit)? = null) {
-    // [openAtStart]: la voce aperta all'inizio, per i provini del tocco su una riga; nell'app la prima.
-    var tapped by remember { mutableStateOf(openAtStart) }
-    // «Altri N»: la coda intera, che prima stava in Bacheca.
-    var every by remember { mutableStateOf(false) }
+internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, startAt: Int = 0, open: Boolean = true, onToggle: (() -> Unit)? = null) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     // Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna.
@@ -78,31 +98,64 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
         scope.launch { delay(3_000); leaving.remove(s.id) }
         Unit
     }
-    val shown = (if (every) v.all else v.shown).filter { it.id !in leaving }
-    if (shown.isEmpty()) return
-    val opened = Suggestions.bandOpen(v.copy(shown = shown), tapped)
-    val othersN = if (every) 0 else Suggestions.others(v)
+    val cards = Suggestions.carousel(v.all).filter { it.id !in leaving }
+    if (cards.isEmpty()) return
     val bulb = ImageVector.vectorResource(R.drawable.ic_bulb)
-    // Le misure del mockup della scelta (docs/mockup/2026-12-02-avvisi-posizione/avvisi.html, #B): la carta col filo ambra.
+    val off = animationsOff()
+    val density = LocalDensity.current
+    val gap = 8.dp
+    val pad = 14.dp
+    // Quanto si vede della scheda dopo: abbastanza per capire che scorre.
+    val peek = 22.dp
+    var stepPx by remember { mutableFloatStateOf(0f) }
+    val scroll = rememberScrollState()
+    androidx.compose.runtime.LaunchedEffect(stepPx) { if (startAt > 0 && stepPx > 0f) scroll.scrollTo((startAt * stepPx).toInt()) }
+    val index by remember(cards.size) {
+        derivedStateOf {
+            when {
+                stepPx <= 0f -> 0
+                scroll.maxValue > 0 && scroll.value >= scroll.maxValue - 1 -> cards.size - 1
+                else -> (scroll.value / stepPx).roundToInt().coerceIn(0, cards.size - 1)
+            }
+        }
+    }
+    // L'aggancio: il dito lascia e la scheda più vicina (o la successiva, con uno slancio) si mette al suo posto.
+    val snapFling = remember(scroll, off) {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                if (stepPx <= 0f) return initialVelocity
+                val from = scroll.value.toFloat()
+                val at = from / stepPx
+                val to = (when { initialVelocity > 600f -> ceil(at); initialVelocity < -600f -> floor(at); else -> round(at) } * stepPx).coerceIn(0f, scroll.maxValue.toFloat())
+                if (off) scrollBy(to - from)
+                else { var last = from; animate(from, to, initialVelocity, spring(stiffness = Spring.StiffnessMediumLow)) { x, _ -> scrollBy(x - last); last = x } }
+                return 0f
+            }
+        }
+    }
     val shape = V3.Shape
     Column(Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), shape).testTag("avvisi-fascia")) {
         val head = Modifier.fillMaxWidth().then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
         // Chiusa, la riga col numero ha lo stesso respiro sopra e sotto; con la freccia il margine destro è quello delle righe del tabellone.
-        Row(head.padding(start = 14.dp, end = if (onToggle != null) 10.dp else 14.dp, top = 11.dp, bottom = if (open) 4.dp else 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(head.padding(start = 14.dp, end = if (onToggle != null) 10.dp else 14.dp, top = 11.dp, bottom = if (open) 8.dp else 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(bulb, null, Modifier.size(18.dp), tint = V3.Wait)
             Text(stringResource(R.string.notices_title), Modifier.weight(1f), style = V3.Name.copy(fontSize = 16.sp, lineHeight = 22.sp, color = V3.Wait), maxLines = 1, overflow = TextOverflow.Clip)
-            Text(v.total.toString(), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
+            // Aperta il contatore della scheda in vista, «2/5»; chiusa il numero.
+            Text(if (open) stringResource(R.string.notices_counter, index + 1, cards.size) else v.total.toString(), Modifier.testTag("avvisi-contatore"), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
             if (onToggle != null) SectionArrow(open)
         }
-        if (open) {
-            shown.forEachIndexed { i, s ->
-                // Il filo divide le voci; la prima, sotto il titolo, non ne ha.
-                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
-                if (s.id == opened) BandOpenItem(s, now, answer) else BandRow(s, now, bulb) { tapped = s.id }
-            }
-            if (othersN > 0) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
-                Box(Modifier.padding(horizontal = 4.dp, vertical = 2.dp).testTag("avvisi-altri")) { SugText(stringResource(R.string.sug_others, othersN)) { every = true } }
+        if (open) BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardW = if (cards.size > 1) maxWidth - pad - gap - peek else maxWidth - pad * 2
+            androidx.compose.runtime.SideEffect { stepPx = with(density) { (cardW + gap).toPx() } }
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max).horizontalScroll(scroll, flingBehavior = snapFling).padding(start = pad, end = pad, bottom = 12.dp).testTag("avvisi-carosello"),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                cards.forEach { s ->
+                    androidx.compose.runtime.key(s.id) {
+                        Box(Modifier.width(cardW).fillMaxHeight().clip(shape).background(V3.S2)) { BandCard(s, now, answer) }
+                    }
+                }
             }
         }
     }
@@ -114,9 +167,9 @@ private fun whoOf(s: Suggestion): String = Suggestions.who(s) ?: stringResource(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BandOpenItem(s: Suggestion, now: Long, answer: (Suggestion, String, String?) -> Unit) {
+private fun BandCard(s: Suggestion, now: Long, answer: (Suggestion, String, String?) -> Unit) {
     val small = V3.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx2)
-    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 12.dp).testTag("avviso-${s.id}")) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp).testTag("avviso-${s.id}")) {
         Text("${whoOf(s)} · ${Durations.since(s.at, now)}", style = small, maxLines = 1, overflow = TextOverflow.Clip)
         Text(s.text, Modifier.padding(top = 2.dp), style = V3.Body.copy(fontSize = 15.5.sp, lineHeight = 22.sp))
         Suggestions.remedy(s)?.let { fix ->
@@ -133,21 +186,5 @@ private fun BandOpenItem(s: Suggestion, now: Long, answer: (Suggestion, String, 
             Box(Modifier.testTag("avviso-parliamone")) { V3Pill(stringResource(R.string.sug_discuss)) { answer(s, "discuss", null) } }
             Box(Modifier.testTag("avviso-scarta")) { SugText(stringResource(R.string.sug_discard)) { answer(s, "discard", null) } }
         }
-    }
-}
-
-/** Una voce chiusa: la lampadina, il testo su due righe al massimo (tagliato senza «…»), chi e da quanto; il tocco la apre lì. */
-@Composable
-private fun BandRow(s: Suggestion, now: Long, bulb: ImageVector, onOpen: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 11.dp).testTag("avviso-${s.id}"),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
-    ) {
-        Icon(bulb, null, Modifier.padding(top = 2.dp).size(18.dp), tint = V3.Tx2)
-        Column(Modifier.weight(1f)) {
-            Text(s.text, style = V3.Body.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 2, overflow = TextOverflow.Clip)
-            Text("${whoOf(s)} · ${Durations.since(s.at, now)}", style = V3.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx2), maxLines = 1, overflow = TextOverflow.Clip)
-        }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = V3.Tx3)
     }
 }

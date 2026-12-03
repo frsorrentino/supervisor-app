@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { State, Suggestion } from './contract'
-import { HEADS_UP, KINDS, bandOpen, bandSeen, known, options, others, remedy, visible, who } from './suggestions'
+import { HEADS_UP, KINDS, bandOpen, bandSeen, carousel, known, options, others, remedy, visible, who } from './suggestions'
 
 const sg = (id: string, at: number, expires_at: number | null = null): Suggestion => ({ id, kind: 'cleanup', key: `k-${id}`, text: id, prompt: `p ${id}`, at, expires_at })
 const st = (suggestions?: Suggestion[]) => ({ suggestions } as unknown as State)
@@ -67,6 +67,12 @@ describe('Suggerimenti della master (contratto 1.84, scheda A)', () => {
     expect(bandSeen([note, q('n2', 2, 50, HEADS_UP)], ['n1'])).toEqual({ reopen: true, seen: ['n1', 'n2'] })
     // Una nota uscita si dimentica; senza note non si riapre niente.
     expect(bandSeen([idea], ['n1'])).toEqual({ reopen: false, seen: [] })
+  })
+  // Il carosello (03/12 11:57): prima gli avvisi Heads up, poi i suggerimenti, ognuno dal più recente; tutta la coda.
+  it('il carosello mette prima gli avvisi Heads up, poi i più recenti', () => {
+    const xs = [q('i1', 4, 10, 'idea'), q('n1', 2, 20, HEADS_UP), q('c1', 5, 40), q('n2', 2, 30, HEADS_UP), q('r1', 6, 50, 'recurring')]
+    expect(carousel(xs).map(s => s.id)).toEqual(['n2', 'n1', 'r1', 'c1', 'i1'])
+    expect(carousel([])).toEqual([])
   })
   // Contratto 1.172: una nota heads_up dice la sua sessione e il rimedio; le altre voci no, anche con quei campi.
   it('una nota heads_up ha la sua sessione e il rimedio', () => {

@@ -3,7 +3,8 @@
   import { since } from './durations'
   import { split } from './itemRows'
   import SectionArrow from './SectionArrow.svelte'
-  import { bandOpen, bandSeen, options, remedy, who } from './suggestions'
+  import { bandSeen, carousel, options, remedy, who } from './suggestions'
+  import { reducedMotion } from './motion'
   import { t } from './t'
   import { later } from './undo.svelte'
   // La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12; la scheda di scelta
@@ -12,9 +13,14 @@
   // nota il rimedio che Accetta le manda, e i tasti Accetta (il velo ambra dei Tasti B), Parliamone e Scarta; le altre sono righe, e un
   // tocco su una riga la apre lì. Una `choice` ha le sue opzioni al posto di Accetta. Come AvvisiBand.kt.
   // Dal 03/12 (Franz, ritocchi della B) è la prima sottosezione di Sessioni, sotto la sua riga e sopra «Ti aspettano», e la sola casa dei
-  // suggerimenti: in Bacheca non ci sono più, quindi qui «Altri N» mostra la coda intera (`all`). La riga del titolo la chiude e la apre con
-  // la freccia della riga Sessioni (SectionArrow); chiusa resta la riga col numero. Lo stato resta sul dispositivo; un avviso Heads up nuovo
-  // la riapre da sola, un suggerimento nuovo cambia solo il numero (bandSeen).
+  // suggerimenti: in Bacheca non ci sono più. La riga del titolo la chiude e la apre con la freccia della riga Sessioni (SectionArrow);
+  // chiusa resta la riga col numero. Lo stato resta sul dispositivo; un avviso Heads up nuovo la riapre da sola, un suggerimento nuovo
+  // cambia solo il numero (bandSeen).
+  // Il carosello (Franz 03/12 11:57, «i suggerimenti siano scorrevoli orizzontalmente uno alla volta», scelte della master): tutta la coda
+  // (`all`) una scheda alla volta, prima gli avvisi Heads up e poi i suggerimenti dal più recente (carousel); si scorre e si aggancia a una
+  // scheda (scroll-snap), si vede il bordo della successiva, accanto al titolo «2/5»; sul web largo anche ‹ › e i tasti freccia. Ogni
+  // scheda ha i suoi tasti; dopo Accetta o Scarta esce ed entra la successiva al suo posto. Tutte alte come la più alta; niente scorrimento
+  // da solo; con «riduci movimento» il salto è immediato.
   let { shown, all = null, total, now, onAnswer }: {
     shown: Suggestion[]; all?: Suggestion[] | null; total: number; now: number
     onAnswer: (s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', choice?: string) => void
@@ -31,13 +37,28 @@
     if (r.reopen) isOpen = true
     try { if (r.reopen) localStorage.setItem(OPEN, '1'); localStorage.setItem(SEEN, JSON.stringify(r.seen)) } catch { /* idem */ }
   })
-  let every = $state(false)
-  let tapped = $state<string | null>(null)
   // Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna. Scarta parte dopo 5 s, con «Annulla» che la rimette.
   let leaving = $state<Record<string, string>>({})
-  const rows = $derived((every ? queue : shown).filter(s => !leaving[s.id]))
-  const othersN = $derived(every ? 0 : Math.max(0, total - shown.length))
-  const open = $derived(bandOpen({ shown: rows }, tapped))
+  const cards = $derived(carousel(queue).filter(s => !leaving[s.id]))
+  let track = $state<HTMLDivElement | null>(null)
+  let index = $state(0)
+  const GAP = 8
+  const step = () => ((track?.querySelector('.acard') as HTMLElement | null)?.offsetWidth ?? 0) + GAP
+  function onScroll() {
+    if (!track) return
+    const st = step()
+    index = track.scrollLeft >= track.scrollWidth - track.clientWidth - 1 && track.scrollWidth > track.clientWidth ? cards.length - 1 : st > GAP ? Math.min(cards.length - 1, Math.round(track.scrollLeft / st)) : 0
+  }
+  // Una scheda esce: il contatore segue la posizione nuova.
+  $effect(() => { void cards.length; queueMicrotask(onScroll) })
+  function go(d: number) {
+    if (!track) return
+    const to = Math.max(0, Math.min(cards.length - 1, index + d))
+    track.scrollTo({ left: to * step(), behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
+  function key(e: KeyboardEvent) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
+  }
   function answer(s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', option?: string) {
     leaving = { ...leaving, [s.id]: action }
     const back = () => { const { [s.id]: _, ...rest } = leaving; leaving = rest }
@@ -51,32 +72,32 @@
 
 {#snippet bulb()}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></svg>{/snippet}
 
-{#if rows.length}
+{#if cards.length}
   <section class="band" data-testid="avvisi-fascia" aria-label={t.noticesTitle}>
-    <button class="bt" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span><small>{total}</small><SectionArrow up={isOpen} /></button>
-    {#if isOpen}
-    {#each rows as s, i (s.id)}
-      {#if s.id === open}
-        {@const fix = remedy(s)}
-        <div class="open" class:sep={i > 0} data-testid="avviso-{s.id}">
-          <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
-          <p class="text">{s.text}</p>
-          {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
-          <div class="keys">
-            {#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{:else}<button class="ck main" data-testid="avviso-accetta" onclick={() => answer(s, 'accept')}>{t.sugAccept}</button>{/each}
-            <button class="ck" data-testid="avviso-parliamone" onclick={() => answer(s, 'discuss')}>{t.sugDiscuss}</button>
-            <button class="ck quiet" data-testid="avviso-scarta" onclick={() => answer(s, 'never')}>{t.sugDiscard}</button>
-          </div>
-        </div>
-      {:else}
-        <button class="row" class:sep={i > 0} type="button" aria-expanded="false" data-testid="avviso-{s.id}" onclick={() => (tapped = s.id)}>
-          {@render bulb()}
-          <span class="tx"><span class="line">{s.text}</span><small>{whoOf(s)} · {since(s.at, now)}</small></span>
-          <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-        </button>
+    <div class="bt">
+      <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span><small data-testid="avvisi-contatore">{isOpen ? `${index + 1}/${cards.length}` : total}</small><SectionArrow up={isOpen} /></button>
+      {#if isOpen && cards.length > 1}
+        <button class="nav" type="button" aria-label={t.noticesPrev} data-testid="avvisi-prima" disabled={index === 0} onclick={() => go(-1)}><span class="ms" aria-hidden="true">chevron_left</span></button>
+        <button class="nav" type="button" aria-label={t.noticesNext} data-testid="avvisi-dopo" disabled={index === cards.length - 1} onclick={() => go(1)}><span class="ms" aria-hidden="true">chevron_right</span></button>
       {/if}
-    {/each}
-    {#if othersN}<button class="others sep" type="button" data-testid="avvisi-altri" onclick={() => (every = true)}>{t.sugOthers(othersN)}</button>{/if}
+    </div>
+    {#if isOpen}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="track" bind:this={track} tabindex="0" role="group" aria-roledescription="carosello" aria-label={t.noticesTitle} data-testid="avvisi-carosello" onscroll={onScroll} onkeydown={key}>
+        {#each cards as s (s.id)}
+          {@const fix = remedy(s)}
+          <article class="acard" class:only={cards.length === 1} data-testid="avviso-{s.id}">
+            <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
+            <p class="text">{s.text}</p>
+            {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
+            <div class="keys">
+              {#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{:else}<button class="ck main" data-testid="avviso-accetta" onclick={() => answer(s, 'accept')}>{t.sugAccept}</button>{/each}
+              <button class="ck" data-testid="avviso-parliamone" onclick={() => answer(s, 'discuss')}>{t.sugDiscuss}</button>
+              <button class="ck quiet" data-testid="avviso-scarta" onclick={() => answer(s, 'never')}>{t.sugDiscard}</button>
+            </div>
+          </article>
+        {/each}
+      </div>
     {/if}
   </section>
 {/if}
@@ -84,12 +105,23 @@
 <style>
   /* Le misure del mockup approvato per la scelta (docs/mockup/2026-12-02-avvisi-posizione/avvisi.html, #B): la carta col filo ambra. */
   .band { border-radius: var(--angolo); background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--line)); overflow: hidden; }
-  .bt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 10px 4px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 16px/22px var(--display); color: var(--wait); }
+  .bt { display: flex; align-items: center; gap: 2px; padding-right: 6px; }
+  .btog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 11px 4px 8px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 16px/22px var(--display); color: var(--wait); }
   /* Chiusa, la riga col numero ha lo stesso respiro sopra e sotto. */
-  .bt[aria-expanded="false"] { padding-bottom: 11px; }
-  .bt small { margin-left: auto; font: 400 13px/18px var(--mono); color: var(--tx3); }
-  .others { display: block; width: 100%; padding: 11px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 15px var(--display); color: var(--tx2); }
-  .open { padding: 4px 14px 12px; }
+  .btog[aria-expanded="false"] { padding-bottom: 11px; }
+  .btog small { margin-left: auto; font: 400 13px/18px var(--mono); color: var(--tx3); font-variant-numeric: tabular-nums; }
+  /* ‹ › solo sul web largo; sul telefono si scorre col dito. */
+  .nav { display: none; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; }
+  .nav:disabled { color: var(--tx3); opacity: .45; cursor: default; }
+  @media (hover: hover) and (pointer: fine) { .nav:not(:disabled):hover { background: var(--s2); } }
+  @media (min-width: 600px) { .nav { display: grid; } }
+  /* Una scheda alla volta, agganciata; il bordo della successiva si vede a destra. Le schede sono alte come la più alta (stretch). */
+  .track { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 14px; padding: 0 14px 12px; scrollbar-width: none; overscroll-behavior-x: contain; scroll-behavior: smooth; outline: none; }
+  .track::-webkit-scrollbar { display: none; }
+  .track:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wait) 50%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
+  .acard { flex: 0 0 calc(100% - 16px); scroll-snap-align: start; display: flex; flex-direction: column; padding: 12px 14px; border-radius: var(--angolo); background: var(--s2); min-width: 0; }
+  .acard.only { flex-basis: 100%; }
   .who { font: 400 13px/18px var(--sans); color: var(--tx2); }
   .text { margin: 2px 0 0; font: 400 15.5px/22px var(--sans); color: var(--tx); overflow-wrap: anywhere; }
   .fix { margin: 6px 0 0; font: 400 14px/20px var(--sans); color: var(--tx2); overflow-wrap: anywhere; }
@@ -97,15 +129,4 @@
   .keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .keys .ck { min-height: 44px; padding: 0 16px; }
   .ck.quiet { background: transparent; color: var(--tx2); padding: 0 10px; }
-  /* Il filo divide le voci; la prima, sotto il titolo, non ne ha. */
-  .band .sep { border-top: 1px solid var(--line); }
-  .row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 11px 14px; border: 0; background: none; color: var(--tx); text-align: left; cursor: pointer; transition: background-color 140ms cubic-bezier(.23, 1, .32, 1); }
-  .row:active { background: var(--s2); }
-  @media (hover: hover) and (pointer: fine) { .row:hover { background: var(--s2); } }
-  .row > svg { flex: none; margin-top: 2px; color: var(--tx2); }
-  .row .chev { color: var(--tx3); }
-  .tx { flex: 1; min-width: 0; }
-  /* Due righe al massimo, tagliate senza «…» (regole di larghezza del 12/09): la voce intera si legge aprendola. */
-  .line { display: block; font: 400 15px/21px var(--sans); max-height: 42px; overflow: hidden; overflow-wrap: anywhere; }
-  .tx small { display: block; font: 400 13px/18px var(--sans); color: var(--tx2); }
 </style>

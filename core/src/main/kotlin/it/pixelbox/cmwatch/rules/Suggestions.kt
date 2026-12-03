@@ -56,6 +56,12 @@ object Suggestions {
      * ricordare, le note di adesso: quelle uscite si dimenticano, così il ricordo non cresce.
      */
     data class BandSeen(val reopen: Boolean, val seen: Set<String>)
+
+    /**
+     * Le schede del carosello della sottosezione (app-avvisi-posizione-02-12, Franz 03/12 11:57, «i suggerimenti siano scorrevoli
+     * orizzontalmente uno alla volta»): tutta la coda, prima gli avvisi Heads up e poi i suggerimenti, ognuno dal più recente.
+     */
+    fun carousel(all: List<Suggestion>): List<Suggestion> = all.sortedWith(compareBy<Suggestion> { it.kind != HEADS_UP }.thenByDescending { it.at })
     fun bandSeen(all: List<Suggestion>, seen: Set<String>): BandSeen {
         val heads = all.filter { it.kind == HEADS_UP }.map { it.id }.toSet()
         return BandSeen(heads.any { it !in seen }, heads)

@@ -42,6 +42,11 @@ export const others = (v: { shown: Suggestion[]; total: number }): number => Mat
 // La sottosezione «Avvisi e suggerimenti» chiusa si riapre da sola per un avviso Heads up nuovo (app-avvisi-posizione-02-12, 03/12); un
 // suggerimento nuovo cambia solo il numero. `seen`: gli id delle note già viste su questo dispositivo. Torna se riaprire e gli id da
 // ricordare, le note di adesso: quelle uscite si dimenticano, così il ricordo non cresce. Come Suggestions.bandSeen.
+// Le schede del carosello della sottosezione (app-avvisi-posizione-02-12, Franz 03/12 11:57, «i suggerimenti siano scorrevoli
+// orizzontalmente uno alla volta»): tutta la coda, prima gli avvisi Heads up e poi i suggerimenti, ognuno dal più recente. Come
+// Suggestions.carousel.
+export const carousel = (all: Suggestion[]): Suggestion[] => [...all].sort((a, b) => Number(a.kind !== HEADS_UP) - Number(b.kind !== HEADS_UP) || b.at - a.at)
+
 export function bandSeen(all: Suggestion[], seen: Iterable<string>): { reopen: boolean; seen: string[] } {
   const had = new Set(seen)
   const heads = [...new Set(all.filter(s => s.kind === HEADS_UP).map(s => s.id))]
