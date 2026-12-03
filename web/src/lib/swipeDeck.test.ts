@@ -53,6 +53,16 @@ describe('Swipe deck', () => {
     deck.up(360)
     expect(ids(deck)).toEqual(['b', 'a'])
   })
+  it('trascinando la prima, il testo della seconda compare col passo della salita', () => {
+    const deck = new SwipeDeck(['a', 'b', 'c'])
+    expect(deck.order.map(c => deck.look(c).text)).toEqual([1, 0, 0])
+    deck.down(100, 50, true, 0)
+    deck.move(155, 50, 100)
+    run(deck, 1)
+    expect(deck.look(deck.order[1]).text).toBeCloseTo(0.5, 1)
+    expect(deck.look(deck.order[1]).dim).toBeLessThan(0.22)
+    expect(deck.look(deck.order[2]).text).toBe(0)
+  })
   it("presa dalla metà bassa si inclina dall'altra parte", () => {
     const deck = new SwipeDeck(['a', 'b'])
     deck.down(100, 50, false, 0)

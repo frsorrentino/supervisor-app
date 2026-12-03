@@ -22,7 +22,7 @@ const tune = (s: Spring, [k, c]: [number, number]) => { s.k = k; s.c = c }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
 export type Card = { id: string; x: Spring; y: Spring; d: Spring; grabSign: number; flying: boolean }
-export type Look = { x: number; y: number; rotation: number; scale: number; alpha: number; dim: number; z: number; top: boolean }
+export type Look = { x: number; y: number; rotation: number; scale: number; alpha: number; dim: number; z: number; top: boolean; text: number }
 
 export class SwipeDeck {
   order: Card[]
@@ -151,9 +151,15 @@ export class SwipeDeck {
     const isTop = c === t
     const depth = Math.max(0, c.d.x - (isTop || c.flying ? 0 : p))
     const dd = Math.min(depth, 3)
+    // La successiva mentre si trascina la prima (Franz 03/12 21:49): si schiarisce e mostra il testo in proporzione, piena alla soglia;
+    // se il puntatore torna indietro torna scura.
+    const q = this.order[1] === c && this.drag && t ? clamp(Math.abs(t.x.x) / THRESHOLD, 0, 1) : 0
     return {
       x: c.x.x, y: c.y.x + dd * 16, rotation: c.x.x * 0.065 * c.grabSign, scale: 1 - dd * 0.055,
-      alpha: clamp(3.6 - depth, 0, 1), dim: depth > 0.01 ? dd * 0.22 : 0, z: c.flying ? 50 : 40 - Math.round(c.d.t), top: isTop,
+      alpha: clamp(3.6 - depth, 0, 1), dim: depth > 0.01 ? dd * 0.22 * (1 - q) : 0, z: c.flying ? 50 : 40 - Math.round(c.d.t), top: isTop,
+      // Il testo (Franz 03/12 21:03 e 21:49): pieno sulla scheda in cima e su quella in volo; su quella subito sotto compare mentre la prima
+      // si trascina, col passo della sua salita; sulle altre niente.
+      text: isTop || c.flying ? 1 : q,
     }
   }
 

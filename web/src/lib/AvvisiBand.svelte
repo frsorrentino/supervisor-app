@@ -229,7 +229,8 @@
           <article class="acard" class:under={!l?.top} onclick={() => { if (l?.top) expanded = expanded === s.id ? null : s.id }} style:visibility={fl ? 'hidden' : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={fl || (l != null && !l.top)} aria-hidden={l != null && !l.top ? 'true' : undefined}
             style:transform={l && !fl ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
             style:opacity={l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
-            {@render cardBody(s)}
+            <!-- Franz 03/12 21:49: mentre si trascina la prima, la successiva mostra il testo in proporzione (look.text). -->
+            <div class="reveal" style:opacity={l ? (l.top ? 1 : l.text) : 0}>{@render cardBody(s)}</div>
           </article>
         {/each}
       </div>
@@ -280,11 +281,12 @@
   .deck { display: grid; padding: 0 14px 12px; touch-action: pan-y; outline: none; isolation: isolate; box-sizing: content-box; }
   /* In mano o in volo: fuori dal flusso, sopra a tutto (la barra della master compresa), mai tagliata. */
   /* La riga di chi e quando più circa sei righe di testo (18 + 2 + 6 x 22). */
-  .cap { max-height: 152px; overflow: hidden; transition: opacity 180ms ease-out; }
+  .cap { max-height: 152px; overflow: hidden; }
   .cap.open { max-height: none; }
   .cap[data-over]:not(.open) { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
-  .acard.under .cap { opacity: 0; }
-  @media (prefers-reduced-motion: reduce) { .cap { transition: none; } }
+  .reveal { transition: opacity 180ms ease-out; }
+  .deck.dragging .reveal { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { transition: none; } }
   .flayer { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
   .acard.floating { position: fixed; }
   /* Da ferma il mazzo tiene dentro di sé lo z-index delle schede; con una scheda fuori dal flusso no, se no resterebbe chiusa lì. */

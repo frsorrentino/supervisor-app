@@ -65,6 +65,28 @@ class SwipeDeckTest {
         assertEquals(listOf("b", "a"), ids(deck))
     }
 
+    @Test fun `trascinando la prima, la seconda si schiarisce e mostra il testo, piena alla soglia, e torna scura se il dito torna`() {
+        val deck = SwipeDeck(listOf("a", "b", "c"))
+        assertEquals(listOf(1f, 0f, 0f), deck.order.map { deck.look(it).text })
+        deck.down(100f, 50f, upperHalf = true, now = 0f)
+        deck.move(155f, 50f, 100f)
+        run(deck, 1f)
+        // 55 px su 110 (la soglia): a metà, meno scura di prima.
+        assertEquals(0.5f, deck.look(deck.order[1]).text, 0.02f)
+        assertTrue(deck.look(deck.order[1]).dim < 0.22f)
+        assertEquals(0f, deck.look(deck.order[2]).text, 0f)
+        deck.move(240f, 50f, 300f)
+        run(deck, 1f)
+        assertEquals(1f, deck.look(deck.order[1]).text, 0f)
+        // Il dito torna: la seconda torna scura e senza testo.
+        deck.move(100f, 50f, 600f)
+        run(deck, 1f)
+        assertEquals(0f, deck.look(deck.order[1]).text, 0.01f)
+        deck.up(360f)
+        run(deck, 2f)
+        assertEquals(0f, deck.look(deck.order[1]).text, 0f)
+    }
+
     @Test fun `presa dalla metà bassa si inclina dall'altra parte`() {
         val deck = SwipeDeck(listOf("a", "b"))
         deck.down(100f, 50f, upperHalf = false, now = 0f)

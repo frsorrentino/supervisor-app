@@ -281,8 +281,9 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                         ) {
                             // Franz 03/12 21:03: il testo della scheda sotto si confondeva con quello sopra. Le schede sotto mostrano solo la
                             // superficie, oscurata; il testo entra in dissolvenza quando la scheda arriva in cima (e resta su quella in volo).
+                            // Franz 03/12 21:49: mentre si trascina la prima, la successiva mostra il testo in proporzione (look.text), subito.
                             val shows = l != null && (l.top || c?.flying == true)
-                            val textAlpha by androidx.compose.animation.core.animateFloatAsState(if (shows) 1f else 0f, if (off) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "testo-scheda")
+                            val textAlpha by androidx.compose.animation.core.animateFloatAsState(if (shows) 1f else l?.text ?: 0f, if (off || deck.dragging) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "testo-scheda")
                             Box(Modifier.graphicsLayer { alpha = textAlpha }) { Capped(CARD_CAP, expanded == s.id) { BandCard(s, now, answer) } }
                             // Le schede sotto si vedono e basta: niente tocchi alle opzioni di una scelta, niente lettura. Lo strato prende il tocco
                             // senza consumarlo, così il mazzo lo riceve.

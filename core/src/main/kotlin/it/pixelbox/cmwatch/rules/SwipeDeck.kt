@@ -40,7 +40,7 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
     }
 
     /** Come disegnare una scheda: spostamento, rotazione in gradi, scala, opacità, quanto scurirla (0-1, il nero sopra), ordine. */
-    data class Look(val x: Float, val y: Float, val rotation: Float, val scale: Float, val alpha: Float, val dim: Float, val z: Int, val top: Boolean)
+    data class Look(val x: Float, val y: Float, val rotation: Float, val scale: Float, val alpha: Float, val dim: Float, val z: Int, val top: Boolean, val text: Float = 0f)
 
     private class Drag(val card: Card, val x0: Float, val y0: Float, var lx: Float, var ly: Float, var lt: Float) {
         var vx = 0f
@@ -171,10 +171,17 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         val isTop = c === t
         val depth = max(0f, c.d.x - if (isTop || c.flying) 0f else p)
         val dd = min(depth, 3f)
+        // La successiva mentre si trascina la prima (Franz 03/12 21:49): si schiarisce e mostra il testo in proporzione, piena alla soglia;
+        // se il dito torna indietro torna scura.
+        val next = order.getOrNull(1) === c && drag != null && t != null
+        val q = if (next) (abs(t!!.x.x) / THRESHOLD).coerceIn(0f, 1f) else 0f
         return Look(
             x = c.x.x, y = c.y.x + dd * 16f, rotation = c.x.x * 0.065f * c.grabSign, scale = 1f - dd * 0.055f,
-            alpha = (3.6f - depth).coerceIn(0f, 1f), dim = if (depth > 0.01f) dd * 0.22f else 0f,
+            alpha = (3.6f - depth).coerceIn(0f, 1f), dim = if (depth > 0.01f) dd * 0.22f * (1f - q) else 0f,
             z = if (c.flying) 50 else 40 - c.d.t.roundToInt(), top = isTop,
+            // Il testo (Franz 03/12 21:03 e 21:49): pieno sulla scheda in cima e su quella in volo; su quella subito sotto compare mentre la
+            // prima si trascina, col passo della sua salita; sulle altre niente.
+            text = if (isTop || c.flying) 1f else q,
         )
     }
 
