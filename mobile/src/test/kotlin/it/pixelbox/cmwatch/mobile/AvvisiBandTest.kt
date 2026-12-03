@@ -48,10 +48,10 @@ class AvvisiBandTest {
         }
     }
 
-    // Il carosello (03/12 11:57): la prima nota intera, atlas-shop e da quanto, il testo, il rimedio, Accetta col velo ambra, Parliamone,
-    // Scarta; a destra il bordo della scheda dopo, accanto al titolo «1/3».
+    // Il mazzo (app-suggerimenti-mazzo-03-12, lo Swipe deck): in cima la prima nota intera, atlas-shop e da quanto, il testo, il rimedio,
+    // Accetta col velo ambra, Parliamone, Scarta; sotto spuntano le altre due, più piccole e più scure; accanto al titolo «1/3».
     @Test fun fasciaNotaAperta() = band(notes + idea)
-    // Scorsa alla seconda: «2/3», l'altra nota, alta come la prima.
+    // Lanciata la prima: in cima l'altra nota, «2/3», e la prima in fondo al mazzo.
     @Test fun fasciaSecondaAperta() = band(notes + idea, at = 1)
     // Una scelta della master aperta: le sue opzioni al posto di Accetta, poi Parliamone e Scarta; niente rimedio.
     @Test fun fasciaScelta() = band(listOf(choice, cleanup, idea))
@@ -70,7 +70,7 @@ class AvvisiBandTest {
 
     // Chiusa (app-avvisi-posizione-02-12, 03/12): resta la riga col titolo, «60%» con la sua barra, il numero e la freccia in giù.
     @Test fun fasciaChiusa() = band(notes + idea, shut = true)
-    // Tutta la coda nel carosello, non più in Bacheca: cinque voci, le note prima, «1/5».
+    // Tutta la coda nel mazzo, non più in Bacheca: cinque voci, le note prima, «1/5»; spuntano le due sotto.
     @Test fun fasciaAltri() = band(notes + listOf(idea, cleanup, recurring))
 
     // In Bacheca i suggerimenti si aprono da soli coi primi tre; il resto con «Altri 2».

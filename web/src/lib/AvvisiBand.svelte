@@ -5,6 +5,8 @@
   import SectionArrow from './SectionArrow.svelte'
   import { bandSeen, carousel, options, remedy, who } from './suggestions'
   import { reducedMotion } from './motion'
+  import { SwipeDeck } from './swipeDeck'
+  import { untrack } from 'svelte'
   import type { KpiSuggestions } from './contract'
   import { acceptRate } from './kpi'
   import { t } from './t'
@@ -18,11 +20,13 @@
   // suggerimenti: in Bacheca non ci sono più. La riga del titolo la chiude e la apre con la freccia della riga Sessioni (SectionArrow);
   // chiusa resta la riga col numero. Lo stato resta sul dispositivo; un avviso Heads up nuovo la riapre da sola, un suggerimento nuovo
   // cambia solo il numero (bandSeen).
-  // Il carosello (Franz 03/12 11:57, «i suggerimenti siano scorrevoli orizzontalmente uno alla volta», scelte della master): tutta la coda
-  // (`all`) una scheda alla volta, prima gli avvisi Heads up e poi i suggerimenti dal più recente (carousel); si scorre e si aggancia a una
-  // scheda (scroll-snap), si vede il bordo della successiva, accanto al titolo «2/5»; sul web largo anche ‹ › e i tasti freccia. Ogni
-  // scheda ha i suoi tasti; dopo Accetta o Scarta esce ed entra la successiva al suo posto. Tutte alte come la più alta; niente scorrimento
-  // da solo; con «riduci movimento» il salto è immediato.
+  // Il carosello (Franz 03/12 11:57, «i suggerimenti siano scorrevoli orizzontalmente uno alla volta»): tutta la coda (`all`) una scheda
+  // alla volta, prima gli avvisi Heads up e poi i suggerimenti dal più recente (carousel), «2/5» accanto al titolo. Dal 03/12 14:34 (Franz,
+  // «Posso applicare questo effetto allo scorrimento dei suggerimenti?») è lo Swipe deck di designbookmark, fedele (swipeDeck.ts): la
+  // scheda in cima segue il dito o il mouse e si inclina, quelle sotto salgono e sono più scure; lanciata vola via e torna in fondo al
+  // mazzo. Il gesto passa solo da una scheda all'altra: Accetta, Parliamone e Scarta restano tasti (dopo Accetta o Scarta la scheda esce e
+  // sale la successiva). ‹ › e i tasti freccia lanciano la scheda; con «riduci movimento» il passaggio è immediato. Il mazzo è alto come la
+  // scheda più alta (le schede stanno nella stessa cella della griglia), così niente salta.
   // `week`: com'è andata la settimana dei suggerimenti (Kpi13), che stava nella sezione della Bacheca: qui in piccolo nella riga del titolo,
   // aperta o chiusa (master 03/12), la percentuale in verde e sotto la barra coi colori di Kpi13. Come WeekMini in AvvisiBand.kt.
   let { shown, all = null, total, now, onAnswer, week = null }: {
@@ -44,61 +48,69 @@
   // Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna. Scarta parte dopo 5 s, con «Annulla» che la rimette.
   let leaving = $state<Record<string, string>>({})
   const cards = $derived(carousel(queue).filter(s => !leaving[s.id]))
-  let track = $state<HTMLDivElement | null>(null)
-  let index = $state(0)
-  const GAP = 8
-  const step = () => ((track?.querySelector('.acard') as HTMLElement | null)?.offsetWidth ?? 0) + GAP
-  function onScroll() {
-    if (!track) return
-    const st = step()
-    index = track.scrollLeft >= track.scrollWidth - track.clientWidth - 1 && track.scrollWidth > track.clientWidth ? cards.length - 1 : st > GAP ? Math.min(cards.length - 1, Math.round(track.scrollLeft / st)) : 0
+  // Il mazzo: il modello fedele, un fotogramma per volta finché qualcosa si muove, poi si ferma.
+  let deckEl = $state<HTMLDivElement | null>(null)
+  const deck = new SwipeDeck(cards.map(s => s.id), reducedMotion())
+  let frameN = $state(0)
+  let raf = 0
+  let last = 0
+  function wake() { if (raf) return; last = performance.now(); raf = requestAnimationFrame(tick) }
+  function tick(now: number) {
+    deck.frame((now - last) / 1000)
+    last = now
+    frameN++
+    raf = deck.settled() ? 0 : requestAnimationFrame(tick)
   }
-  // Una scheda esce: il contatore segue la posizione nuova.
-  $effect(() => { void cards.length; queueMicrotask(onScroll) })
-  function go(d: number) {
-    if (!track) return
-    const to = Math.max(0, Math.min(cards.length - 1, index + d))
-    track.scrollTo({ left: to * step(), behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }
-  // Franz 03/12 12:41, «dovrebbe scorrere anche con la pressione del mouse»: col mouse si trascina; il movimento parte dopo 6 px, così un
-  // clic su Accetta, Parliamone o Scarta resta un clic. Al rilascio la scheda più vicina si aggancia, o la successiva se il gesto è lungo.
-  const DRAG_PX = 6
-  let drag: { x: number; left: number; from: number; on: boolean } | null = null
-  let dragged = false
-  let dragging = $state(false)
-  function down(e: PointerEvent) {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || !track) return
-    drag = { x: e.clientX, left: track.scrollLeft, from: index, on: false }
-    dragged = false
-  }
-  function move(e: PointerEvent) {
-    if (!drag || !track) return
-    const dx = e.clientX - drag.x
-    if (!drag.on && Math.abs(dx) < DRAG_PX) return
-    if (!drag.on) { drag.on = true; dragged = true; track.setPointerCapture(e.pointerId); dragging = true }
-    e.preventDefault()
-    track.scrollLeft = drag.left - dx
-  }
-  function up(e: PointerEvent) {
-    if (!drag || !track) return
-    const d = drag
-    drag = null
-    if (!d.on) return
-    dragging = false
-    if (track.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId)
-    const dx = e.clientX - d.x
-    const st = step()
-    let to = st > GAP ? Math.round(track.scrollLeft / st) : d.from
-    // Un trascinamento oltre un quinto di scheda passa alla vicina anche se non ha superato la metà.
-    if (to === d.from && Math.abs(dx) > st / 5) to = d.from + (dx < 0 ? 1 : -1)
-    to = Math.max(0, Math.min(cards.length - 1, to))
-    track.scrollTo({ left: to * st, behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }
-  // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
-  function click(e: MouseEvent) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false } }
+  // Una scheda risposta esce, una nuova arriva: chi resta tiene le sue molle.
+  $effect(() => { const ids = cards.map(s => s.id); untrack(() => { deck.sync(ids); frameN++; wake() }) })
+  $effect(() => () => cancelAnimationFrame(raf))
+  const looks = $derived.by(() => { void frameN; return new Map(deck.order.map(c => [c.id, deck.look(c)])) })
+  const counter = $derived.by(() => { void frameN; return deck.counter() })
+  // ‹ › e i tasti freccia lanciano la scheda a sinistra o a destra, come nell'originale.
+  function go(dir: number) { deck.reduced = reducedMotion(); deck.fling(dir, innerWidth); frameN++; wake() }
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowRight') { e.preventDefault(); go(1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
   }
+  // Dito e mouse: la presa parte dopo 6 px, così un tocco su Accetta, Parliamone o Scarta resta un tocco; il dito che va in verticale
+  // lascia scorrere la pagina (touch-action: pan-y).
+  const DRAG_PX = 6
+  let press: { id: number; x: number; y: number; on: boolean; upper: boolean } | null = null
+  let dragged = false
+  let dragging = $state(false)
+  function down(e: PointerEvent) {
+    if (e.button !== 0 || !deckEl || !deck.top) return
+    const topEl = deckEl.querySelector<HTMLElement>(`[data-card="${CSS.escape(deck.top.id)}"]`)
+    if (!topEl) return
+    const r = topEl.getBoundingClientRect()
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, upper: e.clientY < r.top + r.height / 2 }
+    dragged = false
+  }
+  function move(e: PointerEvent) {
+    if (!press || e.pointerId !== press.id) return
+    if (!press.on) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_PX) return
+      deck.reduced = reducedMotion()
+      if (!deck.down(press.x, press.y, press.upper, e.timeStamp)) { press = null; return }
+      press.on = true
+      dragged = true
+      dragging = true
+      try { deckEl?.setPointerCapture(e.pointerId) } catch { /* il puntatore è già andato */ }
+    }
+    e.preventDefault()
+    deck.move(e.clientX, e.clientY, e.timeStamp)
+    wake()
+  }
+  function up(e: PointerEvent) {
+    if (!press || e.pointerId !== press.id) return
+    const on = press.on
+    press = null
+    if (!on) return
+    dragging = false
+    deck.up(innerWidth)
+    wake()
+  }
+  // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
+  function click(e: MouseEvent) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false } }
   function answer(s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', option?: string) {
     leaving = { ...leaving, [s.id]: action }
     const back = () => { const { [s.id]: _, ...rest } = leaving; leaving = rest }
@@ -118,18 +130,22 @@
 {#if cards.length}
   <section class="band" data-testid="avvisi-fascia" aria-label={t.noticesTitle}>
     <div class="bt">
-      <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span>{#if rate != null}<span class="wk" data-testid="avvisi-kpi" role="img" aria-label={t.kpi13Rate(rate)}><b>{rate}%</b><span class="wkbar">{#each weekParts as p (p.k)}<i style:flex-grow={p.n} style:background={TONE[p.k]}></i>{/each}</span></span>{/if}<small data-testid="avvisi-contatore">{isOpen ? `${index + 1}/${cards.length}` : total}</small><SectionArrow up={isOpen} /></button>
+      <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span>{#if rate != null}<span class="wk" data-testid="avvisi-kpi" role="img" aria-label={t.kpi13Rate(rate)}><b>{rate}%</b><span class="wkbar">{#each weekParts as p (p.k)}<i style:flex-grow={p.n} style:background={TONE[p.k]}></i>{/each}</span></span>{/if}<small data-testid="avvisi-contatore">{isOpen ? `${counter[0]}/${counter[1]}` : total}</small><SectionArrow up={isOpen} /></button>
       {#if isOpen && cards.length > 1}
-        <button class="nav" type="button" aria-label={t.noticesPrev} data-testid="avvisi-prima" disabled={index === 0} onclick={() => go(-1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
-        <button class="nav" type="button" aria-label={t.noticesNext} data-testid="avvisi-dopo" disabled={index === cards.length - 1} onclick={() => go(1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
+        <button class="nav" type="button" aria-label={t.noticesPrev} data-testid="avvisi-prima" onclick={() => go(-1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+        <button class="nav" type="button" aria-label={t.noticesNext} data-testid="avvisi-dopo" onclick={() => go(1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
       {/if}
     </div>
     {#if isOpen}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="track" class:dragging bind:this={track} tabindex="0" role="group" aria-roledescription="carosello" aria-label={t.noticesTitle} data-testid="avvisi-carosello" onscroll={onScroll} onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
+      <div class="deck" class:dragging bind:this={deckEl} style:padding-bottom="{12 + (cards.length >= 3 ? 20 : cards.length === 2 ? 10 : 0)}px" tabindex="0" role="group" aria-roledescription="mazzo" aria-label={t.noticesTitle} data-testid="avvisi-mazzo" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
         {#each cards as s (s.id)}
           {@const fix = remedy(s)}
-          <article class="acard" class:only={cards.length === 1} data-testid="avviso-{s.id}">
+          {@const l = looks.get(s.id)}
+          <!-- Le schede sotto si vedono e basta: niente tocchi, niente lettura. -->
+          <article class="acard" data-card={s.id} data-testid="avviso-{s.id}" inert={l != null && !l.top} aria-hidden={l != null && !l.top ? 'true' : undefined}
+            style:transform={l ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
+            style:opacity={l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
             <div class="who">{whoOf(s)} · {since(s.at, now)}</div>
             <p class="text">{s.text}</p>
             {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
@@ -147,7 +163,7 @@
 
 <style>
   /* Le misure del mockup approvato per la scelta (docs/mockup/2026-12-02-avvisi-posizione/avvisi.html, #B): la carta col filo ambra. */
-  .band { border-radius: var(--angolo); background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--line)); overflow: hidden; }
+  .band { border-radius: var(--angolo); background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--line)); }
   .bt { display: flex; align-items: center; gap: 2px; padding-right: 6px; }
   .btog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 11px 4px 8px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 16px/22px var(--display); color: var(--wait); }
   /* Chiusa, la riga col numero ha lo stesso respiro sopra e sotto. */
@@ -161,19 +177,15 @@
   .btog small { margin-left: auto; font: 400 13px/18px var(--mono); color: var(--tx3); font-variant-numeric: tabular-nums; }
   /* ‹ › solo sul web largo; sul telefono si scorre col dito. Disegnate: il font dei simboli è ridotto e non ha chevron_left/right. */
   .nav { display: none; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; }
-  .nav:disabled { color: var(--tx3); opacity: .45; cursor: default; }
-  @media (hover: hover) and (pointer: fine) { .nav:not(:disabled):hover { background: var(--s2); } }
+  @media (hover: hover) and (pointer: fine) { .nav:hover { background: var(--s2); } }
   @media (min-width: 600px) { .nav { display: grid; } }
-  /* Una scheda alla volta, agganciata; il bordo della successiva si vede a destra. Le schede sono alte come la più alta (stretch). */
-  .track { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 14px; padding: 0 14px 12px; scrollbar-width: none; overscroll-behavior-x: contain; scroll-behavior: smooth; outline: none; }
-  .track::-webkit-scrollbar { display: none; }
-  @media (hover: hover) and (pointer: fine) { .track { cursor: grab; } }
-  /* Mentre il mouse trascina: niente aggancio né scorrimento morbido, segue il puntatore; niente testo selezionato. */
-  .track.dragging { scroll-snap-type: none; scroll-behavior: auto; cursor: grabbing; user-select: none; }
-  .track:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wait) 50%, transparent); }
-  @media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
-  .acard { flex: 0 0 calc(100% - 16px); scroll-snap-align: start; display: flex; flex-direction: column; padding: 12px 14px; border-radius: var(--angolo); background: var(--s2); min-width: 0; }
-  .acard.only { flex-basis: 100%; }
+  /* Il mazzo: tutte le schede nella stessa cella della griglia, così è alto come la più alta e niente salta; sotto, il posto per le due
+     schede che spuntano. Isolato: lo z-index delle schede resta dentro. pan-y: il dito in verticale scorre la pagina. */
+  .deck { display: grid; padding: 0 14px 12px; touch-action: pan-y; outline: none; isolation: isolate; }
+  .deck:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wait) 50%, transparent); border-radius: var(--angolo); }
+  @media (hover: hover) and (pointer: fine) { .deck { cursor: grab; } }
+  .deck.dragging { cursor: grabbing; user-select: none; }
+  .acard { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 14px; border-radius: var(--angolo); background: var(--s2); will-change: transform; transform-origin: 50% 50%; }
   .who { font: 400 13px/18px var(--sans); color: var(--tx2); }
   .text { margin: 2px 0 0; font: 400 15.5px/22px var(--sans); color: var(--tx); overflow-wrap: anywhere; }
   .fix { margin: 6px 0 0; font: 400 14px/20px var(--sans); color: var(--tx2); overflow-wrap: anywhere; }

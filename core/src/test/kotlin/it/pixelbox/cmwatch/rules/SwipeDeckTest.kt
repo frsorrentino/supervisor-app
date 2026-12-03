@@ -1,0 +1,93 @@
+package it.pixelbox.cmwatch.rules
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// app-suggerimenti-mazzo-03-12 (Franz 03/12 14:34): lo Swipe deck di designbookmark, fedele (deck.js + motion.js).
+class SwipeDeckTest {
+    private fun run(deck: SwipeDeck, seconds: Float) { var t = 0f; while (t < seconds) { deck.frame(1f / 60f); t += 1f / 60f } }
+    private fun ids(deck: SwipeDeck) = deck.order.map { it.id }
+
+    @Test fun `le molle e la soglia dell'originale`() {
+        assertEquals(900f, SwipeDeck.DRAG_K, 0f); assertEquals(50f, SwipeDeck.DRAG_C, 0f)
+        assertEquals(280f, SwipeDeck.RETURN_K, 0f); assertEquals(16f, SwipeDeck.RETURN_C, 0f)
+        assertEquals(110f, SwipeDeck.THRESHOLD, 0f)
+    }
+
+    @Test fun `trascinata oltre la soglia vola via, la successiva diventa la prima e la lanciata torna in fondo`() {
+        val deck = SwipeDeck(listOf("a", "b", "c"))
+        assertTrue(deck.down(100f, 50f, upperHalf = true, now = 0f))
+        deck.move(160f, 52f, 100f)
+        deck.move(240f, 54f, 200f)
+        deck.up(360f)
+        assertEquals(listOf("b", "c", "a"), ids(deck))
+        assertEquals(2 to 3, deck.counter())
+        assertTrue(deck.order.last().flying)
+        run(deck, 2f)
+        assertFalse(deck.order.last().flying)
+        assertTrue(deck.settled())
+        assertEquals(0f, deck.order.last().x.x, 0.01f)
+        assertEquals(2f, deck.order.last().d.x, 0.02f)
+    }
+
+    @Test fun `sotto la soglia e lenta torna al suo posto e niente cambia`() {
+        val deck = SwipeDeck(listOf("a", "b", "c"))
+        deck.down(100f, 50f, upperHalf = true, now = 0f)
+        deck.move(140f, 50f, 400f)
+        deck.move(160f, 50f, 800f)
+        deck.up(360f)
+        assertEquals(listOf("a", "b", "c"), ids(deck))
+        run(deck, 2f)
+        assertEquals(0f, deck.top!!.x.x, 0.01f)
+        assertTrue(deck.settled())
+    }
+
+    @Test fun `un lancio veloce sotto la soglia vola via lo stesso`() {
+        val deck = SwipeDeck(listOf("a", "b"))
+        deck.down(100f, 50f, upperHalf = false, now = 0f)
+        deck.move(110f, 50f, 8f)
+        deck.move(125f, 50f, 16f)
+        deck.move(145f, 50f, 24f)
+        deck.up(360f)
+        assertEquals(listOf("b", "a"), ids(deck))
+    }
+
+    @Test fun `presa dalla metà bassa si inclina dall'altra parte`() {
+        val deck = SwipeDeck(listOf("a", "b"))
+        deck.down(100f, 50f, upperHalf = false, now = 0f)
+        deck.move(160f, 50f, 100f)
+        run(deck, 0.5f)
+        assertTrue(deck.look(deck.top!!).rotation < 0f)
+    }
+
+    @Test fun `le schede sotto sono più piccole, più basse e più scure, la terza sparisce oltre`() {
+        val deck = SwipeDeck(listOf("a", "b", "c", "d", "e"))
+        val l = deck.order.map { deck.look(it) }
+        assertEquals(1f, l[0].scale, 0f); assertEquals(0f, l[0].dim, 0f); assertTrue(l[0].top)
+        assertEquals(0.945f, l[1].scale, 0.001f); assertEquals(16f, l[1].y, 0.001f); assertEquals(0.22f, l[1].dim, 0.001f)
+        assertEquals(0.6f, l[3].alpha, 0.001f)
+        assertEquals(0f, l[4].alpha, 0.001f)
+        assertTrue(l[0].z > l[1].z)
+    }
+
+    @Test fun `una freccia lancia la scheda; con il movimento ridotto il passaggio è immediato`() {
+        val deck = SwipeDeck(listOf("a", "b", "c"), reduced = true)
+        deck.fling(1, 360f)
+        assertEquals(listOf("b", "c", "a"), ids(deck))
+        assertTrue(deck.settled())
+        assertEquals(listOf(0f, 1f, 2f), deck.order.map { it.d.x })
+    }
+
+    @Test fun `una scheda risposta esce e chi resta tiene il suo posto; una nuova entra in fondo`() {
+        val deck = SwipeDeck(listOf("a", "b", "c"))
+        deck.sync(listOf("b", "c"))
+        assertEquals(listOf("b", "c"), ids(deck))
+        assertEquals(1 to 2, deck.counter())
+        deck.sync(listOf("b", "c", "n"))
+        assertEquals(listOf("b", "c", "n"), ids(deck))
+        run(deck, 2f)
+        assertEquals(2f, deck.order.last().d.x, 0.02f)
+    }
+}

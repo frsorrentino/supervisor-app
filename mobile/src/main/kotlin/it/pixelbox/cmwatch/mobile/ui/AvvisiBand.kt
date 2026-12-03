@@ -4,6 +4,15 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.horizontalScroll
@@ -80,11 +89,13 @@ import kotlin.math.roundToInt
  * suggerimenti: in Bacheca non ci sono più. [open]/[onToggle]: la riga del titolo la chiude e la apre con la freccia della riga Sessioni
  * ([SectionArrow]); chiusa resta la riga col numero. Senza [onToggle] (i provini) è sempre aperta.
  *
- * Il carosello (Franz 03/12 11:57, «i suggerimenti siano scorrevoli orizzontalmente uno alla volta», scelte della master): tutta la coda
- * una scheda alla volta, prima gli avvisi Heads up e poi i suggerimenti dal più recente ([Suggestions.carousel]); si scorre col dito e si
- * aggancia a una scheda, si vede il bordo della successiva, accanto al titolo «2/5». Ogni scheda ha i suoi tasti; dopo Accetta o Scarta la
- * scheda esce ed entra la successiva al suo posto. Tutte alte come la più alta, così niente salta; niente scorrimento da solo, e con le
- * animazioni ridotte l'aggancio è immediato. [startAt]: la scheda in vista all'inizio, per i provini.
+ * Il carosello (Franz 03/12 11:57, «i suggerimenti siano scorrevoli orizzontalmente uno alla volta»): tutta la coda una scheda alla volta,
+ * prima gli avvisi Heads up e poi i suggerimenti dal più recente ([Suggestions.carousel]), «2/5» accanto al titolo. Dal 03/12 14:34
+ * (app-suggerimenti-mazzo-03-12, Franz: «Posso applicare questo effetto allo scorrimento dei suggerimenti?») è lo Swipe deck di
+ * designbookmark, fedele ([it.pixelbox.cmwatch.rules.SwipeDeck]): la scheda in cima segue il dito e si inclina, quelle sotto salgono e sono
+ * più scure; lanciata vola via e torna in fondo al mazzo. Il gesto passa solo da una scheda all'altra: Accetta, Parliamone e Scarta restano
+ * tasti (dopo Accetta o Scarta la scheda esce e sale la successiva). Con le animazioni ridotte il passaggio è immediato. Il mazzo è alto
+ * come la scheda più alta (le schede stanno nello stesso Box), così niente salta. [startAt]: la scheda in cima all'inizio, per i provini.
  *
  * [week]: com'è andata la settimana dei suggerimenti (Kpi13, contratto 1.96/1.164), che stava nella sezione della Bacheca: qui in piccolo
  * nella riga del titolo, aperta o chiusa ([WeekMini], master 03/12).
@@ -106,65 +117,99 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
     if (cards.isEmpty()) return
     val bulb = ImageVector.vectorResource(R.drawable.ic_bulb)
     val off = animationsOff()
-    val density = LocalDensity.current
-    val gap = 8.dp
+    // Quanto è largo lo spazio in cui la scheda vola via (innerWidth nell'originale), in dp.
+    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.toFloat()
+    // Il mazzo fedele; per i provini parte già lanciato [startAt] volte, senza animazione.
+    val deck = remember {
+        it.pixelbox.cmwatch.rules.SwipeDeck(cards.map { c -> c.id }, reduced = true).also { d ->
+            repeat(startAt) { d.fling(1, screenW) }
+            d.reduced = off
+        }
+    }
+    deck.reduced = off
+    // [frame]: un fotogramma disegnato; [wake]: qualcosa si è mosso, riparte il giro dei fotogrammi finché il mazzo non è fermo.
+    var frame by remember { mutableIntStateOf(0) }
+    var wake by remember { mutableIntStateOf(0) }
+    val ids = cards.map { c -> c.id }
+    androidx.compose.runtime.LaunchedEffect(ids) { deck.sync(ids); frame++; wake++ }
+    androidx.compose.runtime.LaunchedEffect(wake) {
+        var last = -1L
+        while (true) {
+            val done = androidx.compose.runtime.withFrameNanos { n ->
+                if (last >= 0) deck.frame((n - last) / 1_000_000_000f)
+                last = n
+                frame++
+                deck.settled()
+            }
+            if (done) break
+        }
+    }
     val pad = 14.dp
-    // Quanto si vede della scheda dopo: abbastanza per capire che scorre.
-    val peek = 22.dp
-    // La larghezza prima di tutto: il passo fra due schede serve già al primo fotogramma (la scheda di partenza, il contatore).
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val cardW = if (cards.size > 1) maxWidth - pad - gap - peek else maxWidth - pad * 2
-    val stepPx = with(density) { (cardW + gap).toPx() }
-    val scroll = rememberScrollState((startAt * stepPx).roundToInt())
-    val index by remember(cards.size, stepPx) {
-        derivedStateOf {
-            when {
-                stepPx <= 0f -> 0
-                scroll.maxValue > 0 && scroll.value >= scroll.maxValue - 1 -> cards.size - 1
-                else -> (scroll.value / stepPx).roundToInt().coerceIn(0, cards.size - 1)
-            }
-        }
-    }
-    // L'aggancio: il dito lascia e la scheda più vicina (o la successiva, con uno slancio) si mette al suo posto.
-    val snapFling = remember(scroll, off, stepPx) {
-        object : FlingBehavior {
-            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-                if (stepPx <= 0f) return initialVelocity
-                val from = scroll.value.toFloat()
-                val at = from / stepPx
-                val to = (when { initialVelocity > 600f -> ceil(at); initialVelocity < -600f -> floor(at); else -> round(at) } * stepPx).coerceIn(0f, scroll.maxValue.toFloat())
-                if (off) scrollBy(to - from)
-                else { var last = from; animate(from, to, initialVelocity, spring(stiffness = Spring.StiffnessMediumLow)) { x, _ -> scrollBy(x - last); last = x } }
-                return 0f
-            }
-        }
-    }
-    val shape = V3.Shape
-    Column(Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), shape).testTag("avvisi-fascia")) {
-        val head = Modifier.fillMaxWidth().then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
+    val bandShape = V3.Shape
+    Column(Modifier.fillMaxWidth().background(V3.S1, bandShape).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), bandShape).testTag("avvisi-fascia")) {
+        val head = Modifier.fillMaxWidth().clip(bandShape).then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
         // Chiusa, la riga col numero ha lo stesso respiro sopra e sotto; con la freccia il margine destro è quello delle righe del tabellone.
         Row(head.padding(start = 14.dp, end = if (onToggle != null) 10.dp else 14.dp, top = 11.dp, bottom = if (open) 8.dp else 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(bulb, null, Modifier.size(18.dp), tint = V3.Wait)
             Text(stringResource(R.string.notices_title), Modifier.weight(1f), style = V3.Name.copy(fontSize = 16.sp, lineHeight = 22.sp, color = V3.Wait), maxLines = 1, overflow = TextOverflow.Clip)
             week?.let { WeekMini(it) }
-            // Aperta il contatore della scheda in vista, «2/5»; chiusa il numero.
-            Text(if (open) stringResource(R.string.notices_counter, index + 1, cards.size) else v.total.toString(), Modifier.testTag("avvisi-contatore"), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
+            // Aperta il contatore della scheda in cima, «2/5»; chiusa il numero.
+            val (cur, tot) = frame.let { deck.counter() }
+            Text(if (open) stringResource(R.string.notices_counter, cur, tot) else v.total.toString(), Modifier.testTag("avvisi-contatore"), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
             if (onToggle != null) SectionArrow(open)
         }
         if (open) {
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Max).horizontalScroll(scroll, flingBehavior = snapFling).padding(start = pad, end = pad, bottom = 12.dp).testTag("avvisi-carosello"),
-                horizontalArrangement = Arrangement.spacedBy(gap),
+            // Sotto, il posto per le due schede che spuntano.
+            val below = if (cards.size >= 3) 20.dp else if (cards.size == 2) 10.dp else 0.dp
+            Box(
+                Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = 12.dp + below).testTag("avvisi-mazzo")
+                    .pointerInput(deck) {
+                        // La presa parte dopo lo slancio orizzontale del sistema: un tocco sui tasti resta un tocco, il dito in verticale
+                        // scorre la home.
+                        detectHorizontalDragGestures(
+                            onDragStart = { o ->
+                                deck.reduced = off
+                                deck.down(o.x / density, o.y / density, upperHalf = o.y < size.height / 2f, now = android.os.SystemClock.uptimeMillis().toFloat())
+                                wake++
+                            },
+                            onDragEnd = { deck.up(screenW); wake++ },
+                            onDragCancel = { deck.up(screenW); wake++ },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                deck.move(change.position.x / density, change.position.y / density, change.uptimeMillis.toFloat())
+                            },
+                        )
+                    },
             ) {
+                frame.let { }
                 cards.forEach { s ->
                     androidx.compose.runtime.key(s.id) {
-                        Box(Modifier.width(cardW).fillMaxHeight().clip(shape).background(V3.S2)) { BandCard(s, now, answer) }
+                        val c = deck.order.firstOrNull { o -> o.id == s.id }
+                        val l = c?.let { deck.look(it) }
+                        Box(
+                            Modifier.fillMaxWidth().zIndex((l?.z ?: 0).toFloat())
+                                .graphicsLayer {
+                                    if (l != null) {
+                                        translationX = l.x.dp.toPx(); translationY = l.y.dp.toPx()
+                                        rotationZ = l.rotation; scaleX = l.scale; scaleY = l.scale; alpha = l.alpha
+                                    }
+                                    shape = V3.Shape; clip = true
+                                }
+                                .background(V3.S2)
+                                // Ogni scheda sotto è un passo più scura (brightness dell'originale): il nero sopra.
+                                .drawWithContent { drawContent(); if (l != null && l.dim > 0f) drawRect(Color.Black.copy(alpha = l.dim)) },
+                        ) {
+                            BandCard(s, now, answer)
+                            // Le schede sotto si vedono e basta: niente tocchi, niente lettura.
+                            if (l != null && !l.top) Box(Modifier.matchParentSize().clearAndSetSemantics { }.pointerInput(Unit) {
+                                awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+                            })
+                        }
                     }
                 }
             }
         }
     }
-}
 }
 
 /**
