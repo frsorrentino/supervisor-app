@@ -5,6 +5,8 @@
   import SectionArrow from './SectionArrow.svelte'
   import { bandSeen, carousel, options, remedy, who } from './suggestions'
   import { reducedMotion } from './motion'
+  import type { KpiSuggestions } from './contract'
+  import { acceptRate } from './kpi'
   import { t } from './t'
   import { later } from './undo.svelte'
   // La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12; la scheda di scelta
@@ -21,8 +23,10 @@
   // scheda (scroll-snap), si vede il bordo della successiva, accanto al titolo «2/5»; sul web largo anche ‹ › e i tasti freccia. Ogni
   // scheda ha i suoi tasti; dopo Accetta o Scarta esce ed entra la successiva al suo posto. Tutte alte come la più alta; niente scorrimento
   // da solo; con «riduci movimento» il salto è immediato.
-  let { shown, all = null, total, now, onAnswer }: {
-    shown: Suggestion[]; all?: Suggestion[] | null; total: number; now: number
+  // `week`: com'è andata la settimana dei suggerimenti (Kpi13), che stava nella sezione della Bacheca: qui in piccolo nella riga del titolo,
+  // aperta o chiusa (master 03/12), la percentuale in verde e sotto la barra coi colori di Kpi13. Come WeekMini in AvvisiBand.kt.
+  let { shown, all = null, total, now, onAnswer, week = null }: {
+    shown: Suggestion[]; all?: Suggestion[] | null; total: number; now: number; week?: KpiSuggestions | null
     onAnswer: (s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', choice?: string) => void
   } = $props()
   const OPEN = 'home-avvisi-aperti', SEEN = 'home-avvisi-visti'
@@ -103,6 +107,9 @@
     else go()
   }
   // Chi riguarda: la sessione della nota; per un suggerimento della master il suo tipo.
+  const TONE: Record<string, string> = { accepted: 'var(--good)', discussed: 'var(--busy)', later: 'var(--b-week)', never: 'var(--stale)', expired: 'var(--b-track)' }
+  const rate = $derived(week ? acceptRate(week) : null)
+  const weekParts = $derived(week ? (['accepted', 'discussed', 'later', 'never', 'expired'] as const).map(k => ({ k, n: week[k] })).filter(p => p.n > 0) : [])
   const whoOf = (s: Suggestion) => who(s) ?? t.sugKind[s.kind] ?? t.sugKindOther
 </script>
 
@@ -111,7 +118,7 @@
 {#if cards.length}
   <section class="band" data-testid="avvisi-fascia" aria-label={t.noticesTitle}>
     <div class="bt">
-      <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span><small data-testid="avvisi-contatore">{isOpen ? `${index + 1}/${cards.length}` : total}</small><SectionArrow up={isOpen} /></button>
+      <button class="btog" type="button" aria-expanded={isOpen} data-testid="avvisi-riga" onclick={toggle}>{@render bulb()}<span>{t.noticesTitle}</span>{#if rate != null}<span class="wk" data-testid="avvisi-kpi" role="img" aria-label={t.kpi13Rate(rate)}><b>{rate}%</b><span class="wkbar">{#each weekParts as p (p.k)}<i style:flex-grow={p.n} style:background={TONE[p.k]}></i>{/each}</span></span>{/if}<small data-testid="avvisi-contatore">{isOpen ? `${index + 1}/${cards.length}` : total}</small><SectionArrow up={isOpen} /></button>
       {#if isOpen && cards.length > 1}
         <button class="nav" type="button" aria-label={t.noticesPrev} data-testid="avvisi-prima" disabled={index === 0} onclick={() => go(-1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
         <button class="nav" type="button" aria-label={t.noticesNext} data-testid="avvisi-dopo" disabled={index === cards.length - 1} onclick={() => go(1)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
@@ -145,6 +152,12 @@
   .btog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 11px 4px 8px 14px; border: 0; background: none; text-align: left; cursor: pointer; font: 600 16px/22px var(--display); color: var(--wait); }
   /* Chiusa, la riga col numero ha lo stesso respiro sopra e sotto. */
   .btog[aria-expanded="false"] { padding-bottom: 11px; }
+  /* La settimana in piccolo: larga 30 px, così il titolo resta intero. */
+  .wk { margin-left: auto; flex: none; width: 30px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .wk b { font: 400 11px/13px var(--mono); color: var(--good); }
+  .wkbar { display: flex; gap: 1px; width: 100%; height: 3px; }
+  .wkbar i { display: block; flex-basis: 0; height: 100%; border-radius: 1.5px; }
+  .btog .wk + small { margin-left: 0; }
   .btog small { margin-left: auto; font: 400 13px/18px var(--mono); color: var(--tx3); font-variant-numeric: tabular-nums; }
   /* ‹ › solo sul web largo; sul telefono si scorre col dito. Disegnate: il font dei simboli è ridotto e non ha chevron_left/right. */
   .nav { display: none; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; }

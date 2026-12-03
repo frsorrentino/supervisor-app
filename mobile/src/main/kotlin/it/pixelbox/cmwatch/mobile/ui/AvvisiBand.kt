@@ -44,6 +44,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -83,9 +85,12 @@ import kotlin.math.roundToInt
  * aggancia a una scheda, si vede il bordo della successiva, accanto al titolo «2/5». Ogni scheda ha i suoi tasti; dopo Accetta o Scarta la
  * scheda esce ed entra la successiva al suo posto. Tutte alte come la più alta, così niente salta; niente scorrimento da solo, e con le
  * animazioni ridotte l'aggancio è immediato. [startAt]: la scheda in vista all'inizio, per i provini.
+ *
+ * [week]: com'è andata la settimana dei suggerimenti (Kpi13, contratto 1.96/1.164), che stava nella sezione della Bacheca: qui in piccolo
+ * nella riga del titolo, aperta o chiusa ([WeekMini], master 03/12).
  */
 @Composable
-internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, startAt: Int = 0, open: Boolean = true, onToggle: (() -> Unit)? = null) {
+internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, startAt: Int = 0, open: Boolean = true, onToggle: (() -> Unit)? = null, week: it.pixelbox.cmwatch.contract.KpiSuggestions? = null) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     // Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna.
@@ -141,6 +146,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
         Row(head.padding(start = 14.dp, end = if (onToggle != null) 10.dp else 14.dp, top = 11.dp, bottom = if (open) 8.dp else 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(bulb, null, Modifier.size(18.dp), tint = V3.Wait)
             Text(stringResource(R.string.notices_title), Modifier.weight(1f), style = V3.Name.copy(fontSize = 16.sp, lineHeight = 22.sp, color = V3.Wait), maxLines = 1, overflow = TextOverflow.Clip)
+            week?.let { WeekMini(it) }
             // Aperta il contatore della scheda in vista, «2/5»; chiusa il numero.
             Text(if (open) stringResource(R.string.notices_counter, index + 1, cards.size) else v.total.toString(), Modifier.testTag("avvisi-contatore"), style = TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx3))
             if (onToggle != null) SectionArrow(open)
@@ -159,6 +165,23 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
         }
     }
 }
+}
+
+/**
+ * «% accettati» dei 7 giorni in piccolo (Kpi13, master 03/12): la percentuale in verde e sotto la barra di come sono finiti i suggerimenti,
+ * coi colori di Kpi13; largo 30 dp, così il titolo resta intero anche a 320. Niente se nella settimana non ce ne sono stati.
+ */
+@Composable
+private fun WeekMini(s: it.pixelbox.cmwatch.contract.KpiSuggestions) {
+    val rate = it.pixelbox.cmwatch.rules.Kpi.acceptRate(s) ?: return
+    val parts = listOf(s.accepted to Cm.briefGood, s.discussed to Cm.busy, s.later to Cm.briefWeek, s.never to Cm.stale, s.expired to Cm.briefTrack)
+    val label = stringResource(R.string.kpi13_rate, rate)
+    Column(Modifier.width(30.dp).semantics { contentDescription = label }.testTag("avvisi-kpi"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("$rate%", style = TextStyle(fontFamily = V3.Mono, fontSize = 11.sp, lineHeight = 13.sp, color = Cm.briefGood), maxLines = 1, softWrap = false)
+        Row(Modifier.padding(top = 2.dp).fillMaxWidth().height(3.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+            parts.forEach { (n, c) -> if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().clip(RoundedCornerShape(1.5.dp)).background(c)) }
+        }
+    }
 }
 
 /** Chi riguarda la voce: la sessione di una nota; per un suggerimento della master il suo tipo. */

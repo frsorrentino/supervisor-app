@@ -148,7 +148,7 @@
   import { monitorsDemo } from './lib/demo'
   import { build, finishedKey, MASTER } from './lib/summary'
   import { nextKey, type ForYouRow } from './lib/masterHome'
-  import { since as kpiSince, head as kpiHeadOf } from './lib/kpi'
+  import { since as kpiSince, head as kpiHeadOf, suggestions7d } from './lib/kpi'
   import { add, columns, columnsFromPref, columnsPref, inspect, replace as replaceCol, sharesFromPref, sharesPref, timelineArg, wide as isWide } from './lib/tablet'
   import { refusalText, superseded } from './lib/questionRules'
   import { shouldRead, due, activity, behind, BG_PARALLEL, firstTails, type LastRead, type BgRead } from './lib/readPlan'
@@ -2106,7 +2106,7 @@
 {/snippet}
 
 <!-- app-avvisi-posizione-02-12: la sottosezione «Avvisi e suggerimenti» di Sessioni (03/12), la sola casa dei suggerimenti, con la coda intera. -->
-{#snippet bandCard()}<AvvisiBand shown={sug.shown} all={sug.all} total={sug.total} {now} onAnswer={suggest} />{/snippet}
+{#snippet bandCard()}<AvvisiBand shown={sug.shown} all={sug.all} total={sug.total} {now} onAnswer={suggest} week={suggestions7d(st, kpiData)} />{/snippet}
 {#snippet lavoriLeft()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="desk" part="left" onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
   onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => pick(n)} {donePages} onLoadDay={loadDone} />{/snippet}
 {#snippet lavoriRight()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" part="right" kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}

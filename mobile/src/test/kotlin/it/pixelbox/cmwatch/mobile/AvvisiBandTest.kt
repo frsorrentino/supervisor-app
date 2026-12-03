@@ -40,9 +40,11 @@ class AvvisiBandTest {
     private fun visible(xs: List<Suggestion>) = Suggestions.visible(State(v = 1, ts = now, host = "pc", sessions = emptyList(), suggestions = xs), emptySet(), now)
 
     // Nell'app la fascia è la sottosezione di Sessioni con la freccia (03/12): i provini la disegnano così, aperta o chiusa.
+    // La settimana dei suggerimenti (Kpi13) in piccolo nella riga del titolo: 6 accettati su 10, il 60 %.
+    private val week = it.pixelbox.cmwatch.contract.KpiSuggestions(accepted = 6, discussed = 2, later = 1, never = 1)
     private fun band(xs: List<Suggestion>, at: Int = 0, shut: Boolean = false) = paparazzi.snapshot {
         CmPhoneTheme(still = true) {
-            Column(Modifier.background(V3.Bg).padding(12.dp)) { AvvisiBand(visible(xs), now, { _, _, _ -> }, startAt = at, open = !shut, onToggle = {}) }
+            Column(Modifier.background(V3.Bg).padding(12.dp)) { AvvisiBand(visible(xs), now, { _, _, _ -> }, startAt = at, open = !shut, onToggle = {}, week = week) }
         }
     }
 
@@ -66,7 +68,7 @@ class AvvisiBandTest {
         band(notes + idea)
     }
 
-    // Chiusa (app-avvisi-posizione-02-12, 03/12): resta la riga col titolo, il numero e la freccia in giù.
+    // Chiusa (app-avvisi-posizione-02-12, 03/12): resta la riga col titolo, «60%» con la sua barra, il numero e la freccia in giù.
     @Test fun fasciaChiusa() = band(notes + idea, shut = true)
     // Tutta la coda nel carosello, non più in Bacheca: cinque voci, le note prima, «1/5».
     @Test fun fasciaAltri() = band(notes + listOf(idea, cleanup, recurring))
