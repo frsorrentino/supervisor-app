@@ -28,6 +28,10 @@ import it.pixelbox.cmwatch.contract.Suggestion
 import it.pixelbox.cmwatch.mobile.ui.AvvisiBand
 import it.pixelbox.cmwatch.mobile.ui.CmPhoneTheme
 import it.pixelbox.cmwatch.mobile.ui.V3
+import it.pixelbox.cmwatch.mobile.ui.LocalTopLayer
+import it.pixelbox.cmwatch.mobile.ui.TopLayer
+import it.pixelbox.cmwatch.mobile.ui.TopLayerHost
+import androidx.compose.runtime.CompositionLocalProvider
 import it.pixelbox.cmwatch.rules.Suggestions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -70,23 +74,50 @@ class AvvisiMazzoGestureTest {
         assertEquals(listOf(Suggestions.carousel(visible.all)[1].id to "accept"), r.answered)
     }
 
-    private class Run(val counters: String, val answered: List<Pair<String, String>>)
+    // Franz 03/12 21:09 (0.2.2566): una scheda restava a metà schermo, inclinata, sopra tutto. Lanciata, la scheda in mano passa allo
+    // strato in cima (TopLayer) e, finito il volo, lo strato è vuoto e la successiva è in cima.
+    @Test fun afterAThrowTheTopLayerIsEmpty() {
+        val r = swipe(dx = -450f, dy = 0f)
+        assertEquals("1/3 → 2/3", r.counters)
+        assertEquals("in mano nello strato, dopo vuoto", "${if (r.layerDuring) "in mano nello strato" else "mai nello strato"}, ${if (r.layerAfter) "dopo vuoto" else "dopo ancora piena"}")
+    }
+
+    // Un gesto interrotto (ACTION_CANCEL: la pagina che parte a scorrere, il sistema che se lo prende) non lancia: la scheda torna al suo
+    // posto, lo strato si svuota, il contatore resta.
+    @Test fun aCancelledDragGoesBackAndEmptiesTheLayer() {
+        val r = swipe(dx = -200f, dy = 0f, cancel = true)
+        assertEquals("1/3 → 1/3", r.counters)
+        assertEquals(true, r.layerAfter)
+        assertEquals(0f, r.topOffset, 2f)   // tornata al suo posto
+    }
+
+    private class Run(val counters: String, val answered: List<Pair<String, String>>, val layerDuring: Boolean = false, val layerAfter: Boolean = false, val topOffset: Float = Float.NaN)
 
     /** Il contatore prima e dopo il trascinamento di ([dx], [dy]) px dal testo della scheda in cima; con [tapDuringThrow] Accetta toccato
      *  subito dopo il lancio e di nuovo a mazzo fermo, e le risposte che ne escono. */
-    private fun swipe(dx: Float, dy: Float, tapDuringThrow: Boolean = false): Run {
+    private fun swipe(dx: Float, dy: Float, tapDuringThrow: Boolean = false, cancel: Boolean = false): Run {
         var before = "?"
         var after = "?"
+        // Lo strato in cima come nell'app (MainActivity: TopLayerHost alla radice).
+        val layer = TopLayer()
+        var layerDuring = false
+        var layerAfter = false
+        var topOffset = Float.NaN
         val answered = mutableListOf<Pair<String, String>>()
         lateinit var view: ComposeView
         view = ComposeView(paparazzi.context).apply {
             setContent {
                 // Animazioni accese: con `still` il tema le dice spente e il lancio è immediato, senza volo da aspettare.
-                CmPhoneTheme {
-                    LazyColumn(Modifier.fillMaxSize().background(V3.Bg).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { Box(Modifier.fillMaxWidth().height(120.dp)) }
-                        item { AvvisiBand(visible, now, { s, action, _ -> answered += s.id to action }, open = true, onToggle = {}) }
-                        items(12) { Box(Modifier.fillMaxWidth().height(120.dp)) }
+                CompositionLocalProvider(LocalTopLayer provides layer) {
+                    CmPhoneTheme {
+                        Box(Modifier.fillMaxSize()) {
+                            LazyColumn(Modifier.fillMaxSize().background(V3.Bg).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { Box(Modifier.fillMaxWidth().height(120.dp)) }
+                                item { AvvisiBand(visible, now, { s, action, _ -> answered += s.id to action }, open = true, onToggle = {}) }
+                                items(12) { Box(Modifier.fillMaxWidth().height(120.dp)) }
+                            }
+                            TopLayerHost(layer)
+                        }
                     }
                 }
                 LaunchedEffect(Unit) {
@@ -94,6 +125,9 @@ class AvvisiMazzoGestureTest {
                     val root = view.getChildAt(0)
                     fun tree() = (root as ViewRootForTest).semanticsOwner.unmergedRootSemanticsNode
                     before = counter(tree())
+                    val firstId = Suggestions.carousel(visible.all)[0].id
+                    fun leftOf(id: String) = find(tree()) { n -> n.config.getOrNull(SemanticsProperties.TestTag) == "avviso-$id" }?.boundsInRoot?.left
+                    val rest0 = leftOf(firstId)
                     val deck = find(tree()) { n -> n.config.getOrNull(SemanticsProperties.TestTag) == "avvisi-mazzo" }!!.boundsInRoot
                     // Dal testo della scheda: in alto a metà larghezza.
                     val x = deck.left + deck.width / 2f
@@ -108,17 +142,22 @@ class AvvisiMazzoGestureTest {
                     root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0))
                     for (k in 1..12) { withFrameNanos {}; root.dispatchTouchEvent(MotionEvent.obtain(t, t + k * 16L, MotionEvent.ACTION_MOVE, x + dx * k / 12f, y + dy * k / 12f, 0)) }
                     withFrameNanos {}
-                    root.dispatchTouchEvent(MotionEvent.obtain(t, t + 13 * 16L, MotionEvent.ACTION_UP, x + dx, y + dy, 0))
+                    layerDuring = layer.content != null
+                    root.dispatchTouchEvent(MotionEvent.obtain(t, t + 13 * 16L, if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, x + dx, y + dy, 0))
                     if (tapDuringThrow) { withFrameNanos {}; tap("avviso-accetta"); withFrameNanos {} }
                     // La scheda vola via e atterra in fondo dopo 0,42 s; il contatore dice subito la nuova in cima.
                     repeat(60) { withFrameNanos {} }
                     after = counter(tree())
+                    layerAfter = layer.content == null
+                    // Di quanto la prima scheda sta fuori dal posto che aveva prima del gesto, in orizzontale.
+                    val l1 = leftOf(firstId)
+                    if (rest0 != null && l1 != null) topOffset = l1 - rest0
                     if (tapDuringThrow) { tap("avviso-accetta"); repeat(10) { withFrameNanos {} } }
                 }
             }
         }
         paparazzi.gif(view, end = 2_500, fps = 60)
-        return Run("$before → $after", answered.toList())
+        return Run("$before → $after", answered.toList(), layerDuring, layerAfter, topOffset)
     }
 
     private fun counter(n: SemanticsNode): String =

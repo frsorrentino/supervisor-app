@@ -14,6 +14,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.horizontalScroll
@@ -188,13 +191,45 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             }
         }
         if (open) {
+            // Franz 03/12 20:46 e 21:05: la scheda in mano o in volo sopra tutta la schermata, barra della master compresa. Va nello
+            // strato in cima (TopLayer, alla radice) nel suo posto di riposo, misurato qui sulla radice; nel mazzo resta il suo posto,
+            // invisibile. Il gesto resta al mazzo, che lo riceve dall'inizio: lo strato non ha gesti. Senza strato (i provini) resta dov'è.
+            val layer = LocalTopLayer.current
+            val density = LocalDensity.current
+            var slot by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            var slotSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+            val floating = frame.let { deck.order.filter { c -> c.flying || (deck.dragging && c === deck.top) }.map { c -> c.id } }.takeIf { layer != null }.orEmpty()
+            val lifted = cards.filter { c -> c.id in floating }
+            androidx.compose.runtime.SideEffect {
+                layer?.content = if (lifted.isEmpty() || slotSize == androidx.compose.ui.unit.IntSize.Zero) null else {
+                    {
+                        lifted.forEach { s ->
+                            val l = deck.order.firstOrNull { o -> o.id == s.id }?.let { deck.look(it) }
+                            Box(
+                                Modifier.offset { androidx.compose.ui.unit.IntOffset(slot.x.roundToInt(), slot.y.roundToInt()) }
+                                    .size(with(density) { slotSize.width.toDp() }, with(density) { slotSize.height.toDp() })
+                                    .graphicsLayer {
+                                        if (l != null) {
+                                            translationX = l.x.dp.toPx(); translationY = l.y.dp.toPx()
+                                            rotationZ = l.rotation; scaleX = l.scale; scaleY = l.scale; alpha = l.alpha
+                                        }
+                                        shape = V3.Shape; clip = true
+                                    }
+                                    .background(V3.S2),
+                            ) { Capped(CARD_CAP, expanded == s.id) { BandCard(s, now, answer) } }
+                        }
+                    }
+                }
+            }
+            androidx.compose.runtime.DisposableEffect(layer) { onDispose { layer?.content = null } }
             // Sotto, il posto per le due schede che spuntano.
             val below = if (cards.size >= 3) 20.dp else if (cards.size == 2) 10.dp else 0.dp
             Box(
                 // Sopra la fila dei tasti che viene dopo: la scheda trascinata in giù non ci finisce sotto (Franz 03/12 20:46).
                 // Franz 03/12 21:03: tutte le schede della stessa misura, quella della più alta (col tetto di Capped): il Box alla misura
                 // intrinseca, le schede a tutta altezza.
-                Modifier.fillMaxWidth().zIndex(1f).padding(start = pad, end = pad, bottom = 10.dp + below).height(IntrinsicSize.Max).testTag("avvisi-mazzo")
+                Modifier.fillMaxWidth().zIndex(1f).padding(start = pad, end = pad, bottom = 10.dp + below).height(IntrinsicSize.Max)
+                    .onGloballyPositioned { c -> slot = c.positionInRoot(); slotSize = c.size }.testTag("avvisi-mazzo")
                     .pointerInput(deck) {
                         // La presa parte dopo lo slancio orizzontale del sistema: il dito in verticale scorre la home. La scheda si prende al
                         // primo movimento, coi tempi dell'evento come i movimenti dopo: con l'orologio di sistema per la presa e quello degli
@@ -232,6 +267,8 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                                         translationX = l.x.dp.toPx(); translationY = l.y.dp.toPx()
                                         rotationZ = l.rotation; scaleX = l.scale; scaleY = l.scale; alpha = l.alpha
                                     }
+                                    // Nello strato in cima: qui resta solo il posto.
+                                    if (s.id in floating) alpha = 0f
                                     shape = V3.Shape; clip = true
                                 }
                                 .background(V3.S2)

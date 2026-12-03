@@ -149,6 +149,8 @@ class MainActivity : ComponentActivity() {
     }
     private val speech get() = (application as PhoneApp).speech
     private val readingOverlay = it.pixelbox.cmwatch.mobile.ui.ReadingOverlay()
+    // app-suggerimenti-mazzo-03-12: lo strato in cima alla schermata, sopra la barra della master (la scheda del mazzo in mano o in volo).
+    private val topLayer = it.pixelbox.cmwatch.mobile.ui.TopLayer()
     private val localeManager by lazy { getSystemService(android.app.LocaleManager::class.java) }
     /**
      * Un avvio nuovo cambia l'id, una rotazione lo tiene (restyling 30/09): sotto `key(launchId)` lo stato salvato di
@@ -362,12 +364,13 @@ class MainActivity : ComponentActivity() {
                     )
                     s.paired || s.demoMode -> key(launchId) {
                         Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                            androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalReadingOverlay provides readingOverlay) {
+                            androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalReadingOverlay provides readingOverlay, it.pixelbox.cmwatch.mobile.ui.LocalTopLayer provides topLayer) {
                                 androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalProvaCards provides provaCards, it.pixelbox.cmwatch.mobile.ui.LocalWaitCards provides waitCards) {
                                     SpeechLocals { Main(s.demoMode, s.ttsMinChars, s.host, s.pairingJson, ::scan) }
                                 }
                             }
                             it.pixelbox.cmwatch.mobile.ui.ReadingOverlayHost(readingOverlay)
+                            it.pixelbox.cmwatch.mobile.ui.TopLayerHost(topLayer)
                             // Contratto 1.55: una risposta a una domanda già risolta al PC lo dice in chiaro.
                             val resolvedWord = androidx.compose.ui.res.stringResource(R.string.answer_already_resolved)
                             val typedWord = androidx.compose.ui.res.stringResource(R.string.typed_refusal)
