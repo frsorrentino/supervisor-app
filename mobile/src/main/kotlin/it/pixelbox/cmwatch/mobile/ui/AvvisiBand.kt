@@ -165,7 +165,9 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             val short = listOfNotNull(rate?.let { r -> stringResource(R.string.notices_rate_short, r) }, count).joinToString(" · ")
             // La versione lunga solo se ci sta col titolo intero: margini, lampadina, spazi e freccia.
             val measurer = rememberTextMeasurer()
-            val fixed = (14 + (if (onToggle != null) 10 else 14) + 18 + 8 + 8 + (if (onToggle != null) 8 + 28 else 0)).dp
+            // ‹ › anche nell'app, come sul web largo: da 600 dp (tablet), dove stanno accanto al titolo intero; sul telefono si lancia col dito.
+            val arrows = open && cards.size > 1 && screenW >= 600f
+            val fixed = (14 + (if (onToggle != null) 10 else 14) + 18 + 8 + 8 + (if (onToggle != null) 8 + 28 else 0) + (if (arrows) 2 * (8 + 40) else 0)).dp
             val room = constraints.maxWidth - measurer.measure(title, titleStyle).size.width - with(LocalDensity.current) { fixed.roundToPx() }
             // A 320 nemmeno la corta sta accanto al titolo intero: allora solo il contatore.
             val shown = when { measurer.measure(long, sumStyle).size.width <= room -> long; measurer.measure(short, sumStyle).size.width <= room -> short; else -> count }
@@ -174,6 +176,11 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                 Text(title, Modifier.weight(1f), style = titleStyle, maxLines = 1, overflow = TextOverflow.Clip)
                 Text(shown, Modifier.testTag("avvisi-contatore"), style = sumStyle, maxLines = 1, softWrap = false)
                 if (onToggle != null) SectionArrow(open)
+                if (arrows) {
+                    val fling = { dir: Int -> deck.reduced = off; deck.fling(dir, screenW); frame++; wake++; Unit }
+                    DeckArrow(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.notices_prev), "avvisi-prima") { fling(-1) }
+                    DeckArrow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.notices_next), "avvisi-dopo") { fling(1) }
+                }
             }
         }
         if (open) {
@@ -205,7 +212,10 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                         val c = deck.order.firstOrNull { o -> o.id == s.id }
                         val l = c?.let { deck.look(it) }
                         Box(
-                            Modifier.fillMaxWidth().zIndex((l?.z ?: 0).toFloat())
+                            // Ogni scheda ferma il tocco per quelle sotto (si prende senza consumarlo): sul testo della prima un dito non
+                            // arriva ai tasti di quella sotto, e il trascinamento del mazzo lo riceve intero. Prima lo strato sopra le schede
+                            // sotto lo consumava, e il mazzo, vedendolo preso, lasciava perdere: il dito non lanciava la scheda (Franz 03/12 16:04).
+                            Modifier.fillMaxWidth().zIndex((l?.z ?: 0).toFloat()).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                                 .graphicsLayer {
                                     if (l != null) {
                                         translationX = l.x.dp.toPx(); translationY = l.y.dp.toPx()
@@ -218,9 +228,10 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                                 .drawWithContent { drawContent(); if (l != null && l.dim > 0f) drawRect(Color.Black.copy(alpha = l.dim)) },
                         ) {
                             BandCard(s, now, answer)
-                            // Le schede sotto si vedono e basta: niente tocchi, niente lettura.
+                            // Le schede sotto si vedono e basta: niente tocchi ai loro tasti, niente lettura. Lo strato prende il tocco senza
+                            // consumarlo, così il mazzo lo riceve.
                             if (l != null && !l.top) Box(Modifier.matchParentSize().clearAndSetSemantics { }.pointerInput(Unit) {
-                                awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+                                awaitPointerEventScope { while (true) awaitPointerEvent() }
                             })
                         }
                     }
@@ -229,6 +240,13 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
         }
     }
 }
+
+/** Una freccia del mazzo, ‹ o ›: lancia la scheda in cima da quella parte (app-suggerimenti-mazzo-03-12). */
+@Composable
+private fun DeckArrow(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) =
+    Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).handCursor().clickable(onClickLabel = label, onClick = onClick).testTag(tag), contentAlignment = Alignment.Center) {
+        Icon(icon, label, Modifier.size(22.dp), tint = V3.Tx2)
+    }
 
 /** Chi riguarda la voce: la sessione di una nota; per un suggerimento della master il suo tipo. */
 @Composable
