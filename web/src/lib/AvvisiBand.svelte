@@ -133,7 +133,11 @@
   let fits = $state(2)
   function fit() {
     if (!titleEl || !arrowEl || !measEl || !measShortEl) return
-    const room = arrowEl.getBoundingClientRect().left - titleEl.getBoundingClientRect().right - 16
+    // Le larghezze, non le posizioni: con la riga troppo piena le posizioni sono già schiacciate. Lampadina 18, tre spazi da 8.
+    const row = titleEl.parentElement
+    if (!row) return
+    const cs = getComputedStyle(row)
+    const room = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 18 - 3 * 8 - titleEl.offsetWidth - arrowEl.offsetWidth
     fits = measEl.offsetWidth <= room ? 2 : measShortEl.offsetWidth <= room ? 1 : 0
   }
   $effect(() => { void sumLong; void titleEl; queueMicrotask(fit) })
@@ -190,7 +194,7 @@
   /* Chiusa, la riga col numero ha lo stesso respiro sopra e sotto. */
   .btog[aria-expanded="false"] { padding-bottom: 11px; }
   .btog { position: relative; }
-  .btog .tt { flex: none; }
+  .btog .tt, .btog > :global(svg) { flex: none; }
   /* Lo stile del riassunto della riga Sessioni (.sec .rt in Home.svelte): grigio, 14. */
   .btog small { margin-left: auto; font: 400 14px/18px var(--sans); color: var(--tx2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ar { display: flex; flex: none; }
