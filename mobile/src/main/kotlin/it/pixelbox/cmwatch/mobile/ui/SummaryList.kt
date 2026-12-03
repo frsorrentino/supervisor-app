@@ -1805,7 +1805,7 @@ private fun SummaryCard(
                             }
                             Text("${stringResource(R.string.k_context)} $pct%", style = V3.Meter.copy(color = V3.Tx2))
                             Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(V3.S3).testTag("kpi-5")) {
-                                Box(Modifier.fillMaxWidth(it.pixelbox.cmwatch.rules.SessionMeters.contextFraction(pct) ?: 0f).height(4.dp).background(bar))
+                                Box(Modifier.riempita(it.pixelbox.cmwatch.rules.SessionMeters.contextFraction(pct) ?: 0f).height(4.dp).background(bar))
                             }
                         }
                     }

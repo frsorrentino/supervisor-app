@@ -228,7 +228,7 @@ object Gesture {
  * taglio è solo sopra e sotto. Senza gesto o con le animazioni spente, al posto.
  */
 @Composable
-internal fun RollNumber(value: String, roll: Boolean, content: @Composable (String) -> Unit) {
+internal fun RollNumber(value: String, roll: Boolean, onChange: Boolean = false, content: @Composable (String) -> Unit) {
     if (!roll) { content(value); return }
     val off = animationsOff()
     class Word(val text: String, val id: Int) { val ys = text.map { androidx.compose.animation.core.Animatable(0f) } }
@@ -238,7 +238,9 @@ internal fun RollNumber(value: String, roll: Boolean, content: @Composable (Stri
     LaunchedEffect(value) {
         val cur = words.last()
         if (value == cur.text) return@LaunchedEffect
-        val go = !off && Animazioni.rolls(cur.text.toIntOrNull(), value.toIntOrNull() ?: 0, Gesture.recent())
+        // app-animazione-barre-numeri-03-12: con [onChange] (i numeri del tabellone) rotola a ogni cambio, anche dal PC; senza, solo dopo un gesto.
+        val go = !off && if (onChange) it.pixelbox.cmwatch.rules.Riempimento.rolls(cur.text.toIntOrNull(), value.toIntOrNull() ?: 0)
+            else Animazioni.rolls(cur.text.toIntOrNull(), value.toIntOrNull() ?: 0, Gesture.recent())
         val new = Word(value, cur.id + 1)
         if (!go) { words = listOf(new); wp.snapTo(1f); return@LaunchedEffect }
         new.ys.forEach { it.snapTo(1f) }

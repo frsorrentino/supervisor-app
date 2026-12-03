@@ -272,11 +272,14 @@ internal fun usageAccount(name: String, personal: Boolean, sameKind: Boolean = f
 @Composable
 internal fun Meter(pct: Int, projected: Int?, tick: Float?, modifier: Modifier, stale: Boolean = false, alarm: Boolean = false) {
     val tone = if (stale) V3.Tx3 else if (pct >= 90) V3.Red else if (pct >= 75 || alarm) V3.Wait else V3.Tx2
+    // app-animazione-barre-numeri-03-12: il pieno si riempie con la molla settle (Riempimento.kt); la proiezione parte dal suo bordo.
+    val fill = rememberRiempimento(pct.toFloat())
     Canvas(modifier.height(12.dp)) {
+        val pct = fill.value
         val h = 6.dp.toPx(); val y = (size.height - h) / 2; val r = androidx.compose.ui.geometry.CornerRadius(h / 2)
         drawRoundRect(V3.S3, Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, h), r)
         if (projected != null && projected > pct) drawLine(V3.Tx3, Offset(size.width * pct / 100f, size.height / 2), Offset(size.width * projected / 100f, size.height / 2), h, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
-        if (pct > 0) drawRoundRect(tone, Offset(0f, y), androidx.compose.ui.geometry.Size(size.width * pct / 100f, h), r)
+        if (pct > 0f) drawRoundRect(tone, Offset(0f, y), androidx.compose.ui.geometry.Size(size.width * pct.coerceAtMost(100f) / 100f, h), r)
         tick?.let { drawRect(Cm.qNow, Offset(size.width * it / 100f - 1.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }
     }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { riempi } from './riempimento'
   import { perTeSec } from './homeSec'
   import { inStandBy } from './standby'
   import StepBar from './StepBar.svelte'
@@ -1127,8 +1128,8 @@
           <div class="card wrows">
           <!-- Carico e Memoria come le righe di Utilizzo: etichetta, barra lunga, valore a destra, filo sopra (app-sistema-larghezza-05-11). -->
           <div data-testid="system_advice">
-          <div class="srows"><div class="srow"><span class="slab">{t.sysLoad}</span><span class="smeter"><i style="width:{Math.min(100, sys.load_per_core / 3 * 100)}%;background:{barTone(sys.load_level)}"></i></span><span class="sval">{t.sysLoadV(sysNum(sys.load_per_core, lang))}</span></div>
-          <div class="srow"><span class="slab">{t.sysMem}</span><span class="smeter"><i style="width:{Math.min(100, (1 - sys.mem_available_mb / Math.max(1, sys.mem_total_mb)) * 100)}%;background:{barTone(sys.mem_level)}"></i></span><span class="sval">{t.sysMemV(sysNum(sys.mem_available_mb / 1024, lang), sysNum(sys.mem_total_mb / 1024, lang))}</span></div></div>
+          <div class="srows"><div class="srow"><span class="slab">{t.sysLoad}</span><span class="smeter"><i use:riempi={Math.min(100, sys.load_per_core / 3 * 100)} style="width:{Math.min(100, sys.load_per_core / 3 * 100)}%;background:{barTone(sys.load_level)}"></i></span><span class="sval">{t.sysLoadV(sysNum(sys.load_per_core, lang))}</span></div>
+          <div class="srow"><span class="slab">{t.sysMem}</span><span class="smeter"><i use:riempi={Math.min(100, (1 - sys.mem_available_mb / Math.max(1, sys.mem_total_mb)) * 100)} style="width:{Math.min(100, (1 - sys.mem_available_mb / Math.max(1, sys.mem_total_mb)) * 100)}%;background:{barTone(sys.mem_level)}"></i></span><span class="sval">{t.sysMemV(sysNum(sys.mem_available_mb / 1024, lang), sysNum(sys.mem_total_mb / 1024, lang))}</span></div></div>
           <div class="exp sys full">
       <!-- Lo stato tagliato a 8 KB arriva spesso senza consumatori: allora niente riga, il livello e i consigli restano.
            Un consumatore per riga: in una riga sola il testo era tagliato a metà altezza (app-home-riordino-29-10). -->
@@ -1581,7 +1582,7 @@
             </section>
           {/if}
           <div class="kfoot">
-            {#if s.context != null}<div class="kfctx"><span class="kfl mono2">{t.kContext} {s.context}%</span><span class="kbar" data-kpi="kpi-5"><span style="width:{Math.min(100, s.context)}%;background:{ctxTone(s.context)}"></span></span></div>{:else}<span class="kfctx"></span>{/if}
+            {#if s.context != null}<div class="kfctx"><span class="kfl mono2">{t.kContext} {s.context}%</span><span class="kbar" data-kpi="kpi-5"><span use:riempi={Math.min(100, s.context)} style="width:{Math.min(100, s.context)}%;background:{ctxTone(s.context)}"></span></span></div>{:else}<span class="kfctx"></span>{/if}
             {#if c && closing !== s.name && c.canClose && confirming !== s.name}
               <button class="close" onclick={(e) => { e.stopPropagation(); confirming = s.name }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--b-alert)" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" /></svg>{t.cleanupCloseShort}</button>
             {/if}

@@ -479,19 +479,20 @@ private const val W_THIRD_WEEK = 1.23f
 @Composable
 private fun UsageBoard(u: UsageCell, modifier: Modifier) {
     val track = V3.Tx.copy(alpha = 0.14f)
-    // app-entrata-home-27-11: all'avvio il pieno cresce da sinistra col rimbalzo delle barre del dock; ferma la crescita vale 1.
-    val grow = LocalWeekBarGrow.current
+    // app-animazione-barre-numeri-03-12: il pieno si riempie con la molla settle e la percentuale sopra sale con lui (Riempimento.kt). Prende
+    // il posto della crescita all'entrata della home (app-entrata-home-27-11, LocalWeekBarGrow), come nel web: le due insieme si sommavano.
+    val fill = rememberRiempimento(u.pct.coerceIn(0, 100).toFloat())
     Column(
         modifier.drawBehind {
             val h = 3.dp.toPx()
             val y = size.height - h
             drawRect(track, topLeft = androidx.compose.ui.geometry.Offset(0f, y), size = androidx.compose.ui.geometry.Size(size.width, h))
-            drawRect(u.tone, topLeft = androidx.compose.ui.geometry.Offset(0f, y), size = androidx.compose.ui.geometry.Size(size.width * (u.pct.coerceIn(0, 100) / 100f) * grow(), h))
+            drawRect(u.tone, topLeft = androidx.compose.ui.geometry.Offset(0f, y), size = androidx.compose.ui.geometry.Size(size.width * (fill.value.coerceIn(0f, 100f) / 100f), h))
         }.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Text(u.pct.toString(), style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, fontFeatureSettings = CM_TNUM), color = if (u.tone == V3.Tx2) V3.Tx else u.tone, maxLines = 1)
+            Text((if (u.pct in 0..100) fill.numero() else u.pct).toString(), style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, fontFeatureSettings = CM_TNUM), color = if (u.tone == V3.Tx2) V3.Tx else u.tone, maxLines = 1)
             Text("%", style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp), color = V3.Tx2, modifier = Modifier.padding(start = 2.dp, top = 2.dp).weight(1f))
             androidx.compose.material3.Icon(if (u.open) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore, null, tint = V3.Tx3, modifier = Modifier.size(18.dp))
         }
@@ -509,10 +510,17 @@ private fun Board(value: String, label: String, tone: Color, red: String?, modif
         Row(verticalAlignment = Alignment.Top) {
             val bigStyle = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, fontFeatureSettings = CM_TNUM)
             // Voce 4 di app-animazioni-otto-26-11: la cifra di chi ti aspetta scorre solo dopo una tua risposta.
-            if (roll) Box(if (of == null) Modifier.weight(1f) else Modifier.alignByBaseline()) { RollNumber(value, true) { v -> Text(v, style = bigStyle, color = tone, maxLines = 1) } }
-            else Text(value, style = bigStyle, color = tone, maxLines = 1, modifier = if (of == null) Modifier.weight(1f) else Modifier.alignByBaseline())
+            // app-animazione-barre-numeri-03-12 (Franz 03/12 22:20): i numeri del tabellone rotolano a ogni cambio, anche dal PC; mai alla
+            // comparsa e mai a valore uguale. Prima solo chi ti aspetta, dopo una tua risposta ([roll]).
+            Box(if (of == null) Modifier.weight(1f) else Modifier.alignByBaseline()) { RollNumber(value, true, onChange = true) { v -> Text(v, style = bigStyle, color = tone, maxLines = 1) } }
             // La frazione sulle sessioni aperte (Franz 13/11 13:56: «al lavoro 1/5 e ferme 3/5»): più piccola e neutra, accanto alla cifra.
-            of?.let { Text("/$it", style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, fontFeatureSettings = CM_TNUM), color = V3.Tx2, maxLines = 1, modifier = Modifier.padding(start = 2.dp).weight(1f).alignByBaseline()) }
+            of?.let { o ->
+                val ofStyle = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, fontFeatureSettings = CM_TNUM)
+                Row(Modifier.padding(start = 2.dp).weight(1f).alignByBaseline()) {
+                    Text("/", style = ofStyle, color = V3.Tx2, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    Box(Modifier.alignByBaseline()) { RollNumber("$o", true, onChange = true) { v -> Text(v, style = ofStyle, color = V3.Tx2, maxLines = 1) } }
+                }
+            }
             // Accesa, la freccia guarda in giù, verso la lista che filtra; a 0 non c'è.
             if (chevron) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.ChevronRight, null, tint = if (on) V3.Tx else V3.Tx3, modifier = Modifier.size(18.dp).then(if (on) Modifier.rotate(90f) else Modifier))
             else Spacer(Modifier.size(18.dp))

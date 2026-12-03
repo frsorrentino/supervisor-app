@@ -117,7 +117,7 @@ private val MonoLabel = Mono.copy(fontSize = 11.sp, letterSpacing = 1.5.sp)
 @Composable
 private fun MiniBar(fraction: Float, modifier: Modifier = Modifier, color: Color = Cm.qLine) {
     Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(Cm.briefTrack)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(color))
+        Box(Modifier.fillMaxHeight().riempita(fraction.coerceIn(0f, 1f)).background(color))
     }
 }
 
@@ -324,7 +324,7 @@ private fun UsageBar(name: String, pct: Int, dim: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(name, style = MaterialTheme.typography.bodyMedium, color = Cm.text, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Clip, modifier = Modifier.fillMaxWidth(0.42f))
         Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Cm.briefTrack)) {
-            Box(Modifier.fillMaxWidth((pct.coerceIn(0, 100)) / 100f).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(if (dim) Cm.text2.copy(alpha = 0.5f) else Cm.qLine))
+            Box(Modifier.riempita((pct.coerceIn(0, 100)) / 100f).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(if (dim) Cm.text2.copy(alpha = 0.5f) else Cm.qLine))
         }
         Text("$pct %", style = Mono.copy(fontSize = 12.5.sp), modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
@@ -403,11 +403,13 @@ private fun PanelTitle(label: String, account: String, value: String?) {
 /** La settimana: la parte usata piena, fino alla previsione al rinnovo più chiara, la tacca dell'80. */
 @Composable
 private fun WeekBar(pct: Int, projected: Int?) {
+    // app-animazione-barre-numeri-03-12: la parte usata si riempie con la molla settle (Riempimento.kt).
+    val fill = rememberRiempimento(pct.coerceIn(0, 100).toFloat())
     Canvas(Modifier.fillMaxWidth().height(10.dp)) {
         val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
         drawRoundRect(Cm.briefTrack, cornerRadius = r)
         projected?.let { drawRoundRect(Cm.qLine.copy(alpha = 0.35f), size = Size(size.width * it / 100f, size.height), cornerRadius = r) }
-        drawRoundRect(Cm.qLine, size = Size(size.width * pct.coerceIn(0, 100) / 100f, size.height), cornerRadius = r)
+        drawRoundRect(Cm.qLine, size = Size(size.width * fill.value.coerceIn(0f, 100f) / 100f, size.height), cornerRadius = r)
         val x80 = size.width * 0.8f
         drawLine(Cm.briefWarn, Offset(x80, -2f), Offset(x80, size.height + 2f), strokeWidth = 1.5.dp.toPx())
     }

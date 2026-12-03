@@ -435,7 +435,7 @@ fun QuotaLine(all: List<PhoneOverview.Ring>, onOpen: () -> Unit) {
                 AccountMark(r.personal, size = 12.dp, color = if (r.stale) Cm.text2 else Cm.text2)
                 Text(stringResource(if (r.h5 == null) R.string.quota_line_week else R.string.quota_line_window), style = MonoSmall.copy(color = Cm.text2), maxLines = 1)
                 Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Cm.briefTrack)) {
-                    Box(Modifier.fillMaxWidth(pct / 100f).fillMaxHeight().background(tone.copy(alpha = if (r.stale) .5f else 1f)))
+                    Box(Modifier.riempita(pct / 100f).fillMaxHeight().background(tone.copy(alpha = if (r.stale) .5f else 1f)))
                 }
                 Text(
                     "$pct%", style = MonoSmall.copy(color = if (r.stale) Cm.text2.copy(alpha = .6f) else if (pct >= 75) tone else Cm.text2),

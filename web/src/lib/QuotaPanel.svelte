@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { riempi } from './riempimento'
   import { locale } from './lang'
   import type { Ring } from './overview'
   import { weekProjected, weekRunsOut } from './tablet'
@@ -167,7 +168,7 @@
     {/if}
     <p class="txt">{sentence}</p>
   {:else}
-    {#if ring.h5 != null}<span class="mini"><i style="width:{Math.min(100, ring.h5)}%"></i></span>{/if}
+    {#if ring.h5 != null}<span class="mini"><i use:riempi={Math.min(100, ring.h5)} style="width:{Math.min(100, ring.h5)}%"></i></span>{/if}
     <p class="txt dim">{ring.resetAt == null ? t.ovNoQuota : dataStale || ring.stale ? t.tabletForecastStale(hm(ring.resetAt)) : t.tabletForecastNone(hm(ring.resetAt))}</p>
   {/if}
   {#if !noH5}
@@ -231,8 +232,8 @@
     {#if from != null}<p class="txt dim">{t.weekSamplesFrom(dayShortTime(from))}</p>{/if}
   {:else if ring.w7 != null}
     <span class="week">
-      {#if week != null}<i class="proj" style="width:{week}%"></i>{/if}
-      <i class="used" style="width:{Math.min(100, ring.w7)}%"></i><i class="mark"></i>
+      {#if week != null}<i class="proj" use:riempi={week} style="width:{week}%"></i>{/if}
+      <i class="used" use:riempi={Math.min(100, ring.w7)} style="width:{Math.min(100, ring.w7)}%"></i><i class="mark"></i>
     </span>
     {#if ring.weekResetAt}<p class="txt">{ring.w7 >= 100 ? t.tabletWeekFull(dayTime(ring.weekResetAt)) : runsOut != null ? t.tabletWeekRunsOut(dayTime(runsOut), dayTime(ring.weekResetAt)) : week != null ? t.tabletWeekForecast(week, dayTime(ring.weekResetAt)) : t.tabletWeekReset(dayTime(ring.weekResetAt))}</p>{/if}
   {/if}

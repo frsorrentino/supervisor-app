@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { riempi } from './riempimento'
   import { peak, type Bar } from './dayBars'
   import { t } from './t'
   import type { UsageRows } from './usageToday'
@@ -15,9 +16,9 @@
 {#if usage}
   <div class="title"><span class="lab">{t.todayUsageLabel.toUpperCase()}</span></div>
   {#each usage.rows as u (u.session)}
-    <div class="urow"><span class="un">{u.session}</span><i><b style:width="{Math.min(100, u.pct)}%"></b></i><em>{u.pct}&nbsp;%</em></div>
+    <div class="urow"><span class="un">{u.session}</span><i><b use:riempi={Math.min(100, u.pct)} style:width="{Math.min(100, u.pct)}%"></b></i><em>{u.pct}&nbsp;%</em></div>
   {/each}
-  {#if usage.others}<div class="urow dim"><span class="un">{t.todayUsageOthers(usage.others.n)}</span><i><b style:width="{Math.min(100, usage.others.pct)}%"></b></i><em>{usage.others.pct}&nbsp;%</em></div>{/if}
+  {#if usage.others}<div class="urow dim"><span class="un">{t.todayUsageOthers(usage.others.n)}</span><i><b use:riempi={Math.min(100, usage.others.pct)} style:width="{Math.min(100, usage.others.pct)}%"></b></i><em>{usage.others.pct}&nbsp;%</em></div>{/if}
 {:else}
   <div class="title"><span class="lab">{t.todayLabel.toUpperCase()}</span><b>{total}</b></div>
   <svg viewBox="0 0 300 {H}" class="chart" role="img" aria-label={t.todayLabel}>

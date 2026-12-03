@@ -154,7 +154,7 @@ private fun Meter(label: String, fraction: Float, tone: Color, value: String, va
         Text(label, style = V3.Name.copy(fontSize = 15.sp), maxLines = 1, softWrap = false, modifier = Modifier.width(100.dp * scale))
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(V3.S3)) {
-            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(tone))
+            Box(Modifier.riempita(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(tone))
         }
         Spacer(Modifier.width(10.dp))
         Text(value, style = V3.Meter.copy(color = V3.Tx), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(valW))

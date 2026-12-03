@@ -4,8 +4,7 @@
   import type { Box } from './HomeBox.svelte'
   import type { State } from './contract'
   import { t } from './t'
-  import { rolls } from './animazioni'
-  import { lastGestureAt } from './attese.svelte'
+  import { conta, riempi, rolls } from './riempimento'
   import { reducedMotion } from './motion'
   import { clamp, ferma, molla, motore, type Molla } from './molla'
   // Proposta 7 (25/10): tre cifre in testa alla home. Ognuna apre la sua pagina, anche a zero (app-box-cliccabili-29-10).
@@ -21,12 +20,11 @@
   // filtro acceso resta accesa, e a 0 non si tocca e non ha la freccia.
   let { h, st = null, now = 0, onBox = () => {}, onQuota = () => {}, slot, usage = null, onUsage = () => {}, filter = null }: { h: Head; filter?: 'aspetta' | 'lavoro' | null; st?: State | null; now?: number; onBox?: (b: Box) => void; onQuota?: () => void; slot?: Snippet
     usage?: { pct: number; tick: number | null; tone: string; label: string; open: boolean; reset?: string | null } | null; onUsage?: () => void } = $props()
-  // Voce 4, fedele all'originale (designbookmark.com/motion, Word roll; app-animazioni-fedeli-26-11): il numero di chi ti aspetta
-  // cambia lettera per lettera solo se è cambiato per una tua risposta degli ultimi secondi; per un aggiornamento dal PC cambia e basta
-  // (regola del 31/10). Le cifre vecchie salgono via a scalare di 22 ms, le nuove entrano da sotto dopo 60 ms a scalare di 28 ms, molla
+  // Voce 4, fedele all'originale (designbookmark.com/motion, Word roll; app-animazioni-fedeli-26-11): il numero cambia lettera per lettera.
+  // app-animazione-barre-numeri-03-12 (Franz 03/12 22:20, «un'animazione [...] anche ai numeri nel tabellone»): rotolano tutti i numeri del
+  // tabellone, a ogni cambio anche dal PC, mai alla comparsa e mai a valore uguale (prima solo chi ti aspetta, dopo una tua risposta). Le cifre vecchie salgono via a scalare di 22 ms, le nuove entrano da sotto dopo 60 ms a scalare di 28 ms, molla
   // 420 26 (105 % dell'altezza, opacità 1 - 0,9·|y|); la larghezza va alla cifra nuova con la 320 30. Moto ridotto: al posto.
-  const GESTURE_MS = 4000
-  function rollOnGesture(el: HTMLElement, value: number) {
+  function rollOnChange(el: HTMLElement, value: number) {
     type Word = { el: HTMLElement; chs: HTMLElement[]; ys: Molla[] }
     const make = (v: number, y: number): Word => {
       const w = document.createElement('span')
@@ -52,7 +50,7 @@
     const settle = () => { words = words.slice(-1); el.replaceChildren(words[0].el); el.style.width = ''; all.length = 1 }
     return {
       update(v: number) {
-        const go = rolls(last, v, Date.now() - lastGestureAt() < GESTURE_MS)
+        const go = rolls(last, v)
         last = v
         timers.forEach(clearTimeout); timers.length = 0
         if (!go || reducedMotion()) { words = [make(v, 0)]; settle(); return }
@@ -139,14 +137,15 @@
 </script>
 
 <div class="board lit" class:wk={!!usage} data-kpi="kpi-7" use:slideRing={filter}>
-  <button class="cell" class:on={filter === 'aspetta'} aria-pressed={filter === 'aspetta'} disabled={!h.waiting} data-testid="home-box-aspetta" onclick={() => onBox('aspetta')}><span class="ring" aria-hidden="true"></span><b class="n" class:wait={h.waiting > 0}><span class="roll" use:rollOnGesture={h.waiting}></span>{#if h.open}<small class="of">/{h.open}</small>{/if}</b><span class="l">{h.waiting ? t.kpi7Waiting(h.waiting, Math.max(1, Math.round((h.oldestWaitS ?? 0) / 60))) : t.kpi7NoneWaiting}</span>{#if h.waiting}<span class="ms chev" aria-hidden="true">chevron_right</span>{/if}</button>
-  <button class="cell" class:on={filter === 'lavoro'} aria-pressed={filter === 'lavoro'} disabled={!h.busy} data-testid="home-box-lavoro" onclick={() => onBox('lavoro')}><span class="ring" aria-hidden="true"></span><b class="n">{h.busy}{#if h.open}<small class="of">/{h.open}</small>{/if}</b><span class="l">{t.kpi7Busy}</span>{#if h.busy}<span class="ms chev" aria-hidden="true">chevron_right</span>{/if}</button>
+  <button class="cell" class:on={filter === 'aspetta'} aria-pressed={filter === 'aspetta'} disabled={!h.waiting} data-testid="home-box-aspetta" onclick={() => onBox('aspetta')}><span class="ring" aria-hidden="true"></span><b class="n" class:wait={h.waiting > 0}><span class="roll" use:rollOnChange={h.waiting}></span>{#if h.open}<small class="of">/<span class="roll" use:rollOnChange={h.open}></span></small>{/if}</b><span class="l">{h.waiting ? t.kpi7Waiting(h.waiting, Math.max(1, Math.round((h.oldestWaitS ?? 0) / 60))) : t.kpi7NoneWaiting}</span>{#if h.waiting}<span class="ms chev" aria-hidden="true">chevron_right</span>{/if}</button>
+  <button class="cell" class:on={filter === 'lavoro'} aria-pressed={filter === 'lavoro'} disabled={!h.busy} data-testid="home-box-lavoro" onclick={() => onBox('lavoro')}><span class="ring" aria-hidden="true"></span><b class="n"><span class="roll" use:rollOnChange={h.busy}></span>{#if h.open}<small class="of">/<span class="roll" use:rollOnChange={h.open}></span></small>{/if}</b><span class="l">{t.kpi7Busy}</span>{#if h.busy}<span class="ms chev" aria-hidden="true">chevron_right</span>{/if}</button>
   {#if usage}
-    <button class="cell use" data-testid="home-box-utilizzo" aria-expanded={usage.open} onclick={onUsage}><b class="n" style:color={usage.tone === 'var(--tx2)' ? null : usage.tone}>{usage.pct}<sup>%</sup></b><span class="l" class:one={!!usage.reset}>{usage.label}</span>{#if usage.reset}<span class="rs" data-testid="home-box-utilizzo-azzera">{usage.reset}</span>{/if}<span class="ms chev" aria-hidden="true">{usage.open ? 'expand_less' : 'expand_more'}</span>
-      <!-- app-entrata-home-27-11: all'avvio il pieno cresce da sinistra 220 ms dopo il tabellone (data-entra-barra, entrataHome.ts). -->
-      <span class="edge" style:color={usage.tone}><i data-entra-barra style="width:{Math.min(100, usage.pct)}%"></i></span></button>
+    <button class="cell use" data-testid="home-box-utilizzo" aria-expanded={usage.open} onclick={onUsage}><b class="n" style:color={usage.tone === 'var(--tx2)' ? null : usage.tone}><span class="cnt" use:conta={usage.pct}></span><sup>%</sup></b><span class="l" class:one={!!usage.reset}>{usage.label}</span>{#if usage.reset}<span class="rs" data-testid="home-box-utilizzo-azzera">{usage.reset}</span>{/if}<span class="ms chev" aria-hidden="true">{usage.open ? 'expand_less' : 'expand_more'}</span>
+      <!-- app-animazione-barre-numeri-03-12: il pieno cresce da 0 alla comparsa e dal vecchio valore a un cambio, con la molla settle, e la
+           percentuale sopra sale con lui (riempimento.ts); prima cresceva solo all'entrata della home (data-entra-barra, app-entrata-home-27-11). -->
+      <span class="edge" style:color={usage.tone}><i use:riempi={Math.min(100, usage.pct)} style="width:{Math.min(100, usage.pct)}%"></i></span></button>
   {:else}
-  <button class="cell" data-testid="home-box-esiti" onclick={() => onBox('esiti')}><b class="n">{h.outcomes ?? '–'}</b><span class="l">{#if h.outcomes == null}{t.kpi7OutcomesUnknown}{:else if h.red}{t.kpi7Outcomes}, <em>{t.kpi7Red(h.red)}</em>{:else}{t.kpi7Outcomes}{/if}</span><span class="ms chev" aria-hidden="true">chevron_right</span></button>
+  <button class="cell" data-testid="home-box-esiti" onclick={() => onBox('esiti')}><b class="n">{#if h.outcomes == null}–{:else}<span class="roll" use:rollOnChange={h.outcomes}></span>{/if}</b><span class="l">{#if h.outcomes == null}{t.kpi7OutcomesUnknown}{:else if h.red}{t.kpi7Outcomes}, <em>{t.kpi7Red(h.red)}</em>{:else}{t.kpi7Outcomes}{/if}</span><span class="ms chev" aria-hidden="true">chevron_right</span></button>
   {/if}
   <!-- La barra fissa delle 5 ore non c'è più (app-utilizzo-una-barra-03-11): le finestre d'uso stanno nella riga Utilizzo, e una vicina al
        limite entra da sola nel tabellone. -->
@@ -179,7 +178,7 @@
   .board:has(.slot:empty) .cell.on:first-child, .board:not(:has(.slot)) .cell.on:first-child { border-bottom-left-radius: 13px; }
   .cell.on .chev { color: var(--tx); transform: rotate(90deg); }
   .cell:focus-visible { outline: 2px solid var(--tx); outline-offset: -2px; }
-  .n { display: block; font: 700 42px/1 var(--display); letter-spacing: -0.01em; }
+  .n { display: block; font: 700 42px/1 var(--display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
   .roll { position: relative; display: inline-block; clip-path: inset(0 -0.5em); }
   .roll :global(.rw) { display: inline-block; white-space: nowrap; }
   .roll :global(.rw + .rw) { position: absolute; left: 0; top: 0; }

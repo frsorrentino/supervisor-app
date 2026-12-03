@@ -69,7 +69,7 @@ fun ContextBar(pct: Int, model: String?) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f).height(6.dp).background(Cm.briefTrack, CircleShape)) {
-            Box(Modifier.fillMaxWidth(SessionMeters.contextFraction(pct) ?: 0f).fillMaxHeight().background(tone, CircleShape))
+            Box(Modifier.riempita(SessionMeters.contextFraction(pct) ?: 0f).fillMaxHeight().background(tone, CircleShape))
         }
         Text(listOfNotNull(stringResource(R.string.context_pct, pct), model).joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = Cm.text2)
     }

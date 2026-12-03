@@ -200,7 +200,7 @@ internal fun KResults(r: SessionK.Results, onAll: () -> Unit, onEntry: (String?)
 internal fun KContextBar(fraction: Float, pct: Int, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f).heightIn(min = 6.dp).clip(RoundedCornerShape(3.dp)).background(V3.S3)) {
-            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).heightIn(min = 6.dp).clip(RoundedCornerShape(3.dp)).background(color))
+            Box(Modifier.riempita(fraction.coerceIn(0f, 1f)).heightIn(min = 6.dp).clip(RoundedCornerShape(3.dp)).background(color))
         }
         Text("$pct%", style = V3.Meter.copy(color = if (color == V3.Busy) V3.Tx else color))
     }

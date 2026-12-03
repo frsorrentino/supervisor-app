@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { riempi } from './riempimento'
   export type Page = 'seguiti' | 'prima-raccolta' | 'prove' | 'decisions' | 'features' | 'launch' | 'lavori' | 'night' | 'overview' | 'search' | 'settings' | 'homeorder' | 'usage' | 'queue' | 'box-aspetta' | 'box-lavoro' | 'box-esiti' | 'guardare' | 'attesa' | 'monitor' | 'prova'
 </script>
 
@@ -75,7 +76,7 @@
             {#if personal(name, r.kind)}<circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--text2)" stroke-width="2" />{:else}<rect x="1" y="1" width="12" height="12" rx="3.2" fill="none" stroke="var(--text2)" stroke-width="2" />{/if}
           </svg>
           <span class="mono win">{b?.week ? t.quotaLineWeek : t.quotaLineWindow}</span>
-          <span class="track"><i style="width:{pct}%;background:{tone(pct, stale)};opacity:{stale ? .5 : 1}"></i></span>
+          <span class="track"><i use:riempi={pct} style="width:{pct}%;background:{tone(pct, stale)};opacity:{stale ? .5 : 1}"></i></span>
           <span class="mono" style="color:{pct >= 75 && !stale ? tone(pct, stale) : 'var(--text2)'};opacity:{stale ? .6 : 1}" title={stale ? t.quotaLineStale : null}>{pct}%</span>
           {#if reset}<span class="mono">· {t.quotaResetsAt(reset)}</span>{/if}
         </span>
