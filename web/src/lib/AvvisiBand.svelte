@@ -56,6 +56,42 @@
     const to = Math.max(0, Math.min(cards.length - 1, index + d))
     track.scrollTo({ left: to * step(), behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
+  // Franz 03/12 12:41, «dovrebbe scorrere anche con la pressione del mouse»: col mouse si trascina; il movimento parte dopo 6 px, così un
+  // clic su Accetta, Parliamone o Scarta resta un clic. Al rilascio la scheda più vicina si aggancia, o la successiva se il gesto è lungo.
+  const DRAG_PX = 6
+  let drag: { x: number; left: number; from: number; on: boolean } | null = null
+  let dragged = false
+  let dragging = $state(false)
+  function down(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !track) return
+    drag = { x: e.clientX, left: track.scrollLeft, from: index, on: false }
+    dragged = false
+  }
+  function move(e: PointerEvent) {
+    if (!drag || !track) return
+    const dx = e.clientX - drag.x
+    if (!drag.on && Math.abs(dx) < DRAG_PX) return
+    if (!drag.on) { drag.on = true; dragged = true; track.setPointerCapture(e.pointerId); dragging = true }
+    e.preventDefault()
+    track.scrollLeft = drag.left - dx
+  }
+  function up(e: PointerEvent) {
+    if (!drag || !track) return
+    const d = drag
+    drag = null
+    if (!d.on) return
+    dragging = false
+    if (track.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId)
+    const dx = e.clientX - d.x
+    const st = step()
+    let to = st > GAP ? Math.round(track.scrollLeft / st) : d.from
+    // Un trascinamento oltre un quinto di scheda passa alla vicina anche se non ha superato la metà.
+    if (to === d.from && Math.abs(dx) > st / 5) to = d.from + (dx < 0 ? 1 : -1)
+    to = Math.max(0, Math.min(cards.length - 1, to))
+    track.scrollTo({ left: to * st, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
+  // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
+  function click(e: MouseEvent) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false } }
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowRight') { e.preventDefault(); go(1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
   }
@@ -83,7 +119,7 @@
     </div>
     {#if isOpen}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="track" bind:this={track} tabindex="0" role="group" aria-roledescription="carosello" aria-label={t.noticesTitle} data-testid="avvisi-carosello" onscroll={onScroll} onkeydown={key}>
+      <div class="track" class:dragging bind:this={track} tabindex="0" role="group" aria-roledescription="carosello" aria-label={t.noticesTitle} data-testid="avvisi-carosello" onscroll={onScroll} onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
         {#each cards as s (s.id)}
           {@const fix = remedy(s)}
           <article class="acard" class:only={cards.length === 1} data-testid="avviso-{s.id}">
@@ -118,6 +154,9 @@
   /* Una scheda alla volta, agganciata; il bordo della successiva si vede a destra. Le schede sono alte come la più alta (stretch). */
   .track { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 14px; padding: 0 14px 12px; scrollbar-width: none; overscroll-behavior-x: contain; scroll-behavior: smooth; outline: none; }
   .track::-webkit-scrollbar { display: none; }
+  @media (hover: hover) and (pointer: fine) { .track { cursor: grab; } }
+  /* Mentre il mouse trascina: niente aggancio né scorrimento morbido, segue il puntatore; niente testo selezionato. */
+  .track.dragging { scroll-snap-type: none; scroll-behavior: auto; cursor: grabbing; user-select: none; }
   .track:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wait) 50%, transparent); }
   @media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
   .acard { flex: 0 0 calc(100% - 16px); scroll-snap-align: start; display: flex; flex-direction: column; padding: 12px 14px; border-radius: var(--angolo); background: var(--s2); min-width: 0; }
