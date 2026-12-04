@@ -207,5 +207,5 @@ export class SwipeDeck {
   }
 }
 
-/** Quanto della corsa delle frecce è fatto: la curva in uscita lenta, 1 - (1 - t)³. */
-function softEase(c: Card): number { const r = 1 - clamp(c.softT / SOFT_S, 0, 1); return 1 - r * r * r }
+/** Quanto della corsa delle frecce è fatto: la curva in uscita lenta 1 - (1 - t)², che arriva a un terzo del percorso in circa 150 ms. */
+function softEase(c: Card): number { const r = 1 - clamp(c.softT / SOFT_S, 0, 1); return 1 - r * r }

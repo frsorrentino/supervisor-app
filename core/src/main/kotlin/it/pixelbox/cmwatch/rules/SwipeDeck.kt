@@ -228,8 +228,8 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         c.d.x = order.size + 0.5f
     }
 
-    /** Quanto della corsa delle frecce è fatto: la curva in uscita lenta, 1 - (1 - t)³. */
-    private fun softEase(c: Card): Float { val p = (c.softT / SOFT_S).coerceIn(0f, 1f); val r = 1f - p; return 1f - r * r * r }
+    /** Quanto della corsa delle frecce è fatto: la curva in uscita lenta 1 - (1 - t)², che arriva a un terzo del percorso in circa 150 ms. */
+    private fun softEase(c: Card): Float { val p = (c.softT / SOFT_S).coerceIn(0f, 1f); val r = 1f - p; return 1f - r * r }
 
     // Con la riduzione del movimento motion.js smorza al critico; qui il passaggio è immediato (scelta della master), le molle restano.
     private fun tune(s: Spring, k: Float, c: Float) { s.k = k; s.c = c }

@@ -229,8 +229,9 @@
           <article class="acard" class:under={!l?.top} onclick={() => { if (l?.top) expanded = expanded === s.id ? null : s.id }} style:visibility={fl ? 'hidden' : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={fl || (l != null && !l.top)} aria-hidden={l != null && !l.top ? 'true' : undefined}
             style:transform={l && !fl ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
             style:opacity={l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
-            <!-- Franz 03/12 21:49: mentre si trascina la prima, la successiva mostra il testo in proporzione (look.text). -->
-            <div class="reveal" style:opacity={l ? (l.top ? 1 : l.text) : 0}>{@render cardBody(s)}</div>
+            <!-- Franz 03/12 21:49: mentre si trascina la prima, la successiva mostra il testo in proporzione (look.text); con le frecce da un terzo
+                 alla fine della corsa (Franz 04/12 12:46). -->
+            <div class="reveal" style:opacity={l ? l.text : 0}>{@render cardBody(s)}</div>
           </article>
         {/each}
       </div>
