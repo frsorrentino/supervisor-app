@@ -7,8 +7,8 @@ import { siVede } from './comparsa'
 const run = (e: Engine, ms: number) => { for (let i = 0; i < Math.floor((ms * 60) / 1000); i++) e.frame(1 / 60) }
 
 describe('odometro', () => {
-  it('le molle della raccolta', () => {
-    expect([K, C, WK, WC, STAGGER_MS]).toEqual([280, 22, 380, 22, 70])
+  it("le molle dell'originale una volta e mezza più lente, il riporto a 100 ms (Franz 04/12)", () => {
+    expect([K, C, WK, WC, STAGGER_MS]).toEqual([120, 14.5, 160, 14.3, 100])
   })
 
   it('compare da 0 e poi rotola solo a un cambio', () => {
@@ -37,13 +37,13 @@ describe('odometro', () => {
     expect(n.y).toBeGreaterThan(0.7); expect(n.y).toBeLessThan(0.9); expect(n.alpha).toBeLessThan(0.15)
   })
 
-  it('a 100 ms dalla comparsa del 75 le colonne sono a metà e corrono', () => {
+  it('a 150 ms dalla comparsa del 75 le colonne sono a metà e corrono', () => {
     const e = new Engine(digits(75))
     e.set(0, true)
     e.set(75)
     run(e, 50)
     expect(e.columns[1].s.t).toBe(0)
-    run(e, 50)
+    run(e, 100)
     const u = e.columns[0].s
     expect(u.x).toBeGreaterThan(60); expect(u.x).toBeLessThan(74.5); expect(u.v).toBeGreaterThan(1)
     const d = e.columns[1]

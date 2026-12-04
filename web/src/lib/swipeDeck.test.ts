@@ -98,3 +98,35 @@ describe('Swipe deck', () => {
     expect(deck.order[2].d.x).toBeCloseTo(2, 1)
   })
 })
+
+// Franz 04/12 12:46 (prova 1542): con le frecce «la scheda dovrebbe scomparire prima e il movimento dovrebbe essere molto più lento».
+describe('il lancio delle frecce', () => {
+  it('va di mezza larghezza in 800 ms, sparisce a un terzo e la successiva si mostra da un terzo alla fine', () => {
+    const deck = new SwipeDeck(['a', 'b', 'c'])
+    deck.fling(1, 360, 0, 0, true)
+    const a = deck.order[deck.order.length - 1]
+    const b = deck.top!
+    const fs: { t: number; x: number; alpha: number; scale: number; text: number; dim: number; flying: boolean }[] = []
+    for (let t = 1 / 60; t < 1.2; t += 1 / 60) {
+      deck.frame(1 / 60)
+      const la = deck.look(a), lb = deck.look(b)
+      fs.push({ t, x: la.x, alpha: la.alpha, scale: la.scale, text: lb.text, dim: lb.dim, flying: a.flying })
+    }
+    const flight = fs.filter(f => f.flying)
+    const maxX = Math.max(...flight.map(f => f.x))
+    expect(maxX).toBeGreaterThanOrEqual(170); expect(maxX).toBeLessThanOrEqual(181)
+    const minScale = Math.min(...flight.map(f => f.scale))
+    expect(minScale).toBeGreaterThanOrEqual(0.9); expect(minScale).toBeLessThanOrEqual(0.97)
+    expect(flight.find(f => f.x >= 60)!.alpha).toBeCloseTo(0, 2)
+    expect(flight[0].alpha).toBeGreaterThan(0.5)
+    expect(fs.find(f => f.t >= 0.7)!.flying).toBe(true)
+    expect(fs.find(f => f.t >= 0.85)!.flying).toBe(false)
+    expect(fs.filter(f => f.t < 0.25).every(f => f.text === 0)).toBe(true)
+    const mid = fs.find(f => f.t >= 0.5)!
+    expect(mid.text).toBeGreaterThan(0.2); expect(mid.text).toBeLessThan(0.8); expect(mid.dim).toBeGreaterThan(0); expect(mid.dim).toBeLessThan(0.2)
+    expect(fs.find(f => f.t >= 0.81)!.text).toBeCloseTo(1, 2)
+    for (let i = 0; i < 120; i++) deck.frame(1 / 60)
+    expect(deck.settled()).toBe(true)
+    expect(a.soft).toBe(false)
+  })
+})

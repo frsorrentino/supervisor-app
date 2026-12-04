@@ -11,20 +11,40 @@ class SwipeDeckTest {
     private fun run(deck: SwipeDeck, seconds: Float) { var t = 0f; while (t < seconds) { deck.frame(1f / 60f); t += 1f / 60f } }
     private fun ids(deck: SwipeDeck) = deck.order.map { it.id }
 
-    @Test fun `con una freccia la scheda parte da ferma, esce in circa 400 ms e si inclina poco`() {
-        val deck = SwipeDeck(listOf("a", "b"))
+    // Franz 04/12 12:46 (prova 1542): con le frecce «la scheda dovrebbe scomparire prima e il movimento dovrebbe essere molto più lento».
+    @Test fun `con una freccia la scheda va di mezza larghezza in 800 ms, sparisce a un terzo e la successiva si mostra da un terzo alla fine`() {
+        val deck = SwipeDeck(listOf("a", "b", "c"))
         deck.fling(1, 360f, soft = true)
         val a = deck.order.last()
-        assertEquals(0f, a.x.v, 0f)
-        run(deck, 0.1f)
-        // Dopo un decimo di secondo è ancora in corsa, senza lo slancio di un lancio col dito.
-        assertTrue(a.x.x > 20f && a.x.x < 450f)
-        assertTrue(abs(deck.look(a).rotation) < a.x.x * 0.03f)
-        run(deck, 0.3f)
-        assertTrue(a.x.x > 360f / 2f + 160f)   // fuori di lato entro 400 ms
+        val b = deck.top!!
+        class F(val t: Float, val x: Float, val alpha: Float, val scale: Float, val text: Float, val dim: Float, val flying: Boolean)
+        val fs = mutableListOf<F>()
+        var t = 0f
+        while (t < 1.2f) {
+            deck.frame(1f / 60f); t += 1f / 60f
+            val la = deck.look(a); val lb = deck.look(b)
+            fs += F(t, la.x, la.alpha, la.scale, lb.text, lb.dim, a.flying)
+        }
+        val flight = fs.filter { it.flying }
+        // Si sposta di poco, metà della sua larghezza, e rimpicciolisce appena.
+        assertTrue("corsa: ${flight.maxOf { it.x }}", flight.maxOf { it.x } in 170f..181f)
+        assertTrue("scala: ${flight.minOf { it.scale }}", flight.minOf { it.scale } in 0.9f..0.97f)
+        // A un terzo del percorso è già trasparente, così non attraversa il resto.
+        val third = flight.first { it.x >= 60f }
+        assertEquals("opacità a un terzo: ${third.alpha}", 0f, third.alpha, 0.01f)
+        assertTrue("all'inizio si vede: ${flight.first().alpha}", flight.first().alpha > 0.5f)
+        // Il movimento dura circa 800 ms: a 700 ms è ancora in corsa, a 850 è atterrata.
+        assertTrue(fs.first { it.t >= 0.7f }.flying)
+        assertFalse(fs.first { it.t >= 0.85f }.flying)
+        // La successiva si schiarisce e mostra il testo da un terzo alla fine.
+        assertTrue("testo prima di un terzo: ${fs.filter { it.t < 0.25f }.map { it.text }}", fs.filter { it.t < 0.25f }.all { it.text == 0f })
+        val mid = fs.first { it.t >= 0.5f }
+        assertTrue("a metà: testo ${mid.text}, scuro ${mid.dim}", mid.text > 0.2f && mid.text < 0.8f && mid.dim > 0f && mid.dim < 0.2f)
+        assertEquals(1f, fs.first { it.t >= 0.81f }.text, 0.01f)
         run(deck, 2f)
         assertTrue(deck.settled())
         assertEquals(false, a.soft)
+        assertEquals(0f, deck.look(deck.top!!).dim, 0.001f)
     }
 
     @Test fun `le molle e la soglia dell'originale`() {

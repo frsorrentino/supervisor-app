@@ -14,9 +14,10 @@ class OdometroTest {
     private fun run(e: Odometro.Engine, ms: Int) = repeat(ms * 60 / 1000) { e.frame(1f / 60f) }
 
     @Test fun theSpringsOfTheCollection() {
-        assertEquals(280f, Odometro.K); assertEquals(22f, Odometro.C)
-        assertEquals(380f, Odometro.WK); assertEquals(22f, Odometro.WC)
-        assertEquals(70, Odometro.STAGGER_MS)
+        // Franz 04/12 12:5x: una volta e mezza più lente dell'originale (280 22 e 380 22), stesso smorzamento; il riporto da 70 a 100 ms.
+        assertEquals(120f, Odometro.K); assertEquals(14.5f, Odometro.C)
+        assertEquals(160f, Odometro.WK); assertEquals(14.3f, Odometro.WC)
+        assertEquals(100, Odometro.STAGGER_MS)
     }
 
     @Test fun appearsFromZeroThenRollsOnlyOnAChange() {
@@ -58,14 +59,14 @@ class OdometroTest {
         assertTrue(next.alpha < 0.15f)
     }
 
-    // La comparsa del 75: a 100 ms le unità sono fra la partenza e la meta e corrono; le decine aspettano 70 ms e crescono.
+    // La comparsa del 75: a 150 ms le unità sono fra la partenza e la meta e corrono; le decine aspettano 100 ms e crescono.
     @Test fun midwayTheColumnsAreRolling() {
         val e = Odometro.Engine(Odometro.digits(75))
         e.set(0, instant = true)
         e.set(75)
         run(e, 50)
         assertEquals("le decine aspettano il riporto", 0f, e.columns[1].s.t)
-        run(e, 50)
+        run(e, 100)
         val u = e.columns[0].s
         assertTrue("unità a metà: ${u.x}", u.x > 60f && u.x < 74.5f)
         assertTrue("unità in corsa: ${u.v}", u.v > 1f)
