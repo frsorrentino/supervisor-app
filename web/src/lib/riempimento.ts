@@ -6,8 +6,10 @@
 import { reducedMotion } from './motion'
 import { quandoSiVede } from './comparsa'
 
-export const K = 280
-export const C = 22
+// app-barre-odometer-04-12 (Franz 04/12 12:5x, «forse sono un po' troppo rapide»): una volta e mezza più lenta della settle 280 22, con
+// lo stesso smorzamento (0,66, lo stesso piccolo rimbalzo): ferma in circa 940 ms invece di 616. Come rules/Riempimento.kt.
+export const K = 120
+export const C = 14.5
 
 /** Da dove parte la barra che deve mostrare `next`, se prima mostrava `prev` (null alla prima comparsa); null: al posto, senza moto. */
 export function from(prev: number | null, next: number, reduced: boolean): number | null {

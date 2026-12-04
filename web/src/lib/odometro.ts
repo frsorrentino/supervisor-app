@@ -7,11 +7,13 @@
 import { quandoSiVede } from './comparsa'
 import { ridotto } from './molla'
 
-export const K = 280
-export const C = 22
-export const WK = 380
-export const WC = 22
-export const STAGGER_MS = 70
+// Franz 04/12 12:5x, «forse sono un po' troppo rapide»: le molle dell'originale una volta e mezza più lente, con lo stesso smorzamento
+// (settle 280 22 → 120 14,5, come le barre; count-width 380 22 → 160 14,3), e il riporto da 70 a 100 ms. Come rules/Odometro.kt.
+export const K = 120
+export const C = 14.5
+export const WK = 160
+export const WC = 14.3
+export const STAGGER_MS = 100
 export const R = 0.9
 export const WINDOW_EM = 1.32
 

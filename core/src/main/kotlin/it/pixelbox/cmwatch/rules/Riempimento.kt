@@ -10,8 +10,10 @@ import kotlin.math.abs
  * cambiano col rotolo della cifra. Il relay aggiorna di continuo: a valore uguale niente si muove. Lo stesso in riempimento.ts.
  */
 object Riempimento {
-    const val K = 280f
-    const val C = 22f
+    // app-barre-odometer-04-12 (Franz 04/12 12:5x, «forse sono un po' troppo rapide»): una volta e mezza più lenta della settle 280 22,
+    // con lo stesso smorzamento (0,66, lo stesso piccolo rimbalzo): ferma in circa 940 ms invece di 616.
+    const val K = 120f
+    const val C = 14.5f
 
     /** Da dove parte la barra che deve mostrare [next], se prima mostrava [prev] (null alla prima comparsa); null: al posto, senza moto. */
     fun from(prev: Float?, next: Float, reduced: Boolean): Float? = when {

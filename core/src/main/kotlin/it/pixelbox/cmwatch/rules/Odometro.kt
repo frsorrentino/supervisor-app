@@ -17,16 +17,18 @@ import kotlin.math.sin
  * solo quando il valore cambia; col movimento ridotto è al posto. Lo stesso in odometro.ts.
  */
 object Odometro {
-    /** La molla di ogni colonna, --spring-settle. */
-    const val K = 280f
-    const val C = 22f
+    // Franz 04/12 12:5x, «forse sono un po' troppo rapide»: le molle dell'originale una volta e mezza più lente, con lo stesso smorzamento
+    // (settle 280 22 → 120 14,5, come le barre; count-width 380 22 → 160 14,3), e il riporto da 70 a 100 ms.
+    /** La molla di ogni colonna. */
+    const val K = 120f
+    const val C = 14.5f
 
-    /** La molla della larghezza delle colonne in testa, --count-width. */
-    const val WK = 380f
-    const val WC = 22f
+    /** La molla della larghezza delle colonne in testa. */
+    const val WK = 160f
+    const val WC = 14.3f
 
     /** Di quanto aspetta la colonna più a sinistra per ogni posto: il riporto che va a sinistra. */
-    const val STAGGER_MS = 70
+    const val STAGGER_MS = 100
 
     /** Il raggio del tamburo, in altezze di cifra (`R = H * .9`). */
     const val R = 0.9f
