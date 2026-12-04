@@ -57,6 +57,7 @@ internal fun Odometro(value: Int, style: TextStyle, color: Color, modifier: Modi
     LaunchedEffect(value, engine) {
         val from = Odo.from(shown, value, false)
         if (from == null) { engine.set(value, instant = true); shown = value; tick++; return@LaunchedEffect }
+        if (shown == null) comparsa.attendi()
         shown = value
         engine.set(value)
         var last = withFrameNanos { it }

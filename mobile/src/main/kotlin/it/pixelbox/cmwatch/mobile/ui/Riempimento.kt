@@ -30,6 +30,8 @@ internal fun rememberRiempimento(value: Float): Riempita {
     val r = remember { Riempita(Animatable(if (Riempimento.from(shown, value, off) == 0f) 0f else value)) }
     LaunchedEffect(value, off) {
         val from = Riempimento.from(shown, value, off)
+        // app-barre-odometer-04-12: alla comparsa la barra resta vuota finché si vede ([Comparsa]); prima correva dietro l'entrata della home.
+        if (shown == null && from != null) comparsa.attendi()
         shown = value
         r.from = r.a.value
         if (from == null) r.a.snapTo(value) else r.a.animateTo(value, Molla.of(Riempimento.K, Riempimento.C))
