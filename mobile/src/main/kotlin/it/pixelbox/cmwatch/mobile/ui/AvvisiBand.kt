@@ -128,7 +128,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
     // Quanto è largo lo spazio in cui la scheda vola via (innerWidth nell'originale), in dp.
     val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.toFloat()
     // Franz 04/12 12:46: la corsa delle frecce va di metà della scheda, non dello schermo: la larghezza del mazzo, in dp.
-    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    val pxPerDp = androidx.compose.ui.platform.LocalDensity.current.density
     var deckW by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     // Il mazzo fedele; per i provini parte già lanciato [startAt] volte, senza animazione.
     val deck = remember {
@@ -233,7 +233,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                 // Franz 03/12 21:03: tutte le schede della stessa misura, quella della più alta (col tetto di Capped): il Box alla misura
                 // intrinseca, le schede a tutta altezza.
                 Modifier.fillMaxWidth().zIndex(1f).padding(start = pad, end = pad, bottom = 10.dp + below).height(IntrinsicSize.Max)
-                    .onGloballyPositioned { c -> slot = c.positionInRoot(); slotSize = c.size; deckW = c.size.width / dens }.testTag("avvisi-mazzo")
+                    .onGloballyPositioned { c -> slot = c.positionInRoot(); slotSize = c.size; deckW = c.size.width / pxPerDp }.testTag("avvisi-mazzo")
                     .pointerInput(deck) {
                         // La presa parte dopo lo slancio orizzontale del sistema: il dito in verticale scorre la home. La scheda si prende al
                         // primo movimento, coi tempi dell'evento come i movimenti dopo: con l'orologio di sistema per la presa e quello degli
