@@ -62,6 +62,13 @@ class QuoteDraft {
     fun remove(id: Long) { items.removeAll { it.id == id } }
     /** Il testo da mandare con la risposta; svuota le citazioni. */
     fun take(reply: String): String = Quotes.markdown(items.map { it.text }, reply).also { items.clear() }
+
+    /** Testo e ora di ogni citazione, per salvarle con la bozza (app-citazione-sparisce-04-12). */
+    fun saved(): List<Pair<String, Long?>> = items.map { it.text to it.at }
+
+    companion object {
+        fun of(saved: List<Pair<String, Long?>>): QuoteDraft = QuoteDraft().also { d -> saved.forEach { (t, a) -> d.items += Item(d.next++, t, a) } }
+    }
 }
 
 /** Le citazioni della sessione aperta: le scrive la trascrizione, le legge il campo. */
@@ -86,7 +93,12 @@ internal class QuoteToolbar(
         override fun onPrepareActionMode(m: ActionMode, menu: Menu): Boolean { menu.clear(); fill(menu); return true }
         override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean {
             when (item.itemId) {
-                COPY -> copy?.invoke()
+                COPY -> {
+                    copy?.invoke()
+                    // app-copia-selezione-04-12 (Franz 04/12 12:37): la copia si conferma con un avviso breve. Da Android 13 lo dà il
+                    // sistema (l'anteprima degli appunti) e un secondo avviso sarebbe un doppione; prima, «Copiato» in un toast.
+                    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(view.context, labels[4], android.widget.Toast.LENGTH_SHORT).show()
+                }
                 QUOTE -> quoteSelection()
                 QUOTE_ALL -> onQuoteAll()
                 ALL -> { all?.invoke(); return true }
@@ -136,7 +148,7 @@ internal fun Quotable(text: String, at: Long?, content: @Composable () -> Unit) 
     val draft = LocalQuoteDraft.current
     if (draft == null) { content(); return }
     val view = LocalView.current
-    val labels = listOf(stringResource(android.R.string.copy), stringResource(R.string.quote), stringResource(R.string.quote_all), stringResource(android.R.string.selectAll))
+    val labels = listOf(stringResource(android.R.string.copy), stringResource(R.string.quote), stringResource(R.string.quote_all), stringResource(android.R.string.selectAll), stringResource(R.string.copied_word))
     val bar = remember(view, text, at, labels) { QuoteToolbar(view, labels, { t -> draft.add(t, at) }, { draft.add(text, at) }) }
     CompositionLocalProvider(LocalTextToolbar provides bar) { content() }
 }

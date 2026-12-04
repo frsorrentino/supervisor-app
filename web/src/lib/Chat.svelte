@@ -2,7 +2,7 @@
   import DropZone from './DropZone.svelte'
   import { corsaInArrivo, volaFile } from './molla'
   import { untrack } from 'svelte'
-  import { newPill } from './animazioni'
+  import { COPY_HOLD_MS, newPill } from './animazioni'
   import type { Session, State } from './contract'
   import { MASTER } from './summary'
   import MasterHome from './MasterHome.svelte'
@@ -38,7 +38,7 @@
   import { t } from './t'
   import { waitingPc } from './durations'
   import { ctxNudge, handoffPrompt } from './masterService'
-  import { reducedMotion } from './motion'
+  import { reducedMotion, swapOnChange } from './motion'
   import { minePosition, mineStep, mineStops } from './mineJump'
   import { turns } from './chatTurns'
   import { cut, type Quote } from './quotes'
@@ -128,8 +128,24 @@
     const el = (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('[data-quote]')
     if (!el || !list.contains(el)) { qsel = null; return }
     const r = sel.getRangeAt(0).getBoundingClientRect()
-    qsel = { x: r.left + r.width / 2, y: r.top, text: sel.toString(), all: el.dataset.quote ?? '', at: Number(el.dataset.quoteAt) || null }
+    const text = sel.toString()
+    if (text !== qsel?.text) qcopied = false
+    qsel = { x: r.left + r.width / 2, y: r.top, text, all: el.dataset.quote ?? '', at: Number(el.dataset.quoteAt) || null }
   }
+  // app-copia-selezione-04-12 (Franz 04/12 12:37, «oltre a cita e cita tutto deve esserci copia»): «Copia» mette negli appunti
+  // esattamente il testo selezionato; il tasto diventa «Copiato» per COPY_HOLD_MS, come il tasto Copia dell'app, poi la barra si
+  // chiude. Senza l'API degli appunti copia la selezione ancora attiva.
+  let qcopied = $state(false)
+  let qcopyTimer: ReturnType<typeof setTimeout> | undefined
+  async function copySel(text: string) {
+    let ok = false
+    try { await navigator.clipboard.writeText(text); ok = true } catch { ok = document.execCommand?.('copy') ?? false }
+    if (!ok) return
+    qcopied = true
+    clearTimeout(qcopyTimer)
+    qcopyTimer = setTimeout(() => { if (qsel?.text === text && qcopied) { document.getSelection()?.removeAllRanges(); qsel = null }; qcopied = false }, COPY_HOLD_MS)
+  }
+  $effect(() => () => clearTimeout(qcopyTimer))
   $effect(() => { document.addEventListener('selectionchange', selected); return () => document.removeEventListener('selectionchange', selected) })
   function quote(text: string, at: number | null) {
     const c = cut(text)
@@ -568,6 +584,7 @@
   {/if}
   {#if qsel}{@const p = qsel}
     <div class="qpick" role="toolbar" style="left:{p.x}px;top:{p.y}px">
+      <button type="button" data-testid="copia-selezione" onmousedown={(e) => e.preventDefault()} onclick={() => copySel(p.text)}><span class="qw" use:swapOnChange={qcopied}>{qcopied ? t.copiedWord : t.copy}</span></button>
       <button type="button" data-testid="cita" onmousedown={(e) => e.preventDefault()} onclick={() => quote(p.text, p.at)}>{t.quote}</button>
       <button type="button" data-testid="cita-tutto" onmousedown={(e) => e.preventDefault()} onclick={() => quote(p.all, p.at)}>{t.quoteAll}</button>
     </div>
@@ -651,6 +668,7 @@
   .qpick { position: fixed; z-index: 30; transform: translate(-50%, calc(-100% - 8px)); display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: var(--s3); border: 1px solid var(--line); box-shadow: 0 6px 20px rgb(0 0 0 / .35); }
   .qpick button { padding: 8px 12px; border-radius: 8px; font: 600 14px var(--display); color: var(--tx); white-space: nowrap; }
   .qpick button:hover { background: var(--s2); }
+  .qpick .qw { display: inline-block; }
   .lines { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
   /* Una chat corta sta in fondo, accanto al campo, come ogni chat (app-ios-chat-scroll-13-11): con un turno solo e il lavoro ridotto
      alle ultime voci restava in cima, con lo spazio vuoto sotto. `margin-top: auto` sulla prima voce, non `justify-content`, che
