@@ -1150,7 +1150,7 @@ private fun Columns(
  * 840 dp: la scheda del telefono e quella della plancia stanno in punti diversi della composizione, e la bozza si perdeva
  * quando la finestra cambiava larghezza (standard della master, 04/10).
  */
-class DraftStore(initial: Map<String, String> = emptyMap()) {
+class DraftStore(initial: Map<String, String> = emptyMap(), initialQuotes: Map<String, List<Pair<String, Long?>>> = emptyMap()) {
     // Uno stato per bozza, non una mappa osservata tutta insieme (Franz, 05/10 10:21: «la digitazione è molto rallentata»):
     // con la mappa ogni lettera ricomponeva tutte le colonne e le pagine che leggevano una bozza qualsiasi.
     private val states = HashMap<String, androidx.compose.runtime.MutableState<String>>().apply {
@@ -1160,10 +1160,30 @@ class DraftStore(initial: Map<String, String> = emptyMap()) {
     fun state(s: Session): androidx.compose.runtime.MutableState<String> =
         states.getOrPut(s.id + "/" + s.question?.id.orEmpty()) { androidx.compose.runtime.mutableStateOf("") }
 
+    // app-citazione-sparisce-04-12 (Franz 04/12 12:40, «se non invio in tempo la citazione scompare»): le citazioni sopra il campo stanno
+    // nella bozza della sessione come il testo, non nella scheda, che le perdeva quando si rifaceva.
+    private val quotes = HashMap<String, QuoteDraft>().apply { initialQuotes.forEach { (k, v) -> put(k, QuoteDraft.of(v)) } }
+
+    fun quotes(s: Session): QuoteDraft = quotes.getOrPut(s.id) { QuoteDraft() }
+
     companion object {
+        // Le citazioni hanno la chiave con un prefisso che un id di sessione non ha, e il valore a pezzi: testo, ora, testo, ora.
+        private const val Q = "\u0000q:"
+        private const val SEP = "\u0001"
         val Saver = androidx.compose.runtime.saveable.Saver<DraftStore, ArrayList<String>>(
-            save = { st -> ArrayList(st.states.filterValues { it.value.isNotEmpty() }.flatMap { listOf(it.key, it.value.value) }) },
-            restore = { l -> DraftStore(l.chunked(2).filter { it.size == 2 }.associate { it[0] to it[1] }) },
+            save = { st ->
+                ArrayList(
+                    st.states.filterValues { it.value.isNotEmpty() }.flatMap { listOf(it.key, it.value.value) } +
+                        st.quotes.filterValues { it.items.isNotEmpty() }.flatMap { (k, d) -> listOf(Q + k, d.saved().joinToString(SEP) { (t, a) -> t + SEP + (a?.toString() ?: "") }) },
+                )
+            },
+            restore = { l ->
+                val pairs = l.chunked(2).filter { it.size == 2 }
+                DraftStore(
+                    pairs.filterNot { it[0].startsWith(Q) }.associate { it[0] to it[1] },
+                    pairs.filter { it[0].startsWith(Q) }.associate { p -> p[0].removePrefix(Q) to p[1].split(SEP).chunked(2).filter { it.size == 2 }.map { (t, a) -> t to a.toLongOrNull() } },
+                )
+            },
         )
     }
 }

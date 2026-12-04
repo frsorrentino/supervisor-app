@@ -309,6 +309,8 @@ fun SessionSheet(
     changesShown: DiffRules.Load<ChangesView>? = null,
     /** Negli snapshot: le citazioni già sopra il campo (app-citazione-trascrizione-07-11). */
     quoteStart: QuoteDraft? = null,
+    /** Le citazioni tenute con la bozza, sopra la scheda come [draftState] (app-citazione-sparisce-04-12). */
+    quotes: QuoteDraft? = null,
     /** app-posizioni-sistema-27-11 gruppo 2: quante voci di «Per te» e quanti risultati nuovi ha la sessione, per i numeri della riga di icone. */
     perTeCount: Int = 0, newResults: Int = 0,
     /** Negli snapshot: la scheda aperta, con la sua tendina già giù (gruppo 2). */

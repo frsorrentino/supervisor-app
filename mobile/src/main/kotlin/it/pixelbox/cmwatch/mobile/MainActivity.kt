@@ -2637,7 +2637,7 @@ class MainActivity : ComponentActivity() {
                             home = home, grid = home != null && homeOpen && !wide, header = header, dock = dock, bar = bar, homeOpen = homeOpen, appBar = appBar,
                             // app-posizioni-sistema-27-11 gruppo 6: il foglio della master anche sul tablet; lì senza i puntini dietro la home, come la web.
                             sheetAt = if (home != null) sheetStop else null, onSheet = setSheet,
-                            headerLead = lead, draftState = drafts.state(session),
+                            headerLead = lead, draftState = drafts.state(session), quotes = drafts.quotes(session),
                             results = if (barOn) resultsLine.takeIf { l -> l.groups.isNotEmpty() }?.let { l -> { it.pixelbox.cmwatch.mobile.ui.ResultsChatRows(l, onOpen = openResult) } }
                             else it.pixelbox.cmwatch.rules.Guardare.ofSession(resultsPage, session.name).takeIf { l -> it.pixelbox.cmwatch.rules.Guardare.shown(l, resultsClosed[session.name]) }?.let { l -> {
                                 it.pixelbox.cmwatch.mobile.ui.ResultsChatRow(l, onClose = {
