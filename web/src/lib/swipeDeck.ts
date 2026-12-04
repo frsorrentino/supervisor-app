@@ -14,6 +14,12 @@ export const FLING_V = 700
 export const LAND_S = 0.42
 export const SOFT: [number, number] = [260, 24] // --spring-soft: il lancio delle frecce e dei tasti, che parte da fermo
 export const SOFT_TILT = 0.02 // la sua inclinazione, un terzo di quella del dito
+// Franz 04/12 12:46 (prova 1542): la corsa delle frecce dura SOFT_S, va di SOFT_RUN della larghezza e rimpicciolisce di SOFT_SHRINK; le
+// schede sotto salgono con la molla morbida SOFT_DEPTH, smorzata al critico.
+export const SOFT_S = 0.8
+export const SOFT_RUN = 0.5
+export const SOFT_SHRINK = 0.06
+export const SOFT_DEPTH: [number, number] = [40, 12.65]
 
 export type Spring = { x: number; v: number; t: number; k: number; c: number }
 const S = (x: number, [k, c]: [number, number]): Spring => ({ x, v: 0, t: x, k, c })
@@ -23,7 +29,7 @@ const reset = (s: Spring, to: number) => { s.x = to; s.t = to; s.v = 0 }
 const tune = (s: Spring, [k, c]: [number, number]) => { s.k = k; s.c = c }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
-export type Card = { id: string; x: Spring; y: Spring; d: Spring; grabSign: number; flying: boolean; soft: boolean }
+export type Card = { id: string; x: Spring; y: Spring; d: Spring; grabSign: number; flying: boolean; soft: boolean; softT: number; softDir: number; softW: number }
 export type Look = { x: number; y: number; rotation: number; scale: number; alpha: number; dim: number; z: number; top: boolean; text: number }
 
 export class SwipeDeck {
@@ -38,7 +44,7 @@ export class SwipeDeck {
     this.reduced = reduced
     this.order = ids.map((id, i) => SwipeDeck.card(id, i))
   }
-  private static card(id: string, depth: number): Card { return { id, x: S(0, DRAG), y: S(0, DRAG), d: S(depth, DEPTH), grabSign: 1, flying: false, soft: false } }
+  private static card(id: string, depth: number): Card { return { id, x: S(0, DRAG), y: S(0, DRAG), d: S(depth, DEPTH), grabSign: 1, flying: false, soft: false, softT: 0, softDir: 1, softW: 0 } }
 
   get top(): Card | undefined { return this.order[0] }
   get dragging(): boolean { return this.drag != null }
@@ -121,14 +127,16 @@ export class SwipeDeck {
     }
     c.flying = true
     if (soft) {
-      // Franz 03/12 21:51: con le frecce e i tasti «troppo rapida»: senza gesto la scheda parte da ferma con --spring-soft ed esce di lato in
-      // circa 400 ms, appena inclinata; la successiva sale nello stesso tempo. Come SwipeDeck.fling(soft).
+      // Franz 04/12 12:46 (prova 1542): con le frecce «la scheda dovrebbe scomparire prima e il movimento dovrebbe essere molto più lento».
+      // Una corsa a tempo di SOFT_S su una curva in uscita lenta: la scheda va di metà larghezza, rimpicciolisce appena ed è trasparente a
+      // un terzo del percorso; le schede sotto salgono con una molla morbida e la successiva si schiarisce e mostra il testo da un terzo
+      // alla fine (look). Il trascinamento resta com'è. Come SwipeDeck.fling(soft) in rules/SwipeDeck.kt.
       c.soft = true
       c.grabSign = 1
-      tune(c.x, SOFT); tune(c.y, SOFT)
-      c.x.v = 0
-      c.x.t = dir * (width / 2 + 360)
-      this.timers.push({ left: LAND_S, card: c })
+      c.softT = 0; c.softDir = dir; c.softW = width
+      reset(c.x, 0); reset(c.y, 0)
+      this.order.forEach(o => tune(o.d, SOFT_DEPTH))
+      this.timers.push({ left: SOFT_S, card: c })
       return
     }
     // Smorzata abbastanza da continuare la corsa invece di tornare indietro.
@@ -146,6 +154,7 @@ export class SwipeDeck {
       t.left -= dt
       if (t.left <= 0) { this.timers = this.timers.filter(x => x !== t); this.land(t.card) }
     }
+    this.order.forEach(c => { if (c.flying && c.soft) { c.softT += dt; reset(c.x, c.softDir * c.softW * SOFT_RUN * softEase(c)) } })
     const sub = dt / 4
     for (let k = 0; k < 4; k++) {
       this.order.forEach((c, i) => { c.d.t = i })
@@ -167,6 +176,17 @@ export class SwipeDeck {
     // La successiva mentre si trascina la prima (Franz 03/12 21:49): si schiarisce e mostra il testo in proporzione, piena alla soglia;
     // se il puntatore torna indietro torna scura.
     const q = this.order[1] === c && this.drag && t ? clamp(Math.abs(t.x.x) / THRESHOLD, 0, 1) : 0
+    // La corsa delle frecce: la scheda che parte sparisce a un terzo del percorso e rimpicciolisce appena; la nuova prima si schiarisce e
+    // mostra il testo da un terzo alla fine del tempo.
+    if (c.flying && c.soft) {
+      const e = softEase(c)
+      return { x: c.x.x, y: c.y.x, rotation: c.x.x * SOFT_TILT * c.grabSign, scale: 1 - SOFT_SHRINK * e, alpha: clamp(1 - 3 * e, 0, 1), dim: 0, z: 50, top: false, text: 1 }
+    }
+    const f = isTop ? this.order.find(o => o.flying && o.soft) : undefined
+    if (f) {
+      const reveal = clamp((f.softT / SOFT_S - 1 / 3) * 1.5, 0, 1)
+      return { x: c.x.x, y: c.y.x + dd * 16, rotation: 0, scale: 1 - dd * 0.055, alpha: clamp(3.6 - depth, 0, 1), dim: 0.22 * (1 - reveal), z: 40 - Math.round(c.d.t), top: true, text: reveal }
+    }
     return {
       x: c.x.x, y: c.y.x + dd * 16, rotation: c.x.x * (c.soft ? SOFT_TILT : 0.065) * c.grabSign, scale: 1 - dd * 0.055,
       alpha: clamp(3.6 - depth, 0, 1), dim: depth > 0.01 ? dd * 0.22 * (1 - q) : 0, z: c.flying ? 50 : 40 - Math.round(c.d.t), top: isTop,
@@ -178,6 +198,7 @@ export class SwipeDeck {
 
   private land(c: Card) {
     c.flying = false
+    if (c.soft && !this.order.some(o => o !== c && o.flying && o.soft)) this.order.forEach(o => tune(o.d, DEPTH))
     c.soft = false
     tune(c.x, DRAG); tune(c.y, DRAG)
     reset(c.x, 0); reset(c.y, 0)
@@ -185,3 +206,6 @@ export class SwipeDeck {
     c.d.x = this.order.length + 0.5
   }
 }
+
+/** Quanto della corsa delle frecce è fatto: la curva in uscita lenta, 1 - (1 - t)³. */
+function softEase(c: Card): number { const r = 1 - clamp(c.softT / SOFT_S, 0, 1); return 1 - r * r * r }

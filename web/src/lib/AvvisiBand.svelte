@@ -80,7 +80,7 @@
   const floating = $derived.by(() => { void frameN; return new Set(deck.order.filter(c => c.flying || (deck.dragging && c === deck.top)).map(c => c.id)) })
   const counter = $derived.by(() => { void frameN; return deck.counter() })
   // ‹ › e i tasti freccia lanciano la scheda a sinistra o a destra, come nell'originale.
-  function go(dir: number) { grabRest(); deck.reduced = reducedMotion(); deck.fling(dir, innerWidth, 0, 0, true); frameN++; wake() }
+  function go(dir: number) { grabRest(); deck.reduced = reducedMotion(); deck.fling(dir, deckEl?.clientWidth || innerWidth, 0, 0, true); frameN++; wake() }
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowRight') { e.preventDefault(); go(1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
   }

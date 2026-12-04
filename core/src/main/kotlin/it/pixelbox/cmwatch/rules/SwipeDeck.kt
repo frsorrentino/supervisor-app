@@ -37,8 +37,12 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         /** Presa dalla metà alta 1, dalla bassa -1: il verso in cui si inclina. */
         var grabSign = 1f
         var flying = false
-        /** Lanciata da una freccia o da un tasto: parte da ferma con la molla morbida e si inclina poco (Franz 03/12 21:51). */
+        /** Lanciata da una freccia o da un tasto: una corsa lenta e breve che sparisce presto (Franz 03/12 21:51 e 04/12 12:46). */
         var soft = false
+        /** Di quella corsa: i secondi passati, il verso e la larghezza dello spazio. */
+        internal var softT = 0f
+        internal var softDir = 1
+        internal var softW = 0f
     }
 
     /** Come disegnare una scheda: spostamento, rotazione in gradi, scala, opacità, quanto scurirla (0-1, il nero sopra), ordine. */
@@ -143,14 +147,16 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         }
         c.flying = true
         if (soft) {
-            // Franz 03/12 21:51: con le frecce e i tasti «troppo rapida»: senza gesto la scheda parte da ferma con --spring-soft e
-            // esce di lato in circa 400 ms, appena inclinata; la successiva sale nello stesso tempo.
+            // Franz 04/12 12:46 (prova 1542): con le frecce «la scheda dovrebbe scomparire prima e il movimento dovrebbe essere molto più
+            // lento». Una corsa a tempo di SOFT_S su una curva in uscita lenta: la scheda va di metà larghezza, rimpicciolisce appena ed è
+            // trasparente a un terzo del percorso; le schede sotto salgono con una molla morbida e la successiva si schiarisce e mostra il
+            // testo da un terzo alla fine ([look]). Il trascinamento resta com'è. Come SwipeDeck.fling(soft) in swipeDeck.ts.
             c.soft = true
             c.grabSign = 1f
-            tune(c.x, SOFT_K, SOFT_C); tune(c.y, SOFT_K, SOFT_C)
-            c.x.v = 0f
-            c.x.t = dir * (width / 2f + 360f)
-            timers += Timer(LAND_S, c)
+            c.softT = 0f; c.softDir = dir; c.softW = width
+            c.x.reset(0f); c.y.reset(0f)
+            order.forEach { o -> tune(o.d, SOFT_DEPTH_K, SOFT_DEPTH_C) }
+            timers += Timer(SOFT_S, c)
             return
         }
         // Smorzata abbastanza da continuare la corsa invece di tornare indietro.
@@ -168,6 +174,7 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
             t.left -= dt
             if (t.left <= 0f) { timers.remove(t); land(t.card) }
         }
+        order.forEach { c -> if (c.flying && c.soft) { c.softT += dt; c.x.reset(c.softDir * c.softW * SOFT_RUN * softEase(c)) } }
         val sub = dt / 4f
         repeat(4) {
             order.forEachIndexed { i, c -> c.d.t = i.toFloat() }
@@ -188,6 +195,19 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         // se il dito torna indietro torna scura.
         val next = order.getOrNull(1) === c && drag != null && t != null
         val q = if (next) (abs(t!!.x.x) / THRESHOLD).coerceIn(0f, 1f) else 0f
+        // La corsa delle frecce: la scheda che parte sparisce a un terzo del percorso e rimpicciolisce appena; la nuova prima si schiarisce
+        // e mostra il testo da un terzo alla fine del tempo.
+        if (c.flying && c.soft) {
+            val e = softEase(c)
+            return Look(x = c.x.x, y = c.y.x, rotation = c.x.x * SOFT_TILT * c.grabSign, scale = 1f - SOFT_SHRINK * e, alpha = (1f - 3f * e).coerceIn(0f, 1f), dim = 0f, z = 50, top = false, text = 1f)
+        }
+        val reveal = if (isTop) order.firstOrNull { it.flying && it.soft }?.let { f -> ((f.softT / SOFT_S - 1f / 3f) * 1.5f).coerceIn(0f, 1f) } else null
+        if (reveal != null) {
+            return Look(
+                x = c.x.x, y = c.y.x + dd * 16f, rotation = 0f, scale = 1f - dd * 0.055f, alpha = (3.6f - depth).coerceIn(0f, 1f),
+                dim = 0.22f * (1f - reveal), z = 40 - c.d.t.roundToInt(), top = true, text = reveal,
+            )
+        }
         return Look(
             x = c.x.x, y = c.y.x + dd * 16f, rotation = c.x.x * (if (c.soft) SOFT_TILT else 0.065f) * c.grabSign, scale = 1f - dd * 0.055f,
             alpha = (3.6f - depth).coerceIn(0f, 1f), dim = if (depth > 0.01f) dd * 0.22f * (1f - q) else 0f,
@@ -200,12 +220,16 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
 
     private fun land(c: Card) {
         c.flying = false
+        if (c.soft && order.none { it !== c && it.flying && it.soft }) order.forEach { o -> tune(o.d, DEPTH_K, DEPTH_C) }
         c.soft = false
         tune(c.x, DRAG_K, DRAG_C); tune(c.y, DRAG_K, DRAG_C)
         c.x.reset(0f); c.y.reset(0f)
         // Ricompare da più in fondo dell'ultima.
         c.d.x = order.size + 0.5f
     }
+
+    /** Quanto della corsa delle frecce è fatto: la curva in uscita lenta, 1 - (1 - t)³. */
+    private fun softEase(c: Card): Float { val p = (c.softT / SOFT_S).coerceIn(0f, 1f); val r = 1f - p; return 1f - r * r * r }
 
     // Con la riduzione del movimento motion.js smorza al critico; qui il passaggio è immediato (scelta della master), le molle restano.
     private fun tune(s: Spring, k: Float, c: Float) { s.k = k; s.c = c }
@@ -231,5 +255,12 @@ class SwipeDeck(ids: List<String>, var reduced: Boolean = false) {
         const val SOFT_TILT = 0.02f
         /** Dopo quanto la scheda lanciata atterra in fondo al mazzo. */
         const val LAND_S = 0.42f
+        /** La corsa delle frecce (Franz 04/12 12:46): quanto dura, di quanta larghezza si sposta, quanto rimpicciolisce. */
+        const val SOFT_S = 0.8f
+        const val SOFT_RUN = 0.5f
+        const val SOFT_SHRINK = 0.06f
+        /** Le schede sotto in quella corsa: una molla morbida, smorzata al critico, ferma in circa 800 ms. */
+        const val SOFT_DEPTH_K = 40f
+        const val SOFT_DEPTH_C = 12.65f
     }
 }
