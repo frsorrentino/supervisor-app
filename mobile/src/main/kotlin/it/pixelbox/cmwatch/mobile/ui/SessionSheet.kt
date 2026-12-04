@@ -612,8 +612,10 @@ fun SessionSheet(
         if (at >= 0) list.animateScrollToItem(at + if (more) 1 else 0) else list.scrollToEnd(animate = true)
         retried = null
     }
-    // Le citazioni della trascrizione stanno con la sessione, sopra il suo campo (app-citazione-trascrizione-07-11).
-    val quoteDraft = remember(s.id) { quoteStart ?: QuoteDraft() }
+    // Le citazioni della trascrizione stanno con la sessione, sopra il suo campo (app-citazione-trascrizione-07-11). Nella bozza della
+    // sessione come il testo (app-citazione-sparisce-04-12): tenute nella scheda sparivano quando la scheda si rifaceva.
+    val ownQuotes = remember(s.id) { QuoteDraft() }
+    val quoteDraft = quoteStart ?: quotes ?: ownQuotes
     androidx.compose.runtime.CompositionLocalProvider(LocalQuoteDraft provides quoteDraft) {
     // Contratto 1.72: una scatola attorno alla scheda, perché la vista «Modifiche» le stia sopra (nella colonna, sul tablet).
     // Gruppo 2: Alt+1…5 sceglie la scheda ed Esc chiude la tendina, col fuoco in questa sessione (il campo, di solito).

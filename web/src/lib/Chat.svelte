@@ -113,13 +113,15 @@
   let shown = s.name
   // Contratto 1.72: la vista «Modifiche» aperta sopra la sessione; cambiando sessione si chiude.
   let changesOpen = $state(false)
-  $effect.pre(() => { const name = s.name; if (name !== shown) { drafts[shown] = draft; draft = drafts[name] ?? ''; shown = name; changesOpen = false; tab = 'chat' } })
+  // app-citazione-sparisce-04-12 (Franz 04/12 12:40, «se non invio in tempo la citazione scompare»): le citazioni stanno nella bozza
+  // della sessione come il testo. Prima le svuotava un effetto che leggeva `s`, e quindi ripartiva a ogni stato nuovo dal PC.
+  const quotesBy: Record<string, Quote[]> = {}
+  $effect.pre(() => { const name = s.name; if (name !== shown) { drafts[shown] = draft; draft = drafts[name] ?? ''; quotesBy[shown] = quotes; quotes = quotesBy[name] ?? []; shown = name; changesOpen = false; tab = 'chat' } })
   let list: HTMLElement | undefined = $state()
   // Citare la trascrizione (app-citazione-trascrizione-07-11, Franz 07/11 20:06): selezionando un pezzo di un messaggio, vicino
   // alla selezione «Cita» e «Cita tutto»; i pezzi vanno sopra il campo e partono in Markdown con la risposta (Composer).
   let quotes = $state<Quote[]>([])
   let quoteId = 0
-  $effect(() => { void s.name; untrack(() => { quotes = [] }) })
   let qsel = $state<{ x: number; y: number; text: string; all: string; at: number | null } | null>(null)
   function selected() {
     const sel = document.getSelection()
