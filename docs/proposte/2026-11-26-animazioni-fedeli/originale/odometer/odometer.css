@@ -1,0 +1,18 @@
+/* Odometer: a big number whose digit columns roll on their own springs, so a carry ripples
+   left. Digits sit on a shallow drum with motion blur from their own speed; columns grow in
+   and fold away. Shares its engine with rolling-counter (copied in, one script per component). */
+.num{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);cursor:pointer;
+  font-family:var(--font);font-size:min(64px,calc(100vw * .13));font-weight:var(--fw-bold);letter-spacing:-.03em;color:var(--text);
+}
+.num:focus-visible{outline:2px solid var(--text-2);outline-offset:8px;border-radius:var(--r-row)}
+.odo{
+  position:relative;display:inline-flex;align-items:center;height:1.32em;overflow:hidden;
+  font-variant-numeric:tabular-nums;line-height:1;vertical-align:middle;
+  -webkit-mask-image:linear-gradient(transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 20%,#000 80%,transparent);
+}
+.odo .col{position:relative;display:block;height:1em;flex:none;will-change:transform,width}
+.odo .dg{position:absolute;left:50%;top:0;height:1em;line-height:1;will-change:transform,opacity}
+.odo .sep,.odo .pre{display:block;flex:none;line-height:1;text-align:center;overflow:hidden}
+.odo .pre{color:var(--muted);margin-right:.04em}
+.odo .probe{position:absolute;left:0;top:0;visibility:hidden;line-height:1}

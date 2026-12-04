@@ -19,12 +19,13 @@ import kotlin.math.roundToInt
  * app-animazione-barre-numeri-03-12 (Franz 03/12 22:20, «un'animazione di caricamento alla visualizzazione di tutte le progress bar e anche
  * ai numeri nel tabellone»): il valore mostrato da una barra. Alla prima comparsa parte da 0, a un cambio dal valore che mostrava (a metà
  * corsa da dove è arrivato, con la sua velocità), con la molla settle 280 22 ([Riempimento]); a valore uguale niente; con le animazioni
- * spente (e negli snapshot, tema fermo) al posto. Quello già mostrato si salva, così una riga che torna in vista scorrendo non riparte da 0.
+ * spente (e negli snapshot, tema fermo) al posto. Alla comparsa parte quando si vede (app-barre-odometer-04-12, [LocalComparsa]). Quello già mostrato si salva, così una riga che torna in vista scorrendo non riparte da 0.
  * Il valore si legge in disegno o in misura, non in composizione: la barra si ridisegna senza ricomporre chi la contiene.
  */
 @Composable
 internal fun rememberRiempimento(value: Float): Riempita {
     val off = animationsOff()
+    val comparsa = LocalComparsa.current
     var shown by rememberSaveable { mutableStateOf<Float?>(null) }
     val r = remember { Riempita(Animatable(if (Riempimento.from(shown, value, off) == 0f) 0f else value)) }
     LaunchedEffect(value, off) {

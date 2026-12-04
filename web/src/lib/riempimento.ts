@@ -4,6 +4,7 @@
 // del tabellone salgono con la loro barra sulla stessa curva; i contatori del tabellone (1/6) cambiano col rotolo della cifra. Il relay
 // aggiorna di continuo: a valore uguale niente si muove. Lo stesso in rules/Riempimento.kt.
 import { reducedMotion } from './motion'
+import { quandoSiVede } from './comparsa'
 
 export const K = 280
 export const C = 22
@@ -51,58 +52,50 @@ export const rolls = (prev: number | null, next: number): boolean => prev != nul
  * La barra: `use:riempi={pct}` sul pieno, al posto dell'animazione della sua larghezza. La larghezza resta quella del valore nuovo (la
  * scrive Svelte); la barra cresce in `scale` orizzontale dal valore mostrato prima, come l'entrata della home (entrataHome.ts), con
  * element.animate: lo stile scritto da Svelte non la tocca. Un cambio a metà riparte da dove la barra è arrivata.
+ * app-barre-odometer-04-12: alla comparsa resta vuota finché si vede (comparsa.ts) e poi si riempie verso l'ultimo valore; prima correva
+ * appena montata, dietro la colonna nascosta e il blocco che entrava.
  */
 export function riempi(node: HTMLElement, value: number) {
   let shown: number | null = null
   let anim: Animation | null = null
+  let hold: Animation | null = null
+  let stop = () => {}
+  let want = value
   let a0 = 0
   // Il valore che la barra mostra adesso: a metà corsa il punto della curva, altrimenti l'ultimo.
   const current = (): number | null => (anim && shown != null ? a0 + (shown - a0) * at(Number(anim.currentTime ?? DURATION_MS) / 1000) : shown)
+  const corri = (cur: number, v: number) => {
+    if (v <= 0) return
+    a0 = cur
+    anim = node.animate([{ scale: `${Math.max(0, cur / v)} 1`, transformOrigin: '0 50%' }, { scale: '1 1', transformOrigin: '0 50%' }], { duration: DURATION_MS, easing: easing() })
+    anim.onfinish = () => { anim = null }
+  }
   const go = (v: number) => {
+    want = v
+    if (hold) return
     const start = from(shown, v, reducedMotion())
+    if (start != null && shown == null && typeof node.animate === 'function') {
+      // Vuota e ferma finché non si vede; lo stile scritto da Svelte non la tocca.
+      hold = node.animate([{ scale: '0 1', transformOrigin: '0 50%' }, { scale: '0 1', transformOrigin: '0 50%' }], { duration: 1, fill: 'forwards' })
+      stop = quandoSiVede(node, () => {
+        hold?.cancel()
+        hold = null
+        stop = () => {}
+        shown = want
+        if (!reducedMotion()) corri(0, want)
+      })
+      return
+    }
     const cur = start == null ? null : anim ? current() : start
     anim?.cancel()
     anim = null
     shown = v
     if (cur == null || v <= 0) return
-    a0 = cur
-    anim = node.animate([{ scale: `${Math.max(0, cur / v)} 1`, transformOrigin: '0 50%' }, { scale: '1 1', transformOrigin: '0 50%' }], { duration: DURATION_MS, easing: easing() })
-    anim.onfinish = () => { anim = null }
+    corri(cur, v)
   }
   go(value)
   return {
-    update(v: number) { if (v !== shown) go(v) },
-    destroy() { anim?.cancel() },
-  }
-}
-
-/**
- * Il numero che sale con la sua barra: `use:conta={pct}` su un elemento vuoto; scrive il valore arrotondato, sulla stessa curva e
- * negli stessi tempi della barra. Cifre tabulari nello stile di chi lo usa.
- */
-export function conta(node: HTMLElement, value: number) {
-  let shown: number | null = null
-  let raf = 0
-  let a = 0, b = 0, t0 = 0
-  const tick = (now: number) => {
-    const t = (now - t0) / 1000
-    const k = t * 1000 >= DURATION_MS ? 1 : at(t)
-    node.textContent = String(Math.round(a + (b - a) * Math.min(k, 1)))
-    raf = k >= 1 ? 0 : requestAnimationFrame(tick)
-  }
-  const go = (v: number) => {
-    const start = from(shown, v, reducedMotion())
-    const cur = raf ? Number(node.textContent) : start
-    cancelAnimationFrame(raf); raf = 0
-    shown = v
-    if (start == null) { node.textContent = String(v); return }
-    a = cur ?? start; b = v; t0 = performance.now()
-    node.textContent = String(Math.round(a))
-    raf = requestAnimationFrame(tick)
-  }
-  go(value)
-  return {
-    update(v: number) { if (v !== shown) go(v) },
-    destroy() { cancelAnimationFrame(raf) },
+    update(v: number) { if (v !== (hold ? want : shown)) go(v) },
+    destroy() { stop(); hold?.cancel(); anim?.cancel() },
   }
 }

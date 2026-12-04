@@ -792,6 +792,8 @@ fun SummaryList(
             }
         }
     }
+    // app-barre-odometer-04-12: barre e numeri della home partono alla loro comparsa, a entrata finita (Comparsa in HomeEntrance.kt).
+    androidx.compose.runtime.CompositionLocalProvider(LocalComparsa provides (entrata ?: LocalComparsa.current)) {
     androidx.compose.foundation.lazy.LazyColumn(
         // In fondo lo spazio del controller della lettura, che si posa sopra la barra della master (09/10 16:50), e sulla plancia del tablet
         // quello della riga del foglio della master (LocalSheetRoom, app-posizioni-sistema-27-11 gruppo 6).
@@ -1298,6 +1300,7 @@ fun SummaryList(
             catHas[c.id] = dragPresent.size > before
         }
         footer?.let { f -> item(key = "footer") { f() } }
+    }
     }
     if (dragKey != null && dragKey in up) OffTopDrop(offEdge, dragY > offEdge)
     dragKey?.let { k -> HomeDragGhost(k, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, (dragY + dragGhostShift).toInt()) }) }

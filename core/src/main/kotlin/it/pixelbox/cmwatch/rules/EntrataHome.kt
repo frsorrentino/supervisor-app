@@ -15,6 +15,12 @@ object EntrataHome {
 
     /** Opacità da 0 e sfocatura da 5 in 0,4 s ease. */
     const val FADE_MS = 400
+
+    /**
+     * app-barre-odometer-04-12: barre e numeri della home partono a entrata finita, quando ogni blocco è del tutto visibile; se un blocco
+     * non finisce mai (una lista che si rifà a metà) partono comunque dopo 2,5 s, come la home che aspetta il primo stato.
+     */
+    const val COMPARSA_MAX_MS = 2500
     const val BLUR = 5f
 
     /** Sale di 24 e scala da 0,94 con la molla con cui il dock compare (dock.js, intro). */
@@ -61,6 +67,9 @@ object EntrataHome {
         private var open = true
 
         fun next(): Int? = if (open) count++ else null
+
+        /** Chiusa: i blocchi della corsa sono tutti quelli che ci sono. */
+        val closed: Boolean get() = !open
 
         fun close() {
             open = false

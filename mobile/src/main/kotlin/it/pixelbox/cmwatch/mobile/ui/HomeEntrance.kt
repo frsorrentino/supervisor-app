@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
@@ -32,10 +33,36 @@ internal object HomeEntrance {
     fun start(reduced: Boolean): EntrataRun? = if (EntrataHome.plays(once.take(), reduced)) EntrataRun() else null
 }
 
+/**
+ * app-barre-odometer-04-12 (Franz 04/12 08:11, «non vedo animazioni, tutte le barre sono ferme»): quando barre e numeri possono partire
+ * alla loro comparsa. Correvano appena composti, mentre il loro blocco entrava ancora trasparente e sfocato, e a home visibile erano già
+ * fermi. [attendi] torna quando si vedono; fuori dall'entrata della home subito. Si conta sui fotogrammi, come le molle.
+ */
+internal interface Comparsa {
+    suspend fun attendi()
+
+    /** Fuori dall'entrata della home: subito. */
+    object Subito : Comparsa {
+        override suspend fun attendi() = Unit
+    }
+}
+
+/** La comparsa delle barre e dei numeri qui sotto: la dà la lista della home con la sua corsa d'entrata; altrove subito. */
+internal val LocalComparsa = staticCompositionLocalOf<Comparsa> { Comparsa.Subito }
+
 /** Una corsa: le posizioni dall'alto, nell'ordine in cui la lista compone i blocchi al primo disegno. */
 @Stable
-internal class EntrataRun {
+internal class EntrataRun : Comparsa {
     val order = EntrataHome.Order()
+
+    /** I blocchi della corsa non ancora del tutto visibili. */
+    internal var entering = 0
+
+    /** Finita quando l'ordine è chiuso (i blocchi sono tutti noti) e nessuno sfuma più; al più [EntrataHome.COMPARSA_MAX_MS] dopo. */
+    override suspend fun attendi() {
+        val t0 = withFrameMillis { it }
+        while (!(order.closed && entering == 0)) if (withFrameMillis { it } - t0 > EntrataHome.COMPARSA_MAX_MS) return
+    }
 }
 
 /** Un blocco che entra: la dissolvenza (da 0 a 1) e lo scostamento della molla (da 1 al posto, 0). */
@@ -59,12 +86,19 @@ private val BAR_EASE = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 internal fun entrataBlock(run: EntrataRun?): EntrataBlock? {
     if (run == null) return null
     val index = remember { run.order.next() } ?: return null
-    val b = remember { EntrataBlock(index) }
+    val b = remember { run.entering++; EntrataBlock(index) }
     LaunchedEffect(b) {
-        withFrameNanos { }
-        delay(EntrataHome.delayMs(b.index).toLong())
-        launch { b.fade.animateTo(1f, tween(EntrataHome.FADE_MS, easing = EASE)) }
-        b.rise.animateTo(0f, Molla.of(EntrataHome.SPRING.k, EntrataHome.SPRING.c))
+        try {
+            withFrameNanos { }
+            // Il ritardo si conta sui fotogrammi, come le molle (app-barre-odometer-04-12): prima era un delay a orologio.
+            val t0 = withFrameMillis { it }
+            while (withFrameMillis { it } - t0 < EntrataHome.delayMs(b.index)) Unit
+            val fade = launch { b.fade.animateTo(1f, tween(EntrataHome.FADE_MS, easing = EASE)) }
+            launch { b.rise.animateTo(0f, Molla.of(EntrataHome.SPRING.k, EntrataHome.SPRING.c)) }
+            fade.join()
+        } finally {
+            run.entering--
+        }
     }
     return b
 }

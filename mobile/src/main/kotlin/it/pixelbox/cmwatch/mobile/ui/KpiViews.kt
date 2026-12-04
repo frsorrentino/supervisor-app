@@ -492,7 +492,10 @@ private fun UsageBoard(u: UsageCell, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Text((if (u.pct in 0..100) fill.numero() else u.pct).toString(), style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, fontFeatureSettings = CM_TNUM), color = if (u.tone == V3.Tx2) V3.Tx else u.tone, maxLines = 1)
+            // app-barre-odometer-04-12: la percentuale è l'Odometer, con la stessa molla e la stessa comparsa della barra sotto.
+            val pctStyle = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, fontFeatureSettings = CM_TNUM)
+            val pctTone = if (u.tone == V3.Tx2) V3.Tx else u.tone
+            Odometro(u.pct, pctStyle, pctTone) { Text((if (u.pct in 0..100) fill.numero() else u.pct).toString(), style = pctStyle, color = pctTone, maxLines = 1) }
             Text("%", style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp), color = V3.Tx2, modifier = Modifier.padding(start = 2.dp, top = 2.dp).weight(1f))
             androidx.compose.material3.Icon(if (u.open) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore, null, tint = V3.Tx3, modifier = Modifier.size(18.dp))
         }
@@ -512,13 +515,17 @@ private fun Board(value: String, label: String, tone: Color, red: String?, modif
             // Voce 4 di app-animazioni-otto-26-11: la cifra di chi ti aspetta scorre solo dopo una tua risposta.
             // app-animazione-barre-numeri-03-12 (Franz 03/12 22:20): i numeri del tabellone rotolano a ogni cambio, anche dal PC; mai alla
             // comparsa e mai a valore uguale. Prima solo chi ti aspetta, dopo una tua risposta ([roll]).
-            Box(if (of == null) Modifier.weight(1f) else Modifier.alignByBaseline()) { RollNumber(value, true, onChange = true) { v -> Text(v, style = bigStyle, color = tone, maxLines = 1) } }
+            // app-barre-odometer-04-12 (Franz 04/12 08:11): sono l'Odometer, da 0 alla comparsa e poi a ogni cambio; fermo, il testo di prima.
+            Box(if (of == null) Modifier.weight(1f) else Modifier.alignByBaseline()) {
+                val still: @Composable () -> Unit = { RollNumber(value, true, onChange = true) { v -> Text(v, style = bigStyle, color = tone, maxLines = 1) } }
+                value.toIntOrNull()?.let { n -> Odometro(n, bigStyle, tone, still = still) } ?: still()
+            }
             // La frazione sulle sessioni aperte (Franz 13/11 13:56: «al lavoro 1/5 e ferme 3/5»): più piccola e neutra, accanto alla cifra.
             of?.let { o ->
                 val ofStyle = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, fontFeatureSettings = CM_TNUM)
                 Row(Modifier.padding(start = 2.dp).weight(1f).alignByBaseline()) {
                     Text("/", style = ofStyle, color = V3.Tx2, maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Box(Modifier.alignByBaseline()) { RollNumber("$o", true, onChange = true) { v -> Text(v, style = ofStyle, color = V3.Tx2, maxLines = 1) } }
+                    Box(Modifier.alignByBaseline()) { Odometro(o, ofStyle, V3.Tx2) { RollNumber("$o", true, onChange = true) { v -> Text(v, style = ofStyle, color = V3.Tx2, maxLines = 1) } } }
                 }
             }
             // Accesa, la freccia guarda in giù, verso la lista che filtra; a 0 non c'è.
