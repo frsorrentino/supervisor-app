@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.sp
 import it.pixelbox.cmwatch.contract.Durations
 import it.pixelbox.cmwatch.contract.Suggestion
 import it.pixelbox.cmwatch.mobile.R
+import it.pixelbox.cmwatch.rules.Leave
+import it.pixelbox.cmwatch.rules.RispostaScheda
 import it.pixelbox.cmwatch.rules.Suggestions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -112,19 +114,39 @@ import kotlin.math.roundToInt
 internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, startAt: Int = 0, open: Boolean = true, onToggle: (() -> Unit)? = null, week: it.pixelbox.cmwatch.contract.KpiSuggestions? = null) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    // Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna.
+    // Una voce risposta esce; se il relay la tiene, dopo 3 secondi torna.
     val leaving = remember { mutableStateMapOf<String, String>() }
+    // app-feedback-scelte-05-12 (Franz 05/12 22:08, «alla pressione non si ha alcun feedback, la scheda scompare all'istante»): il
+    // comando parte al tocco, ma la scheda resta, col tasto scelto che conferma (verde con la spunta) e gli altri spenti, per circa un
+    // secondo; poi esce sfumando e stringendosi un poco ([RispostaScheda]). La voce tolta dallo stato (sugDone in MainActivity) resta
+    // qui finché non è uscita.
+    val answering = remember { mutableStateMapOf<String, Answering>() }
     val answer = { s: Suggestion, action: String, opt: String? ->
-        if (action == "accept" || action == "choose") view.confirmHaptic()
-        leaving[s.id] = action
-        onAnswer(s, action, opt)
-        scope.launch { delay(3_000); leaving.remove(s.id) }
+        if (s.id !in answering && s.id !in leaving) {
+            if (action == "accept" || action == "choose") view.confirmHaptic()
+            answering[s.id] = Answering(s, action, opt)
+            onAnswer(s, action, opt)
+        }
         Unit
     }
-    val cards = Suggestions.carousel(v.all).filter { it.id !in leaving }
+    val held = answering.values.map { a -> a.s }.filter { h -> v.all.none { x -> x.id == h.id } }
+    val cards = Suggestions.carousel(v.all + held).filter { it.id !in leaving }
     if (cards.isEmpty()) return
     val bulb = ImageVector.vectorResource(R.drawable.ic_bulb)
     val off = animationsOff()
+    // Il tempo di ogni risposta si conta sui fotogrammi; finita l'uscita la scheda si toglie.
+    answering.values.toList().forEach { a ->
+        androidx.compose.runtime.key(a.s.id) {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                val end = RispostaScheda.confirmMs(off, a.action) + RispostaScheda.exitMs(off)
+                var t0 = -1L
+                while (a.ms < end) androidx.compose.runtime.withFrameMillis { n -> if (t0 < 0) t0 = n; a.ms = n - t0 }
+                leaving[a.s.id] = a.action
+                scope.launch { delay(3_000); leaving.remove(a.s.id) }
+                answering.remove(a.s.id)
+            }
+        }
+    }
     // Quanto è largo lo spazio in cui la scheda vola via (innerWidth nell'originale), in dp.
     val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.toFloat()
     // Franz 04/12 12:46: la corsa delle frecce va di metà della scheda, non dello schermo: la larghezza del mazzo, in dp.
@@ -220,7 +242,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                                         shape = V3.Shape; clip = true
                                     }
                                     .background(V3.S2),
-                            ) { Capped(CARD_CAP, expanded == s.id) { BandCard(s, now, answer) } }
+                            ) { Capped(CARD_CAP, expanded == s.id) { BandCard(s, now, answer, answering[s.id]) } }
                         }
                     }
                 }
@@ -262,6 +284,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                     androidx.compose.runtime.key(s.id) {
                         val c = deck.order.firstOrNull { o -> o.id == s.id }
                         val l = c?.let { deck.look(it) }
+                        val ans = answering[s.id]
                         Box(
                             // Ogni scheda ferma il tocco per quelle sotto (si prende senza consumarlo): sul testo della prima un dito non
                             // arriva ai tasti di quella sotto, e il trascinamento del mazzo lo riceve intero. Prima lo strato sopra le schede
@@ -271,6 +294,11 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                                     if (l != null) {
                                         translationX = l.x.dp.toPx(); translationY = l.y.dp.toPx()
                                         rotationZ = l.rotation; scaleX = l.scale; scaleY = l.scale; alpha = l.alpha
+                                    }
+                                    // La scheda risposta, dopo la conferma, esce: sfuma e si stringe un poco (letto qui, solo il disegno).
+                                    if (ans != null) {
+                                        val e = RispostaScheda.at(ans.ms, ans.action, off) ?: RispostaScheda.Look(0f, RispostaScheda.EXIT_SCALE, false)
+                                        alpha *= e.alpha; scaleX *= e.scale; scaleY *= e.scale
                                     }
                                     // Nello strato in cima: qui resta solo il posto.
                                     if (s.id in floating) alpha = 0f
@@ -289,7 +317,7 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
                             // tempo, e lì non si ammorbidisce. Fuori dalla corsa vale 1 sulla prima e su quella in volo, come prima.
                             val softRun = deck.order.any { o -> o.flying && o.soft }
                             val textAlpha by androidx.compose.animation.core.animateFloatAsState(l?.text ?: 0f, if (off || deck.dragging || softRun) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(180), label = "testo-scheda")
-                            Box(Modifier.graphicsLayer { alpha = textAlpha }) { Capped(CARD_CAP, expanded == s.id) { BandCard(s, now, answer) } }
+                            Box(Modifier.graphicsLayer { alpha = textAlpha }) { Capped(CARD_CAP, expanded == s.id) { BandCard(s, now, answer, ans) } }
                             // Le schede sotto si vedono e basta: niente tocchi alle opzioni di una scelta, niente lettura. Lo strato prende il tocco
                             // senza consumarlo, così il mazzo lo riceve.
                             if (l != null && !l.top) Box(Modifier.matchParentSize().clearAndSetSemantics { }.pointerInput(Unit) {
@@ -304,16 +332,34 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
             // senza cambiare aspetto.
             frame.let { }
             val act = { action: String -> if (!deck.moving) cards.firstOrNull { c -> c.id == deck.top?.id }?.let { s -> answer(s, action, null) }; Unit }
+            // app-feedback-scelte-05-12: mentre la scheda in cima conferma, il tasto toccato è verde con la spunta e gli altri spenti.
+            val topAns = deck.top?.id?.let { id -> answering[id] }
             Row(
                 Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = 12.dp).testTag("avvisi-tasti"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.testTag("avviso-accetta")) { V3Pill(stringResource(R.string.sug_accept), filled = true) { act("accept") } }
-                Box(Modifier.testTag("avviso-parliamone")) { V3Pill(stringResource(R.string.sug_discuss)) { act("discuss") } }
-                Box(Modifier.testTag("avviso-scarta")) { SugText(stringResource(R.string.sug_discard)) { act("discard") } }
+                Dimmed(topAns != null && topAns.action != "accept", Modifier.testTag("avviso-accetta")) { V3Pill(stringResource(R.string.sug_accept), filled = true, confirmed = topAns?.action == "accept") { act("accept") } }
+                Dimmed(topAns != null && topAns.action != "discuss", Modifier.testTag("avviso-parliamone")) { V3Pill(stringResource(R.string.sug_discuss), confirmed = topAns?.action == "discuss") { act("discuss") } }
+                Dimmed(topAns != null, Modifier.testTag("avviso-scarta")) { SugText(stringResource(R.string.sug_discard)) { act("discard") } }
             }
         }
     }
+}
+
+/** Una risposta in corso su una scheda (app-feedback-scelte-05-12): la voce, il tasto e i ms dal tocco, contati sui fotogrammi. */
+internal class Answering(val s: Suggestion, val action: String, val option: String?) {
+    var ms by androidx.compose.runtime.mutableLongStateOf(0L)
+}
+
+/** Un tasto della risposta, spento ([RispostaScheda.DIM]) mentre un altro conferma (app-feedback-scelte-05-12). */
+@Composable
+private fun Dimmed(dim: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val off = animationsOff()
+    val a by androidx.compose.animation.core.animateFloatAsState(
+        if (dim) RispostaScheda.DIM else 1f,
+        if (off) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(Leave.CHECK_LABEL_MS), label = "tasto-spento",
+    )
+    Box(modifier.graphicsLayer { alpha = a }) { content() }
 }
 
 /** Il tetto della scheda: la riga di chi e quando più circa sei righe di testo, coi margini (Franz 03/12 21:03). */
@@ -358,7 +404,7 @@ private fun whoOf(s: Suggestion): String = Suggestions.who(s) ?: stringResource(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BandCard(s: Suggestion, now: Long, answer: (Suggestion, String, String?) -> Unit) {
+private fun BandCard(s: Suggestion, now: Long, answer: (Suggestion, String, String?) -> Unit, ans: Answering? = null) {
     val small = V3.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, color = V3.Tx2)
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp).testTag("avviso-${s.id}")) {
         Text("${whoOf(s)} · ${Durations.since(s.at, now)}", style = small, maxLines = 1, overflow = TextOverflow.Clip)
@@ -374,7 +420,11 @@ private fun BandCard(s: Suggestion, now: Long, answer: (Suggestion, String, Stri
         // restano sotto il mazzo.
         val opts = Suggestions.options(s)
         if (opts.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            opts.forEach { o -> V3Pill(o) { answer(s, "choose", o) } }
+            // app-feedback-scelte-05-12: l'opzione toccata diventa la conferma, le altre si spengono.
+            val chosen = ans?.takeIf { a -> a.action == "choose" }?.option
+            opts.forEach { o ->
+                Dimmed(ans != null && chosen != o, if (chosen == o) Modifier.testTag("avviso-confermata") else Modifier) { V3Pill(o, confirmed = chosen == o) { answer(s, "choose", o) } }
+            }
         }
     }
 }

@@ -11,6 +11,8 @@
   import { acceptRate } from './kpi'
   import { t } from './t'
   import { later } from './undo.svelte'
+  import Check from './Check.svelte'
+  import { at as answerLook, confirmMs, exitMs, EXIT_SCALE } from './rispostaScheda'
   // La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12; la scheda di scelta
   // resta aperta e con A l'avviso passa nella chat della sua sessione): le note «Heads up» di Claude Code (contratto 1.172) e i suggerimenti
   // della master, le stesse tre voci della scheda in Bacheca. La voce aperta è intera, con chi la riguarda e da quanto, il testo, per una
@@ -48,7 +50,16 @@
   })
   // Una voce risposta esce subito; se il relay la tiene, dopo 3 secondi torna. Scarta parte dopo 5 s, con «Annulla» che la rimette.
   let leaving = $state<Record<string, string>>({})
-  const cards = $derived(carousel(queue).filter(s => !leaving[s.id]))
+  // app-feedback-scelte-05-12 (Franz 05/12 22:08, «alla pressione non si ha alcun feedback, la scheda scompare all'istante»): il comando
+  // parte al tocco, ma la scheda resta, col tasto scelto che conferma (verde con la spunta) e gli altri spenti, per circa un secondo; poi
+  // esce sfumando e stringendosi un poco (rispostaScheda.ts). La voce tolta dallo stato (sugDone in App.svelte) resta qui finché non è uscita.
+  type Answering = { s: Suggestion; action: string; option?: string; off: boolean; ms: number }
+  let answering = $state<Record<string, Answering>>({})
+  const held = $derived(Object.values(answering).map(a => a.s).filter(h => !queue.some(x => x.id === h.id)))
+  const cards = $derived(carousel([...queue, ...held]).filter(s => !leaving[s.id]))
+  /** Come si vede la scheda risposta: null se non lo è; finita l'uscita, trasparente fino a quando si toglie. */
+  const exitOf = (id: string) => { const a = answering[id]; return a ? (answerLook(a.ms, a.action, a.off) ?? { alpha: 0, scale: EXIT_SCALE, confirming: false }) : null }
+  const chose = (a: Answering | undefined, action: string, option?: string) => !!a && a.action === action && (option == null || a.option === option)
   // Il mazzo: il modello fedele, un fotogramma per volta finché qualcosa si muove, poi si ferma.
   let deckEl = $state<HTMLDivElement | null>(null)
   const deck = new SwipeDeck(cards.map(s => s.id), reducedMotion())
@@ -79,6 +90,7 @@
   }
   const floating = $derived.by(() => { void frameN; return new Set(deck.order.filter(c => c.flying || (deck.dragging && c === deck.top)).map(c => c.id)) })
   const counter = $derived.by(() => { void frameN; return deck.counter() })
+  const topAnswer = $derived.by(() => { void frameN; const id = deck.top?.id; return id ? answering[id] : undefined })
   // ‹ › e i tasti freccia lanciano la scheda a sinistra o a destra, come nell'originale.
   function go(dir: number) { grabRest(); deck.reduced = reducedMotion(); deck.fling(dir, deckEl?.clientWidth || innerWidth, 0, 0, true); frameN++; wake() }
   function key(e: KeyboardEvent) {
@@ -153,8 +165,20 @@
   // Dopo un trascinamento il clic che il browser manda al rilascio non deve premere un tasto.
   function click(e: MouseEvent) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false } }
   function answer(s: Suggestion, action: 'accept' | 'never' | 'discuss' | 'choose', option?: string) {
-    leaving = { ...leaving, [s.id]: action }
-    const back = () => { const { [s.id]: _, ...rest } = leaving; leaving = rest }
+    if (answering[s.id] || leaving[s.id]) return
+    const off = reducedMotion(), end = confirmMs(off, action) + exitMs(off), t0 = performance.now()
+    answering = { ...answering, [s.id]: { s, action, option, off, ms: 0 } }
+    const drop = () => { const { [s.id]: _, ...rest } = answering; answering = rest }
+    // Il tempo della risposta sui fotogrammi; finita l'uscita la scheda si toglie.
+    const step = (now: number) => {
+      const a = answering[s.id]
+      if (!a) return
+      if (now - t0 >= end) { leaving = { ...leaving, [s.id]: action }; drop(); return }
+      a.ms = now - t0
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+    const back = () => { const { [s.id]: _, ...rest } = leaving; leaving = rest; drop() }
     const go = () => { onAnswer(s, action, option); setTimeout(back, 3000) }
     if (action === 'never') later(t.undoDiscard(split(s.text)[0] ?? s.text), go, back)
     else go()
@@ -196,6 +220,7 @@
 
 {#snippet cardBody(s: Suggestion)}
   {@const fix = remedy(s)}
+  {@const a = answering[s.id]}
   <!-- Franz 03/12 21:03: schede della stessa misura col tetto di circa sei righe; oltre, il testo sfuma in fondo (niente «…» nel corpo
        dei testi) e un tocco sulla scheda in cima lo apre intero. -->
   <div class="cap" class:open={expanded === s.id} use:overflow>
@@ -203,7 +228,7 @@
   <p class="text">{s.text}</p>
   {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
   <!-- Una scelta della master tiene le sue opzioni nella scheda, come pastiglie: sono il contenuto della domanda. -->
-  {#if options(s).length}<div class="opts">{#each options(s) as o (o)}<button class="ck" onclick={() => answer(s, 'choose', o)}>{o}</button>{/each}</div>{/if}
+  {#if options(s).length}<div class="opts">{#each options(s) as o (o)}<button class="ck" class:done={chose(a, 'choose', o)} class:fade={!!a && !chose(a, 'choose', o)} data-testid={chose(a, 'choose', o) ? 'avviso-confermata' : undefined} onclick={() => answer(s, 'choose', o)}><span class="lbl">{o}</span>{#if chose(a, 'choose', o)}<Check />{/if}</button>{/each}</div>{/if}
   </div>
 {/snippet}
 
@@ -222,13 +247,14 @@
         {#each cards as s (s.id)}
           {@const l = looks.get(s.id)}
           {@const fl = floating.has(s.id) && !!rest}
+          {@const ex = exitOf(s.id)}
           <!-- Le schede sotto si vedono e basta: niente tocchi, niente lettura. In mano o in volo la scheda sta nello strato sopra la
                pagina (sotto, fuori dal mazzo); qui resta il suo posto, invisibile, così il mazzo non cambia altezza. -->
           <!-- Franz 03/12 21:03: sotto, solo la superficie oscurata; il testo entra in dissolvenza quando la scheda arriva in cima. -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
           <article class="acard" class:under={!l?.top} onclick={() => { if (l?.top) expanded = expanded === s.id ? null : s.id }} style:visibility={fl ? 'hidden' : undefined} data-card={s.id} data-testid="avviso-{s.id}" inert={fl || (l != null && !l.top)} aria-hidden={l != null && !l.top ? 'true' : undefined}
-            style:transform={l && !fl ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined}
-            style:opacity={l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
+            style:transform={l && !fl ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale * (ex?.scale ?? 1)})` : undefined}
+            style:opacity={ex ? (l?.alpha ?? 1) * ex.alpha : l?.alpha} style:z-index={l?.z} style:filter={l && l.dim > 0 ? `brightness(${1 - l.dim})` : undefined}>
             <!-- Franz 03/12 21:49: mentre si trascina la prima, la successiva mostra il testo in proporzione (look.text); con le frecce da un terzo
                  alla fine della corsa (Franz 04/12 12:46). -->
             <div class="reveal" style:opacity={l ? l.text : 0}>{@render cardBody(s)}</div>
@@ -238,10 +264,11 @@
       <!-- Franz 03/12 20:10-20:11: «i tasti li terrei proprio fuori dalle schede», «sempre fuori e sempre fermi. Uguali per tutte le
            schede». Una fila sotto il mazzo che agisce sulla scheda in cima; mentre una scheda è in mano o in volo il tocco si ignora,
            senza cambiare aspetto. -->
+      <!-- app-feedback-scelte-05-12: mentre la scheda in cima conferma, il tasto toccato è verde con la spunta e gli altri spenti. -->
       <div class="keys" data-testid="avvisi-tasti">
-        <button class="ck main" data-testid="avviso-accetta" onclick={() => act('accept')}>{t.sugAccept}</button>
-        <button class="ck" data-testid="avviso-parliamone" onclick={() => act('discuss')}>{t.sugDiscuss}</button>
-        <button class="ck quiet" data-testid="avviso-scarta" onclick={() => act('never')}>{t.sugDiscard}</button>
+        <button class="ck main" class:done={chose(topAnswer, 'accept')} class:fade={!!topAnswer && !chose(topAnswer, 'accept')} data-testid="avviso-accetta" onclick={() => act('accept')}><span class="lbl">{t.sugAccept}</span>{#if chose(topAnswer, 'accept')}<Check />{/if}</button>
+        <button class="ck" class:done={chose(topAnswer, 'discuss')} class:fade={!!topAnswer && !chose(topAnswer, 'discuss')} data-testid="avviso-parliamone" onclick={() => act('discuss')}><span class="lbl">{t.sugDiscuss}</span>{#if chose(topAnswer, 'discuss')}<Check />{/if}</button>
+        <button class="ck quiet" class:fade={!!topAnswer} data-testid="avviso-scarta" onclick={() => act('never')}>{t.sugDiscard}</button>
       </div>
     {/if}
   </section>
@@ -305,4 +332,8 @@
   .opts .ck { min-height: 40px; padding: 0 14px; }
   .keys .ck { min-height: 44px; padding: 0 16px; }
   .ck.quiet { background: transparent; color: var(--tx2); padding: 0 10px; }
+  /* app-feedback-scelte-05-12: gli altri tasti spenti mentre lo scelto conferma (come .fade di Decidi); Accetta confermato perde il filo ambra. */
+  .ck.fade { opacity: .35; transition: opacity 180ms ease-out; }
+  .ck.main.done { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 34%, var(--s2)); }
+  @media (prefers-reduced-motion: reduce) { .ck.fade { transition: none; } }
 </style>
