@@ -278,7 +278,9 @@
     <div class="flayer" use:portal aria-hidden="true">
       {#each cards.filter(c => floating.has(c.id)) as s (s.id)}
         {@const l = looks.get(s.id)}
-        <article class="acard floating" style:left="{rest.left}px" style:top="{rest.top}px" style:width="{rest.width}px"
+        <!-- Franz 06/12 20:48: «quando la scheda viene mossa dovrebbe conservare la stessa dimensione e proporzione di quando è fissa».
+             Da ferma la scheda ha l'altezza della più alta del mazzo (la griglia la stira); qui fuori prenderebbe solo quella del suo testo. -->
+        <article class="acard floating" style:left="{rest.left}px" style:top="{rest.top}px" style:width="{rest.width}px" style:height="{rest.inner}px"
           style:transform={l ? `translate(${l.x}px, ${l.y}px) rotate(${l.rotation}deg) scale(${l.scale})` : undefined} style:opacity={l?.alpha}>
           {@render cardBody(s)}
         </article>
