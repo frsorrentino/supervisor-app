@@ -656,6 +656,10 @@ class FakeTransport(
             CmdOp.PLUGINS -> ok("""{"checked_at": null, "accounts": []}""")
             CmdOp.PLUGIN_CHECK, CmdOp.PLUGIN_UPDATE, CmdOp.PLUGIN_UPDATE_ALL -> ko("the demo does not update plugins")
             CmdOp.KPI -> ko("the demo has no KPI numbers")
+            // Contratto 1.173 (app-root-approva-07-12): finché la demo non ha le sue schede di root, risponde come un PC senza il
+            // servizio approva-root.
+            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO ->
+                ko("supervisor root: approva-root is not installed in the demo").copy(codice = "non_installato")
             // Contratto 1.84: accept manda il prompt alla master; later e never tolgono la voce. 1.88: choose con una delle
             // opzioni la toglie (fuori dalle opzioni rifiutato, la voce resta); discuss la lascia.
             CmdOp.SUGGESTION -> s.suggestions.orEmpty().firstOrNull { it.id == cmd.arg }?.let { sg ->
