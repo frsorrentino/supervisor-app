@@ -219,6 +219,13 @@ enum class CmdOp {
     @SerialName("kpi") KPI,
     /** Contratto 1.163 (app-standby-per-te-26-11): `arg` = il compito; `on` true lo mette in stand by (fuori da «Per te» e dalle decisioni), false lo riprende. */
     @SerialName("standby") STANDBY,
+    /**
+     * Contratto 1.173 (app-root-approva-07-12): i comandi di root dello Yoga firmati dal telefono. `arg` = l'id della richiesta
+     * (root_approva, root_rifiuta) o il reg_id (root_registra, root_reg_stato); root_reg_info e root_reg_stato sono letture passive.
+     * Non stanno nella lista del contratto: le offre solo il PC che ha il servizio approva-root (in coda a `state.ops`).
+     */
+    @SerialName("root_approva") ROOT_APPROVA, @SerialName("root_rifiuta") ROOT_RIFIUTA,
+    @SerialName("root_reg_info") ROOT_REG_INFO, @SerialName("root_registra") ROOT_REGISTRA, @SerialName("root_reg_stato") ROOT_REG_STATO,
 }
 
 /**
@@ -787,7 +794,30 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
      * null con un relay precedente o se lo storico non si legge, e allora vale l'op `kpi`.
      */
     @SerialName("suggestions_7d") val suggestions7d: KpiSuggestions? = null,
+    /** Contratto 1.173: le schede «Comando di root», in attesa, in esecuzione e chiuse da meno di un'ora; null con un relay precedente. */
+    val root: List<RootRequest>? = null,
 )
+
+/**
+ * Contratto 1.173 (app-root-approva-07-12): una richiesta di comando di root. I campi del servizio approva-root arrivano intatti:
+ * `comando` è l'argv risolto che il servizio eseguirà, ed è quello che l'app mostra e da cui ricalcola il valore da firmare
+ * ([it.pixelbox.cmwatch.crypto.RootFirma.valoreD]). `consueto` false chiede la seconda conferma, col perché in `fuori_elenco`;
+ * `avviso` si mostra sempre. Dopo la firma `firmata` e `iniziata`; con `finita` l'uscita, la durata e la coda di stdout e stderr.
+ */
+@Serializable data class RootRequest(
+    val id: String, val sessione: String, val motivo: String = "", val comando: List<String>,
+    @SerialName("comando_testo") val comandoTesto: String, val sfida: String, val creata: Long, val scade: Long,
+    val consueto: Boolean = false, @SerialName("fuori_elenco") val fuoriElenco: String? = null, val avviso: String? = null,
+    val stato: String = "in_attesa", val firmata: Long? = null, val iniziata: Long? = null,
+    val exit: Int? = null, @SerialName("durata_s") val durataS: Long? = null, val coda: String? = null, val troncato: Boolean = false,
+) {
+    val statoNoto: RootStato get() = RootStato.entries.firstOrNull { it.wire == stato } ?: RootStato.ALTRO
+}
+
+enum class RootStato(val wire: String) {
+    IN_ATTESA("in_attesa"), IN_ESECUZIONE("in_esecuzione"), FINITA("finita"), SCADUTA("scaduta"), ANNULLATA("annullata"),
+    RIFIUTATA("rifiutata"), FIRMA_NON_VALIDA("firma_non_valida"), SCONOSCIUTA("sconosciuta"), ALTRO(""),
+}
 
 /**
  * Contratto 1.90: `level`, `load_level` e `mem_level` sono green, yellow o red; `level` il peggiore dei due. Lo stato
@@ -1069,6 +1099,27 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val on: Boolean? = null,
+    /**
+     * Contratto 1.173, root_approva e root_registra: la firma del telefono come la vuole approva-root (`{tipo, key_id, firma}` o
+     * `{tipo: webauthn, …}`), passata intatta dal relay. Assente, non scritto.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val firma: kotlinx.serialization.json.JsonObject? = null,
+    /** Contratto 1.173, root_registra: `keystore` o `webauthn`, la chiave pubblica (SPKI DER base64url), la credenziale WebAuthn. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val tipo: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val spki: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    @SerialName("credential_id") val credentialId: String? = null,
+    /** Contratto 1.173, root_registra: la catena di attestazione del Keystore, un certificato DER base64url per voce. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val attestazione: List<String>? = null,
 )
 
 /**
@@ -1099,6 +1150,10 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     val unchanged: Boolean = false,
     /** Contratto 1.159, op `silence`: la scadenza messa (null con `off`). */
     @SerialName("silence_until") val silenceUntil: Long? = null,
+    /** Contratto 1.173: la risposta del servizio approva-root alle op della registrazione (reg_id, nonce, rp_id, scade; stato, impronta). */
+    val risposta: kotlinx.serialization.json.JsonObject? = null,
+    /** Contratto 1.173: il codice di un rifiuto delle op root_* (del servizio: scaduta, gia_usata, firma_non_valida…; del relay: non_installato…). */
+    val codice: String? = null,
 )
 
 /**

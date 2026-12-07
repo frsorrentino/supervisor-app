@@ -384,6 +384,8 @@ export type State = {
   tocca?: ToccaState | null
   /** Contratto 1.151: la firma della lista unica; assente con un relay precedente, che si legge come prima. */
   attese?: AtteseState | null
+  /** Contratto 1.173: le schede «Comando di root», in attesa, in esecuzione e chiuse da meno di un'ora; assente con un relay precedente. */
+  root?: RootRequest[] | null
   prima_raccolta?: PrimaRaccoltaSummary | null
   /** Contratto 1.102: la voce «Da seguire» nella home. */
   seguiti?: SeguitiSummary | null
@@ -464,6 +466,9 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'suggestion'
   /** Contratto 1.163 (app-standby-per-te-26-11): arg = il compito; `on` true lo mette in stand by (fuori da «Per te»), false lo riprende. */
   | 'standby'
+  /** Contratto 1.173 (app-root-approva-07-12): i comandi di root dello Yoga firmati dal telefono; arg = l'id della richiesta o il reg_id.
+   *  Solo dove il PC ha il servizio approva-root (in coda a `state.ops`). */
+  | 'root_approva' | 'root_rifiuta' | 'root_reg_info' | 'root_registra' | 'root_reg_stato'
   /** Contratto 1.84: cosa si salva chiudendo queste sessioni (arg = nomi separati da virgola), e la chiusura stessa. */
   | 'close_preview' | 'close'
   /** Contratto 1.90: chiude un processo consigliato; arg = «pid:procStart», rifiutato se il consiglio non c'è più. */
@@ -495,6 +500,10 @@ export type Cmd = {
   result?: 'ok' | 'ko'; hours?: number; reason?: string; also?: string[]
   /** Contratto 1.163, `standby`: true mette il compito in stand by, false lo riprende. */
   on?: boolean
+  /** Contratto 1.173, root_approva e root_registra: la firma come la vuole approva-root, passata intatta dal relay. */
+  firma?: Record<string, unknown>
+  /** Contratto 1.173, root_registra: `keystore` o `webauthn`, la chiave pubblica (SPKI DER base64url), la credenziale, l'attestazione. */
+  tipo?: 'keystore' | 'webauthn'; spki?: string; credential_id?: string | null; attestazione?: string[] | null
   /** Contratto 1.100: `prima_raccolta_azione` con `action` consent, si o no. */
   value?: string
   /** Contratto 1.102: `seguiti_azione`, il prodotto e la voce o l'id del promemoria. */
@@ -550,7 +559,21 @@ export type CmdResult = { id: string; ok: boolean; text: string; at: number; ses
   /** Contratto 1.135: l'impronta di una lettura riuscita; `unchanged` = uguale all'etag mandato, `text` vuoto (app-letture-leggere-11-11). */
   etag?: string; unchanged?: boolean
   /** Contratto 1.159, op `silence`: la scadenza messa (null con `off`) e dove (`ok` la carta, `prova` le prove). */
-  silence_until?: number | null; on?: string | null }
+  silence_until?: number | null; on?: string | null
+  /** Contratto 1.173: la risposta di approva-root alle op della registrazione, e il codice di un rifiuto delle op root_*. */
+  risposta?: Record<string, unknown> | null; codice?: string | null }
+
+/**
+ * Contratto 1.173 (app-root-approva-07-12): una richiesta di comando di root, coi campi del servizio approva-root intatti. `comando` è
+ * l'argv risolto che il servizio eseguirà: la scheda lo mostra e il valore da firmare si ricalcola da lì (rootFirma.valoreD).
+ */
+export type RootStato = 'in_attesa' | 'in_esecuzione' | 'finita' | 'scaduta' | 'annullata' | 'rifiutata' | 'firma_non_valida' | 'sconosciuta'
+export type RootRequest = {
+  id: string; sessione: string; motivo: string; comando: string[]; comando_testo: string; sfida: string; creata: number; scade: number
+  consueto: boolean; fuori_elenco: string | null; avviso: string | null; stato: RootStato | string
+  firmata?: number | null; iniziata?: number | null
+  exit?: number | null; durata_s?: number | null; coda?: string | null; troncato?: boolean
+}
 
 /** Lo stato come arriva: i campi che mancano prendono i valori di default del contratto. */
 export function decodeState(raw: string): State {
