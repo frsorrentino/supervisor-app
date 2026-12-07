@@ -19,8 +19,9 @@ describe('contratto 1.173: state.root e le op root_*', () => {
   it("il valore da firmare viene dall'argv della scheda, non da un campo del relay", async () => {
     const cons = f.root[1] as RootRequest & { da_firmare?: string }
     expect(cons.da_firmare).toBeUndefined()
-    // la sfida della fixture non è di 32 byte (è un esempio del relay): una scheda così non si firma.
-    await expect(valoreD(cons.id, cons.sfida, cons.comando)).rejects.toThrow(/sfida/)
+    expect((await valoreD(cons.id, cons.sfida, cons.comando)).length).toBe(32)
+    // una sfida che non è di 32 byte non si firma
+    await expect(valoreD(cons.id, cons.sfida.slice(0, -3), cons.comando)).rejects.toThrow(/sfida/)
   })
 
   it('le op e i risultati: firma intatta, risposta della registrazione, codice nei rifiuti', () => {
