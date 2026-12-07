@@ -18,7 +18,7 @@ class RootContractTest {
         val root = state.root!!
         assertEquals(3, root.size)
         val (fin, cons, fuori) = root
-        assertEquals("finita", fin.stato); assertEquals(0, fin.exit); assertEquals(9, fin.durataS); assertFalse(fin.troncato)
+        assertEquals("finita", fin.stato); assertEquals(0, fin.exit); assertEquals(9L, fin.durataS); assertFalse(fin.troncato)
         assertTrue(fin.coda!!.contains("fonts-noto-color-emoji")); assertEquals(1796678560L, fin.firmata)
         assertEquals(listOf("/usr/bin/apt", "install", "-y", "plasma-workspace-x", "libkf6notifications-data"), cons.comando)
         assertTrue(cons.consueto); assertTrue(cons.avviso!!.startsWith("sorgenti apt non Ubuntu")); assertEquals(RootStato.IN_ATTESA, cons.statoNoto)
