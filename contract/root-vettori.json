@@ -1,0 +1,94 @@
+{
+ "v": 1,
+ "nota": "Vettori di prova di approva-root (PROTOCOLLO.md §4, §5, §8). Le firme ECDSA sono casuali: si verificano, non si riproducono byte per byte. Chiave di prova: mai registrarla. Copia per supervisor-app (app-root-approva-07-12) da approva-root/fixtures/vettori.json, senza la chiave privata di prova.",
+ "rp_id": "supervisor.francescosorrentino.com",
+ "origin": "https://supervisor.francescosorrentino.com",
+ "approva": [
+  {
+   "id": "327fbcafc916e187d1dd45414a6137ea",
+   "sfida": "hbehLbGhER32jyi0eylIRszGYnB3OW2fSQfhfRRghus",
+   "comando": [
+    "/usr/bin/apt",
+    "install",
+    "-y",
+    "plasma-widgets-addons"
+   ],
+   "cmd_bytes_hex": "2f7573722f62696e2f61707400696e7374616c6c002d7900706c61736d612d776964676574732d6164646f6e7300",
+   "comando_sha256": "lierkGiXg68__-hA8KW_faNJ4Pusc6rdXvY377UY0tQ",
+   "D": "zE8LVnKA6_DswXu6tE64Nmlb9qrtt-cbXfr1aDwJXds"
+  },
+  {
+   "id": "cd3d4eb485fd695f47e562af6c692c12",
+   "sfida": "TY_fbDYz1D3a9QQMybkbVXfnEkSq4--Cf7I6fi6Q_i0",
+   "comando": [
+    "/usr/local/sbin/yoga-root/biopass-tempi",
+    "--secondi=3",
+    "città è"
+   ],
+   "cmd_bytes_hex": "2f7573722f6c6f63616c2f7362696e2f796f67612d726f6f742f62696f706173732d74656d7069002d2d7365636f6e64693d330063697474c3a020c3a800",
+   "comando_sha256": "VXxpHhloBUBY_189_RTiLNGDKHPdCPXTFD6FZG8knXg",
+   "D": "I5LvO4ijfsFkqXnOKkg08tOW9JrgQbpLnDg0cwhhcV0"
+  }
+ ],
+ "registra": [
+  {
+   "reg_id": "748d8735530048af931c59b9a6566dfc",
+   "nonce": "eDd7UldXtJRCf4kBT5fXmSjzk40U61HiD7XeyYNOswQ",
+   "codice": "K7M2Q-9XHTR",
+   "codice_normalizzato": "K7M2Q9XHTR",
+   "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1yr2QJPLCRARg0Fa1uVovVq-grXBXoPJGShJ4gX6vZDNnMWrpYb_QZhtaOHowySU-19HFe6NhijeapMluoKY3w",
+   "spki_sha256": "uJbVg9oW7tD5s0SM-q35WoUwGDyyN3jg94ieuKhDmUQ",
+   "R": "Esmt7bJ12nVmEitmZ1olYWs7blMSl65VAhWywD2aNTg",
+   "impronta": "b896 d583 da16 eed0",
+   "key_id": "uJbVg9oW7tD5s0SM-q35Wg"
+  }
+ ],
+ "firme": [
+  {
+   "nota": "keystore su D del primo caso di approva",
+   "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1yr2QJPLCRARg0Fa1uVovVq-grXBXoPJGShJ4gX6vZDNnMWrpYb_QZhtaOHowySU-19HFe6NhijeapMluoKY3w",
+   "valore": "zE8LVnKA6_DswXu6tE64Nmlb9qrtt-cbXfr1aDwJXds",
+   "firma": {
+    "tipo": "keystore",
+    "key_id": "uJbVg9oW7tD5s0SM-q35Wg",
+    "firma": "MEUCIHpSfZlV_VbFIVBkVmsLy_CmrmkfeMEPP-vpNoQy5tVvAiEA2UBoRVBqZRro23Nt1aapRtjBrvvTMHmMOEy2cw7lOMs"
+   }
+  },
+  {
+   "nota": "keystore su R (registrazione)",
+   "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1yr2QJPLCRARg0Fa1uVovVq-grXBXoPJGShJ4gX6vZDNnMWrpYb_QZhtaOHowySU-19HFe6NhijeapMluoKY3w",
+   "valore": "Esmt7bJ12nVmEitmZ1olYWs7blMSl65VAhWywD2aNTg",
+   "firma": {
+    "tipo": "keystore",
+    "key_id": "uJbVg9oW7tD5s0SM-q35Wg",
+    "firma": "MEYCIQDPRCLqZz0FFlbJz3kJgqnjqmHZDk0qVO9M-5YKFN-R5gIhANAaPur7Qp48tzJ1Fp9ymiJEJO6VVlNzfcm9ADnXrBY7"
+   }
+  },
+  {
+   "nota": "webauthn su D del primo caso, contatore 0",
+   "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1yr2QJPLCRARg0Fa1uVovVq-grXBXoPJGShJ4gX6vZDNnMWrpYb_QZhtaOHowySU-19HFe6NhijeapMluoKY3w",
+   "credential_id": "t1TfXt8BCplRbSvvkrEA1w",
+   "valore": "zE8LVnKA6_DswXu6tE64Nmlb9qrtt-cbXfr1aDwJXds",
+   "firma": {
+    "tipo": "webauthn",
+    "credential_id": "t1TfXt8BCplRbSvvkrEA1w",
+    "authenticator_data": "q3TqeMjXq0BpqjNDvFug3eV-ZQlTMZvUraZyQiQB1AQFAAAAAA",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiekU4TFZuS0E2X0Rzd1h1NnRFNjRObWxiOXFydHQtY2JYZnIxYUR3SlhkcyIsIm9yaWdpbiI6Imh0dHBzOi8vc3VwZXJ2aXNvci5mcmFuY2VzY29zb3JyZW50aW5vLmNvbSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+    "firma": "MEYCIQCMh06XHHD6FdhpMK9OTsTphSxOB6OW6WwkiOMOsf3dcQIhANbVAdor22UoO803PwHg_vB_kSQ_Q9lORetXnDDER1-w"
+   }
+  },
+  {
+   "nota": "webauthn su R, contatore 0",
+   "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1yr2QJPLCRARg0Fa1uVovVq-grXBXoPJGShJ4gX6vZDNnMWrpYb_QZhtaOHowySU-19HFe6NhijeapMluoKY3w",
+   "credential_id": "t1TfXt8BCplRbSvvkrEA1w",
+   "valore": "Esmt7bJ12nVmEitmZ1olYWs7blMSl65VAhWywD2aNTg",
+   "firma": {
+    "tipo": "webauthn",
+    "credential_id": "t1TfXt8BCplRbSvvkrEA1w",
+    "authenticator_data": "q3TqeMjXq0BpqjNDvFug3eV-ZQlTMZvUraZyQiQB1AQFAAAAAA",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiRXNtdDdiSjEyblZtRWl0bVoxb2xZV3M3YmxNU2w2NVZBaFd5d0QyYU5UZyIsIm9yaWdpbiI6Imh0dHBzOi8vc3VwZXJ2aXNvci5mcmFuY2VzY29zb3JyZW50aW5vLmNvbSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+    "firma": "MEUCIBYHPwAHr9sa5G7xx1YnNFGKupKvxbyAw6cxAVg_0XvcAiEA7mCr0T-jR350XJPwJ_0lr4U3g0Fzi196w5HXzYYBpf8"
+   }
+  }
+ ]
+}
