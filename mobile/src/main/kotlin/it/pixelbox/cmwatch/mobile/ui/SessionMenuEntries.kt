@@ -46,16 +46,16 @@ class SessionMenuActions(
     val openInClaude: (() -> Unit)? = null,
     val terminal: (() -> Unit)? = null,
     val restartClean: (() -> Unit)? = null,
-    /** app-tieni-premuto-28-11: quello che fa il tasto rosso da tenere premuto (salva e chiude, o /exit). */
+    /** Salva e chiudi (la voce a un tocco), o /exit dove il salvataggio non c'è (allora è il tasto rosso da tenere premuto). */
     val exit: (() -> Unit)? = null,
-    /** «Chiudi senza salvare», una voce col suo Annulla; null dove non c'è il salvataggio (la master, un relay senza «close»). */
+    /** «Chiudi senza salvare», il tasto rosso da tenere premuto, poi il suo Annulla; null dove non c'è il salvataggio (la master, un relay senza «close»). */
     val exitNoSave: (() -> Unit)? = null,
 )
 
 /**
  * Le voci del menu unico della sessione (app-menu-sessione-03-11), nell'ordine di [SessionMenu]: le stesse da home, chat e
  * plancia. app-tieni-premuto-28-11 (Franz 28/11 16:22): «Riparti pulito» e «Chiudi la sessione» non sono più voci ma i tasti da tenere
- * premuto in fondo ([SessionMenuHolds]); al posto di Chiudi resta la voce «Chiudi senza salvare», dove c'è il salvataggio.
+ * premuto in fondo ([SessionMenuHolds]); al posto di Chiudi la voce «Salva e chiudi», dove c'è il salvataggio (app-chiudi-senza-salvare-07-12).
  */
 @Composable
 fun sessionMenuEntries(s: Session, items: List<SessionMenu.Item>, a: SessionMenuActions): List<MenuEntry> {
@@ -76,16 +76,18 @@ fun sessionMenuEntries(s: Session, items: List<SessionMenu.Item>, a: SessionMenu
             Kind.OPEN_IN_CLAUDE -> a.openInClaude?.let { MenuEntry(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open_in_claude), stringResource(R.string.open_in_claude_sub), onClick = it) }
             Kind.TERMINAL -> a.terminal?.let { MenuEntry(Icons.Outlined.Terminal, stringResource(R.string.terminal), stringResource(R.string.terminal_sub), onClick = it) }
             Kind.RESTART_CLEAN -> null
-            Kind.EXIT -> a.exitNoSave?.takeIf { VociAssenti.close(s) }?.let { MenuEntry(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.close_no_save), stringResource(R.string.menu_no_save_sub), onClick = it) }
+            // app-chiudi-senza-salvare-07-12 (Franz 07/12 12:16): dove il salvataggio c'è, «Salva e chiudi» è una voce a un tocco; «Chiudi
+            // senza salvare», che può far perdere dati, è il tasto rosso da tenere premuto in fondo ([SessionMenuHolds]).
+            Kind.EXIT -> a.exit?.takeIf { a.exitNoSave != null && VociAssenti.close(s) }?.let { MenuEntry(Icons.Outlined.PowerSettingsNew, stringResource(R.string.close_save), stringResource(R.string.menu_save_sub), onClick = it) }
         }
     }
 }
 
 /**
  * app-tieni-premuto-28-11 (Franz 28/11 16:22, mockup tieni-premuto-28-11.html): in fondo al menu della sessione i tasti da tenere premuto, al
- * posto delle voci e della carta «Chiudere X?» di prima. Ripartire 1 s col colore del testo; chiudere 1,2 s in rosso, che salva e chiude
- * dove si può. Con Franz al PC su questa sessione niente chiusura: il motivo, come nella carta ([CloseBlockedNote]). [close] chiude il
- * menu, poi parte l'azione.
+ * posto delle voci e della carta «Chiudere X?» di prima. Ripartire 1 s col colore del testo; chiudere 1,2 s in rosso: dal 07/12
+ * (app-chiudi-senza-salvare-07-12) chiude senza salvare dove il salvataggio c'è, e «Salva e chiudi» è una voce a un tocco. Con Franz al PC
+ * su questa sessione niente chiusura: il motivo, come nella carta ([CloseBlockedNote]). [close] chiude il menu, poi parte l'azione.
  */
 @Composable
 fun SessionMenuHolds(s: Session, items: List<SessionMenu.Item>, a: SessionMenuActions, close: () -> Unit) {
@@ -99,11 +101,18 @@ fun SessionMenuHolds(s: Session, items: List<SessionMenu.Item>, a: SessionMenuAc
             tone = HoldTone.INK, icon = Icons.Outlined.RestartAlt, said = stringResource(R.string.hold_said_restart, s.name), tag = "tieni-ripartire",
         )
         if (exit != null) {
-            if (VociAssenti.close(s)) HoldButton(
+            // app-chiudi-senza-salvare-07-12: dove il salvataggio c'è, il rosso chiude senza salvare (poi i 5 s dell'Annulla); dove non c'è
+            // (la master, un relay senza «close») chiude con /exit, che già non salva.
+            val noSave = a.exitNoSave
+            if (!VociAssenti.close(s)) CloseBlockedNote("at_pc")
+            else if (noSave != null) HoldButton(
+                stringResource(R.string.hold_close_no_save), onDone = { close(); noSave() }, holdMs = TieniPremuto.holdMs(TieniPremuto.Place.CHIUDI),
+                tone = HoldTone.RED, icon = Icons.AutoMirrored.Outlined.Logout, said = stringResource(R.string.undo_close, s.name), tag = "tieni-chiudere-senza-salvare",
+            )
+            else HoldButton(
                 stringResource(R.string.hold_close), onDone = { close(); exit() }, holdMs = TieniPremuto.holdMs(TieniPremuto.Place.CHIUDI),
                 tone = HoldTone.RED, icon = Icons.Outlined.PowerSettingsNew, said = stringResource(R.string.hold_said_close, s.name), tag = "tieni-chiudere",
             )
-            else CloseBlockedNote("at_pc")
         }
     }
 }

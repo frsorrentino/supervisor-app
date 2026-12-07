@@ -453,6 +453,9 @@
     <string name="copied_word">Copiato</string>
     <!-- app-tieni-premuto-28-11 (Franz 28/11 16:22): il tasto da tenere premuto; l'esito lo legge TalkBack. -->
     <string name="hold_close">Tieni premuto per chiudere</string>
+    <!-- app-chiudi-senza-salvare-07-12: il rosso da tenere premuto chiude senza salvare; «Salva e chiudi» è una voce a un tocco. -->
+    <string name="hold_close_no_save">Tieni premuto per chiudere senza salvare</string>
+    <string name="menu_save_sub">Con handoff, poi si chiude</string>
     <string name="hold_restart">Tieni premuto per ripartire</string>
     <string name="hold_publish">Tieni premuto per pubblicare</string>
     <string name="hold_early">Lasciato prima: non parte niente</string>

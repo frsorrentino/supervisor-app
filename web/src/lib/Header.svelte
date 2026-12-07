@@ -338,11 +338,13 @@
           </a>
         {/if}
         <!-- app-posizioni-sistema-27-11 gruppo 5: via le voci delle posizioni della master, spente dal 03/11. -->
-        <!-- app-tieni-premuto-28-11 (Franz 28/11 16:22): «Chiudi senza salvare» resta una voce, con l'Annulla di 5 s che è la sua conferma. -->
+        <!-- app-chiudi-senza-salvare-07-12 (Franz 07/12 12:16): «chiudi senza salvare, più di salva e chiudi, dovrebbe avere il tieni premuto
+             per confermare, perché è un'azione che potenzialmente fa perdere dati». Dove il salvataggio c'è, «Salva e chiudi» è una voce a un
+             tocco; «Chiudi senza salvare» è il rosso da tenere premuto in fondo, e tiene l'Annulla di 5 s. -->
         {#if has('exit') && canSaveClose && closeOk(s)}
-          <button class="mi" role="menuitem" data-testid="menu-chiudi-senza-salvare" onclick={() => { menu = false; const n = s.name; later(t.undoClose(n), () => onCmd('slash', 'exit')) }}>
-            <svg viewBox="0 0 24 24" width="22" height="22"><path d={HOLD_ICON.logout} /></svg>
-            <span><span class="mt">{t.closeNoSave}</span><span class="msub">{t.menuNoSaveSub}</span></span>
+          <button class="mi" role="menuitem" data-testid="menu-salva-e-chiudi" onclick={() => { menu = false; onCmd('close', 'save') }}>
+            <svg viewBox="0 0 24 24" width="22" height="22"><path d={HOLD_ICON.power} /></svg>
+            <span><span class="mt">{t.closeSave}</span><span class="msub">{t.menuSaveSub}</span></span>
           </button>
         {/if}
         <!-- app-tieni-premuto-28-11: in fondo i tasti da tenere premuto, al posto della voce e della carta «Chiudere X?» di prima.
@@ -352,7 +354,8 @@
           <div class="holds">
             {#if has('restart_clean')}<HoldButton tone="ink" ms={holdMs('riparti')} icon={MENU_ICON.restart_clean} label={t.holdRestart} said={t.holdSaidRestart(s.name)} testid="tieni-ripartire" onDone={() => { menu = false; onHandoff() }} />{/if}
             {#if has('exit')}
-              {#if closeOk(s)}<HoldButton tone="red" ms={holdMs('chiudi')} icon={HOLD_ICON.power} label={t.holdClose} said={t.holdSaidClose(s.name)} testid="tieni-chiudere" onDone={() => { menu = false; if (canSaveClose) onCmd('close', 'save'); else onCmd('slash', 'exit') }} />
+              {#if closeOk(s) && canSaveClose}<HoldButton tone="red" ms={holdMs('chiudi')} icon={HOLD_ICON.logout} label={t.holdCloseNoSave} said={t.undoClose(s.name)} testid="tieni-chiudere-senza-salvare" onDone={() => { menu = false; const n = s.name; later(t.undoClose(n), () => onCmd('slash', 'exit')) }} />
+              {:else if closeOk(s)}<HoldButton tone="red" ms={holdMs('chiudi')} icon={HOLD_ICON.power} label={t.holdClose} said={t.holdSaidClose(s.name)} testid="tieni-chiudere" onDone={() => { menu = false; onCmd('slash', 'exit') }} />
               {:else}<div class="ck-attached" data-testid="close-blocked"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg><span><b>{t.closeBlockedAttached}</b><small>{t.closeBlockedLine}</small></span></div>{/if}
             {/if}
           </div>

@@ -1321,10 +1321,11 @@
                 <span><span class="mt">{t.openInClaude}</span><span class="msub">{t.openInClaudeSub}</span></span>
               </a>
             {:else if i.kind === 'exit' && closeSave && !s.master && s.name !== MASTER && closeOk(s)}
-              <!-- app-tieni-premuto-28-11 (Franz 28/11 16:22): «Chiudi senza salvare» resta una voce, con l'Annulla di 5 s che è la sua conferma. -->
-              <button class="mi" role="menuitem" data-testid="menu-chiudi-senza-salvare" onclick={() => { ctx = null; const n = s.name; later(t.undoClose(n), () => onClose(n, false)) }}>
-                <svg viewBox="0 0 24 24" width="22" height="22"><path d={HOLD_ICON.logout} /></svg>
-                <span><span class="mt">{t.closeNoSave}</span><span class="msub">{t.menuNoSaveSub}</span></span>
+              <!-- app-chiudi-senza-salvare-07-12 (Franz 07/12 12:16): dove il salvataggio c'è, «Salva e chiudi» è una voce a un tocco; «Chiudi senza
+                   salvare», che può far perdere dati, è il rosso da tenere premuto in fondo, con l'Annulla di 5 s. -->
+              <button class="mi" role="menuitem" data-testid="menu-salva-e-chiudi" onclick={() => { ctx = null; onClose(s.name, true) }}>
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d={HOLD_ICON.power} /></svg>
+                <span><span class="mt">{t.closeSave}</span><span class="msub">{t.menuSaveSub}</span></span>
               </button>
             {/if}
           {/each}
@@ -1334,7 +1335,8 @@
             <div class="holds">
               {#if menuHas(s, 'restart_clean') && onRestart}<HoldButton tone="ink" ms={holdMs('riparti')} icon={MENU_ICON.restart_clean} label={t.holdRestart} said={t.holdSaidRestart(s.name)} testid="tieni-ripartire" onDone={() => { ctx = null; onRestart?.(s.name) }} />{/if}
               {#if menuHas(s, 'exit')}
-                {#if closeOk(s)}<HoldButton tone="red" ms={holdMs('chiudi')} icon={HOLD_ICON.power} label={t.holdClose} said={t.holdSaidClose(s.name)} testid="tieni-chiudere" onDone={() => { ctx = null; onClose(s.name, closeSave && !s.master && s.name !== MASTER) }} />
+                {#if closeOk(s) && closeSave && !s.master && s.name !== MASTER}<HoldButton tone="red" ms={holdMs('chiudi')} icon={HOLD_ICON.logout} label={t.holdCloseNoSave} said={t.undoClose(s.name)} testid="tieni-chiudere-senza-salvare" onDone={() => { ctx = null; const n = s.name; later(t.undoClose(n), () => onClose(n, false)) }} />
+                {:else if closeOk(s)}<HoldButton tone="red" ms={holdMs('chiudi')} icon={HOLD_ICON.power} label={t.holdClose} said={t.holdSaidClose(s.name)} testid="tieni-chiudere" onDone={() => { ctx = null; onClose(s.name, false) }} />
                 {:else}<div class="ck-attached" data-testid="close-blocked"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg><span><b>{t.closeBlockedAttached}</b><small>{t.closeBlockedLine}</small></span></div>{/if}
               {/if}
             </div>

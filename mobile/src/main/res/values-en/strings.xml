@@ -436,6 +436,9 @@
     <string name="stop">Stop</string>
     <string name="copied_word">Copied</string>
     <string name="hold_close">Hold to close</string>
+    <!-- app-chiudi-senza-salvare-07-12: il rosso da tenere premuto chiude senza salvare; «Salva e chiudi» è una voce a un tocco. -->
+    <string name="hold_close_no_save">Hold to close without saving</string>
+    <string name="menu_save_sub">With handoff, then it closes</string>
     <string name="hold_restart">Hold to restart</string>
     <string name="hold_publish">Hold to publish</string>
     <string name="hold_early">Let go too early: nothing was sent</string>

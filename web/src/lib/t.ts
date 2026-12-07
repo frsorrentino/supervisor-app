@@ -475,6 +475,8 @@ const it = {
   // app-tieni-premuto-28-11 (Franz 28/11 16:22): nel menu ⋮ «Chiudi la sessione» e «Riparti pulito» si tengono premuti, l'ok di una carta
   // che pubblica anche; «Chiudi senza salvare» resta una voce, con l'Annulla di 5 s. L'esito si dice al lettore di schermo.
   menuNoSaveSub: 'Senza handoff, con 5 s per annullare',
+  // app-chiudi-senza-salvare-07-12 (Franz 07/12 12:16): il rosso da tenere premuto chiude senza salvare, «Salva e chiudi» è una voce a un tocco.
+  holdCloseNoSave: 'Tieni premuto per chiudere senza salvare', menuSaveSub: 'Con handoff, poi si chiude',
   holdClose: 'Tieni premuto per chiudere', holdRestart: 'Tieni premuto per ripartire', holdPublish: 'Tieni premuto per pubblicare',
   holdEarly: 'Lasciato prima: non parte niente', holdSaidClose: (n: string) => `Chiusura di ${n} partita`, holdSaidRestart: (n: string) => `${n}: handoff in scrittura, poi /clear`,
   holdSaidPublish: 'Pubblicazione partita', holdSaidOk: 'Mandato',
@@ -990,6 +992,7 @@ const en: typeof it = {
   openInClaude: 'Open in Claude', openInClaudeSub: 'Continue in the Claude app',
   openInSupervisor: 'Open in supervisor', openInSupervisorHint: 'Right click or long press: the link in Claude',
   menuNoSaveSub: 'No handoff, with 5 s to undo',
+  holdCloseNoSave: 'Hold to close without saving', menuSaveSub: 'With handoff, then it closes',
   holdClose: 'Hold to close', holdRestart: 'Hold to restart', holdPublish: 'Hold to publish',
   holdEarly: 'Let go too early: nothing was sent', holdSaidClose: (n: string) => `Closing ${n}`, holdSaidRestart: (n: string) => `${n}: writing the handoff, then /clear`,
   holdSaidPublish: 'Publishing started', holdSaidOk: 'Sent',
