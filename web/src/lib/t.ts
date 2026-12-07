@@ -476,7 +476,7 @@ const it = {
   // che pubblica anche; «Chiudi senza salvare» resta una voce, con l'Annulla di 5 s. L'esito si dice al lettore di schermo.
   menuNoSaveSub: 'Senza handoff, con 5 s per annullare',
   // app-chiudi-senza-salvare-07-12 (Franz 07/12 12:16): il rosso da tenere premuto chiude senza salvare, «Salva e chiudi» è una voce a un tocco.
-  holdCloseNoSave: 'Tieni premuto per chiudere senza salvare', menuSaveSub: 'Con handoff, poi si chiude',
+  holdCloseNoSave: 'Tieni premuto: chiudi senza salvare', menuSaveSub: 'Con handoff, poi si chiude',
   holdClose: 'Tieni premuto per chiudere', holdRestart: 'Tieni premuto per ripartire', holdPublish: 'Tieni premuto per pubblicare',
   holdEarly: 'Lasciato prima: non parte niente', holdSaidClose: (n: string) => `Chiusura di ${n} partita`, holdSaidRestart: (n: string) => `${n}: handoff in scrittura, poi /clear`,
   holdSaidPublish: 'Pubblicazione partita', holdSaidOk: 'Mandato',
