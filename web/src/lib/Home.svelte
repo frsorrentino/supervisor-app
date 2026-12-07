@@ -808,6 +808,7 @@
   let at = $state({ x: 0, y: 0 })
   // app-tieni-premuto-28-11: col tasto da tenere premuto in fondo il menu è più alto.
   const MENU_W = 360, MENU_H = 440
+  function portal(node: HTMLElement) { document.body.appendChild(node); return { destroy() { node.remove() } } }
   function openCtx(name: string, x: number, y: number) {
     at = { x: Math.max(8, Math.min(x, innerWidth - Math.min(MENU_W, innerWidth - 24) - 8)), y: Math.max(8, Math.min(y, innerHeight - MENU_H - 8)) }
     ctx = name
@@ -1295,6 +1296,10 @@
       role="button" tabindex="0" onclick={() => { if (longFired) { longFired = false; return } onPick(s.name) }} onkeydown={(e) => e.key === 'Enter' && onPick(s.name)}
       oncontextmenu={(e) => { e.preventDefault(); holdEnd(); openCtx(s.name, e.clientX, e.clientY) }} onpointerdown={(e) => holdStart(s.name, e)} onpointerup={holdEnd} onpointerleave={holdEnd} onpointercancel={holdEnd}>
       {#if ctx === s.name}
+        <!-- app-menu-demo-coperto-07-12: il menu e il velo si attaccano alla pagina (portal). Dentro la riga, che ha content-visibility: auto
+             (v3.css), il position: fixed si misurava dalla riga invece che dallo schermo e il disegno restava chiuso lì: il menu scendeva
+             sotto la riga ed era coperto da quella dopo. -->
+        <div class="ctxlayer" use:portal>
         <button class="scrim" aria-label={t.closeWord} onclick={(e) => { e.stopPropagation(); ctx = null }}></button>
         <div class="cmenu" role="menu" tabindex="-1" style="left:{at.x}px; top:{at.y}px" onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape') ctx = null; e.stopPropagation() }}>
           <div class="ph"><Badge {s} size={20} /><b>{s.name}</b></div>
@@ -1341,6 +1346,7 @@
               {/if}
             </div>
           {/if}
+        </div>
         </div>
       {/if}
       <!-- Il binario (stile «Studio e Diretta», 30/10): il glifo dello stato e, sotto, da quanto aspetta o lavora, o l'ora. -->
