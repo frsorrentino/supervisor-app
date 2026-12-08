@@ -563,6 +563,14 @@ class FakeTransport(
                 }
             }
             // Contratto 1.163 (app-standby-per-te-26-11): la demo risponde come il relay: il compito esce da «Per te» ed entra in «In stand by», o torna.
+            // Contratto 1.174 (app-doppioni-08-12): come il relay, chiude subito un doppione senza finestra; i rifiuti col motivo in text.
+            CmdOp.CLOSE_DUPLICATE -> s.sessions.firstOrNull { it.name == cmd.arg }?.let { d ->
+                when {
+                    d.duplicateOf == null -> ko("chiudi doppione: «${d.name}» non è il doppione di un'altra sessione")
+                    d.attached -> ko("chiudi doppione: «${d.name}» è aperta in una finestra al PC; chiudila da lì")
+                    else -> { current.value = s.copy(sessions = s.sessions - d); ok("chiuso il doppione «${d.name}»; resta «${d.duplicateOf}»") }
+                }
+            } ?: ko("chiudi doppione: «${cmd.arg}» non è aperta")
             CmdOp.STANDBY -> {
                 val task = cmd.arg
                 val on = cmd.on
