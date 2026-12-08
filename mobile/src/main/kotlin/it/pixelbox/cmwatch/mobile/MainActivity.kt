@@ -3301,6 +3301,15 @@ class MainActivity : ComponentActivity() {
             it.pixelbox.cmwatch.mobile.ui.LocalClosePreview provides closeRead,
             // app-chiudi-subito-02-12: «Chiudi subito» della carta di chiusura, dopo la sua conferma.
             it.pixelbox.cmwatch.mobile.ui.LocalCloseNow provides (if (state?.ops?.contains("close") == true) ({ n: String -> armClose(n, "immediate") }) else null),
+            // app-doppioni-08-12 (contratto 1.174): «Chiudi il doppione» dopo la conferma nella scheda; l'esito del relay (chiuso, o perché
+            // no: aperta in una finestra al PC, non più un doppione…) lo dice l'avviso.
+            it.pixelbox.cmwatch.mobile.ui.LocalCloseDuplicate provides (if (state?.ops?.contains("close_duplicate") == true) ({ n: String ->
+                scope.launch {
+                    val r = app.repo.closeDuplicate(n)
+                    android.widget.Toast.makeText(this@MainActivity, r?.text?.takeIf { it.isNotBlank() } ?: getString(R.string.dup_close_no_answer), android.widget.Toast.LENGTH_LONG).show()
+                }
+                Unit
+            }) else null),
             LocalSpeaking provides speaking, LocalSpeakingBlock provides speakingBlock, it.pixelbox.cmwatch.mobile.ui.LocalSpeakingWord provides speakingWord, LocalBlocksOf provides speech::blocksOf,
             it.pixelbox.cmwatch.mobile.ui.LocalSpeakText provides { t: String -> speech.toggle(t) },
             it.pixelbox.cmwatch.mobile.ui.LocalApprovalClose provides closeTask,

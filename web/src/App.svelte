@@ -436,6 +436,12 @@
   setContext('close-preview', (names: string[]) => (st.ops?.includes('close_preview') ? closePreview(names) : Promise.resolve(null)))
   // app-chiudi-subito-02-12 (contratto 1.170): «Chiudi subito» della finestra di chiusura e della scheda del rifiuto, dopo la conferma.
   setContext('close-now', (name: string) => { if (st.ops?.includes('close')) void arm(name, 'immediate') })
+  // app-doppioni-08-12 (contratto 1.174): «Chiudi il doppione» dopo la conferma nella scheda; l'avviso dice l'esito del relay (chiuso, o
+  // perché no: aperta in una finestra al PC, non più un doppione…). Un rifiuto lo dice già run.
+  setContext('close-duplicate', (name: string) => {
+    if (!st.ops?.includes('close_duplicate')) return
+    void run(newCmd('close_duplicate', null, name)).then(r => { if (r?.ok) say(`✓ ${r.text}`) })
+  })
   // Il relay chiude quelle che può e dice perché le altre restano (`<nome> not closed: <motivo>`): l'avviso conta solo le chiuse.
   async function closeMany(names: string[]) {
     const r = await run(newCmd('close', null, names.join(',')))

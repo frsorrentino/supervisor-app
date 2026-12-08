@@ -1411,6 +1411,11 @@ private fun SummaryCard(
         onDispose { onScreen?.let { m -> val n = (m[s.name] ?: 1) - 1; if (n <= 0) m.remove(s.name) else m[s.name] = n } }
     }
     var closeAsk by rememberSaveable(s.name) { mutableStateOf(false) }
+    // app-doppioni-08-12 (contratto 1.174, Franz 08/12 16:43): «Chiudi il doppione» sulla scheda di un doppione senza finestra, in
+    // qualunque stato e anche per la master; prende il posto del «Chiudi» della pulizia.
+    val closeDup = LocalCloseDuplicate.current
+    val dupOn = closeDup != null && it.pixelbox.cmwatch.rules.MasterService.closeDuplicateOk(s, menuState?.ops)
+    var dupAsk by rememberSaveable(s.name) { mutableStateOf(false) }
     // Il menu contestuale della sessione sulla card (Franz, 14/10 20:58: «il menu contestuale di una sessione non lo vedo»):
     // pressione lunga o tasto destro; «Chiudi» chiede conferma nella card, come la chiusura del riordino.
     var menu by remember { mutableStateOf(false) }
@@ -1699,8 +1704,17 @@ private fun SummaryCard(
                 }
             }
         }
+        val dupKey: @Composable () -> Unit = {
+            Surface(onClick = { dupAsk = true }, shape = CircleShape, color = Cm.surfaceHigh, contentColor = Cm.text, modifier = Modifier.heightIn(min = 44.dp).testTag("chiudi-doppione")) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.PowerSettingsNew, null, tint = Cm.briefAlertRing, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.dup_close), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
         // La conferma del Chiudi, gli stati del Chiudi (in corso, rifiutato, armato) e la conferma dal menu: si vedono sempre.
         val closeStates: @Composable () -> Unit = {
+            if (dupOn && dupAsk) CloseDupAsk(s.name, s.duplicateOf.orEmpty(), onCancel = { dupAsk = false }, onClose = { dupAsk = false; closeDup!!(s.name) })
             if (cleanup != null) {
                 // Su una riga sua (Franz 27/10 13:23): accanto, col nome lungo, lasciava allo stato due-tre lettere per riga.
                 if (closing) ClosingChip(s.name)
@@ -1723,7 +1737,9 @@ private fun SummaryCard(
             okDoneBlock()
             questionBlock()
             stepsBlock(null)
-            cleanup?.let { c ->
+            if (dupOn) {
+                if (!dupAsk) V3Split(Modifier.fillMaxWidth(), gap = 10.dp, text = { Text(stringResource(R.string.cleanup_duplicate, s.duplicateOf.orEmpty()), style = MaterialTheme.typography.bodySmall, color = Cm.text2) }) { dupKey() }
+            } else cleanup?.let { c ->
                 // Il nome sta già in testa alla scheda: il tasto dice solo «Chiudi» (Franz 30/10 19:46).
                 V3Split(Modifier.fillMaxWidth(), gap = 10.dp, text = { Text(cleanupText(c), style = MaterialTheme.typography.bodySmall, color = Cm.text2) }) {
                     if (!closing && c.canClose && !closeAsk) closeKey()
@@ -1816,7 +1832,7 @@ private fun SummaryCard(
                             }
                         }
                     }
-                    cleanup?.let { c -> if (!closing && c.canClose && !closeAsk) closeKey() }
+                    if (dupOn) { if (!dupAsk) dupKey() } else cleanup?.let { c -> if (!closing && c.canClose && !closeAsk) closeKey() }
                 }
                 closeStates()
             }

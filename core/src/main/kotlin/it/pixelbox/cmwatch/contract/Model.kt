@@ -226,6 +226,12 @@ enum class CmdOp {
      */
     @SerialName("root_approva") ROOT_APPROVA, @SerialName("root_rifiuta") ROOT_RIFIUTA,
     @SerialName("root_reg_info") ROOT_REG_INFO, @SerialName("root_registra") ROOT_REGISTRA, @SerialName("root_reg_stato") ROOT_REG_STATO,
+    /**
+     * Contratto 1.174 (app-doppioni-08-12): chiude subito, senza passaggio di consegne, la sessione `arg` che è doppione di un'altra
+     * (`sessions[].duplicate_of`). Fuori dalla lista del contratto: in coda a `state.ops` solo mentre c'è un doppione. Rifiutata, il
+     * motivo è in `text` (non aperta, non è un doppione, ha il nome giusto, aperta in una finestra al PC).
+     */
+    @SerialName("close_duplicate") CLOSE_DUPLICATE,
 }
 
 /**

@@ -1257,6 +1257,10 @@ It starts at your last message to the master.</string>
     <string name="close_now">Close now</string>
     <string name="close_now_ask">Close %1$s now?</string>
     <string name="close_now_what">It stops right away, with no handoff: the turn and the background jobs are interrupted.</string>
+    <string name="dup_close">Close the duplicate</string>
+    <string name="dup_close_ask">Close the duplicate %1$s?</string>
+    <string name="dup_close_what">It closes right away, with no handoff; %1$s stays open.</string>
+    <string name="dup_close_no_answer">The PC did not answer: try again.</string>
     <string name="closing_after">closes as soon as it finishes</string>
     <string name="closing_force">stops and closes after the handoff</string>
     <string name="splash_force_usually">at the end of the turn or within 3 minutes</string>

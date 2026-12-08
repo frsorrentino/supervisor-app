@@ -1337,6 +1337,11 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="close_now">Chiudi subito</string>
     <string name="close_now_ask">Chiudere %1$s subito?</string>
     <string name="close_now_what">Si ferma adesso, senza passaggio di consegne: il turno e i lavori in sottofondo si interrompono.</string>
+    <!-- app-doppioni-08-12 (contratto 1.174): «Chiudi il doppione» sulla scheda di una sessione con duplicate_of. -->
+    <string name="dup_close">Chiudi il doppione</string>
+    <string name="dup_close_ask">Chiudere il doppione %1$s?</string>
+    <string name="dup_close_what">Si chiude subito, senza passaggio di consegne; resta aperta %1$s.</string>
+    <string name="dup_close_no_answer">Il PC non ha risposto: riprova.</string>
     <string name="closing_after">si chiude appena finisce</string>
     <string name="closing_force">si ferma e si chiude dopo il passaggio di consegne</string>
     <string name="splash_force_usually">a fine turno o entro 3 minuti</string>

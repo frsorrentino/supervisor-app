@@ -87,7 +87,9 @@ const it = {
   closeFailedLate: 'La chiusura non è riuscita: dopo 3 minuti è ancora aperta e il PC non ha detto perché. Riprova, o chiudila dal PC.', closeRefusedOther: (r: string) => `resta aperta: ${r}`, closeRefusedSay: (n: string, why: string) => `${n} ${why}`,
   closeAfter: 'Chiudi quando finisce', closeForce: 'Chiudi comunque', closeForceAsk: (n: string) => `Chiudere ${n} comunque?`,
   closeForceWhat: 'Ferma il turno e i lavori in sottofondo, scrive un breve passaggio di consegne e si chiude a fine turno o entro 3 minuti.',
-  closeForceCancel: 'Annulla', closeNow: 'Chiudi subito', closeNowAsk: (n: string) => `Chiudere ${n} subito?`, closeNowWhat: 'Si ferma adesso, senza passaggio di consegne: il turno e i lavori in sottofondo si interrompono.', closeArmedAfter: (n: string) => `${n} si chiude appena finisce`,
+  closeForceCancel: 'Annulla', closeNow: 'Chiudi subito', closeNowAsk: (n: string) => `Chiudere ${n} subito?`, closeNowWhat: 'Si ferma adesso, senza passaggio di consegne: il turno e i lavori in sottofondo si interrompono.',
+  // app-doppioni-08-12 (contratto 1.174): «Chiudi il doppione» sulla scheda di una sessione con duplicate_of.
+  dupClose: 'Chiudi il doppione', dupCloseAsk: (n: string) => `Chiudere il doppione ${n}?`, dupCloseWhat: (of: string) => `Si chiude subito, senza passaggio di consegne; resta aperta ${of}.`, dupCloseNoAnswer: 'Il PC non ha risposto: riprova.', closeArmedAfter: (n: string) => `${n} si chiude appena finisce`,
   closeArmedForce: (n: string) => `${n} si ferma, scrive il passaggio di consegne e si chiude entro 3 minuti`,
   closingAfter: 'si chiude appena finisce', closingForce: 'si ferma e si chiude dopo il passaggio di consegne', splashForceUsually: 'a fine turno o entro 3 minuti',
   // app-chiudi-salva-19-11, contratto 1.155: «Salva e chiudi» (principale) e «Chiudi senza salvare».
@@ -662,7 +664,8 @@ const en: typeof it = {
   closeFailedLate: 'Closing did not work: after 3 minutes it is still open and the PC did not say why. Try again, or close it at the PC.', closeRefusedOther: (r: string) => `stays open: ${r}`, closeRefusedSay: (n: string, why: string) => `${n} ${why}`,
   closeAfter: 'Close when it finishes', closeForce: 'Close anyway', closeForceAsk: (n: string) => `Close ${n} anyway?`,
   closeForceWhat: 'It stops the turn and the background jobs, writes a short handoff and closes at the end of the turn or within 3 minutes.',
-  closeForceCancel: 'Cancel', closeNow: 'Close now', closeNowAsk: (n: string) => `Close ${n} now?`, closeNowWhat: 'It stops right away, with no handoff: the turn and the background jobs are interrupted.', closeArmedAfter: (n: string) => `${n} closes as soon as it finishes`,
+  closeForceCancel: 'Cancel', closeNow: 'Close now', closeNowAsk: (n: string) => `Close ${n} now?`, closeNowWhat: 'It stops right away, with no handoff: the turn and the background jobs are interrupted.',
+  dupClose: 'Close the duplicate', dupCloseAsk: (n: string) => `Close the duplicate ${n}?`, dupCloseWhat: (of: string) => `It closes right away, with no handoff; ${of} stays open.`, dupCloseNoAnswer: 'The PC did not answer: try again.', closeArmedAfter: (n: string) => `${n} closes as soon as it finishes`,
   closeArmedForce: (n: string) => `${n} stops, writes the handoff and closes within 3 minutes`,
   closingAfter: 'closes as soon as it finishes', closingForce: 'stops and closes after the handoff', splashForceUsually: 'at the end of the turn or within 3 minutes',
   closeSave: 'Save and close', closeNoSave: 'Close without saving',

@@ -469,6 +469,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   /** Contratto 1.173 (app-root-approva-07-12): i comandi di root dello Yoga firmati dal telefono; arg = l'id della richiesta o il reg_id.
    *  Solo dove il PC ha il servizio approva-root (in coda a `state.ops`). */
   | 'root_approva' | 'root_rifiuta' | 'root_reg_info' | 'root_registra' | 'root_reg_stato'
+  /** Contratto 1.174 (app-doppioni-08-12): chiude subito il doppione `arg`; fuori dalla lista, in coda a ops solo mentre c'è un doppione. */
+  | 'close_duplicate'
   /** Contratto 1.84: cosa si salva chiudendo queste sessioni (arg = nomi separati da virgola), e la chiusura stessa. */
   | 'close_preview' | 'close'
   /** Contratto 1.90: chiude un processo consigliato; arg = «pid:procStart», rifiutato se il consiglio non c'è più. */

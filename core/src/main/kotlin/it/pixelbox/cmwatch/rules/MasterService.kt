@@ -57,6 +57,14 @@ object MasterService {
     }
 
     /**
+     * Contratto 1.174 (app-doppioni-08-12, Franz 08/12 16:43): «Chiudi il doppione» sulla scheda di una sessione con `duplicate_of`, in
+     * qualunque stato, per la master come per le altre; non su quella aperta in una finestra al PC (il relay la rifiuta) e solo se il
+     * relay offre l'op.
+     */
+    fun closeDuplicateOk(s: Session, ops: List<String>?): Boolean =
+        s.duplicateOf != null && !s.attached && ops?.contains("close_duplicate") == true
+
+    /**
      * Prima di chiudere una sessione, cosa sta facendo (Franz, 06/10 10:57 e 12:25): nessuna chiusura senza una domanda col
      * nome, e la domanda dice che la sessione è aperta. `at` è l'ora dell'ultimo esito per chi ha finito il compito.
      */

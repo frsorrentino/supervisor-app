@@ -321,6 +321,19 @@ class Repo(
     }
 
     /**
+     * Contratto 1.174 (app-doppioni-08-12): «Chiudi il doppione» `name`, aspettato fino alla risposta del relay (chiuso, o il motivo
+     * del rifiuto in `text`); null senza rete o senza risposta entro [ms]. Non va in coda: a rete tornata il doppione può non esserci più.
+     */
+    suspend fun closeDuplicate(name: String, ms: Long = 30_000): CmdResult? {
+        if (!online()) return null
+        val cmd = Cmd(UUID.randomUUID().toString(), CmdOp.CLOSE_DUPLICATE, null, name, now(), by, device = device)
+        dispatch(cmd)
+        val r = kotlinx.coroutines.withTimeoutOrNull(ms) { resultsById.first { it.containsKey(cmd.id) }[cmd.id] }
+        forget(cmd.id)
+        return r
+    }
+
+    /**
      * Contratto 1.121, `feedback_app`, primo passo: la schermata (se c'è, col sì della persona) in /share, poi tipo, testo e dati
      * tecnici. Torna l'id del comando; la risposta, con la bozza e il suo hash, arriva in `resultsById`.
      */
@@ -551,6 +564,8 @@ class Repo(
         // Contratto 1.72: anche la vista «Modifiche» e «Mostra tutto»; 1.74: l'elenco delle notti; 1.95 e 1.96: plugin e KPI.
         private val PASSIVE = setOf(CmdOp.SCREEN, CmdOp.LAST, CmdOp.TRANSCRIPT, CmdOp.PROJECTS, CmdOp.SEARCH, CmdOp.TIMELINE, CmdOp.PAIR_ADD, CmdOp.AGENDA, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.NIGHTS, CmdOp.DONE, CmdOp.PLUGINS, CmdOp.KPI, CmdOp.RESULTS, CmdOp.SUBAGENTS,
             // app-root-approva-07-12: una firma non si mette in coda (la richiesta scade in dieci minuti) e il rifiuto lo dice il foglio.
-            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO)
+            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO,
+            // app-doppioni-08-12: «Chiudi il doppione» si fa adesso o non si fa; l'esito lo dice l'avviso.
+            CmdOp.CLOSE_DUPLICATE)
     }
 }

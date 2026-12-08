@@ -173,6 +173,25 @@ internal fun CloseNowAsk(name: String, inCard: Boolean, onCancel: () -> Unit, on
     )
 }
 
+/**
+ * app-doppioni-08-12 (contratto 1.174, Franz 08/12 16:43): la conferma di «Chiudi il doppione» nella scheda: «Chiudere il doppione
+ * <nome>?», chi resta aperta, «Lascia aperta» e il tasto pericoloso.
+ */
+@Composable
+internal fun CloseDupAsk(name: String, of: String, onCancel: () -> Unit, onClose: () -> Unit) =
+    Column(Modifier.fillMaxWidth().testTag("doppione-conferma"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        CloseLine(stringResource(R.string.dup_close_ask, name), V3.Tx)
+        Text(stringResource(R.string.dup_close_what, of), style = MaterialTheme.typography.bodyMedium, color = V3.Tx2)
+        CloseKeyPair(
+            { CloseKey(stringResource(R.string.close_keep), CloseKeyKind.TONAL, onCancel) },
+            { CloseKey(stringResource(R.string.dup_close), CloseKeyKind.DANGER, onClose, Modifier.testTag("chiudi-doppione-si")) },
+            Modifier.padding(top = 6.dp),
+        )
+    }
+
+/** «Chiudi il doppione» (contratto 1.174): manda close_duplicate e dice l'esito del relay; null senza l'op. */
+val LocalCloseDuplicate = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+
 /** «Chiudi subito» di una sessione (contratto 1.170): manda `close` con when immediate; null senza l'op. */
 val LocalCloseNow = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 

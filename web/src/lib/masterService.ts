@@ -84,6 +84,14 @@ export function closeStateOf(s: Session): CloseState {
   return { kind: 'still', of: null, at: null }
 }
 
+/**
+ * Contratto 1.174 (app-doppioni-08-12, Franz 08/12 16:43): «Chiudi il doppione» sulla scheda di una sessione con `duplicate_of`, in
+ * qualunque stato, per la master come per le altre; non su quella aperta in una finestra al PC (il relay la rifiuta) e solo se il
+ * relay offre l'op. Gemello di MasterService.closeDuplicateOk.
+ */
+export const closeDuplicateOk = (s: Session, ops: string[] | null | undefined): boolean =>
+  !!s.duplicate_of && !s.attached && !!ops?.includes('close_duplicate')
+
 /** Chi ha finito il compito si propone di chiudere solo dopo dieci minuti ferma: prima la si può ancora usare (Franz, 06/10 12:40-12:45). */
 export const CLEANUP_QUIET_S = 10 * 60
 

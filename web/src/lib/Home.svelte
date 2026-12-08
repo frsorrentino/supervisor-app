@@ -37,7 +37,7 @@
   import { bounceEase, bounceMs, finishScrollAllowed, fold, gather, pass, reducedMotion } from './motion'
   import { rows as commitmentRowsOf } from './commitments'
   import type { Approval, Commitment, Session, State, DonePage } from './contract'
-  import { cleanupOf } from './masterService'
+  import { cleanupOf, closeDuplicateOk } from './masterService'
   import { details as lavoriDetails, doneToday as lavoriDoneToday, forYou as lavoriForYou, inProgress as lavoriProgress, place as lavoriPlace, shortTitle, type ForYou as LavoriRow } from './lavori'
   import { shown as shownQuota } from './quotaLine'
   import { askedFor, attachedTasks, build, MASTER, staleHours, type Group, type Row } from './summary'
@@ -778,6 +778,11 @@
   // app-chiudi-subito-02-12 (contratto 1.170): nella scheda del rifiuto di una sessione al lavoro anche «Chiudi subito», se il relay lo
   // prende (close_preview → modes con immediate), dopo la conferma «Chiudere <nome> subito?» nello stile pericoloso.
   const closeNow = getContext<((name: string) => void) | undefined>('close-now')
+  // app-doppioni-08-12 (contratto 1.174, Franz 08/12 16:43): «Chiudi il doppione» sulla scheda di un doppione senza finestra, in
+  // qualunque stato e anche per la master; prende il posto del «Chiudi» della pulizia. La conferma sta nella scheda, come il Chiudi.
+  const closeDup = getContext<((name: string) => void) | undefined>('close-duplicate')
+  const dupOn = (s: Session) => !!closeDup && closeDuplicateOk(s, st.ops)
+  let dupAsk = $state<string | null>(null)
   const closePreviewCtx = getContext<((names: string[]) => Promise<Preview | null>) | undefined>('close-preview')
   let nowOk = $state<string | null>(null)
   let nowAsk = $state<string | null>(null)
@@ -1592,10 +1597,22 @@
           {/if}
           <div class="kfoot">
             {#if s.context != null}<div class="kfctx"><span class="kfl mono2">{t.kContext} {s.context}%</span><span class="kbar" data-kpi="kpi-5"><span use:riempi={Math.min(100, s.context)} style="width:{Math.min(100, s.context)}%;background:{ctxTone(s.context)}"></span></span></div>{:else}<span class="kfctx"></span>{/if}
-            {#if c && closing !== s.name && c.canClose && confirming !== s.name}
+            {#if dupOn(s)}
+              {#if dupAsk !== s.name}<button class="close" data-testid="chiudi-doppione" onclick={(e) => { e.stopPropagation(); dupAsk = s.name }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--b-alert)" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" /></svg>{t.dupClose}</button>{/if}
+            {:else if c && closing !== s.name && c.canClose && confirming !== s.name}
               <button class="close" onclick={(e) => { e.stopPropagation(); confirming = s.name }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--b-alert)" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" /></svg>{t.cleanupCloseShort}</button>
             {/if}
           </div>
+          {#if dupOn(s) && dupAsk === s.name}
+            <div class="ckbox" role="group" aria-label={t.dupCloseAsk(s.name)} data-testid="doppione-conferma">
+              <span class="dupq">{t.dupCloseAsk(s.name)}</span>
+              <span>{t.dupCloseWhat(s.duplicate_of ?? '')}</span>
+              <div class="ck-keys"><div class="ck-pair">
+                <button class="ck" onclick={(e) => { e.stopPropagation(); dupAsk = null }}>{t.closeKeep}</button>
+                <button class="ck red" data-testid="chiudi-doppione-si" onclick={(e) => { e.stopPropagation(); dupAsk = null; closeDup?.(s.name) }}>{t.dupClose}</button>
+              </div></div>
+            </div>
+          {/if}
           {#if closing === s.name}<div class="clean"><span class="closing" role="status"><i class="spin" aria-hidden="true"></i>{t.splashClosing(s.name)}</span></div>{/if}
         </div>
       {/if}
@@ -1891,6 +1908,7 @@
   @media (prefers-reduced-motion: reduce) { .closing .spin { animation: none; } }
   .confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--text2); }
   /* app-chiudi-scheda-20-11: la chiusura nella card, una colonna con i tasti .ck di v3.css. */
+  .ckbox .dupq { color: var(--text); }
   .ckbox { display: flex; flex-direction: column; align-items: stretch; gap: 6px; font-size: 14px; color: var(--text2); }
   .confirm span { flex: 1 1 160px; min-width: 0; }
   .confirm button { border-radius: 999px; padding: 8px 14px; font-weight: 500; flex: none; }
