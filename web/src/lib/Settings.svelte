@@ -24,11 +24,13 @@
 
   // Impostazioni (SettingsScreen dell'app, mockup A): sezioni con l'etichetta e il filo. Collegamento: lo schema dei
   // dispositivi da toccare (schema B, contratto 1.32); Lettura ad alta voce: voce e velocità; Informazioni: la versione.
-  let { m, devices, now, channel, onRate, onVoice, timeZone, details = null, onDetails = () => {}, push = 'hidden', onPush = () => {}, onAdd = null, onRevoke = null, demo = false, onHomeOrder = null, onFeatures = null, maxSessions = null, onMaxSessions = null }: {
+  let { m, devices, now, channel, onRate, onVoice, timeZone, details = null, onDetails = () => {}, push = 'hidden', onPush = () => {}, onAdd = null, onRevoke = null, demo = false, onHomeOrder = null, onFeatures = null, onRoot = null, maxSessions = null, onMaxSessions = null }: {
     /** Contratto 1.145: il massimo di sessioni (`kpi_health.sessions_max`), null se il relay non lo dice; `onMaxSessions` lo cambia e
      *  torna l'errore del relay o null, ed è null se il relay non ha `max_sessions_set`: allora la voce si legge e basta. */
     maxSessions?: number | null; onMaxSessions?: ((n: number) => Promise<string | null>) | null
     onFeatures?: (() => void) | null
+    /** app-root-approva-07-12: «Comandi di root», la registrazione del dispositivo; null se il PC non ha il servizio approva-root. */
+    onRoot?: (() => void) | null
     /** «Riordina la home» (contratto 1.97); null se il relay non ha `home_order`. */
     onHomeOrder?: (() => void) | null
     /** La demo (Modalità demo dell'app): l'interruttore porta dentro e fuori dai dati di prova. */
@@ -246,6 +248,13 @@
 
   </div></div>{/if}
 
+  {#if onRoot}<div class="sec plain">
+      <button class="srow" data-testid="impostazioni-root" onclick={onRoot}>
+        <span class="sic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4 M14 13.12c0 2.38 0 6.38-1 8.88 M17.29 21.02c.12-.6.43-2.3.5-3.02 M2 12a10 10 0 0 1 18-6 M2 16h.01 M21.8 16c.2-2 .131-5.354 0-6 M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2 M8.65 22c.21-.66.45-1.32.57-2 M9 6.8a6 6 0 0 1 9 5.2v2" /></svg></span>
+        <span class="st"><b>{t.root.setupRow}</b><small>{t.root.setupRowSub}</small></span>
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M10 7l5 5-5 5" fill="none" stroke="var(--text2)" stroke-width="2" stroke-linecap="round" /></svg>
+      </button>
+  </div>{/if}
   <!-- Una riga come le voci sopra, non un riquadro fra le righe (app-audit-superfici-luci-04-11). -->
   {#if onFeatures}<div class="sec plain">
       <button class="srow" data-testid="impostazioni-cosa-sa-fare" onclick={onFeatures}>

@@ -297,7 +297,9 @@ export function world(now: number): World {
       { kind: 'turn_blocking', session: 'blog', ref: 'blog', title: stopOk.text, since: stopOk.at },
     ].sort((a, b) => a.since - b.since),
     // Contratto 1.84: suggerimenti, anteprima e chiusura salvando lo stato.
-    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'silence', 'standby'])],
+    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato'])],
+    // app-root-approva-07-12: una richiesta di root in attesa, come FakeTransport.kt (demo specchio).
+    root: [demoRoot(now)],
     commitments,
     // Contratto 1.99: le righe di Da provare e Da decidere, coi conti degli elenchi `proveDemo` e `decisionsDemo`.
     prove: { n: 2, builds: 1, red: 0, ko: 0 }, decisions: { n: 3, here: 2, tasks: 4, snoozed: 0 },
@@ -702,3 +704,17 @@ export const waitsDemo = (now: number): WaitItem[] => withStandby([
     ],
     msg: { session: 'payments-api', id: 'demo-pay-branch', text: en ? 'The refunds fix is ready and the tests pass.\n\nWhich branch name for the refunds fix? hotfix/refunds goes out with 2.8.1.' : 'La correzione dei rimborsi è pronta e i test passano.\n\nChe nome do al branch della correzione dei rimborsi? hotfix/refunds esce con la 2.8.1.', key: en ? 'Which branch name for the refunds fix?' : 'Che nome do al branch della correzione dei rimborsi?', at: now - 760 } },
 ])
+
+/**
+ * app-root-approva-07-12: la richiesta «Comando di root» della demo, la stessa di FakeTransport.kt: un apt install consueto di storefront
+ * in attesa da un minuto, che scade fra nove. L'id e la sfida sono finti ma della misura vera (16 e 32 byte), così D si calcola.
+ */
+export function demoRoot(now: number): import('./contract').RootRequest {
+  const en = lang === 'en'
+  return {
+    id: 'd3e0d3e0d3e0d3e0d3e0d3e0d3e0d3e0', sessione: 'storefront',
+    motivo: en ? 'The product previews need the emoji fonts: without them the labels render as boxes.' : 'Le anteprime dei prodotti vogliono i font delle emoji: senza, le etichette escono a quadratini.',
+    comando: ['/usr/bin/apt', 'install', '-y', 'fonts-noto-color-emoji'], comando_testo: '/usr/bin/apt install -y fonts-noto-color-emoji',
+    sfida: 'ZGVtby1zZmlkYS0zMi1ieXRlLWRlbGxhLWRlbW8tb2s', creata: now - 60, scade: now + 540, consueto: true, fuori_elenco: null, avviso: null, stato: 'in_attesa',
+  }
+}

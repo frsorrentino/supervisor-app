@@ -33,6 +33,8 @@ export class DemoTransport implements Transport {
   private silenced = new Map<string, number>()
   /** Contratto 1.163 (app-standby-per-te-26-11): i compiti messi in stand by col tasto; le loro voci escono dalle attese, come nel relay. */
   private standby = new Set<string>()
+  /** app-root-approva-07-12: quante volte si è letto lo stato della registrazione; alla seconda è confermata. */
+  private regReads = 0
   private withSilence = (w: WaitItem): WaitItem => (w.task && this.silenced.has(w.task) ? { ...w, silence_until: this.silenced.get(w.task)! } : w)
   private waitDone = new Map<string, { state: 'chosen' | 'approved' | 'redo' | 'closed'; answered: WaitAnswered }>()
   /** La risposta a una scheda della demo: resta in archivio con com'è finita, e il suo ok esce dallo stato. */
@@ -554,6 +556,26 @@ ${it.caption ?? ''}`.trim() }))
           return d ? ok(JSON.stringify(d)) : ko(`no diff for ${cmd.arg}`)
         }
         case 'screen': return ses ? ok(['⏺ Reading the checklist', 'Read(RELEASE.md)', 'Edit app/admin.py', 'Read app/seed.py'].join('\n')) : ko(`no session ${cmd.session}`)
+        // app-root-approva-07-12, come FakeTransport.kt: la firma della demo è finta e si accetta; il comando «gira» tre secondi e finisce
+        // con uscita 0, come lo racconterebbe il relay. La registrazione dà la sua finestra, prende la chiave e alla seconda lettura è
+        // confermata, come se sullo Yoga avessero scritto «si».
+        case 'root_approva': case 'root_rifiuta': {
+          const r = (s.root ?? []).find(x => x.id === cmd.arg)
+          if (!r) return { ...ko('approva-root: richiesta sconosciuta'), codice: 'sconosciuta' }
+          if (r.stato !== 'in_attesa') return { ...ko('approva-root: già firmata, annullata o rifiutata'), codice: 'gia_usata' }
+          if (r.scade <= t) return { ...ko('approva-root: la richiesta è scaduta'), codice: 'scaduta' }
+          const put = (x: typeof r) => this.set({ ...this.st, ts: this.now(), root: (this.st.root ?? []).map(y => (y.id === x.id ? x : y)) })
+          if (cmd.op === 'root_rifiuta') { put({ ...r, stato: 'rifiutata' }); return ok(`rifiutata: ${r.sessione} (${r.id.slice(0, 8)})`) }
+          put({ ...r, stato: 'in_esecuzione', firmata: t, iniziata: t })
+          setTimeout(() => {
+            const x = (this.st.root ?? []).find(y => y.id === r.id)
+            if (x?.stato === 'in_esecuzione') put({ ...x, stato: 'finita', exit: 0, durata_s: 3, troncato: false, coda: 'Lettura elenco dei pacchetti...\nI seguenti pacchetti NUOVI saranno installati:\n  fonts-noto-color-emoji\nConfigurazione di fonts-noto-color-emoji (2.047-0ubuntu1) ...\nElaborazione dei trigger per fontconfig (2.15.0-2ubuntu1) ...\n' })
+          }, 3000)
+          return ok(`approvata: ${r.sessione} (${r.id.slice(0, 8)}), in esecuzione`)
+        }
+        case 'root_reg_info': return ok('fatto', { risposta: { reg_id: 'abababababababababababababababab', nonce: 'ZGVtby1ub25jZS0zMi1ieXRlLWRlbGxhLWRlbW8tb2s', rp_id: 'supervisor.francescosorrentino.com', scade: t + 600 } })
+        case 'root_registra': return cmd.spki ? ok('fatto', { risposta: { stato: 'da_confermare' } }) : { ...ko('approva-root: chiave mancante'), codice: 'registrazione_chiusa' }
+        case 'root_reg_stato': { this.regReads += 1; return ok('fatto', { risposta: { stato: this.regReads >= 2 ? 'confermata' : 'da_confermare' } }) }
         default: return ko(`${cmd.op}: not available in demo`)
       }
     })()

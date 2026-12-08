@@ -101,6 +101,12 @@
   import { applyClosed, openWaits, perTeGroups, readResults, readWaits } from './lib/attese.svelte'
   import { closedIds, isDecide, isVerify, perSession } from './lib/attese'
   import AppBar, { type Page as PageName } from './lib/AppBar.svelte'
+  import RootSheet from './lib/RootSheet.svelte'
+  import RootSetup from './lib/RootSetup.svelte'
+  import { daChiedere } from './lib/rootCard'
+  import type { RootRequest } from './lib/contract'
+  import { creaChiave, firmaScheda, type Firmato, type InfoRegistrazione, type Registrazione } from './lib/rootWebauthn'
+  import { impronta as rootImpronta, b64u } from './lib/rootFirma'
   import HomeBox from './lib/HomeBox.svelte'
   import Page from './lib/Page.svelte'
   import Launch from './lib/Launch.svelte'
@@ -199,6 +205,27 @@
   let clock = $state(nowS())
   // L'ora delle età e dei conti: quella vera con il relay, quella della fixture nella demo.
   const now = $derived(clock)
+  // app-root-approva-07-12: il foglio «Comando di root». Si apre da solo per ogni richiesta nuova in attesa; chiuso senza decidere
+  // resta la riga in basso che lo riapre. Dopo la firma segue la stessa scheda fino all'esito.
+  let rootAperta = $state<string | null>(null)
+  // Nella demo la richiesta che c'è già non salta su all'apertura: resta la riga che la apre.
+  const rootViste = new Set<string>(demo ? (demo.state.root ?? []).map(x => x.id) : [])
+  const rootDaChiedere = $derived(daChiedere(st.root, now))
+  const rootScheda = $derived(rootAperta ? st.root?.find(x => x.id === rootAperta) ?? null : null)
+  $effect(() => {
+    const nuova = rootDaChiedere.find(x => !rootViste.has(x.id))
+    if (nuova && !rootAperta) untrack(() => { rootViste.add(nuova.id); rootAperta = nuova.id })
+  })
+  // Una scheda sparita dallo stato (chiusa da più di un'ora) chiude il foglio.
+  $effect(() => { if (rootAperta && !rootScheda) untrack(() => { rootAperta = null }) })
+  // La demo firma per finta: non c'è uno Yoga che verifichi, e la scheda mostra lo stesso percorso.
+  const rootFirma = (r: RootRequest): Promise<Firmato> =>
+    demo ? Promise.resolve({ ok: true, firma: { tipo: 'webauthn', credential_id: 'demo', authenticator_data: '', client_data_json: '', firma: r.id } }) : firmaScheda(r)
+  async function rootCrea(info: InfoRegistrazione, codice: string): Promise<Registrazione> {
+    if (!demo) return creaChiave(info, codice)
+    const spki = crypto.getRandomValues(new Uint8Array(91))
+    return { ok: true, impronta: await rootImpronta(spki), cmd: { arg: info.reg_id, tipo: 'webauthn', spki: b64u.enc(spki), credential_id: 'demo', firma: { tipo: 'webauthn', credential_id: 'demo', authenticator_data: '', client_data_json: '', firma: '' }, attestazione: null } }
+  }
   let events = $state<Event[]>(demo ? demo.world.events.map(cleanEvent) : [])
   // Nella demo le conversazioni ci sono già, anche per le pagine accanto della striscia.
   let transcripts = $state<Record<string, TranscriptEntry[]>>(demo ? structuredClone(demo.world.transcripts) : {})
@@ -1378,7 +1405,7 @@
     try { seen = localStorage.getItem('cm.primaSeen') === '1' } catch { /* senza memoria non si riapre a ogni giro */ }
     if (primaAutoOpen(s, seen)) { try { localStorage.setItem('cm.primaSeen', '1') } catch { /* come sopra */ } ; untrack(() => openPage('prima-raccolta')) }
   })
-  const pageTitle: Record<PageName, string> = $derived({ attesa: t.tiAspettaTitle, seguiti: t.seguitiTitle, 'prima-raccolta': t.primaTitle, prove: t.proveTitle, decisions: t.decisionsTitle, features: t.featuresTitle, usage: t.menuQuadro, homeorder: t.reorderTitle, lavori: t.lavoriTitle, launch: t.menuLaunch, night: nightTitle, overview: t.menuQuadro, search: t.search, settings: t.settingsTitle, queue: t.queueTitle, 'box-aspetta': t.boxWaitingTitle, 'box-lavoro': t.boxBusyTitle, 'box-esiti': t.boxOutcomesTitle, guardare: watchSession ? `${t.watchResults} · ${watchSession}` : t.watchPageTitle, monitor: t.monitorsTitle, prova: t.provaTitle(provaId ?? 0) })
+  const pageTitle: Record<PageName, string> = $derived({ attesa: t.tiAspettaTitle, seguiti: t.seguitiTitle, 'prima-raccolta': t.primaTitle, prove: t.proveTitle, decisions: t.decisionsTitle, features: t.featuresTitle, usage: t.menuQuadro, homeorder: t.reorderTitle, lavori: t.lavoriTitle, launch: t.menuLaunch, night: nightTitle, overview: t.menuQuadro, search: t.search, settings: t.settingsTitle, queue: t.queueTitle, 'box-aspetta': t.boxWaitingTitle, 'box-lavoro': t.boxBusyTitle, 'box-esiti': t.boxOutcomesTitle, guardare: watchSession ? `${t.watchResults} · ${watchSession}` : t.watchPageTitle, monitor: t.monitorsTitle, prova: t.provaTitle(provaId ?? 0), root: t.root.setupTitle })
   // «Utilizzo e limiti» (Utilizzo unito, approvato da Franz il 09/10 alle 16:17): niente più pagina. Il menu, la riga della
   // quota e il Registro portano alla sezione Utilizzo della home, che si apre e si illumina; sulla plancia senza colonne è
   // già a destra, nel cruscotto.
@@ -2083,6 +2110,9 @@
       {#if unified}<PerTeGruppi {run} groups={perTeG.map(g => ({ ...g, voci: g.voci.filter(v => v.group === 'decidi') })).filter(g => g.voci.length)} now={st.ts}
         onSession={(n) => { openPage(null); pick(n) }} onOpenWait={openWait} onOpenResult={(id, s) => { watchSession = s; watchOpenId = id; openPage('guardare') }} reread={() => void readResults(run)} onAnswered={(w) => waitCardsRefresh(w)} />
       {:else}{@render decisionsBody()}{/if}
+    {:else if p === 'root'}
+      <RootSetup crea={rootCrea} onInfo={() => run(newCmd('root_reg_info', null, null), false, () => true)} onStato={(id) => run(newCmd('root_reg_stato', null, id), false, () => true)}
+        onRegistra={(c) => run({ ...newCmd('root_registra', null, c.arg), tipo: c.tipo, spki: c.spki, credential_id: c.credential_id, firma: c.firma, attestazione: c.attestazione }, false, () => true)} />
     {:else if p === 'features'}
       <Features onRoute={(r) => openPage(r === 'usage' ? 'overview' : r as PageName)} />
     {:else if p === 'homeorder'}
@@ -2091,7 +2121,7 @@
       <Settings m={devicesOf(st.host, st, freshness(st, now), now, '', __APP_VERSION__, true, null, false, null)}
         devices={linkedDevices(st, remote?.uid ?? null, now) ?? []} now={now} channel={access ? t.channelLocal : remote ? t.channelFirebase : t.channelDemo} onRate={setRate} onVoice={setVoice}
         details={wide ? details : null} onDetails={(on) => { details = on; save('cm.details', on ? '1' : '0') }} {push} onPush={setPush}
-        onFeatures={() => openPage('features')} onHomeOrder={st.ops?.includes('home_order') ? () => openPage('homeorder') : null} onAdd={tr && st.ops?.includes('pair_add') ? () => addDlg?.open() : null} demo={!!demo}
+        onFeatures={() => openPage('features')} onRoot={st.ops?.includes('root_reg_info') ? () => openPage('root') : null} onHomeOrder={st.ops?.includes('home_order') ? () => openPage('homeorder') : null} onAdd={tr && st.ops?.includes('pair_add') ? () => addDlg?.open() : null} demo={!!demo}
         onRevoke={tr && !demo && st.ops?.includes('unpair') ? (uid) => track(newCmd('unpair', null, uid), t.tapRevoked) : null}
         maxSessions={kpiData?.kpi_health?.sessions_max ?? null} onMaxSessions={tr && canSetMax(st.ops) ? setMaxSessions : null} />
     {:else if p === 'box-aspetta' || p === 'box-lavoro' || p === 'box-esiti'}
@@ -2249,6 +2279,11 @@
     {@render chatOf(reading, true)}
   </div>
 {/if}
+{#if rootScheda}<RootSheet r={rootScheda} {now} onFirma={rootFirma} onClose={() => { rootAperta = null }}
+  onApprova={(r, firma) => run({ ...newCmd('root_approva', null, r.id), firma }, false, () => true)} onRifiuta={(r) => run(newCmd('root_rifiuta', null, r.id))} />
+{:else if rootDaChiedere.length}<button class="rootbar" class:up={newVersion} data-testid="root-riga" onclick={() => { rootAperta = rootDaChiedere[0].id }}>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M12 8v4 M12 16h.01" /></svg>
+  <span>{t.root.pending(rootDaChiedere.length)}</span><b>{t.root.open}</b></button>{/if}
 {#if newVersion}<button class="newver" data-testid="versione-nuova" onclick={() => void reloadFresh()}>{t.newVersion}</button>{/if}
 {#if demo}<div class="demobar" data-testid="demo-avviso"><span>{t.demoBanner}</span>{#if demoWhy === 'offline'}<button onclick={demoRetry}>{t.demoRetry}</button>{:else if demoWhy === 'denied'}<button onclick={demoPair}>{t.demoPair}</button>{/if}</div>{/if}
 {#if !demo && (!ready || down)}<span class="demo mono">{ready ? t.relayDown : t.relayConnecting}</span>{/if}
@@ -2280,6 +2315,14 @@
   .strip { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
   .strip::-webkit-scrollbar { display: none; }
   .demobar button { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--wait); color: var(--bg); font-weight: 600; font-size: 12.5px; }
+  .rootbar { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 71; display: flex; align-items: center; gap: 10px;
+    width: max-content; max-width: calc(100% - 24px); min-height: 48px; padding: 8px 18px 8px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wait) 50%, transparent);
+    background: color-mix(in srgb, var(--wait) 14%, var(--s1)); color: var(--tx); font: 500 14.5px var(--sans); box-shadow: 0 6px 20px rgb(0 0 0 / .35); cursor: pointer;
+    transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+  .rootbar:active { transform: translateX(-50%) scale(.97); }
+  .rootbar.up { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .rootbar svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--wait); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .rootbar b { font: 600 15px var(--display); color: var(--wait); }
   .newver { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 70; padding: 10px 16px; border-radius: 999px; background: var(--act); color: var(--on-act); font-size: 14px; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / .25); max-width: calc(100% - 32px); }
   .demobar { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; box-sizing: border-box; padding: 4px 12px; background: color-mix(in srgb, var(--wait) 22%, var(--bg)); color: var(--wait); font-size: 12.5px; font-weight: 500; }
   .pg { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; }
