@@ -50,6 +50,19 @@ class SummaryListTest {
     @Test fun summaryOpenSubCardsDay() = paparazzi.snapshot { page(st, open = "WAITING:ledger-api", todo = mapOf("ledger-api" to (0 to 2)), sessionTodo = subCards, day = true) }
     @org.junit.After fun night() { it.pixelbox.cmwatch.mobile.ui.V3.day = false }
     @Test fun summaryOpen() = paparazzi.snapshot { page(st, open = "WAITING:ledger-api") }
+    // app-doppioni-08-12 (contratto 1.174): aperta, la scheda di un doppione senza finestra dice di chi è il doppione e al posto del
+    // «Chiudi» della pulizia ha «Chiudi il doppione»; il relay offre l'op solo mentre c'è un doppione.
+    @Test fun summaryOpenDuplicate() = paparazzi.snapshot {
+        val dupSt = st.copy(sessions = st.sessions.map { s -> if (s.name == "field-notes") s.copy(name = "field-notes-2", duplicateOf = "field-notes", finished = false) else s },
+            ops = st.ops.orEmpty() + "close_duplicate")
+        androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalCloseDuplicate provides { _: String -> }) {
+            CmPhoneTheme(still = true) {
+                Column(Modifier.background(it.pixelbox.cmwatch.mobile.ui.V3.Bg)) {
+                    SummaryList(model(dupSt), {}, { _, _ -> }, { _, _ -> }, {}, {}, initiallyOpen = "STILL:field-notes-2", now = dupSt.ts, menuState = dupSt)
+                }
+            }
+        }
+    }
     // app-attesa-dettagli-02-11: aperta, una ferma dice la proposta e mette tutte le scelte come tasti (secondo giro della notte).
     @Test fun summaryOpenWaitingProposal() = paparazzi.snapshot {
         val full = "Ho riletto il post e sistemato i link.\nLo pubblico adesso o domattina, quando parte la newsletter?\nEsito: post pronto, manca la pubblicazione\nProssimi: !ok alla pubblicazione · programmalo per domani · mandami l'anteprima"
