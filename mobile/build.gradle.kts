@@ -109,6 +109,9 @@ dependencies {
     implementation(libs.glance.material3)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    // app-root-approva-07-12: la firma e la risposta del servizio di root sono oggetti JSON (Cmd.firma, CmdResult.risposta). È già
+    // nell'APK tramite core: qui solo per vederla dal codice dell'app.
+    implementation(libs.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
