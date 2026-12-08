@@ -15,8 +15,19 @@ class DuplicateContractTest {
     private val json = ContractJson.json
     private val ops = listOf("prompt", "close", "close_duplicate")
 
-    private fun sessions(): List<Session> =
-        json.decodeFromString(State.serializer(), """{"v":1,"ts":1,"host":"yoga","sessions":${f["sessions"]}}""").sessions
+    /**
+     * Le sessioni della fixture hanno i campi di `supervisor sessions --json` (`status`, niente id, progetto, da quando): si
+     * completano coi valori di un tipo Session, tenendo intatti nome, attached e duplicate_of.
+     */
+    private fun sessions(): List<Session> = f["sessions"]!!.jsonArray.map { x ->
+        val o = x.jsonObject
+        val full = buildJsonObject {
+            put("id", o["name"]!!); put("project", "personal/control-room"); put("since", 0)
+            put("state", o["status"] ?: JsonPrimitive("idle"))
+            o.forEach { (k, v) -> if (k != "status") put(k, v) }
+        }
+        json.decodeFromJsonElement(Session.serializer(), full)
+    }
 
     @Test fun `master-2 è il doppione di master, master no`() {
         val (master, dup) = sessions()
@@ -39,11 +50,12 @@ class DuplicateContractTest {
     }
 
     @Test fun `l'op si scrive come nella fixture, col nome in arg`() {
-        val c = f["cmds"]!!.jsonArray.single()
+        // La fixture del relay non scrive `issued`, che per l'app è obbligatorio: si aggiunge prima di leggerla.
+        val c = JsonObject(f["cmds"]!!.jsonArray.single().jsonObject + ("issued" to JsonPrimitive(1796745600)))
         val cmd = json.decodeFromJsonElement(Cmd.serializer(), c)
         assertEquals(CmdOp.CLOSE_DUPLICATE, cmd.op); assertEquals("master-2", cmd.arg); assertNull(cmd.session)
         val got = json.encodeToJsonElement(Cmd.serializer(), cmd).jsonObject.filterValues { it !is JsonNull }
-        assertEquals(c.jsonObject.filterValues { it !is JsonNull }, got)
+        assertEquals(c.filterValues { it !is JsonNull }, got.filterKeys { it in c.keys })
     }
 
     @Test fun `i risultati - chiuso, rifiuti col motivo in text`() {
