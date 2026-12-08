@@ -134,8 +134,9 @@ class SummaryListTest {
         }
     }
 
-    // L'ordine della home (Franz 30/10 16:44): Ti aspettano, Sessioni, suggerimenti, poi il resto; alta per vederlo intero.
-    @Test fun homeOrderSessionsBeforeSuggestions() {
+    // L'ordine della home (app-home-ordine-08-12, Franz 08/12 16:47): i numeri, «Avvisi e suggerimenti», la riga Sessioni subito sopra
+    // la sua lista, poi il resto; alta per vederlo intero.
+    @Test fun homeOrderSuggestionsAboveSessions() {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "it", screenHeight = 5000))
         val withSg = st.copy(suggestions = listOf(it.pixelbox.cmwatch.contract.Suggestion("sg-1", "recurring", "r", "Chiedi spesso «com'è andata la CI di atlas-shop»: la aggiungo ai Ricorrenti?", "p", st.ts - 900)), homeOrder = homeAllOpen)
         paparazzi.snapshot {

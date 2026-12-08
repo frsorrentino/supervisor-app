@@ -825,6 +825,9 @@ fun SummaryList(
         // non conta fra le quattro voci di Franz.
         val sessionsLive = model.rows.isNotEmpty() || justClosed != null
         val sessionsInBoard = parts == null && (sessionsLive || model.closed.isNotEmpty())
+        // app-home-ordine-08-12 (Franz 08/12 16:47): nella home «Avvisi e suggerimenti» sta sopra la riga Sessioni, così la riga resta
+        // subito sopra la sua lista; il riquadro separa i numeri dalle righe del tabellone, che non si attaccano più ai numeri.
+        val bandAbove = parts == null && sessionsLive && suggestions?.shown?.isNotEmpty() == true
         if (parts == null) kpiState?.let { st ->
             item(key = "kpi-7") {
                 // app-entrata-home-27-11: il tabellone entra come gli altri blocchi e la sua barra della settimana cresce 220 ms dopo di lui.
@@ -865,7 +868,7 @@ fun SummaryList(
                         ) { usageOpen = !usageOpen; save("usage", usageOpen) }
                     }
                     androidx.compose.runtime.CompositionLocalProvider(LocalWeekBarGrow provides weekBar) {
-                        Kpi7(kh, st, now, boardClick, onQuota, joined = sessionsInBoard || up.any { k -> k != pin }, usage = cell, filter = bf, slot = { slotContent() })
+                        Kpi7(kh, st, now, boardClick, onQuota, joined = !bandAbove && (sessionsInBoard || up.any { k -> k != pin }), usage = cell, filter = bf, slot = { slotContent() })
                     }
                     val held = dragKey
                     // Sul tabellone si rilascia una sezione che non c'è ancora; con quattro voci lo dice, e il rilascio non cambia niente.
@@ -946,9 +949,9 @@ fun SummaryList(
         // app-posizioni-sistema-27-11 (Franz 27/11 21:27): la prima riga è Sessioni, poi le voci che Franz ci mette (HomeCats.board).
         // Sotto Sessioni c'è un corpo anche chiusa, finché si vede la scheda di quella appena chiusa.
         val boardKeys = it.pixelbox.cmwatch.rules.HomeCats.board(liveTop.filter { k -> k != listSkip }, sessionsInBoard)
-        val bodyBelow: (String) -> Boolean = { k -> (k == "sessions" && ((sessionsLive && (sessionsOpen || justClosed != null)) || bandShown)) || (k == "esiti" && esitiOpen) || (k == "lavori" && lavoriOpen) }
+        val bodyBelow: (String) -> Boolean = { k -> (k == "sessions" && ((sessionsLive && (sessionsOpen || justClosed != null)) || (!sessionsLive && bandShown))) || (k == "esiti" && esitiOpen) || (k == "lavori" && lavoriOpen) }
         // Senza il tabellone (lo stato non c'è ancora) la prima riga non ha niente a cui attaccarsi.
-        val boardAbove: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> (i == 0 && kpiState != null) || (i > 0 && !bodyBelow(boardKeys[i - 1])) } }
+        val boardAbove: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> (i == 0 && kpiState != null && !bandAbove) || (i > 0 && !bodyBelow(boardKeys[i - 1])) } }
         val boardBelow: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> i >= 0 && i < boardKeys.size - 1 && !bodyBelow(k) } }
         // app-avvisi-posizione-02-12 (Franz 03/12): «Avvisi e suggerimenti» è la prima sottosezione di Sessioni, sotto la sua riga e sopra
         // «Ti aspettano», uguale nella home e in cima alla colonna Sessioni della plancia. Resta anche con Sessioni chiusa o senza sessioni.
@@ -960,6 +963,7 @@ fun SummaryList(
         val moving = movingIn("sessions")
         if (sessionsLive) {
             dragPresent += "sessions"
+            if (parts == null) renderBand()
             item(key = "sec-sessions") {
                 val n = { g: Summary.Group -> restRows.count { it.group == g } }
                 // Lo stesso numero di «N aperte» in testata: le sessioni vive, senza la master (app-home-nomi-02-11, punto 6).
@@ -976,7 +980,7 @@ fun SummaryList(
                     SlotRow(Modifier, stringResource(R.string.home_sec_sessions), androidx.compose.material.icons.Icons.Outlined.PlayCircle, model.open.toString(), line.ifEmpty { null }, "home-sez-sessioni", sessionsOpen, dot = if (waitRows.isNotEmpty()) V3.Wait else null, names = boardNames) { if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) toggle() }
                 }
             }
-            renderBand()
+            if (parts != null) renderBand()
             val listOpen = parts != null || sessionsOpen
             // La pillola del filtro acceso dal tabellone, con la × che lo toglie.
             if (listOpen && bf != null) item(key = "board-filter") { Box(moving()) { BoardFilterPill(stringResource(if (bf == it.pixelbox.cmwatch.rules.Kpi.BoardFilter.WAITING) R.string.board_filter_waiting else R.string.board_filter_busy)) { f.boardFilter = null } } }

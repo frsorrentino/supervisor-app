@@ -988,8 +988,9 @@
   <!-- app-posizioni-sistema-27-11 (Franz 27/11 21:27): nella home la testata è la riga di Sessioni nel tabellone, la stessa delle voci
        che Franz ci mette, con la freccia che apre e chiude la lista. Nella colonna Sessioni della plancia niente riga «Sessioni N»: la
        testata della colonna la dice già (bozza 19). -->
-  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(model.open), 'home-sez-sessioni', [waitN ? t.homeSessionsWaiting(waitN) : '', ...sessionsLine.split(' · ')].filter(Boolean).slice(0, 2).join(' · ') || null, { dot: waitRows.length ? 'var(--wait)' : null })}{/if}
+  <!-- app-home-ordine-08-12 (Franz 08/12 16:47): «Avvisi e suggerimenti» sopra la riga Sessioni, così la riga sta subito sopra la sua lista. -->
   {@render bandSub()}
+  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(model.open), 'home-sez-sessioni', [waitN ? t.homeSessionsWaiting(waitN) : '', ...sessionsLine.split(' · ')].filter(Boolean).slice(0, 2).join(' · ') || null, { dot: waitRows.length ? 'var(--wait)' : null })}{/if}
   {#if justClosed}
     <div class="card just" style:view-transition-name="page-fly">
       <div class="jrow"><Badge s={justClosed.s} size={24} /><span class="jcol"><b>{justClosed.s.name}</b><small>{justClosed.line}</small></span></div>
@@ -2037,6 +2038,8 @@
   /* app-avvisi-posizione-02-12: la sottosezione «Avvisi e suggerimenti» sotto la riga Sessioni, una carta dentro il tabellone. */
   .hband { margin: 0 0 8px; }
   .inboard > .hband { margin: 0 8px 8px; }
+  /* app-home-ordine-08-12: sopra la riga Sessioni il riquadro apre il blocco, con lo stesso respiro sopra e sotto. */
+  .inboard > .hband:first-child { margin-top: 8px; }
   .inboard > :global(.sec), .inboard > :global(.secwrap > .sec), .inslot > :global(.secwrap > .sec) { margin: 0; min-height: 46px; padding: 6px 12px 6px 0; font-size: 15.5px; }
   .inboard > :global(.sec .ic), .inboard > :global(.secwrap > .sec .ic), .inslot > :global(.secwrap > .sec .ic) { width: 44px; margin-right: 4px; }
   .usagerow .usmeter { flex: 1; min-width: 40px; margin: 0 12px; }
