@@ -3,6 +3,7 @@ package it.pixelbox.cmwatch.transport
 import it.pixelbox.cmwatch.rules.NewProject
 import it.pixelbox.cmwatch.contract.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.builtins.serializer
 
@@ -21,6 +22,8 @@ class FakeTransport(
      * 0 (i test) lo lascia com'è: un flusso che non finisce mai bloccava i test che lo raccolgono; le app passano 30 s.
      */
     private val publishEveryMs: Long = 0,
+    /** app-root-approva-07-12: quanto «gira» il comando di root della demo dopo la firma, prima dell'esito. */
+    private val rootRunMs: Long = 3000,
 ) : Transport {
     /** La risposta d'esempio a `op` con questo `arg`, o quella con un arg che non c'è (contratto 1.130, `attesa` di una voce chiusa). */
     fun sampleResult(op: String, arg: String?): Pair<Boolean, String> {
@@ -115,7 +118,7 @@ class FakeTransport(
         return Subagents(items.size, items.count { !it.finished }, at, items)
     }
 
-    private val current = MutableStateFlow(stopped(rebase(ContractJson.decodeState(load("state-1-question")))).copy(prove = ProveSummary(2, 1), decisions = DecisionsSummary(2, 1, 3), results = ContractJson.decodeState(load("state-3-stale")).results, monitors = demoSummary(), ops = demoOps()))
+    private val current = MutableStateFlow(stopped(rebase(ContractJson.decodeState(load("state-1-question")))).copy(prove = ProveSummary(2, 1), decisions = DecisionsSummary(2, 1, 3), results = ContractJson.decodeState(load("state-3-stale")).results, monitors = demoSummary(), ops = demoOps(), root = listOf(demoRoot())))
 
     // Contratto 1.133 nella demo (app-monitoraggi-aggiorna-10-11): i Monitoraggi della fixture nella home, aggiornabili quelli che la fixture
     // del relay dice tali (prezzi-portatili sì, adozione no); «Aggiorna adesso» gira [DEMO_REFRESH_S] secondi e finisce con l'ora nuova, poi il tasto resta spento per [DEMO_RETRY_S].
@@ -123,7 +126,25 @@ class FakeTransport(
     private val refreshed = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private fun demoSummary(): MonitorsSummary? = runCatching { ContractJson.decodeMonitors(sampleText("monitors")).items }.getOrNull()?.let { l -> MonitorsSummary(l.size, l.count { it.status == "watch" }, l.mapNotNull { it.at }.maxOrNull()) }
     // Contratti 1.158 e 1.159: le op dei sottoagenti e del silenzio assenso, finché le fixture del relay non le portano.
-    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("monitor_refresh", "subagents", "silence").filter { it !in o } }
+    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("monitor_refresh", "subagents", "silence", "root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato").filter { it !in o } }
+
+    /**
+     * app-root-approva-07-12: la richiesta «Comando di root» della demo, la stessa di demo.ts della web: un apt install consueto di
+     * storefront in attesa da un minuto, che scade fra nove. Id e sfida finti ma della misura vera (16 e 32 byte), così D si calcola.
+     */
+    private fun demoRoot(): RootRequest {
+        val it = java.util.Locale.getDefault().language == "it"
+        val t = now()
+        return RootRequest(
+            id = "d3e0d3e0d3e0d3e0d3e0d3e0d3e0d3e0", sessione = "storefront",
+            motivo = if (it) "Le anteprime dei prodotti vogliono i font delle emoji: senza, le etichette escono a quadratini." else "The product previews need the emoji fonts: without them the labels render as boxes.",
+            comando = listOf("/usr/bin/apt", "install", "-y", "fonts-noto-color-emoji"), comandoTesto = "/usr/bin/apt install -y fonts-noto-color-emoji",
+            sfida = "ZGVtby1zZmlkYS0zMi1ieXRlLWRlbGxhLWRlbW8tb2s", creata = t - 60, scade = t + 540, consueto = true,
+        )
+    }
+    private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    private var regReads = 0
+    private fun putRoot(x: RootRequest) { current.value = current.value.let { st -> st.copy(ts = now(), root = st.root?.map { y -> if (y.id == x.id) x else y }) } }
     private fun demoMonitor(c: MonitorCard): MonitorCard {
         if (!c.refreshable) return c.copy(refresh = null)
         val t = now()
@@ -656,10 +677,39 @@ class FakeTransport(
             CmdOp.PLUGINS -> ok("""{"checked_at": null, "accounts": []}""")
             CmdOp.PLUGIN_CHECK, CmdOp.PLUGIN_UPDATE, CmdOp.PLUGIN_UPDATE_ALL -> ko("the demo does not update plugins")
             CmdOp.KPI -> ko("the demo has no KPI numbers")
-            // Contratto 1.173 (app-root-approva-07-12): finché la demo non ha le sue schede di root, risponde come un PC senza il
-            // servizio approva-root.
-            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO ->
-                ko("supervisor root: approva-root is not installed in the demo").copy(codice = "non_installato")
+            // Contratto 1.173 (app-root-approva-07-12), come demoTransport.ts: la firma della demo è finta e si accetta; il comando «gira»
+            // [rootRunMs] e finisce con uscita 0. La registrazione dà la sua finestra, prende la chiave e alla seconda lettura è confermata,
+            // come se sullo Yoga avessero scritto «si».
+            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA -> {
+                val r = s.root.orEmpty().firstOrNull { it.id == cmd.arg }
+                when {
+                    r == null -> ko("approva-root: richiesta sconosciuta").copy(codice = "sconosciuta")
+                    r.stato != "in_attesa" -> ko("approva-root: già firmata, annullata o rifiutata").copy(codice = "gia_usata")
+                    r.scade <= now() -> ko("approva-root: la richiesta è scaduta").copy(codice = "scaduta")
+                    cmd.op == CmdOp.ROOT_RIFIUTA -> { putRoot(r.copy(stato = "rifiutata")); ok("rifiutata: ${r.sessione} (${r.id.take(8)})") }
+                    else -> {
+                        val t0 = now()
+                        putRoot(r.copy(stato = "in_esecuzione", firmata = t0, iniziata = t0))
+                        bg.launch {
+                            kotlinx.coroutines.delay(rootRunMs)
+                            current.value.root?.firstOrNull { it.id == r.id }?.takeIf { it.stato == "in_esecuzione" }?.let { x ->
+                                putRoot(x.copy(stato = "finita", exit = 0, durataS = maxOf(1L, rootRunMs / 1000), troncato = false,
+                                    coda = "Lettura elenco dei pacchetti...\nI seguenti pacchetti NUOVI saranno installati:\n  fonts-noto-color-emoji\nConfigurazione di fonts-noto-color-emoji (2.047-0ubuntu1) ...\nElaborazione dei trigger per fontconfig (2.15.0-2ubuntu1) ...\n"))
+                            }
+                        }
+                        ok("approvata: ${r.sessione} (${r.id.take(8)}), in esecuzione")
+                    }
+                }
+            }
+            CmdOp.ROOT_REG_INFO -> ok("fatto").copy(risposta = kotlinx.serialization.json.buildJsonObject {
+                put("reg_id", kotlinx.serialization.json.JsonPrimitive("abababababababababababababababab"))
+                put("nonce", kotlinx.serialization.json.JsonPrimitive("ZGVtby1ub25jZS0zMi1ieXRlLWRlbGxhLWRlbW8tb2s"))
+                put("rp_id", kotlinx.serialization.json.JsonPrimitive("supervisor.francescosorrentino.com"))
+                put("scade", kotlinx.serialization.json.JsonPrimitive(now() + 600))
+            })
+            CmdOp.ROOT_REGISTRA -> if (cmd.spki == null) ko("approva-root: chiave mancante").copy(codice = "registrazione_chiusa")
+                else ok("fatto").copy(risposta = kotlinx.serialization.json.buildJsonObject { put("stato", kotlinx.serialization.json.JsonPrimitive("da_confermare")) })
+            CmdOp.ROOT_REG_STATO -> { regReads += 1; ok("fatto").copy(risposta = kotlinx.serialization.json.buildJsonObject { put("stato", kotlinx.serialization.json.JsonPrimitive(if (regReads >= 2) "confermata" else "da_confermare")) }) }
             // Contratto 1.84: accept manda il prompt alla master; later e never tolgono la voce. 1.88: choose con una delle
             // opzioni la toglie (fuori dalle opzioni rifiutato, la voce resta); discuss la lascia.
             CmdOp.SUGGESTION -> s.suggestions.orEmpty().firstOrNull { it.id == cmd.arg }?.let { sg ->

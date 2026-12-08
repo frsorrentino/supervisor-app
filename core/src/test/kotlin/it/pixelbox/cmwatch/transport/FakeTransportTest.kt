@@ -260,4 +260,33 @@ class FakeTransportTest {
         val diff = tr.send(Cmd("c5", CmdOp.DIFF, "atlas-shop", "a1.0", clock, "test"))
         assertFalse(diff.ok); assertEquals("no entry a1.0 in the transcript", diff.text)
     }
+
+    // app-root-approva-07-12: la demo come specchio di demoTransport.ts. Una richiesta di root in attesa; la firma (finta) la porta
+    // in esecuzione e dopo [rootRunMs] all'esito con uscita 0; una seconda firma è «già usata»; la registrazione si conferma alla
+    // seconda lettura dello stato.
+    @Test fun rootLikeTheRelay() = runTest {
+        val tr = FakeTransport(load = { Fixtures.read("$it.json") }, now = { clock }, rootRunMs = 150)
+        val s0 = tr.state.first()
+        assertTrue(s0.ops!!.containsAll(listOf("root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato")))
+        val r = s0.root!!.single()
+        assertEquals(listOf(r.id), it.pixelbox.cmwatch.rules.RootCard.daChiedere(s0.root, clock).map { it.id })
+        assertEquals(32, it.pixelbox.cmwatch.crypto.RootFirma.valoreD(r.id, r.sfida, r.comando).size)
+        val firma = kotlinx.serialization.json.buildJsonObject { put("tipo", kotlinx.serialization.json.JsonPrimitive("keystore")) }
+        val ok = tr.send(Cmd("r1", CmdOp.ROOT_APPROVA, null, r.id, clock, "test", firma = firma))
+        assertTrue(ok.ok)
+        assertEquals("in_esecuzione", tr.state.first().root!!.single().stato)
+        val again = tr.send(Cmd("r2", CmdOp.ROOT_APPROVA, null, r.id, clock, "test", firma = firma))
+        assertFalse(again.ok); assertEquals("gia_usata", again.codice)
+        assertEquals("sconosciuta", tr.send(Cmd("r3", CmdOp.ROOT_RIFIUTA, null, "ffff", clock, "test")).codice)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(600) }
+        val fin = tr.state.first().root!!.single()
+        assertEquals("finita", fin.stato); assertEquals(0, fin.exit)
+        assertEquals(it.pixelbox.cmwatch.rules.RootCard.Esito.OK, it.pixelbox.cmwatch.rules.RootCard.esito(fin))
+        val info = tr.send(Cmd("g1", CmdOp.ROOT_REG_INFO, null, null, clock, "test"))
+        assertEquals(32, it.pixelbox.cmwatch.crypto.RootFirma.b64uDec((info.risposta!!["nonce"] as kotlinx.serialization.json.JsonPrimitive).content).size)
+        assertEquals("registrazione_chiusa", tr.send(Cmd("g2", CmdOp.ROOT_REGISTRA, null, "ab", clock, "test")).codice)
+        assertTrue(tr.send(Cmd("g3", CmdOp.ROOT_REGISTRA, null, "ab", clock, "test", spki = "AA", tipo = "keystore")).ok)
+        fun stato(id: String) = runBlocking { (tr.send(Cmd(id, CmdOp.ROOT_REG_STATO, null, "ab", clock, "test")).risposta!!["stato"] as kotlinx.serialization.json.JsonPrimitive).content }
+        assertEquals("da_confermare", stato("g4")); assertEquals("confermata", stato("g5"))
+    }
 }

@@ -305,6 +305,22 @@ class Repo(
     }
 
     /**
+     * Contratto 1.173 (app-root-approva-07-12): un'op root_* con la firma e i campi della registrazione, aspettata fino alla risposta
+     * del relay; null senza rete o senza risposta entro [ms]. Non va in coda: la richiesta di root scade in dieci minuti.
+     */
+    suspend fun root(
+        op: CmdOp, arg: String?, firma: kotlinx.serialization.json.JsonObject? = null, tipo: String? = null, spki: String? = null,
+        credentialId: String? = null, attestazione: List<String>? = null, ms: Long = 60_000,
+    ): CmdResult? {
+        if (!online()) return null
+        val cmd = Cmd(UUID.randomUUID().toString(), op, null, arg, now(), by, device = device, firma = firma, tipo = tipo, spki = spki, credentialId = credentialId, attestazione = attestazione)
+        dispatch(cmd)
+        val r = kotlinx.coroutines.withTimeoutOrNull(ms) { resultsById.first { it.containsKey(cmd.id) }[cmd.id] }
+        forget(cmd.id)
+        return r
+    }
+
+    /**
      * Contratto 1.121, `feedback_app`, primo passo: la schermata (se c'è, col sì della persona) in /share, poi tipo, testo e dati
      * tecnici. Torna l'id del comando; la risposta, con la bozza e il suo hash, arriva in `resultsById`.
      */
@@ -533,6 +549,8 @@ class Repo(
         private val OPTIMISTIC = setOf(CmdOp.ANSWER, CmdOp.PROMPT, CmdOp.FOLLOW, CmdOp.UNFOLLOW)
         /** Le letture che le schermate fanno da sole (terminale, chat): i loro risultati non sono azioni dell'utente. */
         // Contratto 1.72: anche la vista «Modifiche» e «Mostra tutto»; 1.74: l'elenco delle notti; 1.95 e 1.96: plugin e KPI.
-        private val PASSIVE = setOf(CmdOp.SCREEN, CmdOp.LAST, CmdOp.TRANSCRIPT, CmdOp.PROJECTS, CmdOp.SEARCH, CmdOp.TIMELINE, CmdOp.PAIR_ADD, CmdOp.AGENDA, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.NIGHTS, CmdOp.DONE, CmdOp.PLUGINS, CmdOp.KPI, CmdOp.RESULTS, CmdOp.SUBAGENTS)
+        private val PASSIVE = setOf(CmdOp.SCREEN, CmdOp.LAST, CmdOp.TRANSCRIPT, CmdOp.PROJECTS, CmdOp.SEARCH, CmdOp.TIMELINE, CmdOp.PAIR_ADD, CmdOp.AGENDA, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.NIGHTS, CmdOp.DONE, CmdOp.PLUGINS, CmdOp.KPI, CmdOp.RESULTS, CmdOp.SUBAGENTS,
+            // app-root-approva-07-12: una firma non si mette in coda (la richiesta scade in dieci minuti) e il rifiuto lo dice il foglio.
+            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO)
     }
 }

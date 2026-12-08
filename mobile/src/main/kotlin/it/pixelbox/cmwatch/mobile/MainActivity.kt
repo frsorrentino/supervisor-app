@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -480,6 +481,8 @@ class MainActivity : ComponentActivity() {
         var screenId by rememberSaveable { mutableStateOf<String?>(null) }
         var settingsOpen by rememberSaveable { mutableStateOf(false) }
         var featuresOpen by rememberSaveable { mutableStateOf(false) }
+        // app-root-approva-07-12: «Comandi di root» dalle Impostazioni, la registrazione del telefono.
+        var rootSetupOpen by rememberSaveable { mutableStateOf(false) }
         var liveRecap by remember { mutableIntStateOf(getSharedPreferences("live", MODE_PRIVATE).getInt("recap_min", it.pixelbox.cmwatch.rules.LiveDesk.RECAP_DEFAULT_MIN)) }
         var launching by rememberSaveable { mutableStateOf(false) }
         var nightAdding by rememberSaveable { mutableStateOf(false) }
@@ -904,6 +907,67 @@ class MainActivity : ComponentActivity() {
         val pageWas = remember { booleanArrayOf(false) }
         val cameBack = pageWas[0] && !pageOpen
         pageWas[0] = pageOpen
+        // app-root-approva-07-12 (mockup docs/mockup/2026-12-07-root approvato l'08/12 alle 07:06): il foglio «Comando di root», sopra
+        // ogni pagina. Si apre da solo per ogni richiesta nuova in attesa (nella demo no: la sua resta nella riga); chiuso senza decidere
+        // resta la riga in fondo che lo riapre; dopo la firma segue la stessa scheda fino all'esito.
+        val rootChiedere = it.pixelbox.cmwatch.rules.RootCard.daChiedere(state?.root, now)
+        var rootAperta by rememberSaveable { mutableStateOf<String?>(null) }
+        val rootViste = remember { mutableSetOf<String>() }
+        LaunchedEffect(rootChiedere.map { x -> x.id }) {
+            if (!demo && rootAperta == null) rootChiedere.firstOrNull { x -> x.id !in rootViste }?.let { x -> rootViste += x.id; rootAperta = x.id }
+        }
+        val rootScheda = rootAperta?.let { id -> state?.root?.firstOrNull { x -> x.id == id } }
+        LaunchedEffect(rootAperta, rootScheda == null, state == null) { if (rootAperta != null && state != null && rootScheda == null) rootAperta = null }
+        var rootFase by remember { mutableStateOf(it.pixelbox.cmwatch.mobile.ui.RootFase.CHIEDI) }
+        var rootErrore by remember { mutableStateOf<String?>(null) }
+        var rootLetto by remember { mutableStateOf(false) }
+        LaunchedEffect(rootAperta) { rootFase = it.pixelbox.cmwatch.mobile.ui.RootFase.CHIEDI; rootErrore = null; rootLetto = false }
+        rootScheda?.let { rq ->
+            androidx.compose.material3.ModalBottomSheet(
+                onDismissRequest = { rootAperta = null }, containerColor = it.pixelbox.cmwatch.mobile.ui.V3.S1,
+                sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            ) {
+                it.pixelbox.cmwatch.mobile.ui.RootSheetBody(rq, now, rootFase, rootErrore, rootLetto, { v -> rootLetto = v },
+                    onApprova = {
+                        scope.launch {
+                            val ctx = this@MainActivity
+                            val fail = { t: String -> rootErrore = t; rootFase = it.pixelbox.cmwatch.mobile.ui.RootFase.CHIEDI }
+                            rootErrore = null; rootFase = it.pixelbox.cmwatch.mobile.ui.RootFase.FIRMO
+                            // Il valore firmato si ricalcola dall'argv che il foglio mostra, mai da un campo del relay.
+                            val firma = if (demo) it.pixelbox.cmwatch.crypto.RootFirma.firmaKeystore(ByteArray(91), ByteArray(70)) else {
+                                val a = it.pixelbox.cmwatch.mobile.root.RootKey.attiva(ctx) ?: return@launch fail(getString(R.string.root_why_nessuna_chiave))
+                                val d = runCatching { it.pixelbox.cmwatch.crypto.RootFirma.valoreD(rq.id, rq.sfida, rq.comando) }.getOrElse { e -> return@launch fail(e.message ?: getString(R.string.root_why_no_answer)) }
+                                when (val f = it.pixelbox.cmwatch.mobile.root.RootKey.firma(ctx, a.alias, d, getString(R.string.root_prompt_title), rq.comandoTesto, getString(R.string.root_prompt_cancel))) {
+                                    is it.pixelbox.cmwatch.mobile.root.RootKey.Esito.Firmato -> it.pixelbox.cmwatch.crypto.RootFirma.firmaKeystore(f.spki, f.der)
+                                    it.pixelbox.cmwatch.mobile.root.RootKey.Esito.Annullato -> return@launch fail(getString(R.string.root_why_annullato))
+                                    it.pixelbox.cmwatch.mobile.root.RootKey.Esito.ChiaveAnnullata -> return@launch fail(getString(R.string.root_why_chiave_annullata))
+                                    it.pixelbox.cmwatch.mobile.root.RootKey.Esito.NessunaChiave -> return@launch fail(getString(R.string.root_why_nessuna_chiave))
+                                    is it.pixelbox.cmwatch.mobile.root.RootKey.Esito.Errore -> return@launch fail(f.testo)
+                                }
+                            }
+                            rootFase = it.pixelbox.cmwatch.mobile.ui.RootFase.MANDATA
+                            val res = app.repo.root(CmdOp.ROOT_APPROVA, rq.id, firma = firma)
+                            if (res == null || !res.ok) fail(it.pixelbox.cmwatch.mobile.ui.rootWhy(ctx, res?.codice, res?.text))
+                        }
+                    },
+                    onRifiuta = {
+                        val id = rq.id
+                        rootAperta = null
+                        scope.launch {
+                            val res = app.repo.root(CmdOp.ROOT_RIFIUTA, id)
+                            if (res == null || !res.ok) android.widget.Toast.makeText(this@MainActivity, it.pixelbox.cmwatch.mobile.ui.rootWhy(this@MainActivity, res?.codice, res?.text), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onClose = { rootAperta = null },
+                )
+            }
+        }
+        if (rootScheda == null && rootChiedere.isNotEmpty() && !rootSetupOpen) {
+            val lift = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this) + 16.dp.roundToPx()) }
+            androidx.compose.ui.window.Popup(alignment = androidx.compose.ui.Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -lift)) {
+                it.pixelbox.cmwatch.mobile.ui.RootPendingPill(rootChiedere.size, onOpen = { rootAperta = rootChiedere.first().id })
+            }
+        }
         if (settingsOpen) {
             val r = PairingRecord.fromJson(pairingJson)
             val version = remember { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
@@ -939,6 +1003,13 @@ class MainActivity : ComponentActivity() {
                 ModalBottomSheet(onDismissRequest = { addDevice = null }, containerColor = it.pixelbox.cmwatch.mobile.ui.Cm.surface) {
                     AddDeviceSheet(ui, onRetry = askInvite, onDone = { addDevice = null })
                 }
+            }
+            if (rootSetupOpen) {
+                it.pixelbox.cmwatch.mobile.ui.PageBackHandler { rootSetupOpen = false }
+                it.pixelbox.cmwatch.mobile.ui.PageIn {
+                    it.pixelbox.cmwatch.mobile.ui.RootSetupScreen(demo, { op, arg, firma, tipo, spki, att -> app.repo.root(op, arg, firma = firma, tipo = tipo, spki = spki, attestazione = att) }, onBack = { rootSetupOpen = false })
+                }
+                return
             }
             if (featuresOpen) {
                 it.pixelbox.cmwatch.mobile.ui.PageBackHandler { featuresOpen = false }
@@ -978,6 +1049,7 @@ class MainActivity : ComponentActivity() {
             }
             it.pixelbox.cmwatch.mobile.ui.PageIn { SettingsScreen(
                 onFeatures = { featuresOpen = true },
+                onRoot = if (state?.ops?.contains("root_reg_info") == true) ({ rootSetupOpen = true }) else null,
                 host = host, phoneName = app.phoneName, watchName = r?.watchName, watchPending = r?.watchPending == true, demo = demo,
                 version = version, commit = BuildConfig.GIT_COMMIT,
                 updateStatus = if (BuildConfig.SELF_UPDATE) updateStatus(updateUi) else null,
