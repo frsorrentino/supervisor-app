@@ -3,6 +3,7 @@
   import { confirmMs } from './leave'
   import { draftOf, type Draft, type FeedbackKind, type Tech } from './feedback'
   import { t } from './t'
+  import { openOut } from './linkPc'
   // Feedback dal menù (app-feedback-menu-04-11, scelta A): il tipo, il testo, i dati tecnici aggiunti da soli e la foto della
   // pagina, spenta di base e con l'anteprima; poi la bozza anonima con «Invia dal mio GitHub», «Invia anonimo» e «Non ora».
   // L'invio (contratti 1.121 e 1.123, `feedback_app`): `onPrepare` manda la bozza con la schermata e dice la riga sulla
@@ -81,10 +82,9 @@
     // Su GitHub la segnalazione già scritta si apre da sé, subito, finché il browser lo permette dopo il tocco; dopo la spunta
     // il foglio si chiude come con l'anonimo (app-feedback-dopo-invio-05-11, Franz 05/11 08:37). Se il browser blocca la
     // finestra restano il link e «Chiudi».
+    // app-link-pc-09-12: dalla finestra del PC la apre il browser del PC (openOut), altrove una scheda nuova.
     if (as === 'github' && r.url) {
-      const w = window.open(r.url, '_blank')
-      if (!w) { github = r.url; return }
-      w.opener = null
+      if (!(await openOut(r.url))) { github = r.url; return }
     }
     setTimeout(onDone, confirmMs('ok') + 300)
   }

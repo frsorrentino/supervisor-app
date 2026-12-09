@@ -363,6 +363,8 @@ export type State = {
   sessions: Session[]; quota: Record<string, QuotaAccount>
   projects: Project[]; night: Night; recap: Recap
   ops?: string[] | null; slash?: string[] | null
+  /** Contratto 1.175 (app-link-pc-09-12): gli uid dei dispositivi che sono finestre dell'app su questo PC; assente senza. */
+  pc_devices?: string[] | null
   devices?: Device[] | null; recurring?: Recurring[] | null
   choices?: { models: Model[]; efforts: string[] } | null
   /** Contratto 1.48: `parts` = il relay accetta il file a pezzi fino a `max_parts_bytes`. */
@@ -471,6 +473,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'root_approva' | 'root_rifiuta' | 'root_reg_info' | 'root_registra' | 'root_reg_stato'
   /** Contratto 1.174 (app-doppioni-08-12): chiude subito il doppione `arg`; fuori dalla lista, in coda a ops solo mentre c'è un doppione. */
   | 'close_duplicate'
+  /** Contratto 1.175 (app-link-pc-09-12): il PC apre `arg` (http o https) nel suo browser; solo da un uid di `pc_devices`, fuori dalla lista. */
+  | 'open_url'
   /** Contratto 1.84: cosa si salva chiudendo queste sessioni (arg = nomi separati da virgola), e la chiusura stessa. */
   | 'close_preview' | 'close'
   /** Contratto 1.90: chiude un processo consigliato; arg = «pid:procStart», rifiutato se il consiglio non c'è più. */

@@ -157,6 +157,7 @@
   import { since as kpiSince, head as kpiHeadOf, suggestions7d } from './lib/kpi'
   import { add, columns, columnsFromPref, columnsPref, inspect, replace as replaceCol, sharesFromPref, sharesPref, timelineArg, wide as isWide } from './lib/tablet'
   import { refusalText, superseded } from './lib/questionRules'
+  import { onPcWindow, setPcOpener, takeLinkClick } from './lib/linkPc'
   import { shouldRead, due, activity, behind, BG_PARALLEL, firstTails, type LastRead, type BgRead } from './lib/readPlan'
   import { of as swipeOf, stable as swipeStable, step as swipeStep, type Pages } from './lib/swipePages'
 
@@ -870,6 +871,18 @@
     }
     window.addEventListener('hashchange', onHash); document.addEventListener('click', onClick, true)
     return () => { window.removeEventListener('hashchange', onHash); document.removeEventListener('click', onClick, true) }
+  })
+  // app-link-pc-09-12 (contratto 1.175): nella finestra dell'app sul PC (il suo uid in state.pc_devices) un link esterno lo apre il relay
+  // nel browser del PC, «Il tuo Chrome», invece del profilo «Supervisor» della finestra; un rifiuto lo apre come prima.
+  const pcWindow = $derived(!demo && onPcWindow(st, remote?.uid))
+  $effect(() => {
+    setPcOpener(pcWindow ? async (url: string) => !!(await run(newCmd('open_url', null, url), false, () => true))?.ok : null)
+    return () => setPcOpener(null)
+  })
+  $effect(() => {
+    const onLink = (e: MouseEvent) => { takeLinkClick(e, location.origin) }
+    document.addEventListener('click', onLink, true); document.addEventListener('auxclick', onLink, true)
+    return () => { document.removeEventListener('click', onLink, true); document.removeEventListener('auxclick', onLink, true) }
   })
   const known = (n: string) => (!!tr && !demo) || st.sessions.some(s => s.name === n && s.state !== 'gone')
 
