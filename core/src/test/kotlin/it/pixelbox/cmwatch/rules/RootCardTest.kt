@@ -23,6 +23,27 @@ class RootCardTest {
         assertEquals(emptyList<RootRequest>(), RootCard.daChiedere(null, 0))
     }
 
+    // app-root-notifica-09-12: il telefono suona per una richiesta nuova in attesa e toglie la notifica quando la richiesta si chiude.
+    @Test fun `si notificano solo le richieste in attesa che prima non lo erano`() {
+        val t = cons.creata + 60
+        assertEquals(listOf(cons.id, fuori.id), RootCard.daNotificare(null, root, t).map { it.id })
+        assertEquals(listOf(fuori.id), RootCard.daNotificare(listOf(fin, cons), root, t).map { it.id })
+        // la stessa push riletta non suona di nuovo
+        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(root, root, t))
+        // scaduta nel frattempo: niente notifica
+        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(null, listOf(cons), cons.scade))
+    }
+
+    @Test fun `si tolgono le notifiche delle richieste non più in attesa`() {
+        val t = cons.creata + 60
+        assertEquals(emptySet<String>(), RootCard.daTogliere(root, root, t))
+        // firmata (in esecuzione), rifiutata o sparita dallo stato
+        assertEquals(setOf(cons.id), RootCard.daTogliere(root, listOf(fin, cons.copy(stato = "in_esecuzione"), fuori), t))
+        assertEquals(setOf(cons.id, fuori.id), RootCard.daTogliere(root, listOf(fin), t))
+        // scaduta per l'orologio anche se lo stato dice ancora in_attesa
+        assertEquals(setOf(cons.id), RootCard.daTogliere(root, root, cons.scade))
+    }
+
     @Test fun `i minuti che restano, arrotondati in su e mai sotto zero`() {
         assertEquals(10, RootCard.minutiRestanti(cons, cons.scade - 600))
         assertEquals(10, RootCard.minutiRestanti(cons, cons.scade - 541))

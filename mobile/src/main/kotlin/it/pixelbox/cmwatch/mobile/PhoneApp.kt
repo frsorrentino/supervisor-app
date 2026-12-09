@@ -185,7 +185,7 @@ class PhoneApp : Application() {
         subscribeTopic()
     }
 
-    private fun foreground(): Boolean =
+    internal fun foreground(): Boolean =
         runCatching { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }.getOrDefault(false)
 
     /** Notifiche dal diff degli stati: con l'app chiusa, e mai in Demo. L'orologio avvisa per primo (PhoneAlert). */
@@ -211,6 +211,11 @@ class PhoneApp : Application() {
         }
         // Contratto 1.68: l'avviso resta finché la voce è in state.attention.
         for (a in it.pixelbox.cmwatch.rules.StrongAlert.closed(prev, cur)) notifier.closeAttention(a)
+        // app-root-notifica-09-12: una richiesta di root nuova suona con l'app chiusa (aperta, il foglio si apre da solo); quella che
+        // non aspetta più la firma toglie la sua notifica.
+        val now = System.currentTimeMillis() / 1000
+        if (!foreground()) for (r in it.pixelbox.cmwatch.rules.RootCard.daNotificare(prev.root, cur.root, now)) notifier.rootRequest(r, now)
+        for (id in it.pixelbox.cmwatch.rules.RootCard.daTogliere(prev.root, cur.root, now)) notifier.closeRoot(id)
     }
 
     /** L'ultimo stato letto, per sapere se un promemoria vale ancora (contratto 1.68). */

@@ -14,6 +14,19 @@ object RootCard {
     fun daChiedere(root: List<RootRequest>?, now: Long): List<RootRequest> =
         root.orEmpty().filter { it.stato == "in_attesa" && it.scade > now }.sortedBy { it.creata }
 
+    /**
+     * app-root-notifica-09-12 (Franz 09/12 11:00; richieste 17269551 e a3622cae dell'08/12 scadute senza che il telefono suonasse):
+     * le richieste da notificare, in attesa adesso e non in attesa nello stato di prima (nuove o appena tornate visibili).
+     */
+    fun daNotificare(prev: List<RootRequest>?, cur: List<RootRequest>?, now: Long): List<RootRequest> {
+        val prima = daChiedere(prev, now).map { it.id }.toSet()
+        return daChiedere(cur, now).filter { it.id !in prima }
+    }
+
+    /** Gli id da togliere dalle notifiche: in attesa prima, ora firmate, rifiutate, scadute o sparite dallo stato. */
+    fun daTogliere(prev: List<RootRequest>?, cur: List<RootRequest>?, now: Long): Set<String> =
+        prev.orEmpty().filter { it.stato == "in_attesa" }.map { it.id }.toSet() - daChiedere(cur, now).map { it.id }.toSet()
+
     /** I minuti che restano prima che la richiesta scada, arrotondati in su; 0 se è scaduta. */
     fun minutiRestanti(r: RootRequest, now: Long): Int = maxOf(0, ceil((r.scade - now) / 60.0).toInt())
 

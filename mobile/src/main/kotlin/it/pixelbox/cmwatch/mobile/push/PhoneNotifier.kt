@@ -216,6 +216,28 @@ class PhoneNotifier(private val ctx: Context) {
             .setTimeoutAfter(ELICIT_TIMEOUT_MS).setContentIntent(openSession(null)).setAutoCancel(true))
     }
 
+    /**
+     * app-root-notifica-09-12 (contratto 1.173, Franz 09/12 11:00): una richiesta di root in attesa della firma. Avviso forte, sempre
+     * col suono (gli eventi root_request non sono mai quiet): il comando intero, la sessione e il motivo; il tocco apre il foglio
+     * «Comando di root» di quella richiesta. Sparisce da sola alla scadenza, o prima con [closeRoot].
+     */
+    fun rootRequest(r: it.pixelbox.cmwatch.contract.RootRequest, now: Long) {
+        val body = listOfNotNull(r.comandoTesto, r.motivo.takeIf { it.isNotBlank() }).joinToString("\n")
+        post(("root-" + r.id).hashCode(), NotificationCompat.Builder(ctx, CH_STRONG).setSmallIcon(R.drawable.ic_n_alert)
+            .setContentTitle(ctx.getString(R.string.notif_root, r.sessione)).setContentText(r.comandoTesto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setOnlyAlertOnce(true)
+            .setTimeoutAfter(maxOf(1L, r.scade - now) * 1000).setContentIntent(openRoot(r.id)).setAutoCancel(true))
+    }
+
+    /** La richiesta di root non aspetta più la firma (firmata, rifiutata, scaduta): via la sua notifica. */
+    fun closeRoot(id: String) = nm.cancel(("root-$id").hashCode())
+
+    private fun openRoot(id: String) = PendingIntent.getActivity(
+        ctx, ("root-open-$id").hashCode(),
+        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_ROOT, id),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     /** Contratto 1.68: la voce è uscita da `state.attention`, la sua notifica e il suo promemoria si chiudono. */
     fun closeAttention(a: it.pixelbox.cmwatch.contract.Attention) {
         val ref = a.ref ?: return

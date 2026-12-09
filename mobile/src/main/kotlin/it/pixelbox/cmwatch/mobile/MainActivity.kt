@@ -165,6 +165,8 @@ class MainActivity : ComponentActivity() {
     private var queueAsked by mutableStateOf(false)
     /** Dal widget: il nome della sessione da aprire, "" per la Panoramica, null per niente. */
     private var sessionAsked by mutableStateOf<String?>(null)
+    /** app-root-notifica-09-12: la richiesta di root chiesta dalla notifica, finché lo stato non la porta. */
+    private var rootAsked by mutableStateOf<String?>(null)
     /** L'invito a zero tocchi dal relay (`cmwatch://pair?q=`): la riga del QR, in attesa della conferma. */
     private var pairInvite by mutableStateOf<String?>(null)
 
@@ -915,6 +917,13 @@ class MainActivity : ComponentActivity() {
         val rootViste = remember { mutableSetOf<String>() }
         LaunchedEffect(rootChiedere.map { x -> x.id }) {
             if (!demo && rootAperta == null) rootChiedere.firstOrNull { x -> x.id !in rootViste }?.let { x -> rootViste += x.id; rootAperta = x.id }
+        }
+        // app-root-notifica-09-12: dalla notifica, il foglio di quella richiesta appena lo stato la porta; non più in attesa, niente foglio.
+        LaunchedEffect(rootAsked, state?.root) {
+            val id = rootAsked ?: return@LaunchedEffect
+            val r = state?.root?.firstOrNull { x -> x.id == id } ?: return@LaunchedEffect
+            if (r.id in rootChiedere.map { x -> x.id }) { rootViste += r.id; rootAperta = r.id }
+            rootAsked = null
         }
         val rootScheda = rootAperta?.let { id -> state?.root?.firstOrNull { x -> x.id == id } }
         LaunchedEffect(rootAperta, rootScheda == null, state == null) { if (rootAperta != null && state != null && rootScheda == null) rootAperta = null }
@@ -3982,6 +3991,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_QUEUE, false)) queueAsked = true
         intent.getStringExtra(EXTRA_SESSION)?.let { sessionAsked = it }
         if (intent.getBooleanExtra(EXTRA_OVERVIEW, false)) sessionAsked = ""
+        intent.getStringExtra(EXTRA_ROOT)?.let { rootAsked = it }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -4042,6 +4052,8 @@ class MainActivity : ComponentActivity() {
         /** Extra del widget: la sessione da aprire, o la Panoramica. */
         const val EXTRA_SESSION = "cm.session"
         const val EXTRA_OVERVIEW = "cm.overview"
+        /** app-root-notifica-09-12: il tocco sulla notifica di una richiesta di root apre il suo foglio; il valore è l'id. */
+        const val EXTRA_ROOT = "cm.root"
     }
 }
 

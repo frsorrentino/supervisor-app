@@ -1578,6 +1578,7 @@ It starts at your last message to the master.</string>
     <string name="elicit_answered">Answer sent</string>
     <string name="elicit_refused">Answer not accepted</string>
     <string name="notif_elicit">%1$s asks</string>
+    <string name="notif_root">Root command from %1$s</string>
     <!-- The five-hour pace (proposals 1A and 1B, 25/10). -->
     <string name="rhythm_quota">quota</string>
     <string name="rhythm_time_at">time %1$d%%</string>

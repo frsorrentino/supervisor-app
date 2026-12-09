@@ -1670,6 +1670,7 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="elicit_answered">Risposta mandata</string>
     <string name="elicit_refused">Risposta non accettata</string>
     <string name="notif_elicit">%1$s chiede</string>
+    <string name="notif_root">Comando di root da %1$s</string>
     <!-- I box della home aperti (app-box-cliccabili-29-10). -->
     <string name="box_waiting_title">Ti aspettano</string>
     <string name="box_busy_title">Al lavoro adesso</string>
