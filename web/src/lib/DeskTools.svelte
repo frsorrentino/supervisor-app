@@ -64,6 +64,8 @@
 
 <style>
   /* Il titolo di una sezione di Risorse è il tasto che la apre e la chiude, con le misure dei titoli (.vsec). */
-  .vtog { width: 100%; text-align: left; cursor: pointer; padding: 0 13px 0 0; background: none; border: 0; }
+  /* app-risorse-scroll-orizz-10-12 (Franz 10/12 19:25): largo quanto lo spazio che resta dentro i margini di .vsec (12 px per lato),
+     non il 100% più i margini, che allargava la colonna di 12 px e le dava lo scroll orizzontale; nella home i margini sono 0. */
+  .vtog { width: 100%; width: -webkit-fill-available; width: -moz-available; width: stretch; text-align: left; cursor: pointer; padding: 0 13px 0 0; background: none; border: 0; }
   .vtog .tg { margin-left: auto; color: var(--tx3); font-size: 20px; }
 </style>
