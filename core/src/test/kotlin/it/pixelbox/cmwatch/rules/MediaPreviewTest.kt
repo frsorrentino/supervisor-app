@@ -74,4 +74,29 @@ class MediaPreviewTest {
         assertFalse("senza misura no", MediaPreview.prefetch(docx, null, unmetered = true, path = "tesi.docx"))
         assertTrue("un'immagine come prima anche a contatore", MediaPreview.prefetch("image/png", 2_000_000, unmetered = false, path = "a.png"))
     }
+
+    // app-documenti-espandi-12-12 (Franz 12/12 07:50): il piano .md di 181 righe in chat mostrava solo le prime 12, e il tocco lo
+    // passava a un'altra app (ACTION_VIEW), che per un .md sul telefono spesso non c'è: il testo intero non si leggeva mai.
+    @Test fun aLongMarkdownIsCutInThePreviewAndOpensWholeInTheApp() {
+        val plan = (1..181).joinToString("\n") { "riga $it" }
+        val (lines, more) = MediaPreview.firstLines(plan)
+        assertEquals(12, lines.split('\n').size)
+        assertTrue("l'anteprima è tagliata", more)
+        assertEquals(MediaPreview.TextView.MARKDOWN, MediaPreview.textView("text/markdown", "piano.md"))
+        assertEquals(MediaPreview.TextView.MARKDOWN, MediaPreview.textView(null, "/x/2026-12-11-app-antonietta-piano.md"))
+        assertEquals(MediaPreview.TextView.MARKDOWN, MediaPreview.textView("application/octet-stream", "NOTE.MARKDOWN"))
+    }
+
+    @Test fun otherTextsOpenWholeAsPlainTextPagesAndBinariesDoNot() {
+        assertEquals(MediaPreview.TextView.PLAIN, MediaPreview.textView("text/plain", "log.txt"))
+        assertEquals(MediaPreview.TextView.PLAIN, MediaPreview.textView("application/json", "a.json"))
+        assertEquals(MediaPreview.TextView.PLAIN, MediaPreview.textView(null, "script.py"))
+        assertEquals(null, MediaPreview.textView("text/html", "mock.html"))
+        assertEquals(null, MediaPreview.textView("application/pdf", "a.pdf"))
+        assertEquals(null, MediaPreview.textView("image/png", "a.png"))
+    }
+
+    @Test fun theWholeTextKeepsEveryLineWithUnixEndings() {
+        assertEquals("a\nb\nc", MediaPreview.wholeText("a\r\nb\rc\n\n"))
+    }
 }

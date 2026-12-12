@@ -94,6 +94,8 @@ const it = {
   closingAfter: 'si chiude appena finisce', closingForce: 'si ferma e si chiude dopo il passaggio di consegne', splashForceUsually: 'a fine turno o entro 3 minuti',
   // app-chiudi-salva-19-11, contratto 1.155: «Salva e chiudi» (principale) e «Chiudi senza salvare».
   closeSave: 'Salva e chiudi', closeNoSave: 'Chiudi senza salvare',
+  // app-documenti-espandi-12-12: il testo intero di un documento della chat, a tutto schermo col markdown reso.
+  docExpand: 'Espandi',
   closeWhatSave: ['se ha decisioni o lavoro in corso scrive il passaggio di consegne, poi riceve /exit', 'entro 3 minuti si chiude comunque', 'va in «Chiuse», da dove si riapre'],
   closeInlineSave: 'Scrive il passaggio di consegne se serve, poi si chiude e va in «Chiuse».',
   splashSaveSentAt: (hm: string) => `Hai chiesto di salvare e chiudere alle ${hm}.`, splashStepSave: 'Salvo', splashStepExit: 'Esco', splashStepSent: 'Inviata', splashStepClosed: 'Chiusa',
@@ -669,6 +671,7 @@ const en: typeof it = {
   closeArmedForce: (n: string) => `${n} stops, writes the handoff and closes within 3 minutes`,
   closingAfter: 'closes as soon as it finishes', closingForce: 'stops and closes after the handoff', splashForceUsually: 'at the end of the turn or within 3 minutes',
   closeSave: 'Save and close', closeNoSave: 'Close without saving',
+  docExpand: 'Expand',
   closeWhatSave: ['if it has decisions or work in progress it writes the handoff, then gets /exit', 'within 3 minutes it closes anyway', 'it goes to «Closed», where it can be reopened'],
   closeInlineSave: 'Writes the handoff if needed, then closes and goes to «Closed».',
   splashSaveSentAt: (hm: string) => `You asked to save and close at ${hm}.`, splashStepSave: 'Saving', splashStepExit: 'Exiting', splashStepSent: 'Sent', splashStepClosed: 'Closed',

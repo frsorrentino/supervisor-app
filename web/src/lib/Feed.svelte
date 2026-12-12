@@ -30,7 +30,7 @@
   import { t } from './t'
   import { canCopy, canShare, pageDoc, type FileAct } from './fileActions'
   import PageFrame from './PageFrame.svelte'
-  import { autoPreview, canPreview, fileKey, isImage, isVideo, pageHeight, prefetchFile, previewKind } from './media'
+  import { autoPreview, canPreview, fileKey, isImage, isVideo, pageHeight, prefetchFile, previewKind, textView } from './media'
   import { filePending, fileProgress } from './fileProgress.svelte'
   import AnteprimaAnimata from './AnteprimaAnimata.svelte'
   import PaginaIntera from './PaginaIntera.svelte'
@@ -40,6 +40,10 @@
   let vh = $state(typeof window !== 'undefined' ? window.innerHeight : 800)
   $effect(() => { const on = () => (vh = window.innerHeight); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on) })
   let full = $state<{ key: string; name: string; path: string } | null>(null)
+  // app-documenti-espandi-12-12 (Franz 12/12 07:50): il testo intero di un documento della chat, a tutto schermo col markdown reso.
+  let whole = $state<{ key: string; name: string; view: 'markdown' | 'plain' } | null>(null)
+  let wholeDlg: HTMLDialogElement | undefined = $state()
+  $effect(() => { if (whole && wholeDlg && !wholeDlg.open) wholeDlg.showModal() })
   // L'immagine aperta nel visore con lo zoom (app-chat-zoom-02-11); prima si apriva in una scheda nuova.
   let zoomed = $state<{ src: string; name: string } | null>(null)
   // Da quanto un'anteprima è in arrivo, in secondi, dopo i primi COMING_SHOW_S: il relay può tenerla in fila oltre un minuto (12/11).
@@ -53,7 +57,7 @@
   })
   import { onDestroy } from 'svelte'
   import { firstNew, latest, readSeen, saveSeen } from './chatNews'
-  import { coming, failed, media, missed, moving, pages, texts } from './mediaCache.svelte'
+  import { coming, failed, media, missed, moving, pages, texts, wholes } from './mediaCache.svelte'
   // Le pagine mostrate come sorgente col tasto «Codice», per chiave.
   let code = $state<Record<string, boolean>>({})
   import Md from './Md.svelte'
@@ -378,7 +382,8 @@
           <!-- Franz, 16/10 11:18: HTML e SVG come pagina, in un riquadro isolato; da app-visore-web-script-28-11 sul sito delle anteprime,
                dove gli script della pagina girano (PageFrame). -->
           {#if !(kind === 'page' && lightOf(f, fs))}<PageFrame doc={pageDoc(pages[key].mime, pages[key].text)} title={f.path.split('/').pop() ?? ''} height={pageHeight(vh)} />{/if}
-        {:else if texts[key]}<button class="ftext" class:cut={texts[key].more} aria-label={t.fileOpen} onclick={() => onFile(f.path, 'open', key)}><pre>{texts[key].lines}</pre></button>{/if}
+        {:else if texts[key]}<button class="ftext" class:cut={texts[key].more} aria-label={t.docExpand} onclick={() => (whole = { key, name: fname, view: textView(f.mime, f.path) ?? 'plain' })}><pre>{texts[key].lines}</pre></button>
+          {#if kind === 'text' && wholes[key] != null}<span class="fbtns"><button class="fshow" data-testid="file-espandi" onclick={() => (whole = { key, name: fname, view: textView(f.mime, f.path) ?? 'plain' })}>{t.docExpand}</button></span>{/if}{/if}
         {#if pages[key]}<span class="fbtns"><button class="fshow" aria-pressed={!!code[key]} onclick={() => (code[key] = !code[key])}>{code[key] ? t.filePage : t.fileCode}</button><button class="fshow" onclick={() => (full = { key, name: fname, path: f.path })}>{t.filePageFull}</button></span>{/if}
         {#if !url && !texts[key] && !failed[key] && !coming[key] && missed[key]}
           <!-- Non arrivata dal PC entro il limite, o rifiutata (Franz, 12/11: «se va in time out può segnalarlo con tasto che la richiede nuovamente?»). -->
@@ -502,6 +507,12 @@
 {#if zoomed}<ImageViewer src={zoomed.src} name={zoomed.name} onClose={() => (zoomed = null)} />{/if}
 <!-- Una pagina a schermo intero (PaginaIntera): «Schermo intero» di un HTML, o la bozza dal vivo di un'anteprima animata, che dice
      se sta ancora arrivando dal PC (app-anteprime-webp-27-11). -->
+{#if whole}{@const w = whole}
+  <dialog class="docfull" bind:this={wholeDlg} aria-label={w.name} data-testid="documento-intero" oncancel={(e) => { e.preventDefault(); wholeDlg?.close(); whole = null }}>
+    <div class="dfbar"><span class="dfname">{w.name}</span><button class="dfclose" aria-label={t.closeWord} data-testid="documento-chiudi" onclick={() => { wholeDlg?.close(); whole = null }}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button></div>
+    <div class="dfbody za">{#if w.view === 'markdown'}{@render doc(wholes[w.key] ?? '', true)}{:else}<pre class="dfplain">{wholes[w.key] ?? ''}</pre>{/if}</div>
+  </dialog>
+{/if}
 {#if full}{@const fl = full}<PaginaIntera name={fl.name} page={pages[fl.key]} missed={!!missed[fl.key] || !!failed[fl.key]} onRetry={() => onFile(fl.path, 'preview', fl.key)} onClose={() => (full = null)} />{/if}
 
 <style>
@@ -579,6 +590,14 @@
   .fgbtn:hover { filter: brightness(1.12); }
   .fthumb.pdf { background: #fff; }
   .fthumb.pdf img { object-fit: contain; object-position: top; max-height: 120cqw; }
+  .docfull { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+  .docfull::backdrop { background: var(--bg); }
+  .dfbar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); border-bottom: 1px solid var(--line); }
+  .dfname { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 500; }
+  .dfclose { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text); touch-action: manipulation; }
+  .dfclose:focus-visible { outline: 2px solid var(--icon); outline-offset: 2px; }
+  .dfbody.za { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px calc(40px + env(safe-area-inset-bottom, 0px)); max-width: 760px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+  .dfplain { margin: 0; font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .ftext { position: relative; display: block; width: 100%; text-align: left; background: var(--low); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; overflow: hidden; }
   .ftext pre { margin: 0; font: 12.5px/1.5 var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-word; }
   /* Un testo più lungo delle righe mostrate sfuma in fondo, senza puntini. */

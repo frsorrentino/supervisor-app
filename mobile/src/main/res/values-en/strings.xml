@@ -1391,6 +1391,7 @@ It starts at your last message to the master.</string>
     <string name="file_code">Code</string>
     <string name="file_page">Page</string>
     <string name="file_page_full">Full screen</string>
+    <string name="doc_expand">Expand</string>
     <string name="show_preview">Show preview</string>
     <!-- Night Gantt (sketches A and B approved by Franz on 21/10 at 10:29) -->
     <string name="night_view_projects">Projects</string>

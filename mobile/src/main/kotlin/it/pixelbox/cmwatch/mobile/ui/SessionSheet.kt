@@ -1915,7 +1915,15 @@ private fun FileChip(f: TranscriptFile, entry: String, v3: Boolean = false, sibl
         }
         if (local != null && kind == it.pixelbox.cmwatch.rules.MediaPreview.Kind.VIDEO) VideoPreview(local)
         if (local != null && kind == it.pixelbox.cmwatch.rules.MediaPreview.Kind.PDF) PdfFirstPage(local) { opener.open(key, f) }
-        if (local != null && kind == it.pixelbox.cmwatch.rules.MediaPreview.Kind.TEXT) TextFirstLines(local) { opener.open(key, f) }
+        // app-documenti-espandi-12-12 (Franz 12/12 07:50): l'anteprima tiene 12 righe; il tocco e «Espandi» aprono il testo intero
+        // nell'app, col markdown reso. Prima il tocco lo passava a un'altra app, che per un .md spesso non c'è.
+        if (local != null && kind == it.pixelbox.cmwatch.rules.MediaPreview.Kind.TEXT) {
+            val view = it.pixelbox.cmwatch.rules.MediaPreview.textView(f.mime, f.path) ?: it.pixelbox.cmwatch.rules.MediaPreview.TextView.PLAIN
+            var whole by rememberSaveable(key) { mutableStateOf(false) }
+            TextFirstLines(local) { whole = true }
+            androidx.compose.material3.FilledTonalButton(onClick = { whole = true }, modifier = Modifier.testTag("file-espandi")) { Text(stringResource(R.string.doc_expand)) }
+            if (whole) DocFullDialog(local, f.path.substringAfterLast('/'), view) { whole = false }
+        }
         // Franz, 16/10 11:18: HTML e SVG come pagina (PagePreview, WebView isolata); «Codice» mostra il sorgente come prima.
         if (local != null && kind == it.pixelbox.cmwatch.rules.MediaPreview.Kind.PAGE) {
             var code by rememberSaveable(key) { mutableStateOf(false) }
@@ -3528,6 +3536,56 @@ private fun DocBody(text: String, index: Boolean, tone: androidx.compose.ui.grap
                 )
                 if (sec.body.isNotEmpty()) ChatParts(sec.body, tone)
             }
+        }
+    }
+}
+
+/**
+ * app-documenti-espandi-12-12 (Franz 12/12 07:50: «Servirebbe un tasto "espandi" che mostrasse il testo intero, anche se lungo»): un
+ * documento di testo della chat o di Guardare, intero e a tutto schermo. Il markdown con [DocBody], come le risposte (titoli coi
+ * salti in cima, elenchi, tabelle, codice); gli altri testi a caratteri fissi, selezionabili. Indietro o × chiudono, e la chat sotto
+ * resta dov'era. Fino a 5 MB letti dal file locale; oltre, i primi 5 MB.
+ */
+@Composable
+internal fun DocFullDialog(path: String, name: String, view: it.pixelbox.cmwatch.rules.MediaPreview.TextView, onClose: () -> Unit) {
+    val text by produceState<String?>(null, path) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                java.io.File(path).inputStream().use { inp -> String(inp.readNBytesCompat(DOC_FULL_MAX), Charsets.UTF_8) }
+            }.getOrNull()?.let { t -> it.pixelbox.cmwatch.rules.MediaPreview.wholeText(t) }
+        }
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DocFullBody(text, name, view, onClose)
+    }
+}
+
+private const val DOC_FULL_MAX = 5_000_000
+
+private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(64 * 1024)
+    while (out.size() < max) {
+        val n = read(buf, 0, minOf(buf.size, max - out.size()))
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}
+
+/** Il contenuto del visore, senza la finestra: lo usano il dialogo e il golden. `text` null = ancora in lettura. */
+@Composable
+internal fun DocFullBody(text: String?, name: String, view: it.pixelbox.cmwatch.rules.MediaPreview.TextView, onClose: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Cm.bg).safeDrawingPadding().testTag("documento-intero")) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = MaterialTheme.typography.titleMedium, color = Cm.text, modifier = Modifier.weight(1f))
+            IconButton(onClick = onClose, modifier = Modifier.testTag("documento-chiudi")) { Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = Cm.text) }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
+        if (text == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = V3.Tx2) }
+        else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 40.dp)) {
+            if (view == it.pixelbox.cmwatch.rules.MediaPreview.TextView.MARKDOWN) DocBody(text, index = true, tone = Cm.text)
+            else SelectionContainer { Text(text, style = MonoSmall.copy(color = Cm.text, fontSize = 13.sp, lineHeight = 20.sp)) }
         }
     }
 }

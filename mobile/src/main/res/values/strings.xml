@@ -1479,6 +1479,8 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="file_code">Codice</string>
     <string name="file_page">Pagina</string>
     <string name="file_page_full">Schermo intero</string>
+    <!-- app-documenti-espandi-12-12: il testo intero di un documento della chat, a tutto schermo col markdown reso. -->
+    <string name="doc_expand">Espandi</string>
     <string name="show_preview">Mostra anteprima</string>
     <!-- Gantt della notte (bozze A e B approvate da Franz il 21/10 alle 10:29) -->
     <string name="night_view_projects">Progetti</string>

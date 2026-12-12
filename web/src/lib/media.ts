@@ -61,6 +61,20 @@ export function autoPreview(mime: string | null | undefined, size: number | null
 /** Il tasto «Mostra anteprima»: dove un'anteprima c'è ma non è arrivata da sola. */
 export const canPreview = (mime: string | null | undefined, path = '') => previewKind(mime, path) !== 'other'
 
+/**
+ * app-documenti-espandi-12-12 (Franz 12/12 07:50: «non ho modo di leggerlo tutto»): come si legge intero, nell'app, un testo della chat.
+ * 'markdown' = reso coi titoli, gli elenchi, le tabelle e il codice; 'plain' = a caratteri fissi; null = non è un testo. Gemella di
+ * MediaPreview.textView sul telefono.
+ */
+export function textView(mime: string | null | undefined, path = ''): 'markdown' | 'plain' | null {
+  if (previewKind(mime, path) !== 'text') return null
+  const m = (mime ?? '').split(';')[0].trim().toLowerCase()
+  return m === 'text/markdown' || m === 'text/x-markdown' || /\.(md|markdown)$/i.test(path) ? 'markdown' : 'plain'
+}
+
+/** Il testo intero da leggere: a capo Unix, senza righe vuote in fondo. */
+export const wholeText = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/[\n \t]+$/, '')
+
 /** Le prime righe di un testo per l'anteprima, senza a capo in fondo. */
 export function firstLines(text: string, n = TEXT_LINES): { lines: string; more: boolean } {
   const all = text.replace(/\r\n?/g, '\n').split('\n')

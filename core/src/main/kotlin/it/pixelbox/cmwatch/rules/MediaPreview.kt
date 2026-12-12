@@ -61,6 +61,23 @@ object MediaPreview {
 
     fun isVideo(mime: String?): Boolean = mime?.startsWith("video/") == true
 
+    /**
+     * app-documenti-espandi-12-12 (Franz 12/12 07:50: «non ho modo di leggerlo tutto»): come si legge intero, nell'app, un testo della
+     * chat. MARKDOWN = reso coi titoli, gli elenchi, le tabelle e il codice; PLAIN = a caratteri fissi; null = non è un testo.
+     */
+    enum class TextView { MARKDOWN, PLAIN }
+
+    private val MD_EXT = Regex("""\.(md|markdown)$""", RegexOption.IGNORE_CASE)
+
+    fun textView(mime: String?, path: String = ""): TextView? {
+        if (kind(mime, path) != Kind.TEXT) return null
+        val m = mime?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        return if (m == "text/markdown" || m == "text/x-markdown" || MD_EXT.containsMatchIn(path)) TextView.MARKDOWN else TextView.PLAIN
+    }
+
+    /** Il testo intero da leggere: a capo Unix, senza righe vuote in fondo. */
+    fun wholeText(text: String): String = text.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n', ' ', '\t')
+
     /** Le prime righe di un testo per l'anteprima, senza righe vuote in fondo; `more` = ce n'erano altre. */
     fun firstLines(text: String, n: Int = TEXT_LINES): Pair<String, Boolean> {
         val all = text.replace("\r\n", "\n").replace('\r', '\n').split('\n').toMutableList()

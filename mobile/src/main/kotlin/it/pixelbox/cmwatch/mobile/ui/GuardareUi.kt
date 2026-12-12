@@ -399,7 +399,22 @@ fun ResultViewer(i: ResultItem, a: GuardareActions, onBack: () -> Unit) {
                 if (shown !is it.pixelbox.cmwatch.rules.Thumbs.Shown.Icon) PreviewBox(shown, Modifier.fillMaxWidth().aspectRatio(if (shown is it.pixelbox.cmwatch.rules.Thumbs.Shown.Image) 3f / 4f else 4f / 3f), big = true)
             }
         }
-        if (kind != Guardare.Kind.VIDEO && kind != Guardare.Kind.IMAGE) V3Pill(stringResource(R.string.watch_open_file)) { a.external(i) }
+        // app-documenti-espandi-12-12: un documento di testo (.md, .txt e simili) si legge intero qui, col markdown reso; «Apri il file»
+        // resta per l'app di sistema.
+        val textView = remember(i.id) { it.pixelbox.cmwatch.rules.MediaPreview.textView(i.mime, i.path) }
+        var docPath by remember(i.id) { mutableStateOf<String?>(null) }
+        var docOpen by remember(i.id) { mutableStateOf(false) }
+        var docFailed by remember(i.id) { mutableStateOf(false) }
+        if (kind != Guardare.Kind.VIDEO && kind != Guardare.Kind.IMAGE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (textView != null) V3Pill(stringResource(R.string.doc_expand)) {
+                docFailed = false
+                if (docPath != null) docOpen = true
+                else a.file(i, Guardare.main(i), false) { p -> if (p == null) docFailed = true else { docPath = p; docOpen = true } }
+            }
+            V3Pill(stringResource(R.string.watch_open_file)) { a.external(i) }
+        }
+        if (docFailed) Text(stringResource(R.string.watch_file_failed), style = V3.Small)
+        docPath?.takeIf { docOpen && textView != null }?.let { p -> DocFullDialog(p, i.path.substringAfterLast('/'), textView!!) { docOpen = false } }
         // app-carta-immagini-26-11: tutti i file dell'invio, le immagini due a due (un tocco le apre intere), gli altri una riga l'uno.
         val rest = remember(i.id) { Guardare.others(i) }
         if (rest.isNotEmpty()) Column(Modifier.fillMaxWidth().testTag("risultato-altri"), verticalArrangement = Arrangement.spacedBy(8.dp)) {

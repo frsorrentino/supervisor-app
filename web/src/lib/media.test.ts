@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoPreview, canPreview, fileKey, firstLines, isVideo, prefetchFile, previewKind, pageHeight, VIDEO_AUTO_MAX } from './media'
+import { autoPreview, canPreview, fileKey, firstLines, isVideo, prefetchFile, previewKind, pageHeight, textView, VIDEO_AUTO_MAX, wholeText } from './media'
 
 describe('la chiave di un file della chat, come FileCache.key nell\'app', () => {
   const video = { path: '/home/franz/bozza.mp4', mime: 'video/mp4', size: 11_402 }
@@ -87,5 +87,26 @@ describe('il file che arriva da solo per condividerlo subito', () => {
     expect(prefetchFile(docx, VIDEO_AUTO_MAX + 1, true, 'tesi.docx')).toBe(false)
     expect(prefetchFile(docx, null, true, 'tesi.docx')).toBe(false)
     expect(prefetchFile('image/png', 2_000_000, false, 'a.png')).toBe(true)
+  })
+})
+
+// app-documenti-espandi-12-12 (Franz 12/12 07:50): il piano .md di 181 righe in chat mostrava solo le prime 12 e il tocco lo passava al
+// browser o a un'altra app; «Espandi» lo apre intero nell'app. Gli stessi casi di MediaPreviewTest sul telefono.
+describe('un testo lungo si legge intero', () => {
+  it('l\'anteprima di un .md lungo è tagliata, e si apre intero col markdown reso', () => {
+    const plan = Array.from({ length: 181 }, (_, i) => `riga ${i + 1}`).join('\n')
+    const { lines, more } = firstLines(plan)
+    expect(lines.split('\n')).toHaveLength(12)
+    expect(more).toBe(true)
+    expect(textView('text/markdown', 'piano.md')).toBe('markdown')
+    expect(textView(null, '/x/2026-12-11-app-antonietta-piano.md')).toBe('markdown')
+    expect(textView('application/octet-stream', 'NOTE.MARKDOWN')).toBe('markdown')
+  })
+  it('gli altri testi a caratteri fissi; pagine e binari no', () => {
+    expect([textView('text/plain', 'log.txt'), textView('application/json', 'a.json'), textView(null, 'script.py')]).toEqual(['plain', 'plain', 'plain'])
+    expect([textView('text/html', 'mock.html'), textView('application/pdf', 'a.pdf'), textView('image/png', 'a.png')]).toEqual([null, null, null])
+  })
+  it('il testo intero tiene ogni riga, con gli a capo Unix', () => {
+    expect(wholeText('a\r\nb\rc\n\n')).toBe('a\nb\nc')
   })
 })

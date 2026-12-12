@@ -9,10 +9,10 @@
   import * as files from './lib/fileActions'
   import { seenByPath } from './lib/guardare'
   import type { MenuKind } from './lib/sessionMenu'
-  import { coming, failed, media, missed, moving, pages as pageSources, texts } from './lib/mediaCache.svelte'
+  import { coming, failed, media, missed, moving, pages as pageSources, texts, wholes } from './lib/mediaCache.svelte'
   import { capable, moves } from './lib/anteprimeAnimate'
   import { FileQueue } from './lib/fileQueue'
-  import { firstLines, previewKind } from './lib/media'
+  import { firstLines, previewKind, wholeText } from './lib/media'
   import { firstPage } from './lib/pdfPreview'
   import { groups, together } from './lib/shareMulti'
   import { allegatiTarget, type CardFiles } from './lib/allegatiCarta'
@@ -1846,7 +1846,7 @@
     if (media[key] || texts[key]) return
     const kind = previewKind(f.mime, path)
     if (kind === 'pdf') { const png = await firstPage(f.blob); if (png) media[key] = URL.createObjectURL(png); else failed[key] = true }
-    else if (kind === 'text') texts[key] = firstLines(await f.blob.text())
+    else if (kind === 'text') { const text = await f.blob.text(); wholes[key] = wholeText(text); texts[key] = firstLines(text) }
     // Franz, 16/10 11:18: HTML e SVG come pagina nel riquadro sandbox; le prime righe restano per «Codice».
     else if (kind === 'page') { const text = await f.blob.text(); pageSources[key] = { mime: f.mime, text }; texts[key] = firstLines(text) }
     else media[key] = URL.createObjectURL(f.blob)
