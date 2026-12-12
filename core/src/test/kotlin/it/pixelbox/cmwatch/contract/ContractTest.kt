@@ -355,8 +355,10 @@ class ContractTest {
         // Dal 1.163 anche «standby» (app-standby-per-te-26-11), senza esempio nemmeno nella fixture del relay: il comando e `on` li prova StandByTest.
         // Dal 1.173 le cinque op root_* (app-root-approva-07-12): la loro fixture è root-sample.json e le prova RootContractTest.
         // Dal 1.174 close_duplicate (app-doppioni-08-12): la sua fixture è duplicate-sample.json e la prova DuplicateContractTest.
+        // Dal 1.176 fav_add e fav_remove (app-preferiti-12-12): li prova FavoritesContractTest.
         assertEquals(setOf(CmdOp.UNFOLLOW, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.HOME_ORDER, CmdOp.FAVICON, CmdOp.SUBAGENTS, CmdOp.SILENCE, CmdOp.STANDBY,
-            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO, CmdOp.CLOSE_DUPLICATE), CmdOp.entries.toSet() - cmds.map { it.op }.toSet())
+            CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO, CmdOp.CLOSE_DUPLICATE,
+            CmdOp.FAV_ADD, CmdOp.FAV_REMOVE), CmdOp.entries.toSet() - cmds.map { it.op }.toSet())
         // Contratto 1.145 (app-tabellone-frazioni-13-11): «max_sessions_set» porta il numero in arg; la risposta buona è il numero
         // confermato, fuori da 1-20 un rifiuto a parole.
         val max = cmds.filter { it.op == CmdOp.MAX_SESSIONS_SET }

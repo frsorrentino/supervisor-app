@@ -175,6 +175,7 @@ private fun FavMenu(st: State, f: Favorite, onDismiss: () -> Unit) {
  * aperta col pallino della sessione; in fondo «Nuova pratica», che crea la cartella nel gruppo (`project_new`, prima il percorso da
  * confermare) e la lancia.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun FavGroupSheet(st: State, fav: Favorite, onDismiss: () -> Unit) {
     val acts = LocalFavActions.current
