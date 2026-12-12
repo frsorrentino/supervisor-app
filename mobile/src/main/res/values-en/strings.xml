@@ -2437,4 +2437,42 @@ It starts at your last message to the master.</string>
     <string name="when_now">now</string>
     <string name="when_min">%1$d min ago</string>
     <string name="when_today">today %1$s</string>
+    <!-- Contratto 1.177 (app-ospite-12-12): il modo ospite -->
+    <string name="guest_title">Matters</string>
+    <string name="guest_who">%1$s\'s access · folder %2$s</string>
+    <string name="guest_usage">This week\'s use</string>
+    <string name="guest_usage_cap">%1$d%% of the cap</string>
+    <string name="guest_usage_pct">%1$d%% of the week</string>
+    <string name="guest_for_you">For you %1$d</string>
+    <string name="guest_pratiche">Your matters · %1$d</string>
+    <string name="guest_search">Search a matter</string>
+    <string name="guest_none">No matters in this folder yet.</string>
+    <string name="guest_none_found">No matter with this name.</string>
+    <string name="guest_reply">Reply</string>
+    <string name="guest_new_pratica">New matter</string>
+    <string name="guest_new_pratica_sub">The name of the matter\'s folder, for instance expropriation-lot-7.</string>
+    <string name="guest_create">Create</string>
+    <string name="guest_expired">This access has expired: the matters can be read, but no longer written to. A new QR is needed to go on.</string>
+    <string name="guest_at_cap">The weekly cap is reached: the matters can be read, but new messages start again when whoever gave you access raises it.</string>
+    <string name="guest_stale">No updates for %1$d min: the PC may be off, or the access removed.</string>
+    <string name="guest_resume">Resume the last conversation</string>
+    <string name="guest_resume_sub">it reopens where it was left</string>
+    <string name="guest_new_session">New session</string>
+    <string name="guest_new_session_sub">a new conversation in this matter</string>
+    <string name="guest_nothing_allowed">With this access the closed matters can only be read.</string>
+    <string name="guest_no_past">No past conversation in this matter.</string>
+    <string name="guest_cap_owner">Whoever gave you access decides the cap.</string>
+    <string name="guest_notifications">Notifications</string>
+    <string name="guest_notify_ask">When a matter asks you something</string>
+    <string name="guest_notify_doc">When a document is ready</string>
+    <string name="guest_notify_done">When each matter finishes its work</string>
+    <string name="guest_look">Look</string>
+    <string name="guest_theme">Theme</string>
+    <string name="guest_exit">Leave this access</string>
+    <string name="guest_exit_sub">To come back you need a new QR from whoever gave you access.</string>
+    <string name="guest_exit_ok">Leave</string>
+    <!-- app-ospite-12-12: un QR d'ospite su un'app già abbinata -->
+    <string name="guest_over_title">This is a guest QR</string>
+    <string name="guest_over_text">This phone is paired as one of your devices. With the guest QR it would see only one folder and stop being yours: to get it back you will need to pair it again from the PC.</string>
+    <string name="guest_over_ok">Use the guest QR</string>
 </resources>

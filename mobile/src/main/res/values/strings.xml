@@ -2503,4 +2503,42 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="when_now">adesso</string>
     <string name="when_min">%1$d min fa</string>
     <string name="when_today">oggi %1$s</string>
+    <!-- Contratto 1.177 (app-ospite-12-12): il modo ospite -->
+    <string name="guest_title">Pratiche</string>
+    <string name="guest_who">accesso di %1$s · cartella %2$s</string>
+    <string name="guest_usage">Uso della settimana</string>
+    <string name="guest_usage_cap">%1$d%% del tetto</string>
+    <string name="guest_usage_pct">%1$d%% della settimana</string>
+    <string name="guest_for_you">Per te %1$d</string>
+    <string name="guest_pratiche">Le tue pratiche · %1$d</string>
+    <string name="guest_search">Cerca una pratica</string>
+    <string name="guest_none">Ancora nessuna pratica in questa cartella.</string>
+    <string name="guest_none_found">Nessuna pratica con questo nome.</string>
+    <string name="guest_reply">Rispondi</string>
+    <string name="guest_new_pratica">Nuova pratica</string>
+    <string name="guest_new_pratica_sub">Il nome della cartella della pratica, per esempio esproprio-lotto-7.</string>
+    <string name="guest_create">Crea</string>
+    <string name="guest_expired">Questo accesso è scaduto: le pratiche si leggono, ma non si scrive più. Per continuare serve un QR nuovo.</string>
+    <string name="guest_at_cap">Il tetto della settimana è raggiunto: le pratiche si leggono, ma i messaggi nuovi ripartono quando chi ti ha dato l\'accesso lo alza.</string>
+    <string name="guest_stale">Nessun aggiornamento da %1$d min: il PC potrebbe essere spento, o l\'accesso tolto.</string>
+    <string name="guest_resume">Riprendi l\'ultima conversazione</string>
+    <string name="guest_resume_sub">si riapre dove si era rimasti</string>
+    <string name="guest_new_session">Nuova sessione</string>
+    <string name="guest_new_session_sub">una conversazione nuova in questa pratica</string>
+    <string name="guest_nothing_allowed">Con questo accesso le pratiche chiuse si leggono soltanto.</string>
+    <string name="guest_no_past">Nessuna conversazione passata in questa pratica.</string>
+    <string name="guest_cap_owner">Il tetto lo decide chi ti ha dato l\'accesso.</string>
+    <string name="guest_notifications">Notifiche</string>
+    <string name="guest_notify_ask">Quando una pratica ti chiede qualcosa</string>
+    <string name="guest_notify_doc">Quando un documento è pronto</string>
+    <string name="guest_notify_done">A fine lavoro di ogni pratica</string>
+    <string name="guest_look">Aspetto</string>
+    <string name="guest_theme">Tema</string>
+    <string name="guest_exit">Esci da questo accesso</string>
+    <string name="guest_exit_sub">Per rientrare serve un QR nuovo da chi ti ha dato l\'accesso.</string>
+    <string name="guest_exit_ok">Esci</string>
+    <!-- app-ospite-12-12: un QR d'ospite su un'app già abbinata -->
+    <string name="guest_over_title">Questo è un QR d\'ospite</string>
+    <string name="guest_over_text">Questo telefono è abbinato come dispositivo tuo. Con il QR d\'ospite vedrebbe solo una cartella e smetterebbe di essere tuo: per riaverlo servirà abbinarlo di nuovo dal PC.</string>
+    <string name="guest_over_ok">Usa il QR d\'ospite</string>
 </resources>

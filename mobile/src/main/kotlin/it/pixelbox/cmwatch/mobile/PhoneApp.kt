@@ -194,7 +194,8 @@ class PhoneApp : Application() {
         if (s.demoMode || !s.paired) return
         val watchPaired = PairingRecord.fromJson(s.pairingJson)?.watchName != null
         for (a in Wake.plan(prev, cur)) when (a) {
-            is Wake.Action.Notify -> if (!foreground()) {
+            // app-ospite-12-12: in modo ospite contano le sue tre scelte (GuestNotifyPrefs).
+            is Wake.Action.Notify -> if (!foreground() && (cur.guest == null || GuestNotifyPrefs.allows(GuestNotifyPrefs.read(this), a.kind, cur.sessions.firstOrNull { it.name == a.session }))) {
                 // Contratto 1.62: Franz è al PC su quella sessione, la notifica arriva senza suono.
                 val mode = if (cur.sessions.firstOrNull { it.name == a.session }?.atPc == true) PhoneAlert.Mode.SILENT
                     else PhoneAlert.mode(a.kind, watchPaired, watchPaired && watch.reachable())
@@ -265,6 +266,20 @@ class PhoneApp : Application() {
 
     /** Dopo l'accoppiamento o il suo rifacimento: il Transport cambia a caldo. */
     fun reconfigure() { scope.launch { transport.switchTo(choose(prefs.current())); subscribeTopic() } }
+
+    /**
+     * app-ospite-12-12: «Esci da questo accesso». L'app torna da abbinare: via la chiave dell'ospite, il suo canale e il suo topic; per
+     * rientrare serve un QR nuovo. Il PC non sa niente di questa uscita: l'accesso resta in «Accessi condivisi» finché Franz non lo toglie.
+     */
+    fun leaveGuest() {
+        scope.launch {
+            FirebaseBoot.active?.topic?.let { t -> runCatching { FirebaseMessaging.getInstance().unsubscribeFromTopic(t) } }
+            val plain = FirebaseConfig.fromJson(prefs.current().firebaseJson)?.copy(gid = null, topic = FirebaseConfig.DEFAULT_TOPIC)
+            prefs.update { it.copy(paired = false, wrappedKey = null, pairingJson = null, firebaseJson = plain?.toJson() ?: it.firebaseJson) }
+            plain?.let { FirebaseBoot.rechannel(it) }
+            transport.switchTo(choose(prefs.current()))
+        }
+    }
 
     /** In Demo si è sempre «in linea»: i comandi vanno al finto, mai in coda verso il PC vero (revisione 29/09). */
     fun isOnline(): Boolean {

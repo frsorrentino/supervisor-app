@@ -57,6 +57,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import it.pixelbox.cmwatch.pairing.PairingRecord
@@ -359,10 +362,14 @@ class MainActivity : ComponentActivity() {
                         else -> Unit
                     }
                 }
+                // app-ospite-12-12: un QR d'ospite su un'app abbinata a Franz la toglierebbe dai suoi dispositivi: prima si chiede.
+                var guestOver by remember { mutableStateOf<String?>(null) }
                 fun scan() {
                     scope.launch {
                         when (val r = Scanner.scan(this@MainActivity)) {
-                            is Scanner.Result.Read -> app.pairing.run(r.text)
+                            is Scanner.Result.Read -> if (it.pixelbox.cmwatch.pairing.PairQr.parse(r.text)?.guest == true && settings?.paired == true &&
+                                it.pixelbox.cmwatch.pairing.FirebaseConfig.fromJson(settings?.firebaseJson)?.gid == null) guestOver = r.text
+                                else app.pairing.run(r.text)
                             Scanner.Result.Unavailable -> paste = true
                             Scanner.Result.Cancelled -> Unit
                         }
@@ -370,6 +377,15 @@ class MainActivity : ComponentActivity() {
                 }
                 // Indietro da un errore: si torna alla schermata di prima, niente resta a metà.
                 BackHandler(enabled = ui.phase == Phase.FAILED) { app.pairing.reset() }
+                guestOver?.let { text ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { guestOver = null },
+                        title = { Text(androidx.compose.ui.res.stringResource(R.string.guest_over_title)) },
+                        text = { Text(androidx.compose.ui.res.stringResource(R.string.guest_over_text)) },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { guestOver = null; scope.launch { app.pairing.run(text) } }) { Text(androidx.compose.ui.res.stringResource(R.string.guest_over_ok)) } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { guestOver = null }) { Text(androidx.compose.ui.res.stringResource(android.R.string.cancel)) } },
+                    )
+                }
                 val s = settings ?: return@CmPhoneTheme
                 when {
                     ui.phase != Phase.IDLE -> PairingScreen(
@@ -492,6 +508,31 @@ class MainActivity : ComponentActivity() {
         // app-ospite-12-12 (contratto 1.177): la cartella che si sta condividendo con accesso limitato, e «Accessi condivisi».
         var shareFolder by rememberSaveable { mutableStateOf<String?>(null) }
         var sharesOpen by rememberSaveable { mutableStateOf(false) }
+        // app-ospite-12-12: il modo ospite (contratto 1.177) — impostazioni, foglio della pratica chiusa, «Nuova pratica», notifiche.
+        var guestSettings by rememberSaveable { mutableStateOf(false) }
+        var guestPratica by remember { mutableStateOf<it.pixelbox.cmwatch.rules.GuestHome.Pratica?>(null) }
+        var guestNew by rememberSaveable { mutableStateOf(false) }
+        var guestNewBusy by remember { mutableStateOf(false) }
+        var guestNotify by remember { mutableStateOf(GuestNotifyPrefs.read(this@MainActivity)) }
+        val guestActs = remember {
+            it.pixelbox.cmwatch.mobile.ui.GuestActions(
+                openSession = { n -> open = n },
+                pratica = { p -> guestPratica = p },
+                answer = { n, k -> tapResult(scope, getString(R.string.tap_answered, n)) { app.repo.answer(n, k) } },
+                newPratica = { guestNew = true },
+                settings = { guestSettings = true },
+            )
+        }
+        /** «Riprendi l'ultima conversazione»: la più recente della cartella fra quelle di `conversations`, riaperta con `reopen`. */
+        fun resumePratica(p: it.pixelbox.cmwatch.rules.GuestHome.Pratica) {
+            scope.launch {
+                val id = runCatching { app.repo.command(CmdOp.CONVERSATIONS, null, null) }.getOrNull()
+                val r = id?.let { i -> kotlinx.coroutines.withTimeoutOrNull(30_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
+                val last = r?.takeIf { it.ok }?.let { x -> it.pixelbox.cmwatch.rules.Shares.conversations(x.text).firstOrNull { c -> c.cwd.trimEnd('/') == p.path.trimEnd('/') || p.path.endsWith("/" + c.folder) } }
+                if (last == null) android.widget.Toast.makeText(this@MainActivity, r?.takeIf { !it.ok }?.text ?: getString(R.string.guest_no_past), android.widget.Toast.LENGTH_LONG).show()
+                else tapResult(scope, getString(R.string.tap_reopening, p.name)) { app.repo.command(CmdOp.REOPEN, null, last.id) }
+            }
+        }
         val shareActs = remember {
             suspend fun shareSend(op: CmdOp, arg: String?, text: String?, settings: it.pixelbox.cmwatch.rules.ShareSettings?): it.pixelbox.cmwatch.contract.CmdResult? {
                 val id = runCatching { app.repo.command(op, null, arg, text, settings = settings?.toJson()) }.getOrNull() ?: return null
@@ -3407,6 +3448,64 @@ class MainActivity : ComponentActivity() {
         // Prima del primo stato lo scheletro con la forma che arriva, mai la pagina del telefono; arrivato lo stato, la pagina
         // entra in un terzo della coreografia (come `.pboot` della web).
         val bootSeen = remember { booleanArrayOf(false) }
+        // app-ospite-12-12 (contratto 1.177): abbinata con un QR d'ospite, l'app è solo questo: la home a elenco delle pratiche, la chat di
+        // una sessione, le impostazioni minime. Niente master, Lavori, Risorse, menu, tabellone: lo stato dell'ospite non li ha comunque.
+        val guestNow = state?.guest
+        if (guestNow != null && state != null) {
+            val gs = state
+            val openS = open?.let { x -> gs.sessions.firstOrNull { it.name == x } }
+            when {
+                openS != null -> {
+                    it.pixelbox.cmwatch.mobile.ui.PageBackHandler { open = null }
+                    val pageEntries = ChatFeed.pageEntries(openS.name, chatName, entriesOwner, entries, feedCache)
+                    sessionPage(openS, pageEntries, null, true, null, null, true, {
+                        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.IconButton(onClick = { open = null }) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, getString(R.string.settings_back), tint = it.pixelbox.cmwatch.mobile.ui.Cm.text)
+                            }
+                            Text(openS.name, style = it.pixelbox.cmwatch.mobile.ui.V3.Name.copy(fontSize = 20.sp), color = it.pixelbox.cmwatch.mobile.ui.Cm.text, maxLines = 1)
+                        }
+                    }, null)
+                }
+                guestSettings -> {
+                    it.pixelbox.cmwatch.mobile.ui.PageBackHandler { guestSettings = false }
+                    it.pixelbox.cmwatch.mobile.ui.PageIn {
+                        it.pixelbox.cmwatch.mobile.ui.GuestSettingsScreen(
+                            guestNow, guestNotify, onNotify = { n -> guestNotify = n; GuestNotifyPrefs.save(this@MainActivity, n) },
+                            themeLabel = getString(when (themeChoice) {
+                                it.pixelbox.cmwatch.rules.AppTheme.Choice.AUTO -> R.string.theme_auto
+                                it.pixelbox.cmwatch.rules.AppTheme.Choice.DAY -> R.string.theme_day
+                                it.pixelbox.cmwatch.rules.AppTheme.Choice.NIGHT -> R.string.theme_night
+                            }),
+                            onTheme = {
+                                val c = it.pixelbox.cmwatch.rules.AppTheme.Choice.entries.let { all -> all[(all.indexOf(themeChoice) + 1) % all.size] }
+                                themeChoice = c; applyTheme(c)
+                            },
+                            onBack = { guestSettings = false },
+                            onExit = { guestSettings = false; app.leaveGuest() },
+                        )
+                    }
+                }
+                else -> it.pixelbox.cmwatch.mobile.ui.GuestHomeScreen(gs, guestNow, now, (snap.freshness as? Freshness.Stale)?.minutes, guestActs)
+            }
+            guestPratica?.let { p ->
+                it.pixelbox.cmwatch.mobile.ui.PraticaSheet(p, guestNow,
+                    onResume = if ("conversations" in gs.ops.orEmpty()) ({ guestPratica = null; resumePratica(p) }) else null,
+                    onNew = if ("launch" in gs.ops.orEmpty()) ({ guestPratica = null; tapResult(scope, getString(R.string.tap_launched, p.name)) { app.repo.command(CmdOp.LAUNCH, null, p.path, null) } }) else null,
+                    onDismiss = { guestPratica = null })
+            }
+            if (guestNew) it.pixelbox.cmwatch.mobile.ui.NewGuestPraticaDialog(guestNewBusy, onDismiss = { guestNew = false }) { name ->
+                guestNewBusy = true
+                scope.launch {
+                    // Contratto 1.177: `project_new` senza `arg` crea la pratica nella cartella dell'accesso; confermata subito, ci si apre la sessione.
+                    val id = runCatching { app.repo.command(CmdOp.PROJECT_NEW, null, null, name, confirm = true) }.getOrNull()
+                    val r = id?.let { i -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
+                    guestNewBusy = false
+                    if (r?.ok == true) { guestNew = false; r.session?.let { n -> open = n } }
+                    else android.widget.Toast.makeText(this@MainActivity, r?.text ?: getString(R.string.chat_no_answer), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        } else
         if (wide && (state == null || summary == null)) { bootSeen[0] = true; it.pixelbox.cmwatch.mobile.ui.TabletBoot(seenCols.size, widthDp, master = true) }
         else if (wide && state != null && summary != null) SharedTransitionLayout(Modifier.then(if (!bootSeen[0]) Modifier else {
             val boot = remember { androidx.compose.animation.core.Animatable(0f) }
