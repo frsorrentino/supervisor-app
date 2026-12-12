@@ -17,6 +17,8 @@ import it.pixelbox.cmwatch.contract.State
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.Accounts
 import it.pixelbox.cmwatch.rules.LaunchSuggest
+import it.pixelbox.cmwatch.rules.Favorites
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.CreateNewFolder
 
@@ -44,6 +46,7 @@ fun LaunchSheet(
     onLaunch: (project: Project, firstMessage: String) -> Unit,
 ) {
     val parents = state.projectParents.orEmpty()
+    val favs = LocalFavActions.current
     var making by rememberSaveable { mutableStateOf(false) }
     var parent by rememberSaveable { mutableStateOf(parents.firstOrNull()) }
     var confirmPath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -123,9 +126,19 @@ fun LaunchSheet(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     AccountMark(personal, size = 14.dp)
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(highlight(p.name, typed), style = MaterialTheme.typography.bodyLarge, color = Cm.text)
                         Text(p.path.substringBeforeLast('/').substringAfterLast('/'), style = MaterialTheme.typography.bodySmall, color = Cm.text2)
+                    }
+                    // app-preferiti-12-12: la stella aggiunge o toglie il preferito; l'elenco dei preferiti sta in coda a Sessioni.
+                    favs?.takeIf { Favorites.canFav(state) }?.let { f ->
+                        val on = Favorites.isFav(state, p.path)
+                        androidx.compose.material3.IconButton(onClick = { if (on) f.remove(p.path, p.name, false) else f.add(p.path, false, p.name) }, modifier = Modifier.size(40.dp).testTag("lancia-stella")) {
+                            Icon(
+                                if (on) androidx.compose.material.icons.Icons.Rounded.Star else androidx.compose.material.icons.Icons.Rounded.StarOutline,
+                                stringResource(if (on) R.string.fav_star_off else R.string.fav_star), tint = if (on) FavGold else Cm.text2, modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
                 }
             }

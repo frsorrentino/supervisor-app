@@ -1481,6 +1481,39 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="file_page_full">Schermo intero</string>
     <!-- app-documenti-espandi-12-12: il testo intero di un documento della chat, a tutto schermo col markdown reso. -->
     <string name="doc_expand">Espandi</string>
+    <!-- app-preferiti-12-12: la sezione «Preferiti» in coda a «Sessioni», il foglio del gruppo, le voci di menu e la stella in Lancia. -->
+    <string name="home_favorites">Preferiti</string>
+    <string name="fav_jump">Vai ai preferiti</string>
+    <string name="fav_add">Aggiungi ai preferiti</string>
+    <string name="fav_add_sub">Solo questa cartella</string>
+    <string name="fav_add_parent">Aggiungi %1$s ai preferiti</string>
+    <string name="fav_add_parent_sub">La cartella madre, con le sue pratiche in un foglio</string>
+    <string name="fav_remove">Togli dai preferiti</string>
+    <string name="fav_remove_sub">La cartella e le sessioni restano</string>
+    <string name="fav_added">%1$s nei preferiti</string>
+    <string name="fav_removed">%1$s tolta dai preferiti</string>
+    <string name="fav_resume">Riprendi</string>
+    <string name="fav_open">Apri</string>
+    <string name="fav_resume_sub">Quello che fa il tocco</string>
+    <string name="fav_new">Nuova sessione</string>
+    <string name="fav_new_sub">Da capo, nella stessa cartella</string>
+    <string name="fav_missing">cartella non trovata</string>
+    <string name="fav_search">Cerca una pratica</string>
+    <plurals name="fav_pratiche">
+        <item quantity="one">1 pratica</item>
+        <item quantity="other">%d pratiche</item>
+    </plurals>
+    <string name="fav_new_pratica">Nuova pratica</string>
+    <string name="fav_new_name">Nome della pratica</string>
+    <string name="fav_new_hint">Minuscole, cifre e trattini</string>
+    <string name="fav_new_first">Primo messaggio</string>
+    <string name="fav_new_go">Avanti</string>
+    <string name="fav_new_create">Crea e lancia</string>
+    <string name="fav_no_match">Nessuna pratica con questo nome</string>
+    <string name="fav_star">Aggiungi ai preferiti</string>
+    <string name="fav_star_off">Togli dai preferiti</string>
+    <string name="fav_working">al lavoro</string>
+    <string name="fav_closed">chiusa</string>
     <string name="show_preview">Mostra anteprima</string>
     <!-- Gantt della notte (bozze A e B approvate da Franz il 21/10 alle 10:29) -->
     <string name="night_view_projects">Progetti</string>

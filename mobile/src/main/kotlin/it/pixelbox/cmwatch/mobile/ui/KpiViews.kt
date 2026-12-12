@@ -314,7 +314,7 @@ internal fun BoardCard(modifier: Modifier = Modifier, above: Boolean = false, be
  * lo stato su una riga, o la barra col suo numero; il tocco apre la voce.
  */
 @Composable
-internal fun BoardRow(drag: Modifier, title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String?, count: String? = null, right: String? = null, bar: (@Composable (Modifier) -> Unit)? = null, number: String? = null, tone: Color? = null, open: Boolean? = null, dot: Color? = null, nav: Boolean = false, hot: Boolean = false, alarm: Boolean = false, onToggle: () -> Unit) {
+internal fun BoardRow(drag: Modifier, title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String?, count: String? = null, right: String? = null, bar: (@Composable (Modifier) -> Unit)? = null, number: String? = null, tone: Color? = null, open: Boolean? = null, dot: Color? = null, nav: Boolean = false, hot: Boolean = false, alarm: Boolean = false, star: (() -> Unit)? = null, onToggle: () -> Unit) {
     val ink = tone ?: if (hot) V3.Wait else null
     Row(Modifier.fillMaxWidth().then(if (alarm) Modifier.background(V3.Wait.copy(alpha = 0.14f)) else Modifier).hotEdge(hot).then(drag).handCursor().clickable(onClick = onToggle).then(if (tag != null) Modifier.testTag(tag) else Modifier).heightIn(min = 48.dp).padding(start = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = ink ?: V3.Tx2, modifier = Modifier.size(20.dp))
@@ -326,6 +326,7 @@ internal fun BoardRow(drag: Modifier, title: String, icon: androidx.compose.ui.g
         if (number != null) { Spacer(Modifier.width(10.dp)); Text(number, style = V3.Meter.copy(color = ink ?: V3.Tx2), maxLines = 1) }
         else right?.let { Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { OneLineText(it, V3.Small.copy(fontSize = 14.sp, lineHeight = 18.sp, color = ink ?: V3.Tx2)) } }
         dot?.let { c -> Box(Modifier.padding(start = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c)) }
+        star?.let { go -> FavJumpStar(go) }
         if (open != null) SectionArrow(open)
         else if (nav) Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
     }
@@ -337,8 +338,8 @@ internal fun SectionArrow(open: Boolean) =
     Icon(if (open) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
 
 @Composable
-internal fun SlotRow(drag: Modifier, title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, count: String? = null, right: String? = null, tag: String? = null, open: Boolean? = null, dot: Color? = null, nav: Boolean = false, hot: Boolean = false, names: List<String>? = null, onToggle: () -> Unit) {
-    if (LocalBoardRow.current) return BoardRow(drag, title, icon, tag, count, right ?: names?.joinToString(" · "), open = open, dot = dot, nav = nav, hot = hot, onToggle = onToggle)
+internal fun SlotRow(drag: Modifier, title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, count: String? = null, right: String? = null, tag: String? = null, open: Boolean? = null, dot: Color? = null, nav: Boolean = false, hot: Boolean = false, names: List<String>? = null, star: (() -> Unit)? = null, onToggle: () -> Unit) {
+    if (LocalBoardRow.current) return BoardRow(drag, title, icon, tag, count, right ?: names?.joinToString(" · "), open = open, dot = dot, nav = nav, hot = hot, star = star, onToggle = onToggle)
     if (LocalSlotLine.current) Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
     Column(Modifier.fillMaxWidth().hotEdge(hot).then(drag).handCursor().clickable(onClick = onToggle).then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(start = 14.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)) {
         Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -348,6 +349,7 @@ internal fun SlotRow(drag: Modifier, title: String, icon: androidx.compose.ui.gr
             count?.let { SectionCount(it, hot, V3.Name.copy(fontSize = 12.5.sp), Modifier.padding(start = 6.dp)) }
             Spacer(Modifier.weight(1f))
             dot?.let { c -> Box(Modifier.padding(end = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c)) }
+            star?.let { go -> FavJumpStar(go) }
             if (open != null) SectionArrow(open)
             else if (nav) Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx3, modifier = Modifier.padding(start = 4.dp).size(24.dp))
         }

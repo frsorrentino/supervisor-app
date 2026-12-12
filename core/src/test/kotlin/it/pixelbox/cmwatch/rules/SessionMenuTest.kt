@@ -104,4 +104,36 @@ class SessionMenuTest {
         val st2 = st.copy(sessions = st.sessions + other)
         assertEquals(SessionMenu.Mine(), SessionMenu.mine(st2, "web", null, DecisionsPage(groups = listOf(DecisionGroup("g", items = listOf(DecisionItem(kind = "ok", task = "a", session = "web"))))), null))
     }
+
+    // app-preferiti-12-12: gli stessi casi di sessionMenu.test.ts.
+    private val w = "/home/franz/Desktop/workspaces"
+    private fun favSt(vararg ss: Session, ops: List<String> = listOf("fav_add", "fav_remove"), projects: List<it.pixelbox.cmwatch.contract.Project> = listOf(it.pixelbox.cmwatch.contract.Project("$w/personali/antonietta/canile", "canile", "personale")), favorites: List<it.pixelbox.cmwatch.contract.Favorite>? = null) =
+        State(v = 1, ts = 0, host = "pc", sessions = ss.toList(), ops = ops, projects = projects, favorites = favorites, projectParents = listOf("$w/personali/"))
+    private fun canile() = Session(id = "canile", name = "canile", account = "personale", project = "personali/antonietta/canile", state = SessionState.IDLE, since = 0)
+
+    @Test fun favouritesAfterFollowWithTheParentAsAGroup() {
+        val c = canile()
+        val m = SessionMenu.entries(c, favSt(c))
+        assertEquals(listOf(Kind.FOLLOW, Kind.FAV, Kind.FAV_PARENT), kinds(m))
+        assertEquals("$w/personali/antonietta/canile", m[1].path)
+        assertEquals(false, m[1].on)
+        assertEquals("$w/personali/antonietta", m[2].path)
+    }
+
+    @Test fun noFavouritesWithoutTheOpOrThePath() {
+        val c = canile()
+        assertEquals(listOf(Kind.FOLLOW), kinds(SessionMenu.entries(c, favSt(c, ops = listOf("launch")))))
+        assertEquals(listOf(Kind.FOLLOW), kinds(SessionMenu.entries(c, favSt(c, projects = emptyList()))))
+    }
+
+    @Test fun alreadyAFavouriteAndTheParentAlreadyAGroup() {
+        val c = canile()
+        val favs = listOf(
+            it.pixelbox.cmwatch.contract.Favorite("$w/personali/antonietta", "antonietta", group = true),
+            it.pixelbox.cmwatch.contract.Favorite("$w/personali/antonietta/canile", "canile"),
+        )
+        val m = SessionMenu.entries(c, favSt(c, favorites = favs))
+        assertEquals(listOf(Kind.FOLLOW, Kind.FAV), kinds(m))
+        assertEquals(true, m[1].on)
+    }
 }

@@ -11,6 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PowerSettingsNew
@@ -60,6 +63,7 @@ class SessionMenuActions(
 @Composable
 fun sessionMenuEntries(s: Session, items: List<SessionMenu.Item>, a: SessionMenuActions): List<MenuEntry> {
     val counted: @Composable (Int, Int) -> String = { title, n -> stringResource(R.string.smenu_count, stringResource(title), n) }
+    val favs = LocalFavActions.current
     return items.mapNotNull { i ->
         when (i.kind) {
             Kind.CHANGES -> a.changes?.let { MenuEntry(Icons.Outlined.Add, a.changesTitle.orEmpty(), a.changesSub.orEmpty(), onClick = it) }
@@ -72,6 +76,19 @@ fun sessionMenuEntries(s: Session, items: List<SessionMenu.Item>, a: SessionMenu
                 stringResource(if (s.followed) R.string.unfollow else R.string.follow),
                 stringResource(if (s.followed) R.string.unfollow_sub else R.string.follow_sub),
             ) { a.follow(!s.followed) }
+            // app-preferiti-12-12: «Aggiungi ai preferiti» o «Togli», e la cartella madre come gruppo; le azioni da LocalFavActions.
+            Kind.FAV -> i.path?.let { p ->
+                val name = p.substringAfterLast('/')
+                MenuEntry(
+                    if (i.on) Icons.Outlined.StarOutline else Icons.Outlined.Star,
+                    stringResource(if (i.on) R.string.fav_remove else R.string.fav_add),
+                    stringResource(if (i.on) R.string.fav_remove_sub else R.string.fav_add_sub),
+                ) { favs?.let { f -> if (i.on) f.remove(p, name, false) else f.add(p, false, name) } }
+            }
+            Kind.FAV_PARENT -> i.path?.let { p ->
+                val name = p.substringAfterLast('/')
+                MenuEntry(Icons.Outlined.CreateNewFolder, stringResource(R.string.fav_add_parent, name), stringResource(R.string.fav_add_parent_sub)) { favs?.add(p, true, name) }
+            }
             Kind.ASK_MASTER -> a.askMaster?.let { MenuEntry(Icons.Outlined.SupervisorAccount, stringResource(R.string.ask_master), stringResource(R.string.ask_master_sub), onClick = it) }
             Kind.OPEN_IN_CLAUDE -> a.openInClaude?.let { MenuEntry(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open_in_claude), stringResource(R.string.open_in_claude_sub), onClick = it) }
             Kind.TERMINAL -> a.terminal?.let { MenuEntry(Icons.Outlined.Terminal, stringResource(R.string.terminal), stringResource(R.string.terminal_sub), onClick = it) }

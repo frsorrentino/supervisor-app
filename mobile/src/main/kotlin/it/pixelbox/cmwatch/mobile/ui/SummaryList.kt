@@ -554,6 +554,20 @@ fun SummaryList(
         }
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState(scrollMemo?.get(0) ?: 0, scrollMemo?.get(1) ?: 0)
+    // app-preferiti-12-12 (Franz 12/12 07:49): la stellina della testata di Sessioni scorre fino alla sezione Preferiti. La voce può non
+    // essere ancora composta: si scorre a passi finché compare, poi le si va sopra.
+    val favN = menuState?.let { fs -> it.pixelbox.cmwatch.rules.Favorites.favoritesOf(fs).size } ?: 0
+    val favScope = androidx.compose.runtime.rememberCoroutineScope()
+    val jumpToFavorites: () -> Unit = {
+        favScope.launch {
+            repeat(12) {
+                val at = listState.layoutInfo.visibleItemsInfo.firstOrNull { v -> v.key == FAV_KEY }
+                if (at != null) { listState.animateScrollToItem(at.index); return@launch }
+                if (!listState.canScrollForward) return@launch
+                listState.animateScrollBy(listState.layoutInfo.viewportSize.height * 0.8f)
+            }
+        }
+    }
     // Effetto D: quanto è scesa la lista, per la testata che si compatta (`HomeScroll`); oltre la prima voce vale «molto».
     if (parts == null) androidx.compose.runtime.DisposableEffect(listState) { onDispose { HomeScroll.px.floatValue = 0f } }
     if (parts == null) androidx.compose.runtime.LaunchedEffect(listState) {
@@ -977,7 +991,8 @@ fun SummaryList(
                 // voci che Franz ci mette (app-in-cima-uguali-03-11), con la freccia che apre e chiude la lista; non si prende (niente zona
                 // di trascinamento). Nella colonna della plancia la testata della colonna la dice già (bozza 19).
                 if (parts == null) BoardCard(moving(), boardAbove("sessions"), boardBelow("sessions")) {
-                    SlotRow(Modifier, stringResource(R.string.home_sec_sessions), androidx.compose.material.icons.Icons.Outlined.PlayCircle, model.open.toString(), line.ifEmpty { null }, "home-sez-sessioni", sessionsOpen, dot = if (waitRows.isNotEmpty()) V3.Wait else null, names = boardNames) { if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) toggle() }
+                    SlotRow(Modifier, stringResource(R.string.home_sec_sessions), androidx.compose.material.icons.Icons.Outlined.PlayCircle, model.open.toString(), line.ifEmpty { null }, "home-sez-sessioni", sessionsOpen, dot = if (waitRows.isNotEmpty()) V3.Wait else null, names = boardNames,
+                        star = if (favN > 0) ({ if (!sessionsOpen) toggle(); jumpToFavorites() }) else null) { if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) toggle() }
                 }
             }
             if (parts != null) renderBand()
@@ -999,7 +1014,11 @@ fun SummaryList(
                     if (fin.isNotEmpty() && bf == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { V3Pill(stringResource(R.string.close_finished_n, fin.size)) { closeAsk = fin.map { x -> x.name } } }
                 }
             }
+            // app-preferiti-12-12 (Franz 12/12 07:37): la sezione Preferiti in coda a Sessioni.
+            if (listOpen && bf == null && favN > 0) menuState?.let { fs -> item(key = FAV_KEY) { Box(moving().padding(top = 4.dp)) { FavSection(fs) } } }
         }
+        // Senza sessioni vive la lista non c'è, i preferiti sì.
+        if (!sessionsLive && favN > 0) menuState?.let { fs -> item(key = FAV_KEY) { Box(moving().padding(top = 4.dp)) { FavSection(fs) } } }
         }
         val renderNotte: () -> Unit = {
             val g = nightGroup
@@ -2791,3 +2810,6 @@ private fun Modifier.bleedStart(d: androidx.compose.ui.unit.Dp): Modifier = this
     val p = m.measure(c.copy(minWidth = (c.minWidth + e).coerceAtMost(c.maxWidth + e), maxWidth = if (c.hasBoundedWidth) c.maxWidth + e else c.maxWidth))
     layout((p.width - e).coerceAtLeast(0), p.height) { p.place(-e, 0) }
 })
+
+/** La chiave della sezione Preferiti nella lista della home (app-preferiti-12-12). */
+private const val FAV_KEY = "favorites"

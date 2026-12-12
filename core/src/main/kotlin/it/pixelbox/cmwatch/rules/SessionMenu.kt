@@ -13,10 +13,13 @@ import it.pixelbox.cmwatch.contract.State
  * menu?»). Qui l'ordine e quali voci ci sono; i testi e le icone li mette chi disegna. Le voci vuote non compaiono.
  */
 object SessionMenu {
-    enum class Kind { CHANGES, PROVE, DECIDI, GUARDA, SEGUITI, FOLLOW, ASK_MASTER, OPEN_IN_CLAUDE, TERMINAL, RESTART_CLEAN, EXIT }
+    enum class Kind { CHANGES, PROVE, DECIDI, GUARDA, SEGUITI, FOLLOW, FAV, FAV_PARENT, ASK_MASTER, OPEN_IN_CLAUDE, TERMINAL, RESTART_CLEAN, EXIT }
 
-    /** Una voce; `n` è il numero accanto al titolo per le voci di Tocca a te. */
-    data class Item(val kind: Kind, val n: Int = 0)
+    /**
+     * Una voce; `n` è il numero accanto al titolo per le voci di Tocca a te. app-preferiti-12-12: su FAV `path` è la cartella della
+     * sessione e `on` dice se è già fra i preferiti; su FAV_PARENT `path` è la cartella madre da aggiungere come gruppo.
+     */
+    data class Item(val kind: Kind, val n: Int = 0, val path: String? = null, val on: Boolean = false)
 
     /** Le voci di Tocca a te che riguardano la sessione, nell'ordine della categoria (Prova, Decidi, Guarda, Segui). */
     data class Mine(val prove: Int = 0, val decidi: Int = 0, val guarda: Int = 0, val seguiti: Int = 0)
@@ -63,6 +66,12 @@ object SessionMenu {
             if (mine.guarda > 0) add(Item(Kind.GUARDA, mine.guarda))
             if (mine.seguiti > 0) add(Item(Kind.SEGUITI, mine.seguiti))
             add(Item(Kind.FOLLOW))
+            // app-preferiti-12-12: «Aggiungi ai preferiti» o «Togli», poi la cartella madre come gruppo, dove ha senso (gemello di sessionMenu.ts).
+            val path = if (Favorites.canFav(st)) Favorites.sessionPath(st, s) else null
+            if (path != null) {
+                add(Item(Kind.FAV, path = path, on = Favorites.isFav(st, path)))
+                Favorites.parentOffer(st, path)?.let { p -> add(Item(Kind.FAV_PARENT, path = p)) }
+            }
             if (s.name != ContextActions.MASTER && ContextActions.master(st) != null) add(Item(Kind.ASK_MASTER))
             if (s.link.isNotBlank()) add(Item(Kind.OPEN_IN_CLAUDE))
             if (terminal) add(Item(Kind.TERMINAL))

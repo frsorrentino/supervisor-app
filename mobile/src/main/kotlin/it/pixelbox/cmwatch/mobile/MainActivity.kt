@@ -153,6 +153,8 @@ class MainActivity : ComponentActivity() {
     private val readingOverlay = it.pixelbox.cmwatch.mobile.ui.ReadingOverlay()
     // app-suggerimenti-mazzo-03-12: lo strato in cima alla schermata, sopra la barra della master (la scheda del mazzo in mano o in volo).
     private val topLayer = it.pixelbox.cmwatch.mobile.ui.TopLayer()
+    /** app-preferiti-12-12: le azioni dei preferiti, messe da [Main] una volta e date a tutta l'app con LocalFavActions. */
+    private val favHolder = mutableStateOf<it.pixelbox.cmwatch.mobile.ui.FavActions?>(null)
     private val localeManager by lazy { getSystemService(android.app.LocaleManager::class.java) }
     /**
      * Un avvio nuovo cambia l'id, una rotazione lo tiene (restyling 30/09): sotto `key(launchId)` lo stato salvato di
@@ -380,7 +382,7 @@ class MainActivity : ComponentActivity() {
                         Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                             androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalReadingOverlay provides readingOverlay, it.pixelbox.cmwatch.mobile.ui.LocalTopLayer provides topLayer) {
                                 androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalProvaCards provides provaCards, it.pixelbox.cmwatch.mobile.ui.LocalWaitCards provides waitCards) {
-                                    SpeechLocals { Main(s.demoMode, s.ttsMinChars, s.host, s.pairingJson, ::scan) }
+                                    androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalFavActions provides favHolder.value) { SpeechLocals { Main(s.demoMode, s.ttsMinChars, s.host, s.pairingJson, ::scan) } }
                                 }
                             }
                             it.pixelbox.cmwatch.mobile.ui.ReadingOverlayHost(readingOverlay)
@@ -487,6 +489,41 @@ class MainActivity : ComponentActivity() {
         var rootSetupOpen by rememberSaveable { mutableStateOf(false) }
         var liveRecap by remember { mutableIntStateOf(getSharedPreferences("live", MODE_PRIVATE).getInt("recap_min", it.pixelbox.cmwatch.rules.LiveDesk.RECAP_DEFAULT_MIN)) }
         var launching by rememberSaveable { mutableStateOf(false) }
+        // app-preferiti-12-12 (contratto 1.176): aggiungere e togliere un preferito partono subito, con l'Annulla di 5 s che fa il contrario
+        // (gemello di App.svelte); il tocco su una voce entra, riprende la sessione chiusa più recente della cartella o la lancia (Favorites.tapOf).
+        val favActs = remember {
+            suspend fun favSend(op: CmdOp, path: String, group: Boolean?) {
+                val id = runCatching { app.repo.command(op, null, path, group = group) }.getOrNull()
+                val r = id?.let { i -> kotlinx.coroutines.withTimeoutOrNull(30_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
+                if (r != null && !r.ok) android.widget.Toast.makeText(this@MainActivity, r.text, android.widget.Toast.LENGTH_LONG).show()
+            }
+            it.pixelbox.cmwatch.mobile.ui.FavActions(
+                add = { path, group, name ->
+                    scope.launch { favSend(CmdOp.FAV_ADD, path, group) }
+                    it.pixelbox.cmwatch.mobile.ui.Undo.later(scope, getString(R.string.fav_added, name), {}, { scope.launch { favSend(CmdOp.FAV_REMOVE, path, null) } })
+                },
+                remove = { path, name, group ->
+                    scope.launch { favSend(CmdOp.FAV_REMOVE, path, null) }
+                    it.pixelbox.cmwatch.mobile.ui.Undo.later(scope, getString(R.string.fav_removed, name), {}, { scope.launch { favSend(CmdOp.FAV_ADD, path, group) } })
+                },
+                tap = { t ->
+                    when (t) {
+                        is it.pixelbox.cmwatch.rules.Favorites.Tap.Open -> open = t.session
+                        is it.pixelbox.cmwatch.rules.Favorites.Tap.Reopen -> tapResult(scope, getString(R.string.tap_reopening, t.session)) { app.repo.command(CmdOp.REOPEN, t.session, null) }
+                        is it.pixelbox.cmwatch.rules.Favorites.Tap.Launch -> tapResult(scope, getString(R.string.tap_launched, t.name)) { app.repo.command(CmdOp.LAUNCH, null, t.path, null) }
+                        else -> Unit
+                    }
+                },
+                newPratica = { parent, name, first, confirm ->
+                    // Contratto 1.64 (e 1.176: un gruppo preferito vale come cartella madre): un comando per tocco; riuscito, si apre la sessione nata.
+                    val id = runCatching { app.repo.command(CmdOp.PROJECT_NEW, null, parent, name, confirm = confirm.takeIf { c -> c }, prompt = first.ifBlank { null }) }.getOrNull()
+                    val r = id?.let { i -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
+                    if (r?.ok == true) r.session?.let { n -> open = n }
+                    r
+                },
+            )
+        }
+        LaunchedEffect(favActs) { favHolder.value = favActs }
         var nightAdding by rememberSaveable { mutableStateOf(false) }
         var queueOpen by rememberSaveable { mutableStateOf(false) }
         // La pagina di uno dei tre box in alto della home (app-box-cliccabili-29-10).
