@@ -4,6 +4,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import it.pixelbox.cmwatch.mobile.ui.CmPhoneTheme
 import it.pixelbox.cmwatch.mobile.ui.DocFullBody
+import it.pixelbox.cmwatch.mobile.ui.LocalSpeakText
 import it.pixelbox.cmwatch.rules.MediaPreview
 import org.junit.Rule
 import org.junit.Test
@@ -48,5 +49,12 @@ class DocFullTest {
 
     @Test fun plainTextStaysMonospaced() = paparazzi.snapshot {
         CmPhoneTheme(still = true) { DocFullBody("riga 1\nriga 2\n    rientrata\nriga 4", "relay.log", MediaPreview.TextView.PLAIN) {} }
+    }
+
+    // app-documenti-play-12-12 (Franz 12/12 09:31: «espandi ok ma serve tasto play»): con la voce, il ▶ in testata accanto alla ×.
+    @Test fun playBesideTheClose() = paparazzi.snapshot {
+        CmPhoneTheme(still = true) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSpeakText provides {}) { DocFullBody(plan, "2026-12-11-app-antonietta-piano.md", MediaPreview.TextView.MARKDOWN) {} }
+        }
     }
 }

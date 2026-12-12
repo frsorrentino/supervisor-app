@@ -1921,7 +1921,11 @@ private fun FileChip(f: TranscriptFile, entry: String, v3: Boolean = false, sibl
             val view = it.pixelbox.cmwatch.rules.MediaPreview.textView(f.mime, f.path) ?: it.pixelbox.cmwatch.rules.MediaPreview.TextView.PLAIN
             var whole by rememberSaveable(key) { mutableStateOf(false) }
             TextFirstLines(local) { whole = true }
-            androidx.compose.material3.FilledTonalButton(onClick = { whole = true }, modifier = Modifier.testTag("file-espandi")) { Text(stringResource(R.string.doc_expand)) }
+            // app-documenti-play-12-12: accanto a «Espandi» il ▶ che legge il documento intero (lo stesso testo del visore).
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { whole = true }, modifier = Modifier.testTag("file-espandi")) { Text(stringResource(R.string.doc_expand)) }
+                rememberWholeText(local)?.let { t -> ReadButton(t) }
+            }
             if (whole) DocFullDialog(local, f.path.substringAfterLast('/'), view) { whole = false }
         }
         // Franz, 16/10 11:18: HTML e SVG come pagina (PagePreview, WebView isolata); «Codice» mostra il sorgente come prima.
@@ -3573,22 +3577,40 @@ private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
     return out.toByteArray()
 }
 
-/** Il contenuto del visore, senza la finestra: lo usano il dialogo e il golden. `text` null = ancora in lettura. */
+/**
+ * Il contenuto del visore, senza la finestra: lo usano il dialogo e il golden. `text` null = ancora in lettura. app-documenti-play-12-12
+ * (Franz 12/12 09:31: «espandi ok ma serve tasto play»): in testata il ▶ di sempre ([ReadButton]), che legge tutto il documento con la voce
+ * dell'app; mentre legge, la pillola di sempre (velocità, pausa, paragrafi) sta in fondo al visore, perché la finestra del dialogo copre
+ * quella della pagina sotto.
+ */
 @Composable
 internal fun DocFullBody(text: String?, name: String, view: it.pixelbox.cmwatch.rules.MediaPreview.TextView, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Cm.bg).safeDrawingPadding().testTag("documento-intero")) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, style = MaterialTheme.typography.titleMedium, color = Cm.text, modifier = Modifier.weight(1f))
-            IconButton(onClick = onClose, modifier = Modifier.testTag("documento-chiudi")) { Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = Cm.text) }
+    val reading = LocalReadingOverlay.current?.bar
+    Box(Modifier.fillMaxSize().background(Cm.bg).safeDrawingPadding().testTag("documento-intero")) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = MaterialTheme.typography.titleMedium, color = Cm.text, modifier = Modifier.weight(1f))
+                if (text != null) ReadButton(text, Modifier.padding(start = 8.dp))
+                IconButton(onClick = onClose, modifier = Modifier.testTag("documento-chiudi")) { Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = Cm.text) }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
+            if (text == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = V3.Tx2) }
+            else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = if (reading != null) 120.dp else 40.dp)) {
+                if (view == it.pixelbox.cmwatch.rules.MediaPreview.TextView.MARKDOWN) DocBody(text, index = true, tone = Cm.text)
+                else SelectionContainer { Text(text, style = MonoSmall.copy(color = Cm.text, fontSize = 13.sp, lineHeight = 20.sp)) }
+            }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
-        if (text == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = V3.Tx2) }
-        else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 40.dp)) {
-            if (view == it.pixelbox.cmwatch.rules.MediaPreview.TextView.MARKDOWN) DocBody(text, index = true, tone = Cm.text)
-            else SelectionContainer { Text(text, style = MonoSmall.copy(color = Cm.text, fontSize = 13.sp, lineHeight = 20.sp)) }
-        }
+        reading?.let { bar -> Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().widthIn(max = 640.dp).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).testTag("documento-pillola")) { bar() } }
     }
 }
+
+/** app-documenti-play-12-12: il testo intero del documento per il ▶ dell'anteprima in chat, letto dal file come nel visore. */
+@Composable
+private fun rememberWholeText(path: String): String? = produceState<String?>(null, path) {
+    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching { java.io.File(path).inputStream().use { inp -> String(inp.readNBytesCompat(DOC_FULL_MAX), Charsets.UTF_8) } }.getOrNull()?.let { t -> it.pixelbox.cmwatch.rules.MediaPreview.wholeText(t) }
+    }
+}.value
 
 /** La risposta: il documento coi suoi titoli e, sotto, il piede con Esito e Tipo; fra i due cambia solo il fondo. */
 @Composable

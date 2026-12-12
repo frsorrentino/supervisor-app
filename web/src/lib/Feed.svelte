@@ -34,6 +34,8 @@
   import { filePending, fileProgress } from './fileProgress.svelte'
   import AnteprimaAnimata from './AnteprimaAnimata.svelte'
   import PaginaIntera from './PaginaIntera.svelte'
+  import ReadButton from './ReadButton.svelte'
+  import ReadingPill from './ReadingPill.svelte'
   import { draftIn, previewOf } from './anteprimeAnimate'
   import { movimento } from './riduciMovimento.svelte'
   // Franz 24/10 00:40 (anteprime in app): il riquadro di una pagina è alto il 60% della finestra; «Schermo intero» la apre a tutto schermo.
@@ -383,7 +385,8 @@
                dove gli script della pagina girano (PageFrame). -->
           {#if !(kind === 'page' && lightOf(f, fs))}<PageFrame doc={pageDoc(pages[key].mime, pages[key].text)} title={f.path.split('/').pop() ?? ''} height={pageHeight(vh)} />{/if}
         {:else if texts[key]}<button class="ftext" class:cut={texts[key].more} aria-label={t.docExpand} onclick={() => (whole = { key, name: fname, view: textView(f.mime, f.path) ?? 'plain' })}><pre>{texts[key].lines}</pre></button>
-          {#if kind === 'text' && wholes[key] != null}<span class="fbtns"><button class="fshow" data-testid="file-espandi" onclick={() => (whole = { key, name: fname, view: textView(f.mime, f.path) ?? 'plain' })}>{t.docExpand}</button></span>{/if}{/if}
+          <!-- app-documenti-play-12-12 (Franz 12/12 09:31: «espandi ok ma serve tasto play»): accanto a «Espandi» il ▶ che legge il documento intero. -->
+          {#if kind === 'text' && wholes[key] != null}<span class="fbtns"><button class="fshow" data-testid="file-espandi" onclick={() => (whole = { key, name: fname, view: textView(f.mime, f.path) ?? 'plain' })}>{t.docExpand}</button><ReadButton text={wholes[key]} /></span>{/if}{/if}
         {#if pages[key]}<span class="fbtns"><button class="fshow" aria-pressed={!!code[key]} onclick={() => (code[key] = !code[key])}>{code[key] ? t.filePage : t.fileCode}</button><button class="fshow" onclick={() => (full = { key, name: fname, path: f.path })}>{t.filePageFull}</button></span>{/if}
         {#if !url && !texts[key] && !failed[key] && !coming[key] && missed[key]}
           <!-- Non arrivata dal PC entro il limite, o rifiutata (Franz, 12/11: «se va in time out può segnalarlo con tasto che la richiede nuovamente?»). -->
@@ -509,14 +512,16 @@
      se sta ancora arrivando dal PC (app-anteprime-webp-27-11). -->
 {#if whole}{@const w = whole}
   <dialog class="docfull" bind:this={wholeDlg} aria-label={w.name} data-testid="documento-intero" oncancel={(e) => { e.preventDefault(); wholeDlg?.close(); whole = null }}>
-    <div class="dfbar"><span class="dfname">{w.name}</span><button class="dfclose" aria-label={t.closeWord} data-testid="documento-chiudi" onclick={() => { wholeDlg?.close(); whole = null }}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button></div>
+    <div class="dfbar"><span class="dfname">{w.name}</span>{#if wholes[w.key]}<ReadButton text={wholes[w.key]} />{/if}<button class="dfclose" aria-label={t.closeWord} data-testid="documento-chiudi" onclick={() => { wholeDlg?.close(); whole = null }}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button></div>
     <div class="dfbody za">{#if w.view === 'markdown'}{@render doc(wholes[w.key] ?? '', true)}{:else}<pre class="dfplain">{wholes[w.key] ?? ''}</pre>{/if}</div>
+    <!-- La pillola della lettura dentro il visore: il dialogo sta sopra la pagina e coprirebbe quella di sempre. -->
+    {#if speech.text}<div class="dfread"><ReadingPill slots={['docfull']} here="docfull" /></div>{/if}
   </dialog>
 {/if}
 {#if full}{@const fl = full}<PaginaIntera name={fl.name} page={pages[fl.key]} missed={!!missed[fl.key] || !!failed[fl.key]} onRetry={() => onFile(fl.path, 'preview', fl.key)} onClose={() => (full = null)} />{/if}
 
 <style>
-  .fbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .fbtns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   p { white-space: pre-wrap; overflow-wrap: anywhere; }
   .it { display: flex; flex-direction: column; border-radius: 14px; }
   /* Il passaggio trovato da Cerca: un lampo giallo che si spegne (app-cerca-pagina-03-11). */
@@ -597,6 +602,7 @@
   .dfclose { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text); touch-action: manipulation; }
   .dfclose:focus-visible { outline: 2px solid var(--icon); outline-offset: 2px; }
   .dfbody.za { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px calc(40px + env(safe-area-inset-bottom, 0px)); max-width: 760px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+  .dfread { flex: none; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
   .dfplain { margin: 0; font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .ftext { position: relative; display: block; width: 100%; text-align: left; background: var(--low); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; overflow: hidden; }
   .ftext pre { margin: 0; font: 12.5px/1.5 var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-word; }
