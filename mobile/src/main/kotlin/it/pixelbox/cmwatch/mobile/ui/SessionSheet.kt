@@ -3595,12 +3595,53 @@ internal fun DocFullBody(text: String?, name: String, view: it.pixelbox.cmwatch.
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
             if (text == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = V3.Tx2) }
-            else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = if (reading != null) 120.dp else 40.dp)) {
-                if (view == it.pixelbox.cmwatch.rules.MediaPreview.TextView.MARKDOWN) DocBody(text, index = true, tone = Cm.text)
-                else SelectionContainer { Text(text, style = MonoSmall.copy(color = Cm.text, fontSize = 13.sp, lineHeight = 20.sp)) }
+            else {
+                // app-documenti-play-12-12 (Franz 12/12 09:40: «facciamo come per la chat, divisione in paragrafi selezionabili durante la
+                // lettura»): mentre la voce legge questo documento, i paragrafi come nella scheda di risposta, quello letto in evidenza e il
+                // tocco che riparte da lì; a lettura finita torna il documento reso. Al cambio la pagina resta allo stesso punto, in proporzione
+                // (un piano di 9 pagine non torna in cima): la frazione si salva solo mentre il modo mostrato è quello giusto.
+                val speaking = LocalSpeaking.current == text
+                val scroll = rememberScrollState()
+                var shown by remember { mutableStateOf(speaking) }
+                var frac by remember { mutableFloatStateOf(0f) }
+                val speakingNow by rememberUpdatedState(speaking)
+                LaunchedEffect(scroll) {
+                    snapshotFlow { scroll.value to scroll.maxValue }.collect { (v, m) -> if (shown == speakingNow) frac = if (m > 0) v.toFloat() / m else 0f }
+                }
+                LaunchedEffect(speaking) {
+                    if (shown == speaking) return@LaunchedEffect
+                    val f = frac
+                    androidx.compose.runtime.withFrameNanos { }
+                    androidx.compose.runtime.withFrameNanos { }
+                    scroll.scrollTo((f * scroll.maxValue).roundToInt())
+                    shown = speaking
+                }
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = if (reading != null) 120.dp else 40.dp)) {
+                    if (speaking) DocReading(text)
+                    else if (view == it.pixelbox.cmwatch.rules.MediaPreview.TextView.MARKDOWN) DocBody(text, index = true, tone = Cm.text)
+                    else SelectionContainer { Text(text, style = MonoSmall.copy(color = Cm.text, fontSize = 13.sp, lineHeight = 20.sp)) }
+                }
             }
         }
         reading?.let { bar -> Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().widthIn(max = 640.dp).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).testTag("documento-pillola")) { bar() } }
+    }
+}
+
+/** Il documento mentre la voce lo legge: i paragrafi della voce, come nella scheda di risposta ([AnswerZones]). */
+@Composable
+private fun DocReading(text: String) {
+    val blocks = LocalBlocksOf.current(text)
+    val cur = LocalSpeakingBlock.current
+    val word = LocalSpeakingWord.current
+    val from = LocalSpeakFrom.current
+    Column(Modifier.fillMaxWidth().testTag("documento-paragrafi"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        blocks.forEachIndexed { i, b ->
+            val shownText = linked(b.text)
+            val paraMod = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (i == cur) V3.S3 else androidx.compose.ui.graphics.Color.Transparent)
+                .then(if (from != null) Modifier.handCursor().clickable { from(text, i) } else Modifier).padding(horizontal = 6.dp, vertical = 4.dp)
+            if (i == cur && word != null) ReadAlongText(shownText, word, MaterialTheme.typography.bodyLarge, Cm.text2, paraMod)
+            else LinkText(shownText, style = MaterialTheme.typography.bodyLarge, color = if (i == cur) Cm.text else Cm.text2, modifier = paraMod)
+        }
     }
 }
 

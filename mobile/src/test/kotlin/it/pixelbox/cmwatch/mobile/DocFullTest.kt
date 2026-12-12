@@ -4,7 +4,11 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import it.pixelbox.cmwatch.mobile.ui.CmPhoneTheme
 import it.pixelbox.cmwatch.mobile.ui.DocFullBody
+import it.pixelbox.cmwatch.mobile.ui.LocalBlocksOf
+import it.pixelbox.cmwatch.mobile.ui.LocalSpeakFrom
 import it.pixelbox.cmwatch.mobile.ui.LocalSpeakText
+import it.pixelbox.cmwatch.mobile.ui.LocalSpeaking
+import it.pixelbox.cmwatch.mobile.ui.LocalSpeakingBlock
 import it.pixelbox.cmwatch.rules.MediaPreview
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +59,16 @@ class DocFullTest {
     @Test fun playBesideTheClose() = paparazzi.snapshot {
         CmPhoneTheme(still = true) {
             androidx.compose.runtime.CompositionLocalProvider(LocalSpeakText provides {}) { DocFullBody(plan, "2026-12-11-app-antonietta-piano.md", MediaPreview.TextView.MARKDOWN) {} }
+        }
+    }
+
+    // app-documenti-play-12-12 (Franz 12/12 09:40): durante la lettura i paragrafi della voce, il terzo in evidenza, toccabili.
+    @Test fun paragraphsWhileReading() = paparazzi.snapshot {
+        CmPhoneTheme(still = true) {
+            val blocks = { t: String -> it.pixelbox.cmwatch.rules.AnswerText.blocks(it.pixelbox.cmwatch.rules.MarkdownTable.spoken(t)) }
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalSpeakText provides {}, LocalSpeaking provides plan, LocalBlocksOf provides blocks, LocalSpeakingBlock provides 2, LocalSpeakFrom provides { _, _ -> },
+            ) { DocFullBody(plan, "2026-12-11-app-antonietta-piano.md", MediaPreview.TextView.MARKDOWN) {} }
         }
     }
 }

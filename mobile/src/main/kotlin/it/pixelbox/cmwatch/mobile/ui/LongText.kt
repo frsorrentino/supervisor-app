@@ -84,10 +84,16 @@ internal fun LongText(
 @Composable
 internal fun ProvideSpeech(
     speaking: String?, block: Int?, word: Int?, rate: Float, blocksOf: (String) -> List<it.pixelbox.cmwatch.rules.AnswerText.Block>,
-    speak: (String) -> Unit, setRate: (Float) -> Unit, content: @Composable () -> Unit,
+    speak: (String) -> Unit, setRate: (Float) -> Unit,
+    /** app-documenti-play-12-12: riparte dal paragrafo `i` di un testo; null = dove non si sa (le immagini di prova). */
+    speakFrom: ((String, Int) -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSpeaking provides speaking, LocalSpeakingBlock provides block, LocalSpeakingWord provides word, LocalBlocksOf provides blocksOf,
-        LocalSpeakText provides speak, LocalSpeechRate provides rate, LocalSetSpeechRate provides setRate, content = content,
+        LocalSpeakText provides speak, LocalSpeechRate provides rate, LocalSetSpeechRate provides setRate, LocalSpeakFrom provides speakFrom, content = content,
     )
 }
+
+/** app-documenti-play-12-12 (Franz 12/12 09:40): il tocco su un paragrafo letto fa ripartire la voce da lì, anche fuori dalla chat. */
+val LocalSpeakFrom = androidx.compose.runtime.staticCompositionLocalOf<((String, Int) -> Unit)?> { null }

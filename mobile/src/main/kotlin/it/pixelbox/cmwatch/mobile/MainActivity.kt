@@ -430,7 +430,7 @@ class MainActivity : ComponentActivity() {
         val block by speech.block.collectAsStateWithLifecycle()
         val word by speech.word.collectAsStateWithLifecycle()
         val rate by speech.rate.collectAsStateWithLifecycle()
-        ProvideSpeech(speaking, block, word, rate, speech::blocksOf, { t -> speech.toggle(t) }, speech::setRateNow, content)
+        ProvideSpeech(speaking, block, word, rate, speech::blocksOf, { t -> speech.toggle(t) }, speech::setRateNow, { t, i -> speech.speakBlocks(t, i) }, content)
     }
 
     /** L'app accoppiata, o in Demo: tre schede (restyling 30/09), scheda sessione, terminale, Lancia, impostazioni. */

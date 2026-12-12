@@ -46,6 +46,14 @@
   let whole = $state<{ key: string; name: string; view: 'markdown' | 'plain' } | null>(null)
   let wholeDlg: HTMLDialogElement | undefined = $state()
   $effect(() => { if (whole && wholeDlg && !wholeDlg.open) wholeDlg.showModal() })
+  // app-documenti-play-12-12 (Franz 12/12 09:40: «facciamo come per la chat, divisione in paragrafi selezionabili durante la lettura»):
+  // mentre la voce legge il documento, i paragrafi come nella chat; a lettura finita il documento reso. Al cambio la pagina resta allo
+  // stesso punto in proporzione: la frazione si prende prima che il DOM cambi e si rimette dopo.
+  const wholeReading = $derived(!!whole && wholes[whole.key] != null && speech.text === wholes[whole.key])
+  let wholeBody: HTMLDivElement | undefined = $state()
+  let wholeFrac = 0
+  $effect.pre(() => { void wholeReading; const b = untrack(() => wholeBody); if (b) wholeFrac = b.scrollTop / Math.max(1, b.scrollHeight - b.clientHeight) })
+  $effect(() => { void wholeReading; const b = untrack(() => wholeBody); if (b) void nextTick().then(() => { b.scrollTop = wholeFrac * Math.max(0, b.scrollHeight - b.clientHeight) }) })
   // L'immagine aperta nel visore con lo zoom (app-chat-zoom-02-11); prima si apriva in una scheda nuova.
   let zoomed = $state<{ src: string; name: string } | null>(null)
   // Da quanto un'anteprima è in arrivo, in secondi, dopo i primi COMING_SHOW_S: il relay può tenerla in fila oltre un minuto (12/11).
@@ -57,7 +65,7 @@
     const i = setInterval(() => (comingNow = Date.now()), 1000)
     return () => clearInterval(i)
   })
-  import { onDestroy } from 'svelte'
+  import { onDestroy, tick as nextTick, untrack } from 'svelte'
   import { firstNew, latest, readSeen, saveSeen } from './chatNews'
   import { coming, failed, media, missed, moving, pages, texts, wholes } from './mediaCache.svelte'
   // Le pagine mostrate come sorgente col tasto «Codice», per chiave.
@@ -352,6 +360,18 @@
   </div>
 {/snippet}
 
+<!-- app-documenti-play-12-12: i paragrafi del documento intero mentre la voce lo legge, come `reading` della chat; la fonte resta nulla. -->
+{#snippet docReading(text: string)}
+  <div class="rd" data-testid="documento-paragrafi">
+    {#each readBlocks(text, t.outcomeLabel) as b, i (i)}
+      {@const shown = b.text.replaceAll('`', '')}
+      <button class="rp {b.kind}" class:cur={i === speech.block} onclick={() => speakFrom(text, i, null)}>
+        {#if i === speech.block && speech.word != null}<ReadAlong text={shown} word={speech.word} />{:else}{shown}{/if}
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
 {#snippet tail(e: TranscriptEntry)}
   {@const text = spokenOf(e)}
   <div class="tm">{@render actions(text, null)}<span class="tmr">{[cost(e), e.at ? hm(e.at) : null].filter(Boolean).join(' · ')}</span></div>
@@ -513,7 +533,7 @@
 {#if whole}{@const w = whole}
   <dialog class="docfull" bind:this={wholeDlg} aria-label={w.name} data-testid="documento-intero" oncancel={(e) => { e.preventDefault(); wholeDlg?.close(); whole = null }}>
     <div class="dfbar"><span class="dfname">{w.name}</span>{#if wholes[w.key]}<ReadButton text={wholes[w.key]} />{/if}<button class="dfclose" aria-label={t.closeWord} data-testid="documento-chiudi" onclick={() => { wholeDlg?.close(); whole = null }}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button></div>
-    <div class="dfbody za">{#if w.view === 'markdown'}{@render doc(wholes[w.key] ?? '', true)}{:else}<pre class="dfplain">{wholes[w.key] ?? ''}</pre>{/if}</div>
+    <div class="dfbody za" bind:this={wholeBody}>{#if wholeReading}{@render docReading(wholes[w.key] ?? '')}{:else if w.view === 'markdown'}{@render doc(wholes[w.key] ?? '', true)}{:else}<pre class="dfplain">{wholes[w.key] ?? ''}</pre>{/if}</div>
     <!-- La pillola della lettura dentro il visore: il dialogo sta sopra la pagina e coprirebbe quella di sempre. -->
     {#if speech.text}<div class="dfread"><ReadingPill slots={['docfull']} here="docfull" /></div>{/if}
   </dialog>
