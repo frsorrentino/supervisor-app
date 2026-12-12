@@ -82,3 +82,33 @@ describe('accoppiamento in più dal browser (1.30, 1.39): pair-add.json', () => 
       .rejects.toEqual(new PairError('timeout'))
   })
 })
+
+describe("invito d'ospite (1.177): stessa stretta di mano, chiave sua e gid", () => {
+  const f = fixture('pair-add.json')
+  const g = 'R3Vlc3RJZDAxMjM0NTY3OA'
+  const qr = parseInvite(JSON.stringify({ ...f.qr, m: 'guest', g, f: { ...f.qr.f, t: `g-${g}` } }))!
+  const device = () => privateFromScalar(range(64, 96))
+  const now = () => f.qr.e - 60
+  const bus = (ok: unknown) => {
+    const b = new MemoryBus({ [`pair/${f.qr.i}`]: { pc_pub: f.qr.c, host: f.qr.h, exp: f.qr.e, mode: 'guest' } })
+    b.onPut = (path) => { if (path === `pair/${f.qr.i}/watch`) b.data[`pair/${f.qr.i}/ok`] = ok }
+    return b
+  }
+
+  it('la chiave è quella sigillata nella conferma e torna il gid', async () => {
+    const r = await pairAdd(bus({ ...f.ok, gid: g }), qr, { uid: f.watch.uid, name: 'n', keyPair: await device(), now, pollMs: 1 })
+    expect(toHex(r.key)).toBe(f.relay_key)
+    expect(r.gid).toBe(g)
+  })
+
+  it('una conferma con un altro gid non si accetta', async () => {
+    await expect(pairAdd(bus({ ...f.ok, gid: 'AAAAAAAAAAAAAAAAAAAAAA' }), qr, { uid: f.watch.uid, name: 'n', keyPair: await device(), now, pollMs: 1 }))
+      .rejects.toEqual(new PairError('check'))
+  })
+
+  it('una conferma senza chiave non ripiega sulla chiave del giro', async () => {
+    const { key: _k, ...noKey } = f.ok
+    await expect(pairAdd(bus({ ...noKey, gid: g }), qr, { uid: f.watch.uid, name: 'n', keyPair: await device(), now, pollMs: 1 }))
+      .rejects.toEqual(new PairError('key'))
+  })
+})

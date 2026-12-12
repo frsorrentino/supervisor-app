@@ -236,6 +236,17 @@ enum class CmdOp {
     @SerialName("fav_add") FAV_ADD,
     /** Contratto 1.176: toglie il preferito `arg` (percorso assoluto); la cartella e le sessioni restano. */
     @SerialName("fav_remove") FAV_REMOVE,
+    /**
+     * Contratto 1.177 (app-ospite-12-12): solo dai dispositivi di Franz. `share_create` {arg: cartella, text: nome, settings} →
+     * `text` JSON `{invite: {qr, expires_at}}`; `shares` → JSON dell'elenco; `share_set` {text: nome, settings}; `share_revoke`
+     * {text: nome}. In coda a `state.ops` dopo `fav_add`/`fav_remove`; rifiutate nel canale di un ospite.
+     */
+    @SerialName("share_create") SHARE_CREATE,
+    @SerialName("shares") SHARES,
+    @SerialName("share_set") SHARE_SET,
+    @SerialName("share_revoke") SHARE_REVOKE,
+    /** Contratto 1.177, solo nel canale dell'ospite: le conversazioni passate della cartella, `text` JSON `[{id, cwd, folder, at, title}]`. */
+    @SerialName("conversations") CONVERSATIONS,
 }
 
 /**
@@ -333,6 +344,8 @@ enum class CmdOp {
     val finished: Boolean = false,
     /** Contratto 1.37: la sessione aperta prima sulla stessa cartella e conversazione; assente = null. */
     @SerialName("duplicate_of") val duplicateOf: String? = null,
+    /** Contratto 1.177 (supervisor 0.8.256): solo nello stato di Franz, il nome dell'accesso limitato della cartella di questa sessione. */
+    val guest: String? = null,
     /** Contratto 1.38: i Prossimi dell'ultimo esito, col «!» tolto; assente = nessun tasto. */
     @SerialName("next_steps") val nextSteps: List<NextStep>? = null,
     /** Contratto 1.84: per una sessione chiusa, lo stato salvato alla chiusura; `session_id` per riprenderla con Riprendi. */
@@ -730,6 +743,27 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
     val missing: Boolean? = null, val children: List<FavoriteChild>? = null,
 )
 
+/** Contratto 1.177: le impostazioni che l'ospite vede di sé (le altre, tetto e avvisi, le sa solo Franz). */
+@Serializable data class GuestSettings(
+    @SerialName("new_sessions") val newSessions: Boolean = true,
+    @SerialName("new_pratiche") val newPratiche: Boolean = true,
+    val past: Boolean = true,
+    /** `AAAA-MM-GG`, valida fino alle 23:59:59 locali; null = mai. */
+    val expires: String? = null,
+)
+
+/** Contratto 1.177: il consumo della settimana. `pct` null finché non si sa; `cap` null = senza tetto; `near` = oltre l'80% del tetto. */
+@Serializable data class GuestUsage(
+    val pct: Double? = null, val cap: Int? = null,
+    @SerialName("at_cap") val atCap: Boolean = false, val near: Boolean = false,
+)
+
+/** Contratto 1.177: chi è l'ospite e su che cartella (`folder` = l'ultimo pezzo del percorso). */
+@Serializable data class Guest(
+    val name: String, val folder: String,
+    val settings: GuestSettings = GuestSettings(), val usage: GuestUsage = GuestUsage(), val expired: Boolean = false,
+)
+
 @Serializable data class Project(
     val path: String, val name: String, val account: String,
     /** Contratto 1.13: epoch s della trascrizione più recente della cartella nel suo account, null se non ce n'è. */
@@ -769,6 +803,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
     @SerialName("project_parents") val projectParents: List<String>? = null,
     /** Contratto 1.176: i preferiti nell'ordine d'aggiunta; assente quando non ce n'è nessuno (con `fav_add` in `ops` = elenco vuoto). */
     val favorites: List<Favorite>? = null,
+    /** Contratto 1.177: presente solo nello stato del canale di un ospite (`g/<gid>/state`); l'app è in modo ospite. */
+    val guest: Guest? = null,
     /** Contratto 1.66: quello che serve a Franz, dalla voce più vecchia; assente quando non c'è niente. */
     val attention: List<Attention>? = null,
     /** Contratto 1.19: presente = il relay accetta «Condividi»; `max_bytes` vale sulla stringa cifrata `enc`. */
@@ -1037,6 +1073,10 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val group: Boolean? = null,
+    /** Contratto 1.177, `share_create` e `share_set`: le impostazioni dell'accesso (vedi [it.pixelbox.cmwatch.rules.ShareSettings]). */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val settings: kotlinx.serialization.json.JsonObject? = null,
     /** Contratto 1.80, `attention_done`: il kind della voce da chiudere (needs_you, turn_blocking, turn_failed, quota_limit, task_red). */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)

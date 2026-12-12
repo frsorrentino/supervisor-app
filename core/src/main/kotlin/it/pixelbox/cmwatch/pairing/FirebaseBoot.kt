@@ -38,4 +38,7 @@ object FirebaseBoot {
 
     /** Stesso progetto, topic nuovo: basta aggiornare quello attivo. */
     fun retopic(topic: String) { active = active?.copy(topic = topic) }
+
+    /** Stesso progetto, abbinamento nuovo (contratto 1.177): topic e canale dell'ospite, o di nuovo quelli di Franz. */
+    fun rechannel(cfg: FirebaseConfig) { active = active?.copy(topic = cfg.topic, gid = cfg.gid) }
 }

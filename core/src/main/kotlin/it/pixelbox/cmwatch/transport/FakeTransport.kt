@@ -1,6 +1,8 @@
 package it.pixelbox.cmwatch.transport
 
 import it.pixelbox.cmwatch.rules.NewProject
+import it.pixelbox.cmwatch.rules.ShareEntry
+import it.pixelbox.cmwatch.rules.ShareSettings
 import it.pixelbox.cmwatch.contract.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -77,6 +79,8 @@ class FakeTransport(
     private val standby = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Contratto 1.159: le scadenze del silenzio assenso messe col tasto, per compito; le attese le portano come farebbe il relay. */
     private val silence = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Contratto 1.177: gli accessi limitati della demo, per nome. */
+    private val shares = java.util.concurrent.ConcurrentHashMap<String, ShareEntry>()
     // Contratto 1.160: la fixture è di prima; la demo dà `silence_ok` alle prove, come il registro su una prova che non pubblica.
     private fun silenced(w0: WaitItem): WaitItem {
         val w = if (w0.silenceOk == null) w0.copy(silenceOk = w0.kind == "prova") else w0
@@ -579,6 +583,32 @@ class FakeTransport(
                     }
                 }
             }
+            // Contratto 1.177 (app-ospite-12-12): come il relay; il QR della demo è un invito d'ospite che nessun PC conferma.
+            CmdOp.SHARE_CREATE -> {
+                val name = cmd.text.orEmpty().trim()
+                val folder = cmd.arg.orEmpty().trimEnd('/')
+                when {
+                    name.isEmpty() -> ko("share_create: manca il nome")
+                    !folder.startsWith("/home/demo/workspaces/") -> ko("$folder is outside the workspace")
+                    shares.containsKey(name) -> ko("c'è già un accesso di nome $name")
+                    else -> {
+                        val st = cmd.settings?.let { runCatching { ContractJson.json.decodeFromJsonElement(ShareSettings.serializer(), it) }.getOrNull() }
+                            ?: ShareSettings()
+                        shares[name] = ShareEntry(name, folder, since = now(), settings = st, inviteOpen = true)
+                        val exp = now() + 600
+                        ok("""{"invite": {"qr": {"v": 1, "i": "RGVtb0ludml0b0RlbW8wMQ", "c": "j0DFrbaPJWJK5bIU6nZ6bslNgp09e14a0bpvPiE4KF8=", "h": "demo", "e": $exp, "m": "guest", "g": "RGVtb0d1ZXN0RGVtbzAwMQ", "f": {"k": "demo", "p": "demo", "a": "1:1:android:1", "d": "https://demo.invalid", "t": "g-RGVtb0d1ZXN0RGVtbzAwMQ"}}, "expires_at": $exp}}""")
+                    }
+                }
+            }
+            CmdOp.SHARES -> ok(ContractJson.json.encodeToString(kotlinx.serialization.builtins.ListSerializer(ShareEntry.serializer()), shares.values.sortedBy { it.since }))
+            CmdOp.SHARE_SET -> shares[cmd.text.orEmpty()]?.let { e ->
+                val merged = kotlinx.serialization.json.JsonObject(e.settings.toJson() + cmd.settings.orEmpty())
+                shares[e.name] = e.copy(settings = ContractJson.json.decodeFromJsonElement(ShareSettings.serializer(), merged))
+                ok("impostazioni di ${e.name} aggiornate")
+            } ?: ko("nessun accesso di nome ${cmd.text}")
+            CmdOp.SHARE_REVOKE -> shares.remove(cmd.text.orEmpty())?.let { ok("accesso di ${it.name} tolto: la sua app non legge più niente") }
+                ?: ko("nessun accesso di nome ${cmd.text}")
+            CmdOp.CONVERSATIONS -> ok("[]")
             CmdOp.FAV_REMOVE -> {
                 val path = cmd.arg.orEmpty().trimEnd('/')
                 current.value = s.copy(favorites = s.favorites.orEmpty().filter { it.path != path })

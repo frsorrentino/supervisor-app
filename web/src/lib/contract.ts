@@ -79,6 +79,8 @@ export type Session = {
   tocca?: { prove: number; decidi: number; guarda: number; segui: number; rispondi?: number } | null
   /** Contratto 1.37: assenti nello stato quando non valorizzati; la lettura mette null / false / null. */
   advice?: Advice | null; finished?: boolean; duplicate_of?: string | null
+  /** Contratto 1.177 (supervisor 0.8.256): solo nello stato di Franz, il nome dell'accesso limitato della cartella di questa sessione. */
+  guest?: string | null
   /** Contratto 1.38: i Prossimi dell'ultimo esito, col «!» tolto; `blocking` = sblocca un lavoro fermo. */
   next_steps?: NextStep[] | null
   /** Contratto 1.84: per una sessione chiusa, lo stato salvato alla chiusura; `session_id` per riprenderla con Riprendi. */
@@ -358,10 +360,19 @@ export type FavoriteChild = { path: string; name: string; open: boolean; session
 /** `group` = si apre col foglio delle sue sottocartelle (`children`, dalla più recente, al più 60); `missing` = la cartella non c'è più. */
 export type Favorite = FavoriteChild & { group: boolean; missing?: boolean | null; children?: FavoriteChild[] | null }
 
+/** Contratto 1.177: le impostazioni che l'ospite vede di sé; `expires` `AAAA-MM-GG` o null = mai. */
+export type GuestSettings = { new_sessions: boolean; new_pratiche: boolean; past: boolean; expires?: string | null }
+/** `pct` null finché non si sa; `cap` null = senza tetto; `near` = oltre l'80% del tetto. */
+export type GuestUsage = { pct?: number | null; cap?: number | null; at_cap: boolean; near: boolean }
+/** Chi è l'ospite e su che cartella (`folder` = l'ultimo pezzo del percorso). */
+export type Guest = { name: string; folder: string; settings: GuestSettings; usage: GuestUsage; expired: boolean }
+
 export type State = {
   v: number; ts: number; host: string
   /** Contratto 1.176: i preferiti nell'ordine d'aggiunta; assente quando non ce n'è nessuno (con `fav_add` in `ops` = elenco vuoto). */
   favorites?: Favorite[] | null
+  /** Contratto 1.177: presente solo nello stato del canale di un ospite (`g/<gid>/state`); l'app è in modo ospite. */
+  guest?: Guest | null
   /** Contratto 1.64: le cartelle madri per un progetto nuovo. */
   project_parents?: string[] | null
   /** Contratto 1.66: quello che serve a Franz, dalla voce più vecchia; assente quando non c'è niente. */
@@ -470,6 +481,9 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'max_sessions_set'
   /** Contratto 1.176: `fav_add` (arg = percorso assoluto, `group`) e `fav_remove` (arg = percorso). */
   | 'fav_add' | 'fav_remove'
+  /** Contratto 1.177: solo dai dispositivi di Franz (`share_create` arg = cartella, text = nome, settings; `shares`; `share_set` e
+   *  `share_revoke` text = nome); `conversations` solo nel canale dell'ospite. */
+  | 'share_create' | 'shares' | 'share_set' | 'share_revoke' | 'conversations'
   /** Contratto 1.97: arg = array JSON delle chiavi, vuoto = predefinito. */
   | 'home_order' | 'prove' | 'prova' | 'decisioni' | 'decisione' | 'prima_raccolta' | 'prima_raccolta_azione' | 'seguiti' | 'seguiti_azione' | 'conti' | 'conti_azione' | 'feedback_consent' | 'feedback_send' | 'feedback_text' | 'feedback_app' | 'results' | 'result_seen' | 'result_note'
   /** Contratto 1.83: la risposta a una domanda di un server MCP; arg = id, `action` e `content`. */
@@ -542,6 +556,8 @@ export type Cmd = {
   reopen?: boolean
   /** Contratto 1.176, `fav_add`: true = la cartella è un gruppo, che si apre col foglio delle sue sottocartelle. */
   group?: boolean
+  /** Contratto 1.177, `share_create` e `share_set`: le impostazioni dell'accesso (vedi `ShareSettings` in shares.ts). */
+  settings?: Record<string, unknown>
   /** Contratto 1.47, `agenda_set`: done | snooze | remove | pass, il giorno di uno snooze, a chi passa. */
   action?: string; until?: string; blocks?: string
   /** Contratto 1.80, `attention_done`: il kind della voce da chiudere e, per un turn_blocking, il suo since. */

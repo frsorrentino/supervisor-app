@@ -247,7 +247,8 @@ class PhoneApp : Application() {
             TransportChoice.Kind.FAKE -> fake
             // Contratto 1.135 (app-letture-leggere-11-11): ogni lettura con l'etag dell'ultima risposta.
             TransportChoice.Kind.FIREBASE -> it.pixelbox.cmwatch.transport.EtagTransport(FirebaseTransport(
-                rtdb = Rtdb(fb!!.databaseUrl.removeSuffix("/"), token = { FirebaseAuthToken.token() }),
+                // Contratto 1.177: abbinata come ospite, ogni percorso va nel suo canale (`g/<gid>/…`, `gcmd/<gid>/…`).
+                rtdb = Rtdb(fb!!.databaseUrl.removeSuffix("/"), token = { FirebaseAuthToken.token() }, route = { p -> it.pixelbox.cmwatch.transport.BusRoute.of(fb.gid, p) }),
                 key = { key }, uid = { FirebaseAuthToken.uid() }, deviceKeyPair = { Pairing.newKeyPair() },
                 now = { System.currentTimeMillis() / 1000 },
             ))

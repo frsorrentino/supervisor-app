@@ -75,7 +75,8 @@ class PairingController(
         val qr = PairQr.parse(text) ?: return fail(PairFail.INVALID, Step.PHONE)
         _ui.value = _ui.value.copy(add = qr.add)
         if (qr.expired(now())) return fail(PairFail.EXPIRED, Step.PHONE)
-        val cfg = qr.f.config()
+        // Contratto 1.177: con un invito d'ospite la config porta il suo id, e il trasporto parla nel suo canale.
+        val cfg = qr.f.config().copy(gid = qr.g.takeIf { qr.guest })
 
         step(Step.PHONE, StepState.WORKING)
         val phoneUid = when (val e = firebase.ensure(cfg)) {
@@ -96,11 +97,12 @@ class PairingController(
         // orologio non accoppiato restava fuori per sempre: `pair --add` riaccoppiava il solo telefono e un `relay pair` normale
         // scollega web e tablet (app-orologio-dati-demo-25-11, 25/11 14:15). Il relay mette in /allowed anche gli uid portati
         // (pair_accept è la stessa per il pair normale e per l'add). In un'aggiunta un orologio che non risponde non la ferma.
-        val node = link.find()
+        // Contratto 1.177: l'orologio non segue un accesso d'ospite (la chiave è la sua, il canale anche): si salta.
+        val node = if (qr.guest) null else link.find()
         var hello: HelloResponse? = null
         if (node == null) {
             // Senza orologio, o con un orologio senza la nostra app, si può accoppiare il solo telefono (Franz, 25/09 06:58).
-            if (withoutWatch || qr.add) step(Step.WATCH, StepState.SKIPPED)
+            if (withoutWatch || qr.add || qr.guest) step(Step.WATCH, StepState.SKIPPED)
             else return fail(if (link.anyConnected() != null) PairFail.WATCH_APP_MISSING else PairFail.NO_WATCH, Step.WATCH)
         } else {
             val got = hello(node, cfg)

@@ -29,6 +29,8 @@ class Rtdb(
      * «PC fermo da 17 min» mentre il relay pubblicava ogni minuto (N1, Franz 16/09 08:13).
      */
     streamSilenceMs: Long = 90_000,
+    /** Contratto 1.177: dove va davvero un percorso; per un'app d'ospite [BusRoute.of] col suo `gid`, altrimenti com'è. */
+    private val route: (String) -> String = { it },
 ) {
     // Le REST brevi entro 10 s (piano prestazioni, Task 4: con 30 s i limiti di tile, sveglia e comandi non valevano);
     // caricamenti e pezzi di file, fino a 10 MB su LTE, entro 120 s.
@@ -39,7 +41,7 @@ class Rtdb(
 
     private suspend fun url(path: String, query: Map<String, String> = emptyMap()): String {
         val q = (query + ("auth" to (token() ?: ""))).entries.joinToString("&") { (k, v) -> "$k=${java.net.URLEncoder.encode(v, "UTF-8")}" }
-        return "$baseUrl/$path.json?$q"
+        return "$baseUrl/${route(path)}.json?$q"
     }
 
     /**

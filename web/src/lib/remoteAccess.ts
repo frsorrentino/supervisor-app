@@ -6,10 +6,12 @@ import { AnonAuth, RestBus, type Bus, type Session } from './bus'
 import { fromHex, generatePair, toHex } from './crypto'
 import { pairAdd, type Invite } from './pairing'
 import { RemoteTransport } from './remote'
+import { GuestBus } from './busRoute'
 
 type Store = { get(k: string): string | null | undefined; set(k: string, v: string): void; remove(k: string): void }
 type Bytes = Uint8Array<ArrayBuffer>
-export type RemoteConfig = { db: string; apiKey: string; host: string; uid: string; key: Bytes; session: Session | null }
+/** `gid` (contratto 1.177): abbinato con un invito d'ospite, l'id dell'ospite; il bus parla nel suo canale. */
+export type RemoteConfig = { db: string; apiKey: string; host: string; uid: string; key: Bytes; session: Session | null; gid?: string }
 
 const KEY = 'cm.remote'
 
@@ -17,7 +19,8 @@ export function loadRemote(store: Store): RemoteConfig | null {
   try {
     const o = JSON.parse(store.get(KEY) ?? '')
     if (typeof o.db !== 'string' || typeof o.apiKey !== 'string' || typeof o.uid !== 'string' || !/^[0-9a-f]{64}$/i.test(o.key)) return null
-    return { db: o.db, apiKey: o.apiKey, host: String(o.host ?? ''), uid: o.uid, key: fromHex(o.key) as Bytes, session: o.session ?? null }
+    const gid = typeof o.gid === 'string' && /^[A-Za-z0-9_-]{22}$/.test(o.gid) ? o.gid : undefined
+    return { db: o.db, apiKey: o.apiKey, host: String(o.host ?? ''), uid: o.uid, key: fromHex(o.key) as Bytes, session: o.session ?? null, ...(gid ? { gid } : {}) }
   } catch { return null }
 }
 
@@ -76,7 +79,7 @@ export async function pairBrowser(q: Invite, store: Store, d: Deps): Promise<{ h
   const session = await d.signIn(q.f.k)
   const bus = d.bus(q.f.d, async () => session.idToken)
   const r = await pairAdd(bus, q, { uid: session.uid, name: d.name, keyPair: await d.keyPair(), now: d.now, pollMs: d.pollMs })
-  saveRemote(store, { db: q.f.d, apiKey: q.f.k, host: r.host, uid: session.uid, key: r.key, session })
+  saveRemote(store, { db: q.f.d, apiKey: q.f.k, host: r.host, uid: session.uid, key: r.key, session, ...(r.gid ? { gid: r.gid } : {}) })
   return { host: r.host }
 }
 
@@ -96,7 +99,9 @@ export const browserDeps = (name: string): Deps => ({
 /** Il trasporto remoto del browser accoppiato; il rinnovo del token aggiorna la sessione salvata. */
 export function remoteTransport(c: RemoteConfig, store: Store): RemoteTransport {
   const auth = new AnonAuth(c.apiKey, c.session, s => saveRemote(store, { ...c, session: s }))
-  return new RemoteTransport(new RestBus(c.db, () => auth.token()), { key: c.key, uid: c.uid })
+  const rest = new RestBus(c.db, () => auth.token())
+  // Contratto 1.177: un browser d'ospite legge e scrive solo nel suo canale.
+  return new RemoteTransport(c.gid ? new GuestBus(rest, c.gid) : rest, { key: c.key, uid: c.uid })
 }
 
 /** Safari su iPhone o iPad (anche l'iPad che si presenta come Mac, riconosciuto dal tocco) fuori dall'app della Home. */

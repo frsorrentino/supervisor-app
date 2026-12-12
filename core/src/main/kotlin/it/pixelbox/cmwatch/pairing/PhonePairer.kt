@@ -19,7 +19,8 @@ import java.security.KeyPair
 
 data class WatchPeer(val uid: String, val name: String)
 
-class PhonePairResult(val key: ByteArray, val host: String, val uids: List<String>)
+/** Contratto 1.177: `gid` = l'id dell'ospite con un invito d'ospite; il canale è `g/<gid>/…` e i comandi `gcmd/<gid>/…`. */
+class PhonePairResult(val key: ByteArray, val host: String, val uids: List<String>, val gid: String? = null)
 
 sealed class PairError(msg: String) : Exception(msg) {
     class Expired : PairError("code expired")
@@ -64,9 +65,12 @@ class PhonePairer(
                 @Suppress("UNREACHABLE_CODE") null
             } ?: throw PairError.NoConfirm()
             if (ok["check"]?.jsonPrimitive?.content != Pairing.checkCode(key, "${qr.i}:pc")) throw PairError.BadConfirm()
-            // Contratto 1.30: in un'aggiunta la chiave è quella che il relay ha già, cifrata con la chiave del giro.
-            val relayKey = if (qr.add) relayKey(ok, key) else key
-            return PhonePairResult(relayKey, ok["host"]?.jsonPrimitive?.content ?: qr.h, listOfNotNull(phoneUid, watch?.uid))
+            // Contratto 1.177: un invito d'ospite deve tornare col suo `gid`, mai con un altro canale.
+            if (qr.guest && (qr.g == null || ok["gid"]?.jsonPrimitive?.content != qr.g)) throw PairError.BadConfirm()
+            // Contratto 1.30: in un'aggiunta la chiave è quella che il relay ha già, cifrata con la chiave del giro. 1.177: anche per l'ospite,
+            // con la chiave sua.
+            val relayKey = if (qr.add || qr.guest) relayKey(ok, key) else key
+            return PhonePairResult(relayKey, ok["host"]?.jsonPrimitive?.content ?: qr.h, listOfNotNull(phoneUid, watch?.uid), gid = qr.g.takeIf { qr.guest })
         } catch (e: TransportException) {
             throw PairError.Network(e.message ?: "network")
         }

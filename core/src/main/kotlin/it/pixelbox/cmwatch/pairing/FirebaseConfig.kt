@@ -11,6 +11,8 @@ data class FirebaseConfig(
     val appId: String,
     val databaseUrl: String,
     val topic: String = DEFAULT_TOPIC,
+    /** Contratto 1.177: abbinata con un invito d'ospite, l'id dell'ospite; il canale è `g/<gid>/…` (vedi [it.pixelbox.cmwatch.transport.BusRoute]). */
+    val gid: String? = null,
 ) {
     /** Il numero del progetto, cioè il mittente FCM, sta dentro l'id dell'app: `1:<numero>:android:<hash>`. */
     val senderId: String get() = appId.split(':').getOrElse(1) { "" }

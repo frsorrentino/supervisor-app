@@ -11,9 +11,12 @@ class SdkPhoneFirebase(private val ctx: Context) : PhoneFirebase {
         val active = FirebaseBoot.active
         if (active != null && !active.sameProject(cfg)) return Ensure.Restart
         if (active == null && FirebaseBoot.start(ctx, cfg) == null) return Ensure.Failed
+        // Contratto 1.177: un invito d'ospite sullo stesso progetto cambia topic e canale, non il progetto.
+        if (active != null) FirebaseBoot.rechannel(cfg)
         FirebaseAuthToken.token() ?: return Ensure.Failed
         return FirebaseAuthToken.uid()?.let { Ensure.Ready(it) } ?: Ensure.Failed
     }
 
+    /** Il pairing passa da `pair/…`, che [it.pixelbox.cmwatch.transport.BusRoute] non riscrive: qui il canale non conta. */
     override fun rtdb(): Rtdb = Rtdb(FirebaseBoot.active!!.databaseUrl.removeSuffix("/"), token = { FirebaseAuthToken.token() })
 }
