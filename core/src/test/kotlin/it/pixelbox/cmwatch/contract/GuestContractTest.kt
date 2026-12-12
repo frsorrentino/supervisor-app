@@ -36,8 +36,8 @@ class GuestContractTest {
         assertEquals(3.4, g.usage.pct!!, 0.001)
         assertTrue(g.settings.past)
         assertFalse(g.expired)
-        assertTrue("conversations" in s.ops)
-        assertFalse("share_create" in s.ops)
+        assertTrue("conversations" in s.ops.orEmpty())
+        assertFalse("share_create" in s.ops.orEmpty())
         assertNull(s.sessions.single().guest)
     }
 
