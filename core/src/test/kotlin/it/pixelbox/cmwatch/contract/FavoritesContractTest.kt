@@ -3,11 +3,17 @@ package it.pixelbox.cmwatch.contract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import it.pixelbox.cmwatch.Fixtures
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
 /**
- * Contratto 1.176 (app-preferiti-12-12): `state.favorites` e le op `fav_add` / `fav_remove`, con la forma concordata con supervisor il
- * 12/12. Alla release del relay la fixture del relay va in `contract/favorites-sample.json` e questo test la legge al posto del testo qui.
+ * Contratto 1.176 (app-preferiti-12-12): `state.favorites` e le op `fav_add` / `fav_remove`. La fixture del relay (supervisor 0.8.253) è
+ * `contract/favorites-sample.json`, copiata intera; il testo qui sotto prova in più i null che il relay potrebbe mandare.
  */
 class FavoritesContractTest {
     private val json = ContractJson.json
@@ -22,6 +28,18 @@ class FavoritesContractTest {
            {"path": "$w/personali/vecchio", "name": "vecchio", "group": false, "open": false, "missing": true}
          ]}
     """.trimIndent()
+
+    @Test fun theRelayFixtureReads() {
+        val f = Json.parseToJsonElement(Fixtures.read("favorites-sample.json")).jsonObject
+        assertEquals(listOf("launch", "project_new", "fav_add", "fav_remove"), f.getValue("ops").jsonArray.map { it.jsonPrimitive.content })
+        val favs = json.decodeFromJsonElement(ListSerializer(Favorite.serializer()), f.getValue("favorites"))
+        assertEquals(listOf("sito-esempio", "pratiche-comune", "vecchio-progetto"), favs.map { it.name })
+        assertTrue(favs[1].group)
+        assertEquals(listOf("esproprio-via-roma", "variante-lotto-2", "accordo-bonario-07-26"), favs[1].children!!.map { it.name })
+        assertEquals("esproprio-via-roma", favs[1].children!![0].session)
+        assertEquals(true, favs[2].missing)
+        assertEquals(emptyList<FavoriteChild>(), favs[0].children)
+    }
 
     @Test fun favoritesParse() {
         val st = json.decodeFromString<State>(state)
