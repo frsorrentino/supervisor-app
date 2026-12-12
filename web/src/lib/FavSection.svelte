@@ -72,6 +72,9 @@
     {#if tp.kind === 'reopen' || tp.kind === 'launch'}
       <button class="mi" onclick={() => { closeMenu(); ctx?.launch(m) }}><span class="mt">{t.favNew}</span><span class="msb">{t.favNewSub}</span></button>
     {/if}
+    {#if ctx?.share && !m.missing}{@const go = ctx.share}
+      <button class="mi" data-testid="preferito-condividi" onclick={() => { const p = m.path; closeMenu(); go(p) }}><span class="mt">{t.aclMenu}</span><span class="msb">{t.aclMenuSub}</span></button>
+    {/if}
     <button class="mi red" data-testid="preferito-togli" onclick={() => { closeMenu(); ctx?.remove(m.path, m.name, m.group) }}><span class="mt">{t.favRemove}</span><span class="msb">{t.favRemoveSub}</span></button>
   </dialog>
 {/if}

@@ -1,4 +1,5 @@
 import { TransportError } from './transport'
+import { defaultShareSettings, type ShareEntry, type ShareSettings } from './shares'
 import changesRaw from '../../../contract/changes-sample.json?raw'
 import { decodeChanges, type ChangesView, type Cmd, type CmdResult, type Event, type Session, type State, type TranscriptEntry } from './contract'
 import type { FileBlob, Transport } from './transport'
@@ -45,12 +46,27 @@ export class DemoTransport implements Transport {
   // app-tieni-premuto-28-11: anche la carta del deploy (un ok con le sue scelte) va in archivio con la risposta.
   private waitOf(task: string | null | undefined): WaitItem | undefined { return task ? waitsDemo(this.now()).find(w => w.task === task && w.type === 'carta' && (w.kind === 'choice' || w.kind === 'ok')) : undefined }
 
+  /** Contratto 1.177: gli accessi limitati della demo. */
+  private shares: ShareEntry[] = []
+
   constructor(private readonly clock: () => number = () => Math.floor(Date.now() / 1000)) {
     this.world = world(clock())
     this.st = this.world.state
   }
 
   get state(): State { return this.st }
+
+  /**
+   * `?demo=ospite` (app-ospite-12-12): lo stato del canale di un ospite fatto dalla demo, per vedere il modo ospite senza un QR; come
+   * il relay (contratto 1.177) solo alcune sessioni e cartelle, le op di GUEST_OPS e `guest`.
+   */
+  asGuest() {
+    const s = this.st
+    const ops = ['prompt', 'report', 'answer', 'elicit', 'launch', 'reopen', 'close', 'interrupt', 'transcript', 'last', 'file', 'projects', 'project_new', 'suggestion', 'conversations']
+    const sessions = s.sessions.filter(x => x.state !== 'gone' && x.name !== 'master').slice(0, 3)
+    this.st = { ...s, sessions, projects: s.projects.slice(0, 6), ops, favorites: null,
+      guest: { name: 'Ospite', folder: 'pratiche', settings: { new_sessions: true, new_pratiche: true, past: true, expires: null }, usage: { pct: 4.2, cap: 20, at_cap: false, near: false }, expired: false } }
+  }
   private now() { return this.clock() }
   private set(s: State) { this.st = s; for (const f of this.listeners) f(s) }
   private replace(x: Session) { this.set({ ...this.st, ts: this.now(), sessions: this.st.sessions.map(s => (s.id === x.id ? x : s)) }) }
@@ -530,6 +546,32 @@ ${it.caption ?? ''}`.trim() }))
           this.set({ ...s, ts: t, favorites: [...favs, { path, name, group: !!cmd.group, open: !!live, session: live?.name ?? null, ...(children ? { children } : {}) }] })
           return ok(`added ${path} to favourites`)
         }
+        // Contratto 1.177 (app-ospite-12-12): come il relay (gemello di FakeTransport); il QR della demo è un invito che nessun PC conferma.
+        case 'share_create': {
+          const name = (cmd.text ?? '').trim(), folder = (cmd.arg ?? '').replace(/\/+$/, '')
+          if (!name) return ko('share_create: manca il nome')
+          if (!folder.startsWith('/home/demo/workspaces/')) return ko(`${folder} is outside the workspace`)
+          if (this.shares.some(x => x.name === name)) return ko(`c'è già un accesso di nome ${name}`)
+          const settings = { ...defaultShareSettings(), ...(cmd.settings ?? {}) } as ShareSettings
+          this.shares = [...this.shares, { name, folder, since: t, last_used: null, week_pct: null, settings, devices: [], invite_open: true }]
+          const g = 'RGVtb0d1ZXN0RGVtbzAwMQ'
+          const qr = { v: 1, i: 'RGVtb0ludml0b0RlbW8wMQ', c: 'j0DFrbaPJWJK5bIU6nZ6bslNgp09e14a0bpvPiE4KF8=', h: 'demo', e: t + 600, m: 'guest', g, f: { k: 'demo', p: 'demo', a: '1:1:android:1', d: 'https://demo.invalid', t: `g-${g}` } }
+          return ok(JSON.stringify({ invite: { qr, expires_at: t + 600 } }))
+        }
+        case 'shares': return ok(JSON.stringify(this.shares))
+        case 'share_set': {
+          const e = this.shares.find(x => x.name === cmd.text)
+          if (!e) return ko(`nessun accesso di nome ${cmd.text}`)
+          this.shares = this.shares.map(x => x === e ? { ...x, settings: { ...x.settings, ...(cmd.settings ?? {}) } as ShareSettings } : x)
+          return ok(`impostazioni di ${e.name} aggiornate`)
+        }
+        case 'share_revoke': {
+          const e = this.shares.find(x => x.name === cmd.text)
+          if (!e) return ko(`nessun accesso di nome ${cmd.text}`)
+          this.shares = this.shares.filter(x => x !== e)
+          return ok(`accesso di ${e.name} tolto: la sua app non legge più niente`)
+        }
+        case 'conversations': return ok('[]')
         case 'fav_remove': {
           const path = (cmd.arg ?? '').replace(/\/+$/, '')
           this.set({ ...s, ts: t, favorites: (s.favorites ?? []).filter(f => f.path !== path) })

@@ -9,6 +9,8 @@ export type FavCtx = {
   tap: (item: Favorite | FavoriteChild) => void
   launch: (item: FavoriteChild) => void
   newPratica: ((parent: string, name: string, first: string, confirm: boolean) => Promise<CmdResult | null>) | null
+  /** Contratto 1.177 (app-ospite-12-12): «Condividi con accesso limitato» sulla cartella; null se il relay non lo sa fare. */
+  share?: ((path: string) => void) | null
 }
 
 export const FAV_CTX = 'favorites'

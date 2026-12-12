@@ -130,6 +130,13 @@
   import { incoming as attachKind, maxFileBytes, shrinkJpeg } from './lib/shareLimits'
   import { bytesOf, deviceOf, grabTab, parseChoice, parseDraft, relayKind, relayTech, type Draft } from './lib/feedback'
   import AddDevice from './lib/AddDevice.svelte'
+  import GuestHome from './lib/GuestHome.svelte'
+  import GuestSettings from './lib/GuestSettings.svelte'
+  import ShareFlow from './lib/ShareFlow.svelte'
+  import SharesPage from './lib/SharesPage.svelte'
+  import { pastConversations, type ShareSettings } from './lib/shares'
+  import type { Pratica } from './lib/guestHome'
+  import { loadTheme, setTheme } from './lib/theme'
   import Queue from './lib/Queue.svelte'
   import QuotaPanel from './lib/QuotaPanel.svelte'
   import { dataAge } from './lib/utilizzo'
@@ -180,6 +187,8 @@
   const rt = !access && remote ? remoteTransport(remote, store) : null
   // Senza relay e senza collegamento la demo: un PC finto che risponde come quello vero (FakeTransport dell'app).
   const demo = !access && !rt && !pairing ? new DemoTransport() : null
+  // app-ospite-12-12: `?demo=ospite` mostra la demo come la vedrebbe un ospite.
+  if (demo && new URL(location.href).searchParams.get('demo') === 'ospite') demo.asGuest()
   // Il giro di sicurezza delle letture a riassunto (app-letture-leggere-11-11): ogni 5 minuti, oltre che a ogni cambio.
   let slowTick = $state(0)
   // Letture leggere (app-letture-leggere-11-11): etag su ogni lettura e il conto dei comandi.
@@ -1641,6 +1650,7 @@
     },
     launch: (item) => { cmd(item.name)('launch', item.path); openPage(null) },
     get newPratica() { return st.ops?.includes('project_new') ? newProject : null },
+    get share() { return st.ops?.includes('share_create') ? (p: string) => { shareFolder = p } : null },
   }
   setContext(FAV_CTX, favorites)
   // Contratto 1.63, «Manda alle…»: il relay tiene il prompt per quell'ora; in chat sta all'ora dell'invio, così il turno che
@@ -2016,6 +2026,40 @@
     return null
   }
   const answer = (n: string, x: number) => { pick(n); cmd(n)('answer', String(x)) }
+
+  // app-ospite-12-12 (contratto 1.177): l'accesso limitato. Lato di Franz: la cartella che si condivide e «Accessi condivisi»; lato
+  // dell'ospite: le sue impostazioni, il foglio della pratica chiusa e l'uscita. Gemello di MainActivity.
+  let shareFolder = $state<string | null>(null)
+  let sharesOpen = $state(false)
+  let guestSettingsOpen = $state(false)
+  let guestPratica = $state<Pratica | null>(null)
+  let guestTheme = $state(loadTheme())
+  const RELEASES = 'https://github.com/frsorrentino/supervisor-app/releases'
+  async function shareRun(op: 'share_create' | 'shares' | 'share_set' | 'share_revoke' | 'conversations', arg: string | null, text: string | null, settings?: ShareSettings) {
+    if (!tr) return null
+    try { return await tr.send(newCmd(op, null, arg, text ?? undefined, undefined, settings ? { settings: settings as unknown as Record<string, unknown> } : undefined)) } catch { return null }
+  }
+  async function guestResume(p: Pratica) {
+    guestPratica = null
+    const r = await shareRun('conversations', null, null)
+    const last = r?.ok ? pastConversations(r.text).find(c => c.cwd.replace(/\/$/, '') === p.path.replace(/\/$/, '') || p.path.endsWith('/' + c.folder)) : null
+    if (!last) { say(r && !r.ok ? `✗ ${r.text}` : t.guestNoPast); return }
+    cmd(p.name)('reopen', last.id)
+  }
+  function guestLaunch(p: Pratica) { guestPratica = null; cmd(p.name)('launch', p.path) }
+  async function guestNewPratica() {
+    const name = prompt(`${t.guestNewPratica}\n${t.guestNewPraticaSub}`)?.trim()
+    if (!name || !tr) return
+    // Contratto 1.177: `project_new` senza `arg` crea la pratica nella cartella dell'accesso; confermata subito, ci si apre la sessione.
+    try {
+      const c = newCmd('project_new', null, null, name)
+      c.confirm = true
+      const r = await tr.send(c)
+      if (r.ok && r.session) pick(r.session); else if (!r.ok) say(`✗ ${r.text}`)
+    } catch { say(`✗ ${t.noAnswer}`) }
+  }
+  function guestNextTheme() { const all = ['auto', 'day', 'night'] as const; guestTheme = all[(all.indexOf(guestTheme) + 1) % all.length]; setTheme(guestTheme) }
+  function leaveGuest() { forget(store); location.reload() }
 </script>
 
 <svelte:window bind:innerWidth={width} />
@@ -2045,7 +2089,7 @@
     wide={false} {slots} elsewhere={elsewhereFor(name)} elsewhereAway={embed ? (() => { const a = elsewhereFor(name); return a ? awayOf(a, st.sessions, location.origin) : null })() : null} onElsewhere={() => { const a = elsewhereFor(name); if (a) openAlert(a, name) }}
     onElsewhereDismiss={() => { const a = elsewhereFor(name); if (a) seenAlerts = new Set([...seenAlerts, ...alertKeys(a)]) }} onBack={inColumn ? undefined : () => smooth(() => { open = null })}
     inject={name === MASTER ? masterInject : null} onInjected={() => (masterInject = null)} onUsage={goUsage} onOlder={olderOf[name] ? () => loadOlder(name) : null} onNewer={newerOf[name] ? () => loadNewer(name) : null} onLatest={newerOf[name] ? () => toLatest(name) : null}
-    onGo={inColumn ? null : (n) => (n == null ? smooth(() => { open = null }) : pick(n))} onReopen={st.ops?.includes('reopen') ? (n) => cmd(n)('reopen') : null} appMenu={inColumn ? null : appMenu}
+    onGo={inColumn ? null : (n) => (n == null ? smooth(() => { open = null }) : pick(n))} onReopen={st.ops?.includes('reopen') ? (n) => cmd(n)('reopen') : null} appMenu={inColumn || st.guest ? null : appMenu}
     onDiff={st.ops?.includes('diff') ? (id) => ask(tr, newCmd('diff', name, id), decodeDiff) : null}
     onChanges={st.ops?.includes('changes') ? (f) => ask(tr, newCmd('changes', name, f == null ? null : fileArg(f)), decodeChanges) : null} />
 {/snippet}
@@ -2165,7 +2209,7 @@
       <Settings m={devicesOf(st.host, st, freshness(st, now), now, '', __APP_VERSION__, true, null, false, null)}
         devices={linkedDevices(st, remote?.uid ?? null, now) ?? []} now={now} channel={access ? t.channelLocal : remote ? t.channelFirebase : t.channelDemo} onRate={setRate} onVoice={setVoice}
         details={wide ? details : null} onDetails={(on) => { details = on; save('cm.details', on ? '1' : '0') }} {push} onPush={setPush}
-        onFeatures={() => openPage('features')} onRoot={st.ops?.includes('root_reg_info') ? () => openPage('root') : null} onHomeOrder={st.ops?.includes('home_order') ? () => openPage('homeorder') : null} onAdd={tr && st.ops?.includes('pair_add') ? () => addDlg?.open() : null} demo={!!demo}
+        onFeatures={() => openPage('features')} onRoot={st.ops?.includes('root_reg_info') ? () => openPage('root') : null} onShares={st.ops?.includes('shares') ? () => (sharesOpen = true) : null} onHomeOrder={st.ops?.includes('home_order') ? () => openPage('homeorder') : null} onAdd={tr && st.ops?.includes('pair_add') ? () => addDlg?.open() : null} demo={!!demo}
         onRevoke={tr && !demo && st.ops?.includes('unpair') ? (uid) => track(newCmd('unpair', null, uid), t.tapRevoked) : null}
         maxSessions={kpiData?.kpi_health?.sessions_max ?? null} onMaxSessions={tr && canSetMax(st.ops) ? setMaxSessions : null} />
     {:else if p === 'box-aspetta' || p === 'box-lavoro' || p === 'box-esiti'}
@@ -2209,7 +2253,26 @@
   {#snippet chat()}<div class="mchat" {@attach chatHost('dash')}></div>{/snippet}
 </MasterSheet>{/if}{/snippet}
 
-{#if dock}
+{#if st.guest}
+  <!-- app-ospite-12-12 (contratto 1.177): abbinata con un QR d'ospite, la web è solo questo: la home a elenco delle pratiche, la chat
+       di una sessione, le impostazioni minime. -->
+  {@const g = st.guest}
+  <div class="phone guestmode">
+    {#if open && st.sessions.some(x => x.name === open)}<div class="cbody">{@render chatOf(open, false)}</div>
+    {:else if guestSettingsOpen}<GuestSettings {g} theme={guestTheme === 'day' ? t.themeDay : guestTheme === 'night' ? t.themeNight : t.themeAuto} onTheme={guestNextTheme} onBack={() => (guestSettingsOpen = false)} onExit={leaveGuest} />
+    {:else}<GuestHome {st} {g} {now} staleMin={(() => { const f = freshness(st, now); return f.stale ? f.minutes : null })()}
+      onOpen={(n) => pick(n)} onPratica={(p) => (guestPratica = p)} onAnswer={answer} onNew={() => void guestNewPratica()} onSettings={() => (guestSettingsOpen = true)} />{/if}
+    {#if guestPratica}{@const p = guestPratica}{@const blocked = g.expired || g.usage.at_cap}
+      <div class="gsheet" role="dialog" aria-label={p.name} data-testid="ospite-pratica-foglio">
+        <button class="gscrim" aria-label={t.back} onclick={() => (guestPratica = null)}></button>
+        <div class="gbody"><b>{p.name}</b>{#if p.line}<small>{p.line}</small>{/if}
+          {#if g.settings.past && !blocked && st.ops?.includes('conversations')}<button onclick={() => void guestResume(p)}><b>{t.guestResume}</b><small>{t.guestResumeSub}</small></button>{/if}
+          {#if g.settings.new_sessions && !blocked && st.ops?.includes('launch')}<button onclick={() => guestLaunch(p)}><b>{t.guestNewSession}</b><small>{t.guestNewSessionSub}</small></button>{/if}
+          {#if blocked || (!g.settings.past && !g.settings.new_sessions)}<small>{t.guestNothingAllowed}</small>{/if}</div>
+      </div>
+    {/if}
+  </div>
+{:else if dock}
   <!-- app-posizioni-sistema-27-11 gruppo 6: dentro Studio la master è il suo foglio, con la conversazione com'è nel foglio della home. -->
   <DockEmbed master={master ?? dockCached?.master ?? ghost(MASTER)} entries={transcripts[MASTER] ?? dockCached?.entries ?? []} onSpeak={(x) => toggle(x, MASTER)}>
     {#snippet chat()}{@render chatOf(MASTER, true, true)}{/snippet}
@@ -2314,6 +2377,8 @@
     {/if}
   </div>
 {/if}
+{#if shareFolder && !st.guest}<ShareFlow {st} folder={shareFolder} run={shareRun} link={RELEASES} onClose={() => (shareFolder = null)} />{/if}
+{#if sharesOpen && !st.guest}<SharesPage {st} run={shareRun} link={RELEASES} onBack={() => (sharesOpen = false)} {say} />{/if}
 <AddDevice bind:this={addDlg} origin={CANONICAL} ask={() => tr ? tr.send(newCmd('pair_add', null, null)) : Promise.resolve(null)} />
 <!-- Il contatore dei fotogrammi nascosto (app-fluidita-06-11): montato solo quando è acceso. -->
 {#if meter.on}<FrameMeter />{/if}
@@ -2325,7 +2390,7 @@
 {/if}
 {#if rootScheda}<RootSheet r={rootScheda} {now} onFirma={rootFirma} onClose={() => { rootAperta = null }}
   onApprova={(r, firma) => run({ ...newCmd('root_approva', null, r.id), firma }, false, () => true)} onRifiuta={(r) => run(newCmd('root_rifiuta', null, r.id))} />
-{:else if rootDaChiedere.length && page !== 'root'}<button class="rootbar" class:up={newVersion} data-testid="root-riga" onclick={() => { rootAperta = rootDaChiedere[0].id }}>
+{:else if rootDaChiedere.length && page !== 'root' && !st.guest}<button class="rootbar" class:up={newVersion} data-testid="root-riga" onclick={() => { rootAperta = rootDaChiedere[0].id }}>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M12 8v4 M12 16h.01" /></svg>
   <span>{t.root.pending(rootDaChiedere.length)}</span><b>{t.root.open}</b></button>{/if}
 {#if newVersion}<button class="newver" data-testid="versione-nuova" onclick={() => void reloadFresh()}>{t.newVersion}</button>{/if}
@@ -2354,6 +2419,13 @@
 <ShrinkOffer bind:this={shrinkDlg} />
 
 <style>
+  /* app-ospite-12-12: il foglio della pratica chiusa dell'ospite. */
+  .gsheet { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; justify-content: flex-end; }
+  .gscrim { position: absolute; inset: 0; background: rgb(0 0 0 / .55); }
+  .gbody { position: relative; background: var(--surface); color: var(--text); border-radius: 28px 28px 0 0; padding: 20px 20px calc(28px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; width: min(640px, 100vw); margin: 0 auto; box-sizing: border-box; }
+  .gbody > b { font: 600 22px/1.2 var(--display, inherit); }
+  .gbody small { color: var(--text2); }
+  .gbody button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px; border-radius: 20px; background: var(--low); color: var(--text); text-align: left; }
   .phone { height: 100%; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; }
   .list { flex: 1; min-height: 0; }
   .strip { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
