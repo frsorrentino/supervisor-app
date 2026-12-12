@@ -765,7 +765,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
 )
 
 @Serializable data class Project(
-    val path: String, val name: String, val account: String,
+    /** `account` manca nello stato dell'ospite (contratto 1.177: solo path, name, last_used). */
+    val path: String, val name: String, val account: String = "",
     /** Contratto 1.13: epoch s della trascrizione più recente della cartella nel suo account, null se non ce n'è. */
     @SerialName("last_used") val lastUsed: Long? = null,
 )
