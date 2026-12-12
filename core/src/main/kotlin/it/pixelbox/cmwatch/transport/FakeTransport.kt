@@ -564,6 +564,26 @@ class FakeTransport(
             }
             // Contratto 1.163 (app-standby-per-te-26-11): la demo risponde come il relay: il compito esce da «Per te» ed entra in «In stand by», o torna.
             // Contratto 1.174 (app-doppioni-08-12): come il relay, chiude subito un doppione senza finestra; i rifiuti col motivo in text.
+            // Contratto 1.176 (app-preferiti-12-12): come il relay, idempotente; fuori dal workspace della demo rifiutato (gemello di demoTransport.ts).
+            CmdOp.FAV_ADD -> {
+                val path = cmd.arg.orEmpty().trimEnd('/')
+                val favs = s.favorites.orEmpty()
+                when {
+                    !path.startsWith("/home/demo/workspaces/") -> ko("$path is outside the workspace")
+                    favs.any { it.path == path } -> ok("$path already in favourites")
+                    else -> {
+                        val live = s.sessions.firstOrNull { it.state != SessionState.GONE && path.endsWith("/${it.project}") }
+                        val kids = if (cmd.group == true) s.projects.filter { it.path.startsWith("$path/") }.map { FavoriteChild(it.path, it.name) } else null
+                        current.value = s.copy(favorites = favs + Favorite(path, path.substringAfterLast('/'), group = cmd.group == true, open = live != null, session = live?.name, children = kids))
+                        ok("added $path to favourites")
+                    }
+                }
+            }
+            CmdOp.FAV_REMOVE -> {
+                val path = cmd.arg.orEmpty().trimEnd('/')
+                current.value = s.copy(favorites = s.favorites.orEmpty().filter { it.path != path })
+                ok("removed $path from favourites")
+            }
             CmdOp.CLOSE_DUPLICATE -> s.sessions.firstOrNull { it.name == cmd.arg }?.let { d ->
                 when {
                     d.duplicateOf == null -> ko("chiudi doppione: «${d.name}» non è il doppione di un'altra sessione")
