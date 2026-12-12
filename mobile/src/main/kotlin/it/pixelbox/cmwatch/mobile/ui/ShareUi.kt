@@ -362,12 +362,15 @@ fun ShareCard(e: ShareEntry, onSettings: () -> Unit, onRevoke: () -> Unit) {
             day(e.since)?.let { d -> KeyVal(stringResource(R.string.acls_since)) { Text(d, style = V3.Body, color = V3.Tx) } }
             e.lastUsed?.let { at -> KeyVal(stringResource(R.string.acls_last)) { Text(whenText(at), style = V3.Body, color = V3.Tx) } }
             e.weekPct?.let { pct ->
+                // La quota sopra, la barra rispetto al tetto sotto: su una riga sola il «del tetto» finiva tagliato.
                 KeyVal(stringResource(R.string.acls_week)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.acls_week_quota, pct.fmt()), style = V3.Body, color = V3.Tx2)
+                    Column {
+                        Text(stringResource(R.string.acls_week_quota, pct.fmt()), style = V3.Body, color = V3.Tx)
                         e.settings.quotaWeek?.let { cap ->
-                            Spacer(Modifier.width(10.dp)); CapBar((pct / cap).toFloat(), Modifier.weight(1f)); Spacer(Modifier.width(10.dp))
-                            Text(stringResource(R.string.acls_week_cap, (pct * 100 / cap).toInt().toString()), style = V3.Body, color = V3.Tx2, maxLines = 1, softWrap = false)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CapBar((pct / cap).toFloat(), Modifier.weight(1f)); Spacer(Modifier.width(10.dp))
+                                Text(stringResource(R.string.acls_week_cap, (pct * 100 / cap).toInt().toString()), style = V3.Body, color = V3.Tx2, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 }
