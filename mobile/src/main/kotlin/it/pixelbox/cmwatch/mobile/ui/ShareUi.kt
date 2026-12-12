@@ -197,7 +197,7 @@ fun ShareFormScreen(
                     }
                     Text(stringResource(R.string.acl_cap_sub), style = V3.Small, color = V3.Tx2)
                     // 0 sul cursore = senza tetto; poi da 5 a 100 a passi di 5.
-                    Slider(value = (cap ?: 0).toFloat(), onValueChange = { v -> cap = (Math.round(v / 5f) * 5).takeIf { it > 0 } }, valueRange = 0f..100f, steps = 19,
+                    Slider(value = (cap ?: 0).toFloat(), onValueChange = { v -> cap = (Math.round(v / 5f) * 5).takeIf { it > 0 } }, valueRange = 0f..100f,
                         colors = SliderDefaults.colors(thumbColor = GuestLilac, activeTrackColor = GuestLilac, inactiveTrackColor = V3.S3), modifier = Modifier.testTag("condividi-tetto"))
                     Row(Modifier.fillMaxWidth().border(1.dp, V3.Line, RoundedCornerShape(50)).padding(3.dp)) {
                         listOf(false to R.string.acl_at_cap_warn, true to R.string.acl_at_cap_stop).forEach { (v, label) ->
@@ -243,7 +243,7 @@ fun ShareFormScreen(
             modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp).testTag("condividi-crea"),
         ) {
             if (!editing) { Icon(Icons.Outlined.QrCode2, null); Spacer(Modifier.width(10.dp)) }
-            Text(stringResource(if (editing) R.string.acl_save else R.string.acl_make_qr), style = V3.Name)
+            Text(stringResource(if (editing) R.string.acl_save else R.string.acl_make_qr), style = V3.Name, color = V3.Bg)
         }
     } }
     if (picking) {
@@ -292,7 +292,7 @@ fun ShareQrScreen(name: String, folder: String, invite: Invite, settings: ShareS
             Spacer(Modifier.height(22.dp))
             if (expired) {
                 Button(onClick = onAgain, shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = V3.Tx, contentColor = V3.Bg),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.acl_qr_again), style = V3.Name) }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.acl_qr_again), style = V3.Name, color = V3.Bg) }
             } else {
                 OutlinedButton(onClick = onSendLink, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Icon(Icons.Outlined.Share, null, tint = V3.Tx); Spacer(Modifier.width(10.dp)); Text(stringResource(R.string.acl_send_link), style = V3.Name, color = V3.Tx)
@@ -367,7 +367,7 @@ fun ShareCard(e: ShareEntry, onSettings: () -> Unit, onRevoke: () -> Unit) {
                         Text(stringResource(R.string.acls_week_quota, pct.fmt()), style = V3.Body, color = V3.Tx2)
                         e.settings.quotaWeek?.let { cap ->
                             Spacer(Modifier.width(10.dp)); CapBar((pct / cap).toFloat(), Modifier.weight(1f)); Spacer(Modifier.width(10.dp))
-                            Text(stringResource(R.string.acls_week_cap, (pct * 100 / cap).toInt().toString()), style = V3.Body, color = V3.Tx2)
+                            Text(stringResource(R.string.acls_week_cap, (pct * 100 / cap).toInt().toString()), style = V3.Body, color = V3.Tx2, maxLines = 1, softWrap = false)
                         }
                     }
                 }

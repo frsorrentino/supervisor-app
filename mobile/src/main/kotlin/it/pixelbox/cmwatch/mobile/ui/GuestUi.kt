@@ -55,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -131,7 +132,7 @@ private fun AskCard(s: Session, now: Long, acts: GuestActions, enabled: Boolean)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             q.options.take(3).forEachIndexed { i, o ->
                 val first = i == 0
-                Box(Modifier.background(if (first) V3.Wait else V3.S2, RoundedCornerShape(50)).clickable(enabled = enabled) { acts.answer(s.name, o.n) }
+                Box(Modifier.alpha(if (enabled) 1f else 0.45f).background(if (first) V3.Wait else V3.S2, RoundedCornerShape(50)).clickable(enabled = enabled) { acts.answer(s.name, o.n) }
                     .padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text(o.label, style = V3.Name, color = if (first) V3.OnAct else V3.Tx, maxLines = 2)
                 }
@@ -214,7 +215,7 @@ fun GuestHomeScreen(st: State, g: Guest, now: Long, staleMin: Int?, acts: GuestA
         if (g.settings.newPratiche && block == null) Button(
             onClick = acts.newPratica, shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = V3.Tx, contentColor = V3.Bg),
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp).heightIn(min = 60.dp).testTag("ospite-nuova-pratica"),
-        ) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(12.dp)); Text(stringResource(R.string.guest_new_pratica), style = V3.Name.copy(fontSize = 19.sp)) }
+        ) { Icon(Icons.Rounded.Add, null, tint = V3.Bg); Spacer(Modifier.width(12.dp)); Text(stringResource(R.string.guest_new_pratica), style = V3.Name.copy(fontSize = 19.sp), color = V3.Bg) }
     } }
 }
 
