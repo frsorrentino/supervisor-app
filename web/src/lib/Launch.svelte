@@ -4,6 +4,8 @@
   import { t } from './t'
   import AccountMark from './AccountMark.svelte'
   import Badge from './Badge.svelte'
+  import { canFav, isFav } from './favorites'
+  import { favCtx } from './favContext'
 
   // Il foglio «Lancia» (LaunchSheet dell'app), usato anche per «Aggiungi alla notte» (`action`): gli account in testa sono
   // un filtro facoltativo; sotto il campo una lista, a campo vuoto i recenti, scrivendo prima le sessioni con quel nome e
@@ -32,6 +34,9 @@
     return i < 0 ? [name, '', ''] : [name.slice(0, i), name.slice(i, i + q.length), name.slice(i + q.length)]
   }
   const folder = (p: Project) => p.path.split('/').slice(0, -1).pop() ?? ''
+  // app-preferiti-12-12: la stella sulle righe dei progetti aggiunge o toglie il preferito; l'elenco dei preferiti sta in coda a Sessioni.
+  const favs = favCtx()
+  const starOn = $derived(canFav(st) && !!favs)
   // Contratto 1.64: un nome che non è un progetto diventa un progetto nuovo in una cartella madre del PC; il primo tocco
   // chiede al PC il percorso, il secondo crea e lancia.
   const NAME = /^[A-Za-z0-9._-]{1,64}$/
@@ -97,10 +102,15 @@
       {/each}
       {#each found as p (p.path)}
         {@const [a, b, c] = parts(p.name)}
-        <button class="row" onclick={() => { chosen = p; typed = p.name }}>
-          <AccountMark personal={accountPersonal(p.account)} />
-          <span class="col"><span class="name">{a}<b>{b}</b>{c}</span><small>{folder(p)}</small></span>
-        </button>
+        {@const on = starOn && isFav(st, p.path)}
+        <div class="prow">
+          <button class="row" onclick={() => { chosen = p; typed = p.name }}>
+            <AccountMark personal={accountPersonal(p.account)} />
+            <span class="col"><span class="name">{a}<b>{b}</b>{c}</span><small>{folder(p)}</small></span>
+          </button>
+          {#if starOn}<button class="star" class:on aria-pressed={on} aria-label={on ? t.favStarOff : t.favStar} title={on ? t.favStarOff : t.favStar} data-testid="lancia-stella"
+            onclick={() => (on ? favs?.remove(p.path, p.name, false) : favs?.add(p.path, false, p.name))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" /></svg></button>{/if}
+        </div>
       {/each}
     </div>
   {/if}
@@ -126,6 +136,12 @@
   .lab { font-size: 14px; font-weight: 500; color: var(--text2); padding: 0 0 4px; }
   .row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; text-align: left; }
   .row:hover { background: var(--surface); }
+  .prow { display: flex; align-items: center; }
+  .prow .row { flex: 1; min-width: 0; }
+  .star { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; touch-action: manipulation; }
+  .star svg { width: 20px; height: 20px; fill: none; stroke: var(--text2); stroke-width: 1.8; stroke-linejoin: round; }
+  .star.on svg { fill: var(--fav, #F4C86A); stroke: var(--fav, #F4C86A); }
+  .star:focus-visible { outline: 2px solid var(--icon); outline-offset: 2px; }
   .col { display: flex; flex-direction: column; }
   .name { font-size: 15.5px; }
   .name b { font-weight: 700; color: var(--icon); }

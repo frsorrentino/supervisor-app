@@ -518,6 +518,23 @@ ${it.caption ?? ''}`.trim() }))
           if (cmd.arg === 'bypassPermissions' && !ses.permission_bypass) return ko(`${ses.name}: bypassPermissions is not in this session's Shift+Tab cycle, left on ${ses.permission_mode ?? 'default'}`)
           this.replace({ ...ses, permission_mode: cmd.arg })
           return ok(`${ses.name}: permissions now ${cmd.arg}`)
+        // Contratto 1.176 (app-preferiti-12-12): come il relay, idempotente; fuori dalle cartelle della demo rifiutato.
+        case 'fav_add': {
+          const path = (cmd.arg ?? '').replace(/\/+$/, '')
+          if (!path.startsWith('/home/demo/workspaces/')) return ko(`${path} is outside the workspace`)
+          const favs = s.favorites ?? []
+          if (favs.some(f => f.path === path)) return ok(`${path} already in favourites`)
+          const name = path.split('/').pop() ?? path
+          const live = s.sessions.find(x => x.state !== 'gone' && path.endsWith(`/${x.project}`))
+          const children = cmd.group ? s.projects.filter(p => p.path.startsWith(`${path}/`)).map(p => ({ path: p.path, name: p.name, open: false, session: null })) : null
+          this.set({ ...s, ts: t, favorites: [...favs, { path, name, group: !!cmd.group, open: !!live, session: live?.name ?? null, ...(children ? { children } : {}) }] })
+          return ok(`added ${path} to favourites`)
+        }
+        case 'fav_remove': {
+          const path = (cmd.arg ?? '').replace(/\/+$/, '')
+          this.set({ ...s, ts: t, favorites: (s.favorites ?? []).filter(f => f.path !== path) })
+          return ok(`removed ${path} from favourites`)
+        }
         // Contratto 1.64: la cartella si crea al secondo tocco, con `confirm`; nella demo nasce anche la sessione.
         case 'project_new': {
           const name = cmd.text ?? ''

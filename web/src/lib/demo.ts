@@ -297,9 +297,17 @@ export function world(now: number): World {
       { kind: 'turn_blocking', session: 'blog', ref: 'blog', title: stopOk.text, since: stopOk.at },
     ].sort((a, b) => a.since - b.since),
     // Contratto 1.84: suggerimenti, anteprima e chiusura salvando lo stato.
-    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato'])],
+    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove'])],
     // app-root-approva-07-12: una richiesta di root in attesa, come FakeTransport.kt (demo specchio).
     root: [demoRoot(now)],
+    // app-preferiti-12-12: tre preferiti e un gruppo di pratiche coi nomi della bozza (gruppo-b-foglio.png), dalla più recente.
+    favorites: [
+      { path: '/home/demo/workspaces/work/storefront', name: 'storefront', group: false, open: true, session: 'storefront' },
+      { path: '/home/demo/workspaces/personal/pratiche', name: 'pratiche', group: true, open: false, session: null,
+        children: ['accordo-bonario-02-07-26', 'energy-manager', 'canile', 'parere-cct', 'derattizzazione', 'regione-perizia-2-19-11-26', 'verifica-impianti']
+          .map(n => ({ path: `/home/demo/workspaces/personal/pratiche/${n}`, name: n, open: false, session: null })) },
+      { path: '/home/demo/workspaces/personal/docs-site', name: 'docs-site', group: false, open: false, session: null },
+    ],
     commitments,
     // Contratto 1.99: le righe di Da provare e Da decidere, coi conti degli elenchi `proveDemo` e `decisionsDemo`.
     prove: { n: 2, builds: 1, red: 0, ko: 0 }, decisions: { n: 3, here: 2, tasks: 4, snoozed: 0 },

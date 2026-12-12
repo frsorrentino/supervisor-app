@@ -35,6 +35,9 @@
   import { flip } from 'svelte/animate'
   import { fade, slide } from 'svelte/transition'
   import { bounceEase, bounceMs, finishScrollAllowed, fold, gather, pass, reducedMotion } from './motion'
+  import FavSection from './FavSection.svelte'
+  import { favMenuOf, favoritesOf } from './favorites'
+  import { favCtx } from './favContext'
   import { rows as commitmentRowsOf } from './commitments'
   import type { Approval, Commitment, Session, State, DonePage } from './contract'
   import { cleanupOf, closeDuplicateOk } from './masterService'
@@ -829,6 +832,14 @@
   }
   function holdEnd() { if (held) clearTimeout(held); held = null }
   /** Il menu della sessione ha la voce `k` (sessionMenu): i tasti da tenere premuto stanno in fondo, fuori dall'elenco delle voci. */
+  // app-preferiti-12-12: la stellina della testata di Sessioni apre la lista se è chiusa e scorre fino alla sezione Preferiti.
+  const favN = $derived(favoritesOf(st).length)
+  const favs = favCtx()
+  async function jumpToFavorites() {
+    if (!open.sessions) toggleSec('sessions')
+    await tick()
+    document.getElementById('home-preferiti')?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
   const menuHas = (s: Session, k: MenuKind): boolean => sessionMenu(s, st, mineOf(st, s.name), { canExit }).some(i => i.kind === k)
   // Il tasto di un passo toccato resta segnato «mandato» finché la sessione non cambia esito (Franz, 06/10 12:32): la card
   // risponde subito, poi la sessione al lavoro la aggiorna.
@@ -899,7 +910,7 @@
     </div>
   </div>
 {/snippet}
-{#snippet sec(key: string, title: string, icon: string, count: string | null = null, testid: string | null = null, right: string | null = null, o: { isOpen?: boolean; onclick?: () => void; nav?: boolean; dot?: string | null; hot?: boolean } = {})}
+{#snippet sec(key: string, title: string, icon: string, count: string | null = null, testid: string | null = null, right: string | null = null, o: { isOpen?: boolean; onclick?: () => void; nav?: boolean; dot?: string | null; hot?: boolean; star?: (() => void) | null } = {})}
   <!-- In cima ogni voce ha la stessa scheda (Franz 03/11 08:25, app-in-cima-uguali-03-11): senza un dato in più, il riassunto sotto. -->
   <!-- Le voci In cima stanno nel tabellone come righe (app-utilizzo-una-barra-03-11, Franz 03/11 13:11): la scheda resta solo per la voce dello slot. -->
   {@const info = key === listSkip && !part ? (slotExtra[key] ?? { line: right }) : null}
@@ -916,12 +927,18 @@
          Tocca a te no: si aprono e si chiudono col titolo come nella home (web-tocca-apribile-06-11). -->
     <div class="sec static" data-testid={testid}><span class="ic">{#if icon.startsWith('svg:')}<CatIcon name={icon.slice(4)} />{:else}<span class="ms" aria-hidden="true">{icon}</span>{/if}</span><span class="st">{title}</span>{#if count}<small>{count}</small>{/if}</div>
   {:else}
+    <!-- app-preferiti-12-12 (Franz 12/12 07:49): con almeno un preferito, la stellina accanto alla testata di Sessioni scorre fino alla
+         sezione «Preferiti» in coda; sta fuori dal tasto della testata, che apre e chiude la lista. -->
+    {#if o.star}<div class="starwrap">{@render secButton(key, title, icon, count, testid, right, o)}<button class="secstar" aria-label={t.favJump} title={t.favJump} data-testid="home-sessioni-stella" onclick={o.star}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" /></svg></button></div>
+    {:else}{@render secButton(key, title, icon, count, testid, right, o)}{/if}
+  {/if}
+{/snippet}
+{#snippet secButton(key: string, title: string, icon: string, count: string | null, testid: string | null, right: string | null, o: { isOpen?: boolean; onclick?: () => void; nav?: boolean; dot?: string | null; hot?: boolean; star?: (() => void) | null })}
     <!-- L'unica struttura delle voci della home (Franz 31/10 17:04). -->
-    <button class="sec" class:hot={o.hot} class:compact={key === listSkip} class:draggable={!!onHomeOrder && !part && !fixedKey(key)} data-sec-head={key} aria-expanded={o.nav ? undefined : (o.isOpen ?? !!open[key])} data-testid={testid} onclick={() => { if (dragJustEnded) return; if (o.onclick) o.onclick(); else toggleSec(key) }} onpointerdown={(e) => secDown(key, e)} oncontextmenu={(e) => { if (onHomeOrder) e.preventDefault() }}>
+    <button class="sec" class:withstar={!!o.star} class:hot={o.hot} class:compact={key === listSkip} class:draggable={!!onHomeOrder && !part && !fixedKey(key)} data-sec-head={key} aria-expanded={o.nav ? undefined : (o.isOpen ?? !!open[key])} data-testid={testid} onclick={() => { if (dragJustEnded) return; if (o.onclick) o.onclick(); else toggleSec(key) }} onpointerdown={(e) => secDown(key, e)} oncontextmenu={(e) => { if (onHomeOrder) e.preventDefault() }}>
       <span class="ic">{#if icon.startsWith('svg:')}<CatIcon name={icon.slice(4)} />{:else}<span class="ms" aria-hidden="true">{icon}</span>{/if}</span><span class="st">{title}</span>{#if count}<small>{count}</small>{/if}
       <span class="sp"></span>{#if o.dot}<b class="sysdot" style:background={o.dot}></b>{/if}{#if right}<span class="rt"><OneLine parts={oneLineParts(right).map(text => ({ text }))} /></span>{/if}<SectionArrow up={o.isOpen ?? !!open[key]} nav={!!o.nav} />
     </button>
-  {/if}
 {/snippet}
 
 <!-- app-entrata-home-27-11: alla prima apertura della pagina i blocchi `data-entra` entrano dall'alto uno dopo l'altro (entrataHome.ts). -->
@@ -995,7 +1012,7 @@
        testata della colonna la dice già (bozza 19). -->
   <!-- app-home-ordine-08-12 (Franz 08/12 16:47): «Avvisi e suggerimenti» sopra la riga Sessioni, così la riga sta subito sopra la sua lista. -->
   {@render bandSub()}
-  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(model.open), 'home-sez-sessioni', [waitN ? t.homeSessionsWaiting(waitN) : '', ...sessionsLine.split(' · ')].filter(Boolean).slice(0, 2).join(' · ') || null, { dot: waitRows.length ? 'var(--wait)' : null })}{/if}
+  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(model.open), 'home-sez-sessioni', [waitN ? t.homeSessionsWaiting(waitN) : '', ...sessionsLine.split(' · ')].filter(Boolean).slice(0, 2).join(' · ') || null, { dot: waitRows.length ? 'var(--wait)' : null, star: favN ? jumpToFavorites : null })}{/if}
   {#if justClosed}
     <div class="card just" style:view-transition-name="page-fly">
       <div class="jrow"><Badge s={justClosed.s} size={24} /><span class="jcol"><b>{justClosed.s.name}</b><small>{justClosed.line}</small></span></div>
@@ -1011,8 +1028,11 @@
       {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, group)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{/each}
     </div>
     {#if finished.length && !bf}<div class="after"><button class="tonal mini" onclick={askCloseFinished}>{t.closeFinished(finished.length)}</button></div>{/if}
+    {#if !bf}<FavSection {st} />{/if}
   </div></div>{/if}
 {/if}
+<!-- app-preferiti-12-12: senza sessioni vive la lista non c'è, i preferiti sì. -->
+{#if showsSessions && !sessionsAny}<FavSection {st} />{/if}
 {/snippet}
 {#snippet secNotte()}
 <!-- La Notte, voce sua sotto le sessioni e fuori da Esiti (app-home-tre-categorie-06-11, Franz 06/11: «Notte deve essere visibile
@@ -1321,6 +1341,20 @@
                 <svg viewBox="0 0 24 24" width="22" height="22"><path d={s.followed ? 'M8.7 3A6 6 0 0 1 18 8a21 21 0 0 0 .6 5M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7M10.3 21a1.9 1.9 0 0 0 3.4 0M2 2l20 20' : 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0'} /></svg>
                 <span><span class="mt">{s.followed ? t.unfollow : t.follow}</span><span class="msub">{s.followed ? t.unfollowSub : t.followSub}</span></span>
               </button>
+            {:else if i.kind === 'fav' || i.kind === 'fav_parent'}
+              <!-- app-preferiti-12-12: «Aggiungi ai preferiti» o «Togli», e la cartella madre come gruppo. -->
+              {@const fm = favMenuOf(st, s)}
+            {#if fm && i.kind === 'fav'}
+              <button class="mi" role="menuitem" data-testid="menu-preferito" onclick={() => { ctx = null; if (fm.on) favs?.remove(fm.path, fm.name, false); else favs?.add(fm.path, false, fm.name) }}>
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d={MENU_ICON.fav} /></svg>
+                <span><span class="mt">{fm.on ? t.favRemove : t.favAdd}</span><span class="msub">{fm.on ? t.favRemoveSub : t.favAddSub}</span></span>
+              </button>
+            {:else if fm?.parent && i.kind === 'fav_parent'}
+              <button class="mi" role="menuitem" data-testid="menu-preferito-madre" onclick={() => { ctx = null; favs?.add(fm.parent!, true, fm.parentName) }}>
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d={MENU_ICON.fav_parent} /></svg>
+                <span><span class="mt">{t.favAddParent(fm.parentName)}</span><span class="msub">{t.favAddParentSub}</span></span>
+              </button>
+            {/if}
             {:else if i.kind === 'ask_master'}
               <button class="mi" role="menuitem" onclick={() => { onSessionCmd(s.name, 'prompt', t.askMasterPrompt(s.name)); ctx = null }}>
                 <svg viewBox="0 0 24 24" width="22" height="22"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg>
@@ -2023,6 +2057,11 @@
   /* Subito sotto, l'etichetta di una categoria aperta non raddoppia il filo. */
   .topedge.line + .hcat .catlabel { border-top: 0; margin-top: 0; }
   /* I due gruppi dentro Sessioni: «Ti aspettano N» in ambra, «Le altre» in grigio. */
+  .starwrap { position: relative; }
+  .sec.withstar .rt { margin-right: 34px; }
+  .secstar { position: absolute; z-index: 1; right: 38px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; touch-action: manipulation; }
+  .secstar svg { width: 18px; height: 18px; fill: var(--fav, #F4C86A); }
+  .secstar:focus-visible { outline: 2px solid var(--icon); outline-offset: 2px; }
   .sgroup { display: flex; align-items: baseline; gap: 6px; padding: 2px 6px 0; font: 500 12.5px/1.2 var(--sans, inherit); letter-spacing: .1em; text-transform: uppercase; color: var(--tx3); }
   .sgroup.wait { color: var(--wait); }
   .boardlabel { display: flex; align-items: center; gap: 6px; padding: 10px 4px 2px; font: 500 12.5px/1.2 var(--sans, inherit); letter-spacing: .1em; text-transform: uppercase; color: var(--tx3); }
@@ -2058,8 +2097,8 @@
   .inboard > .hband { margin: 0 8px 8px; }
   /* app-home-ordine-08-12: sopra la riga Sessioni il riquadro apre il blocco, con lo stesso respiro sopra e sotto. */
   .inboard > .hband:first-child { margin-top: 8px; }
-  .inboard > :global(.sec), .inboard > :global(.secwrap > .sec), .inslot > :global(.secwrap > .sec) { margin: 0; min-height: 46px; padding: 6px 12px 6px 0; font-size: 15.5px; }
-  .inboard > :global(.sec .ic), .inboard > :global(.secwrap > .sec .ic), .inslot > :global(.secwrap > .sec .ic) { width: 44px; margin-right: 4px; }
+  .inboard > :global(.sec), .inboard > :global(.starwrap > .sec), .inboard > :global(.secwrap > .sec), .inslot > :global(.secwrap > .sec) { margin: 0; min-height: 46px; padding: 6px 12px 6px 0; font-size: 15.5px; }
+  .inboard > :global(.sec .ic), .inboard > :global(.starwrap > .sec .ic), .inboard > :global(.secwrap > .sec .ic), .inslot > :global(.secwrap > .sec .ic) { width: 44px; margin-right: 4px; }
   .usagerow .usmeter { flex: 1; min-width: 40px; margin: 0 12px; }
   .usagerow.alarm { background: color-mix(in srgb, var(--wait) 14%, transparent); }
   .usagerow.alarm .ic .ms, .usagerow.alarm .st, .usagerow.alarm .rt { color: var(--wait); }

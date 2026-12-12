@@ -52,3 +52,25 @@ describe('sessionMenu', () => {
     expect(mineOf({ ...st, sessions: st.sessions.map(x => ({ ...x, tocca: undefined })) }, 'web')).toEqual({ guarda: 1 })
   })
 })
+
+// app-preferiti-12-12: «Aggiungi ai preferiti» (o «Togli») dopo Segui, e la cartella madre come gruppo; solo con fav_add fra le op.
+describe('le voci dei preferiti', () => {
+  const W = '/home/franz/Desktop/workspaces'
+  const canile = s({ name: 'canile', project: 'personali/antonietta/canile' })
+  const base = { ops: ['fav_add', 'fav_remove'], project_parents: [`${W}/personali/`], projects: [{ path: `${W}/personali/antonietta/canile`, name: 'canile', account: 'personale' }] }
+  it('dopo Segui, con la madre come gruppo', () => {
+    expect(kinds(sessionMenu(canile, st([canile], base)))).toEqual(['follow', 'fav', 'fav_parent'])
+  })
+  it('senza fav_add fra le op niente', () => {
+    expect(kinds(sessionMenu(canile, st([canile], { ...base, ops: ['launch'] })))).toEqual(['follow'])
+  })
+  it('senza il percorso della sessione niente', () => {
+    expect(kinds(sessionMenu(canile, st([canile], { ...base, projects: [] })))).toEqual(['follow'])
+  })
+  it('la madre non c\'è se è una cartella madre del PC o è già un gruppo', () => {
+    const tp = s({ name: 'tema-plasma', project: 'personali/tema-plasma' })
+    expect(kinds(sessionMenu(tp, st([tp], { ...base, projects: [{ path: `${W}/personali/tema-plasma`, name: 'tema-plasma', account: 'personale' }] })))).toEqual(['follow', 'fav'])
+    const g = { ...base, favorites: [{ path: `${W}/personali/antonietta`, name: 'antonietta', group: true, open: false }] }
+    expect(kinds(sessionMenu(canile, st([canile], g)))).toEqual(['follow', 'fav'])
+  })
+})

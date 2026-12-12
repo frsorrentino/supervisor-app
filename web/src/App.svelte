@@ -1,5 +1,8 @@
 <script lang="ts">
   import { night as nightOk, reopen as reopenOk, slash as slashOk, typedIn } from './lib/vociAssenti'
+  import { tapOf } from './lib/favorites'
+  import { FAV_CTX, type FavCtx } from './lib/favContext'
+  import { later as undoLater } from './lib/undo.svelte'
   import UndoSnack from './lib/UndoSnack.svelte'
   import { favicons, wanted as wantedFavicons, remembered as rememberedFavicon, keep as keepFavicon, faviconUrl } from './lib/favicons.svelte'
   import { answer as maxAnswer, canSet as canSetMax } from './lib/maxSessions'
@@ -1618,6 +1621,28 @@
       return r
     } catch { say(`✗ ${t.noAnswer}`); return null }
   }
+  // app-preferiti-12-12 (contratto 1.176): aggiungere e togliere un preferito partono subito, con l'Annulla di 5 s che fa il contrario; il
+  // tocco su una voce entra, riprende la sessione chiusa più recente della cartella o la lancia (tapOf, gemella di Favorites.kt).
+  async function favSend(op: 'fav_add' | 'fav_remove', path: string, group = false) {
+    if (!tr) return
+    try {
+      const r = await tr.send(newCmd(op, null, path, undefined, undefined, op === 'fav_add' ? { group } : undefined))
+      if (!r.ok) say(`✗ ${r.text}`)
+    } catch { say(`✗ ${t.noAnswer}`) }
+  }
+  const favorites: FavCtx = {
+    add: (path, group, name) => { void favSend('fav_add', path, group); undoLater(t.favAdded(name), () => {}, () => void favSend('fav_remove', path)) },
+    remove: (path, name, group) => { void favSend('fav_remove', path); undoLater(t.favRemoved(name), () => {}, () => void favSend('fav_add', path, group)) },
+    tap: (item) => {
+      const tp = tapOf(st, item)
+      if (tp.kind === 'open') { openPage(null); pick(tp.session) }
+      else if (tp.kind === 'reopen') cmd(tp.session)('reopen')
+      else if (tp.kind === 'launch') { cmd(tp.name)('launch', tp.path); openPage(null) }
+    },
+    launch: (item) => { cmd(item.name)('launch', item.path); openPage(null) },
+    get newPratica() { return st.ops?.includes('project_new') ? newProject : null },
+  }
+  setContext(FAV_CTX, favorites)
   // Contratto 1.63, «Manda alle…»: il relay tiene il prompt per quell'ora; in chat sta all'ora dell'invio, così il turno che
   // lo prende comincia da lì.
   async function sendAtTo(name: string, text: string, at: number) {

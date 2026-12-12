@@ -10,6 +10,8 @@
   import type { CmdOp, Model, Session, State } from './contract'
   import { modelKind, nextTurn, notes as notesOf, quotaLabel, resetLabel, sameModel, shortModel, tone, wider as widerOf, type QuotaForm, type Tone } from './header'
   import { t } from './t'
+  import { favMenuOf } from './favorites'
+  import { favCtx } from './favContext'
   import Badge from './Badge.svelte'
   import SessionsMenu from './SessionsMenu.svelte'
   import PermGlyph from './PermGlyph.svelte'
@@ -80,6 +82,7 @@
   const changesMenu = $derived(!tabs && !inSheet && !!changes && inMenu(viewport))
   // Un menu solo, lo stesso dalla home e dalla plancia (app-menu-sessione-03-11): le voci e l'ordine da sessionMenu.
   const items = $derived(sessionMenu(s, st, mineOf(st, s.name), { changes: changesMenu && !!changes, canExit }))
+  const favs = favCtx()
   const has = (k: MenuKind) => items.some(i => i.kind === k)
   const wider = $derived(widerOf({ ...s, model }, st.choices))
   const canExit = $derived(!!st.slash?.includes('exit') && s.state !== 'gone')
@@ -325,6 +328,21 @@
           <svg viewBox="0 0 24 24" width="22" height="22"><path d={followed ? 'M8.7 3A6 6 0 0 1 18 8a21 21 0 0 0 .6 5M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7M10.3 21a1.9 1.9 0 0 0 3.4 0M2 2l20 20' : 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0'} /></svg>
           <span><span class="mt">{followed ? t.unfollow : t.follow}</span><span class="msub">{followed ? t.unfollowSub : t.followSub}</span></span>
         </button>
+        <!-- app-preferiti-12-12: «Aggiungi ai preferiti» o «Togli», e la cartella madre come gruppo. -->
+        {#each items.filter(i => i.kind === 'fav' || i.kind === 'fav_parent') as i (i.kind)}
+            {@const fm = favMenuOf(st, s)}
+            {#if fm && i.kind === 'fav'}
+              <button class="mi" role="menuitem" data-testid="menu-preferito" onclick={() => { menu = false; if (fm.on) favs?.remove(fm.path, fm.name, false); else favs?.add(fm.path, false, fm.name) }}>
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d={MENU_ICON.fav} /></svg>
+                <span><span class="mt">{fm.on ? t.favRemove : t.favAdd}</span><span class="msub">{fm.on ? t.favRemoveSub : t.favAddSub}</span></span>
+              </button>
+            {:else if fm?.parent && i.kind === 'fav_parent'}
+              <button class="mi" role="menuitem" data-testid="menu-preferito-madre" onclick={() => { menu = false; favs?.add(fm.parent!, true, fm.parentName) }}>
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d={MENU_ICON.fav_parent} /></svg>
+                <span><span class="mt">{t.favAddParent(fm.parentName)}</span><span class="msub">{t.favAddParentSub}</span></span>
+              </button>
+            {/if}
+        {/each}
         {#if has('ask_master')}
           <button class="mi" role="menuitem" onclick={() => { onCmd('prompt', t.askMasterPrompt(s.name)); menu = false }}>
             <svg viewBox="0 0 24 24" width="22" height="22"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg>
