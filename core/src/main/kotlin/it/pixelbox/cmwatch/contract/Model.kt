@@ -232,6 +232,10 @@ enum class CmdOp {
      * motivo è in `text` (non aperta, non è un doppione, ha il nome giusto, aperta in una finestra al PC).
      */
     @SerialName("close_duplicate") CLOSE_DUPLICATE,
+    /** Contratto 1.176 (app-preferiti-12-12): `arg` = percorso assoluto della cartella, `group` = si apre col foglio delle sottocartelle. */
+    @SerialName("fav_add") FAV_ADD,
+    /** Contratto 1.176: toglie il preferito `arg` (percorso assoluto); la cartella e le sessioni restano. */
+    @SerialName("fav_remove") FAV_REMOVE,
 }
 
 /**
@@ -713,6 +717,19 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
 /** Punti di `w7` per origine (un decimale, la somma è `w7`). */
 @Serializable data class WeekOrigins(val sessions: Double, val automations: Double, val requests: Double)
 
+/**
+ * Contratto 1.176 (app-preferiti-12-12): una sottocartella di un gruppo preferito, o la parte comune di un preferito. `path` assoluto
+ * (realpath); `open` e `session` = una sessione gira lì, e quale.
+ */
+@Serializable data class FavoriteChild(val path: String, val name: String, val open: Boolean = false, val session: String? = null)
+
+/** Un preferito, nell'ordine d'aggiunta. `group` = si apre col foglio di `children` (dalla più recente, al più 60); `missing` = sparita. */
+@Serializable data class Favorite(
+    val path: String, val name: String, val group: Boolean = false, val open: Boolean = false, val session: String? = null,
+    /** Nullabili: un null del relay non deve far cadere la lettura di tutto lo stato (il Json non forza i null ai valori predefiniti). */
+    val missing: Boolean? = null, val children: List<FavoriteChild>? = null,
+)
+
 @Serializable data class Project(
     val path: String, val name: String, val account: String,
     /** Contratto 1.13: epoch s della trascrizione più recente della cartella nel suo account, null se non ce n'è. */
@@ -750,6 +767,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
     val night: Night = Night(), val recap: Recap = Recap(),
     /** Contratto 1.64: le cartelle madri dove `project_new` può creare un progetto; assente con un relay precedente. */
     @SerialName("project_parents") val projectParents: List<String>? = null,
+    /** Contratto 1.176: i preferiti nell'ordine d'aggiunta; assente quando non ce n'è nessuno (con `fav_add` in `ops` = elenco vuoto). */
+    val favorites: List<Favorite>? = null,
     /** Contratto 1.66: quello che serve a Franz, dalla voce più vecchia; assente quando non c'è niente. */
     val attention: List<Attention>? = null,
     /** Contratto 1.19: presente = il relay accetta «Condividi»; `max_bytes` vale sulla stringa cifrata `enc`. */
@@ -1014,6 +1033,10 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val reopen: Boolean? = null,
+    /** Contratto 1.176, `fav_add`: true = la cartella è un gruppo. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val group: Boolean? = null,
     /** Contratto 1.80, `attention_done`: il kind della voce da chiudere (needs_you, turn_blocking, turn_failed, quota_limit, task_red). */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)

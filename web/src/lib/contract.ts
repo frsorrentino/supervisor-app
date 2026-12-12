@@ -352,8 +352,16 @@ export type TimelineSession = { session: string; live: boolean; project?: string
 /** `outcomes_n` e `outcomes_settled_n`, contratto 1.98: contati prima dei tagli; assenti con un relay vecchio. */
 export type TimelinePage = { since: number; sessions: TimelineSession[]; more?: boolean; outcomes_n?: number; outcomes_settled_n?: number }
 
+/** Contratto 1.176 (app-preferiti-12-12): una cartella preferita o una sottocartella di un gruppo; `path` assoluto (realpath), `open` e
+ *  `session` = una sessione gira lì, e quale. */
+export type FavoriteChild = { path: string; name: string; open: boolean; session?: string | null }
+/** `group` = si apre col foglio delle sue sottocartelle (`children`, dalla più recente, al più 60); `missing` = la cartella non c'è più. */
+export type Favorite = FavoriteChild & { group: boolean; missing?: boolean | null; children?: FavoriteChild[] | null }
+
 export type State = {
   v: number; ts: number; host: string
+  /** Contratto 1.176: i preferiti nell'ordine d'aggiunta; assente quando non ce n'è nessuno (con `fav_add` in `ops` = elenco vuoto). */
+  favorites?: Favorite[] | null
   /** Contratto 1.64: le cartelle madri per un progetto nuovo. */
   project_parents?: string[] | null
   /** Contratto 1.66: quello che serve a Franz, dalla voce più vecchia; assente quando non c'è niente. */
@@ -460,6 +468,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'attention_done'
   /** Contratto 1.145: arg = il massimo di sessioni, intero in testo da 1 a 20; risposta `{"max_sessions": N}`. */
   | 'max_sessions_set'
+  /** Contratto 1.176: `fav_add` (arg = percorso assoluto, `group`) e `fav_remove` (arg = percorso). */
+  | 'fav_add' | 'fav_remove'
   /** Contratto 1.97: arg = array JSON delle chiavi, vuoto = predefinito. */
   | 'home_order' | 'prove' | 'prova' | 'decisioni' | 'decisione' | 'prima_raccolta' | 'prima_raccolta_azione' | 'seguiti' | 'seguiti_azione' | 'conti' | 'conti_azione' | 'feedback_consent' | 'feedback_send' | 'feedback_text' | 'feedback_app' | 'results' | 'result_seen' | 'result_note'
   /** Contratto 1.83: la risposta a una domanda di un server MCP; arg = id, `action` e `content`. */
@@ -530,6 +540,8 @@ export type Cmd = {
   at?: number; confirm?: boolean; prompt?: string
   /** Contratto 1.65: a una sessione chiusa, che il relay riapre e poi le consegna. */
   reopen?: boolean
+  /** Contratto 1.176, `fav_add`: true = la cartella è un gruppo, che si apre col foglio delle sue sottocartelle. */
+  group?: boolean
   /** Contratto 1.47, `agenda_set`: done | snooze | remove | pass, il giorno di uno snooze, a chi passa. */
   action?: string; until?: string; blocks?: string
   /** Contratto 1.80, `attention_done`: il kind della voce da chiudere e, per un turn_blocking, il suo since. */

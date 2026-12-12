@@ -1,0 +1,14 @@
+{
+  "_note": "Provvisoria (app-preferiti-12-12), con la forma concordata con supervisor il 12/12: va sostituita da contract/favorites-sample.json del relay 1.176.",
+  "favorites": [
+    { "path": "/home/franz/Desktop/workspaces/personali/supervisor-app", "name": "supervisor-app", "group": false, "open": true, "session": "supervisor-app" },
+    { "path": "/home/franz/Desktop/workspaces/personali/antonietta", "name": "antonietta", "group": true, "open": false, "session": null,
+      "children": [
+        { "path": "/home/franz/Desktop/workspaces/personali/antonietta/accordo-bonario-02-07-26", "name": "accordo-bonario-02-07-26", "open": true, "session": "accordo-bonario-02-07-26" },
+        { "path": "/home/franz/Desktop/workspaces/personali/antonietta/energy-manager", "name": "energy-manager", "open": false, "session": null },
+        { "path": "/home/franz/Desktop/workspaces/personali/antonietta/canile", "name": "canile", "open": false, "session": null }
+      ] },
+    { "path": "/home/franz/Desktop/workspaces/personali/tema-plasma", "name": "tema-plasma", "group": false, "open": false, "session": null },
+    { "path": "/home/franz/Desktop/workspaces/personali/vecchio", "name": "vecchio", "group": false, "open": false, "session": null, "missing": true }
+  ]
+}
