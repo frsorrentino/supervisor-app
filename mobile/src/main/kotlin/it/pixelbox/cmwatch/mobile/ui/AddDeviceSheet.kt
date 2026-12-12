@@ -107,7 +107,7 @@ private fun refusalText(r: AddDeviceUi.Refused): String = when (r.refusal) {
  * documento della 1.30 sta in un QR più piccolo). Scaduto, sbiadito: non va più inquadrato.
  */
 @Composable
-private fun QrImage(text: String, dim: Boolean, modifier: Modifier) {
+internal fun QrImage(text: String, dim: Boolean, modifier: Modifier) {
     val qr = remember(text) { QrCode.encodeText(text, QrCode.Ecc.LOW) }
     val desc = stringResource(R.string.add_device_qr)
     Canvas(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).semantics { contentDescription = desc }) {

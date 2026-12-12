@@ -10,6 +10,9 @@ import kotlinx.serialization.json.jsonObject
  * Contratto 1.177 (app-ospite-12-12): le impostazioni di un accesso limitato, come le scrive Franz in `share_create` e
  * `share_set`. I default sono quelli del relay: senza tetto, al tetto un avviso, tutto permesso, senza scadenza, i due avvisi.
  */
+/** `encodeDefaults`: i campi al default partono anche loro. */
+private val settingsJson = Json { encodeDefaults = true; explicitNulls = true }
+
 @Serializable
 data class ShareSettings(
     /** 1-100, la % della quota settimanale; null = senza tetto. */
@@ -25,7 +28,7 @@ data class ShareSettings(
     val alerts: List<String> = listOf(APERTURA, TETTO),
 ) {
     /** Il campo `settings` del comando: tutti i campi, anche quelli al default, così il relay non ne indovina nessuno. */
-    fun toJson(): JsonObject = json.encodeToJsonElement(serializer(), this).jsonObject
+    fun toJson(): JsonObject = settingsJson.encodeToJsonElement(serializer(), this).jsonObject
 
     companion object {
         const val AVVISO = "avviso"

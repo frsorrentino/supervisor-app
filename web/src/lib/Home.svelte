@@ -1397,6 +1397,8 @@
              se diverso dal solito (mockup del 14/10, schermata 2). -->
         <span class="nm">{#if idColor(s) && !(s.favicon && favicons.get(s.favicon))}<i class="idc" class:sq={square(s)} style:background={idColor(s)}></i>{/if}<span class="name">{s.name}</span><PermGlyph g={homeGlyph(s)} /></span>
         {#if s.duplicate_of}<span class="dup">{t.cleanupDupTag.toUpperCase()}</span>{/if}
+        <!-- Contratto 1.177 (design §6): la sessione di una cartella condivisa porta il nome dell'accesso, in lilla. -->
+        {#if s.guest}<span class="dup guest">{s.guest.toUpperCase()}</span>{/if}
         <!-- La quota 5h sta una volta sola, nel tabellone; qui il contesto e l'ora dell'ultimo rosso di oggi. -->
         {#if s.context != null && (group === 'waiting' || group === 'working')}<span class="mono">{t.ctx(s.context)}</span>{/if}
         {#if group !== 'waiting' && lastRed.get(s.name)}<span class="redtag"><StateGlyph kind="red" size={14} />{hhmm(lastRed.get(s.name)!)}</span>{/if}
@@ -1927,6 +1929,7 @@
   .prod, .dup { font: 600 11px/1.4 var(--mono); letter-spacing: .08em; border-radius: 999px; padding: 3px 10px; flex: none; }
   .prod { color: var(--prod); background: color-mix(in srgb, var(--prod) 16%, transparent); }
   .dup { color: var(--b-warn); background: color-mix(in srgb, var(--b-warn) 14%, transparent); }
+  .dup.guest { color: #c6a8f2; background: color-mix(in srgb, #c6a8f2 16%, transparent); }
   .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 14px; }
   .kv span:nth-child(odd) { color: var(--text2); }
   .approve { align-self: stretch; margin-top: 4px; background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 11px 20px; font-weight: 500; }

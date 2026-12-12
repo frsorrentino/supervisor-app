@@ -286,6 +286,8 @@ class Repo(
         on: Boolean? = null,
         /** Contratto 1.176, `fav_add`: true = la cartella è un gruppo. */
         group: Boolean? = null,
+        /** Contratto 1.177, `share_create` e `share_set`: le impostazioni dell'accesso. */
+        settings: kotlinx.serialization.json.JsonObject? = null,
     ): String {
         // Contratto 1.52: la risposta vale per la domanda aperta adesso, anche se parte dalla coda dopo minuti.
         val question = if (op == CmdOp.ANSWER || op == CmdOp.ALLOW_ALL)
@@ -294,7 +296,7 @@ class Repo(
             id, op, session, arg, now(), by, text = text, device = device, voice = voice, via = via, confirmations = confirmations,
             action = action, until = until, blocks = blocks, question = question, at = at, confirm = confirm, prompt = prompt, reopen = reopen,
             kind = kind, since = since, choice = choice, sid = sid, content = content, result = result, hours = hours, reason = reason, also = also, value = value, product = product, key = key, project = project, posS = posS,
-            closeWhen = closeWhen, save = save, tech = tech, share = share, screenshotOk = share?.let { true }, hash = hash, archive = archive, on = on, group = group,
+            closeWhen = closeWhen, save = save, tech = tech, share = share, screenshotOk = share?.let { true }, hash = hash, archive = archive, on = on, group = group, settings = settings,
         )
         question?.let { q -> _answered[cmd.id] = q }
         if (!online()) {

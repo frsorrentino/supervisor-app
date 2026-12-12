@@ -71,6 +71,8 @@ fun SettingsScreen(
     onFeatures: (() -> Unit)? = null,
     /** app-root-approva-07-12: «Comandi di root», la registrazione del telefono; null se il PC non ha il servizio approva-root. */
     onRoot: (() -> Unit)? = null,
+    /** Contratto 1.177 (app-ospite-12-12): «Accessi condivisi»; null se il relay non ha `shares`. */
+    onShares: (() -> Unit)? = null,
     /** Il dispositivo con la scheda aperta all'inizio (i provini); di solito il PC. */
     initialDevice: DeviceNode = DeviceNode.PC,
     /** Le sezioni aperte all'inizio (i provini); nell'app tutte chiuse (Franz, 30/10 21:46). */
@@ -191,6 +193,7 @@ fun SettingsScreen(
 
             }
             onRoot?.let { go -> SectionCard { SettingsRow(Icons.Rounded.Fingerprint, stringResource(R.string.root_setup_title), stringResource(R.string.root_setup_row_sub), go) } }
+            onShares?.let { go -> SectionCard { SettingsRow(Icons.Outlined.QrCode2, stringResource(R.string.acls_title), stringResource(R.string.acls_row_sub), go) } }
             onFeatures?.let { go -> SectionCard { SettingsRow(Icons.Outlined.AutoAwesome, stringResource(R.string.features_title), stringResource(R.string.features_sub), go) } }
             section("info", stringResource(R.string.sec_info), Icons.Outlined.Info, version) {
             SectionCard {

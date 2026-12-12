@@ -1562,6 +1562,8 @@ private fun SummaryCard(
         }
         val trailing: @Composable () -> Unit = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (s.duplicateOf != null) Tag(stringResource(R.string.cleanup_dup_tag), Cm.briefWarn)
+            // Contratto 1.177 (design §6): la sessione di una cartella condivisa porta il nome dell'accesso, in lilla.
+            s.guest?.let { g -> Tag(g.uppercase(), GuestLilac) }
             // «ctx 17%»: il contesto occupato, non un avanzamento del lavoro (osservazioni del 03/10).
             // La quota delle 5 ore dell'account al posto dell'età della sessione (Franz, 03/10 20:31: «non è un'informazione
             // rilevante»); il dato vecchio nel colore dell'attesa, come nel Quadro.

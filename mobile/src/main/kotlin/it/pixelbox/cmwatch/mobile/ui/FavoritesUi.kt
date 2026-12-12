@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
@@ -70,6 +71,8 @@ class FavActions(
     val remove: (path: String, name: String, group: Boolean) -> Unit,
     val tap: (Favorites.Tap) -> Unit,
     val newPratica: (suspend (parent: String, name: String, first: String, confirm: Boolean) -> CmdResult?)? = null,
+    /** Contratto 1.177 (app-ospite-12-12): «Condividi con accesso limitato» sulla cartella; null fuori dall'app. */
+    val share: ((path: String) -> Unit)? = null,
 )
 
 /** Null fuori dall'app (i golden, le anteprime): allora le voci non fanno niente. */
@@ -159,6 +162,10 @@ private fun FavMenu(st: State, f: Favorite, onDismiss: () -> Unit) {
         if (tp is Favorites.Tap.Reopen || tp is Favorites.Tap.Launch) add(
             MenuEntry(Icons.Outlined.Add, stringResource(R.string.fav_new), stringResource(R.string.fav_new_sub)) { acts?.tap?.invoke(Favorites.Tap.Launch(f.path, f.name)) },
         )
+        // Contratto 1.177: solo coi relay che lo sanno fare, e mai su una cartella sparita.
+        if ("share_create" in st.ops.orEmpty() && f.missing != true) acts?.share?.let { go -> add(
+            MenuEntry(Icons.Outlined.QrCode2, stringResource(R.string.acl_menu), stringResource(R.string.acl_menu_sub)) { go(f.path) },
+        ) }
     }
     val remove = MenuEntry(Icons.Outlined.StarOutline, stringResource(R.string.fav_remove), stringResource(R.string.fav_remove_sub), destructive = true) { acts?.remove?.invoke(f.path, f.name, f.group) }
     MenuPanel(onDismiss = onDismiss, entries = entries, footer = remove, tag = "preferito-menu", origin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)) {

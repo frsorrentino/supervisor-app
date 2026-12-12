@@ -94,6 +94,8 @@ private const val PER_TE_HOME = "·dalla-master"
 
 /** app-va-riga-riappare-28-11: quanto resta nascosta al massimo una voce risposta da qui, se le attese non la tolgono prima. */
 private const val PER_TE_HOLD_MS = 5 * 60_000L
+/** app-ospite-12-12: dove l'ospite scarica l'app (le pre-release della CI, contratto 1.177): la pagina delle release del repo pubblico. */
+private const val RELEASES_URL = "https://github.com/frsorrentino/supervisor-app/releases"
 
 class MainActivity : ComponentActivity() {
     /** Un dito è sullo schermo: lo guarda la guardia del volo (Franz 31/10 22:15). Qui, prima di ogni gesto che può cancellarsi. */
@@ -487,6 +489,25 @@ class MainActivity : ComponentActivity() {
         var featuresOpen by rememberSaveable { mutableStateOf(false) }
         // app-root-approva-07-12: «Comandi di root» dalle Impostazioni, la registrazione del telefono.
         var rootSetupOpen by rememberSaveable { mutableStateOf(false) }
+        // app-ospite-12-12 (contratto 1.177): la cartella che si sta condividendo con accesso limitato, e «Accessi condivisi».
+        var shareFolder by rememberSaveable { mutableStateOf<String?>(null) }
+        var sharesOpen by rememberSaveable { mutableStateOf(false) }
+        val shareActs = remember {
+            suspend fun shareSend(op: CmdOp, arg: String?, text: String?, settings: it.pixelbox.cmwatch.rules.ShareSettings?): it.pixelbox.cmwatch.contract.CmdResult? {
+                val id = runCatching { app.repo.command(op, null, arg, text, settings = settings?.toJson()) }.getOrNull() ?: return null
+                return kotlinx.coroutines.withTimeoutOrNull(30_000) { app.repo.resultsById.first { m -> m.containsKey(id) }[id] }
+            }
+            it.pixelbox.cmwatch.mobile.ui.ShareActions(
+                create = { folder, name, s -> shareSend(CmdOp.SHARE_CREATE, folder, name, s) },
+                list = { shareSend(CmdOp.SHARES, null, null, null) },
+                set = { name, s -> shareSend(CmdOp.SHARE_SET, null, name, s) },
+                revoke = { name -> shareSend(CmdOp.SHARE_REVOKE, null, name, null) },
+                sendLink = {
+                    val text = getString(R.string.acl_link_text, RELEASES_URL)
+                    startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null))
+                },
+            )
+        }
         var liveRecap by remember { mutableIntStateOf(getSharedPreferences("live", MODE_PRIVATE).getInt("recap_min", it.pixelbox.cmwatch.rules.LiveDesk.RECAP_DEFAULT_MIN)) }
         var launching by rememberSaveable { mutableStateOf(false) }
         // app-preferiti-12-12 (contratto 1.176): aggiungere e togliere un preferito partono subito, con l'Annulla di 5 s che fa il contrario
@@ -514,6 +535,7 @@ class MainActivity : ComponentActivity() {
                         else -> Unit
                     }
                 },
+                share = { p -> shareFolder = p },
                 newPratica = { parent, name, first, confirm ->
                     // Contratto 1.64 (e 1.176: un gruppo preferito vale come cartella madre): un comando per tocco; riuscito, si apre la sessione nata.
                     val id = runCatching { app.repo.command(CmdOp.PROJECT_NEW, null, parent, name, confirm = confirm.takeIf { c -> c }, prompt = first.ifBlank { null }) }.getOrNull()
@@ -1050,6 +1072,16 @@ class MainActivity : ComponentActivity() {
                     AddDeviceSheet(ui, onRetry = askInvite, onDone = { addDevice = null })
                 }
             }
+            shareFolder?.let { f ->
+                it.pixelbox.cmwatch.mobile.ui.PageBackHandler { shareFolder = null }
+                it.pixelbox.cmwatch.mobile.ui.PageIn { it.pixelbox.cmwatch.mobile.ui.ShareFlow(state, f, shareActs) { shareFolder = null } }
+                return
+            }
+            if (sharesOpen) {
+                it.pixelbox.cmwatch.mobile.ui.PageBackHandler { sharesOpen = false }
+                it.pixelbox.cmwatch.mobile.ui.PageIn { it.pixelbox.cmwatch.mobile.ui.SharesPage(state, shareActs) { sharesOpen = false } }
+                return
+            }
             if (rootSetupOpen) {
                 it.pixelbox.cmwatch.mobile.ui.PageBackHandler { rootSetupOpen = false }
                 it.pixelbox.cmwatch.mobile.ui.PageIn {
@@ -1096,6 +1128,7 @@ class MainActivity : ComponentActivity() {
             it.pixelbox.cmwatch.mobile.ui.PageIn { SettingsScreen(
                 onFeatures = { featuresOpen = true },
                 onRoot = if (state?.ops?.contains("root_reg_info") == true) ({ rootSetupOpen = true }) else null,
+                onShares = if (state?.ops?.contains("shares") == true) ({ sharesOpen = true }) else null,
                 host = host, phoneName = app.phoneName, watchName = r?.watchName, watchPending = r?.watchPending == true, demo = demo,
                 version = version, commit = BuildConfig.GIT_COMMIT,
                 updateStatus = if (BuildConfig.SELF_UPDATE) updateStatus(updateUi) else null,
