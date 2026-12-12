@@ -352,3 +352,12 @@ private fun NotifyRow(icon: ImageVector, title: String, on: Boolean, onChange: (
         Switch(checked = on, onCheckedChange = onChange, colors = cmSwitchColors())
     }
 }
+
+/** La testata della chat di una sessione in modo ospite: indietro e il nome della pratica, nient'altro. */
+@Composable
+fun GuestSessionBar(name: String, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back), tint = Cm.text) }
+        Text(name, style = V3.Name.copy(fontSize = 20.sp), color = Cm.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

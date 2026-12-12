@@ -105,3 +105,13 @@
 - [ ] Push; CI verde; pre-release `0.2.N`; web pubblicata dalla CI.
 - [ ] Prova vera sul PC: `share_create` dall'app → QR; un secondo telefono (o la web in un profilo pulito) lo scansiona; vede solo la cartella; Togli → smette subito.
 - [ ] `supervisor task prova app-ospite-12-12 --build 0.2.N …` con: telefono di prova, scansione, pratica, foto, documento, revoca.
+
+## Scostamenti dal piano, decisi durante il lavoro
+
+- **Revoca vista dall'ospite** (Attenzione 3): il canale tolto non dà un errore distinguibile da un PC spento; la home dice «Nessun aggiornamento da N min: il PC potrebbe essere spento, o l'accesso tolto» con l'uscita a portata. Niente regola `revoked`.
+- **«Registro»** nella carta di un accesso: non c'è, il contratto 1.177 non ha un'op per leggerlo.
+- **«Dimensione del testo»** nelle impostazioni dell'ospite: non c'è, l'app non ha questa impostazione; restano notifiche, tema e uscita.
+- **Notifiche dell'ospite**: le tre scelte filtrano il diff degli stati sul telefono (`GuestNotifyPrefs`); «documento pronto» = un esito che nomina un Word, un PDF o un foglio. Sulla web restano quelle del browser.
+- **Link per scaricare l'app**: la pagina delle release del repo pubblico; sul telefono col foglio di condivisione, sulla web da copiare.
+- **Etichetta delle sessioni d'ospite** nell'app di Franz: `sessions[].guest` (supervisor 0.8.256), chiesto durante il lavoro.
+- **Demo**: le op share rispondono come il relay e `?demo=ospite` mostra il modo ospite (per gli scatti headless).
