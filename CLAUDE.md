@@ -61,6 +61,13 @@ Niente Flutter, niente React Native, niente Horologist se non serve davvero.
 - Commit in inglese, tipo `feat(watch): …`, `feat(tile): …`, `test: …`, `docs: …`. Mai `git add`
   di cartella o `-A`: solo i file per nome. Mai keystore, `google-services.json`, chiavi o token nel
   repo (`.gitignore` li esclude; ricontrolla prima di ogni commit).
+- **Righe `Novita:` in ogni commit che Franz vede** (app-novita-righe-12-12). Un commit che cambia qualcosa sul telefono, al
+  polso o sul web porta, in fondo al messaggio e attaccate al trailer (nessuna riga vuota prima di `Co-Authored-By:`), una o
+  più righe `Novita: <frase>`: in italiano, scritte per Franz, cosa cambia per lui e non il nome del commit
+  (es. `Novita: Nel menu di un preferito c'è «Condividi con accesso limitato»`). La CI le raccoglie (`tools/novita.sh`) nella
+  sezione «## Novità» della pre-release, e la scheda dell'aggiornamento (`Novita.kt`) le mostra; senza, la scheda dice
+  «Correzioni minori». Solo i commit di soli test, golden, documenti o CI ne sono esenti. Dal 05/12 al 12/12 la regola stava
+  solo in una memoria e 52 commit sono usciti senza: le Novità di quelle pre-release sono state rimesse a mano.
 - Testi visibili all'utente in italiano, in `res/values/strings.xml` (mai cablati nel Kotlin);
   `values-en/` quando c'è tempo. Icone di stato ❓ ▶ ✓ ✗ come icone, stessi significati di Telegram.
 - Ogni turno chiude con una riga «Esito: …» (cosa è cambiato o deciso). Se serve Franz al polso
