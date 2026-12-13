@@ -7,6 +7,7 @@
 // fotogrammi chiave per WAAPI, che la fa correre fuori dal filo principale mentre la pagina si avvia.
 import { type Spring } from './iconRow'
 import { avanza, ferma, molla, ridotto } from './molla'
+import { AFTER_MS, hostPieces, playHost } from './aggancio'
 
 /** Il primo blocco parte dopo 70 ms, ognuno dei seguenti 45 ms dopo quello sopra, come le righe del Rubber dock. */
 export const DELAY_MS = 70
@@ -80,6 +81,19 @@ function run(section: HTMLElement) {
   const all: Animation[] = []
   blocks.forEach((el, i) => {
     const delay = delayMs(i)
+    // app-tabellone-aggancio-13-12: nel blocco di Sessioni del tabellone la fascia e la riga di Sessioni non scendono dall'alto come gli
+    // altri blocchi: arrivano da sotto e si agganciano (aggancio.ts); il resto del blocco, la lista, entra come gli altri dopo di loro.
+    if (el.hasAttribute('data-aggancio-host')) {
+      // 220 ms dopo il suo blocco, come la barra della settimana dopo il suo riquadro: il tabellone è già quasi tutto in vista.
+      all.push(...playHost(el, 'full', delay + BAR_AFTER_MS))
+      const docked = new Set<Element>(Object.values(hostPieces(el)).filter((x): x is HTMLElement => !!x))
+      for (const kid of el.children) {
+        if (docked.has(kid) || !(kid instanceof HTMLElement)) continue
+        all.push(kid.animate([{ opacity: 0, filter: `blur(${BLUR_PX}px)` }, { opacity: 1, filter: 'blur(0px)' }], { id: ID, delay: delay + BAR_AFTER_MS + 2 * AFTER_MS, duration: FADE_MS, easing: 'ease', fill: 'backwards' }))
+        all.push(kid.animate(rise, { id: ID, delay: delay + BAR_AFTER_MS + 2 * AFTER_MS, duration: riseMs }))
+      }
+      return
+    }
     all.push(el.animate([{ opacity: 0, filter: `blur(${BLUR_PX}px)` }, { opacity: 1, filter: 'blur(0px)' }], { id: ID, delay, duration: FADE_MS, easing: 'ease', fill: 'backwards' }))
     // La salita non riempie l'attesa: il blocco è già invisibile, e chi misura la pagina in quei millisecondi (il segno di adesso del
     // tabellone) non vede la scala.
@@ -112,7 +126,13 @@ export function entrataHome(section: HTMLElement, state: Entrata) {
     clearTimeout(timer)
     if (s == null || once.taken) { show(); return }
     if (s === 'attesa' && !ridotto()) { hide(); timer = setTimeout(() => { once.take(); show() }, WAIT_MAX_MS); return }
-    if (!plays(once.take(), ridotto())) { show(); return }
+    const first = once.take()
+    if (!plays(first, ridotto())) {
+      show()
+      // Con «riduci movimento» la home compare ferma, ma l'aggancio lascia il suo segno: il filo che si spegne (app-tabellone-aggancio-13-12).
+      if (first && ridotto()) section.querySelectorAll<HTMLElement>('[data-aggancio-host]').forEach((h) => playHost(h, 'reduced'))
+      return
+    }
     // Al fotogramma dopo, con la home del primo stato già nel documento: i blocchi partono nascosti e la colonna si riaccende con loro.
     hide()
     frame = requestAnimationFrame(() => { frame = 0; show(); run(section) })

@@ -103,6 +103,7 @@
   import MonitorsList from './MonitorsList.svelte'
   import { looking as monitorsLooking, sectionOf as monitorsSection } from './monitors'
   import type { MonitorCard, MonitorsSummary } from './contract'
+  import { agganciaHost } from './aggancio'
   import { entrataHome, type Entrata } from './entrataHome'
   let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
     suggestionNames?: string[]
@@ -960,7 +961,9 @@
       homeCats): la riga con la freccia, aperta la lista e sotto Chiuse; senza sessioni resta la riga di Chiuse. Non si prende e niente le
       va sopra; resta aperta anche mentre si trascina una voce del tabellone, perché chiudendosi farebbe salire la voce oltre il bordo, fuori da In cima. Poi l'allarme e le voci di Franz. -->
  <!-- app-entrata-home-27-11: dentro il tabellone ogni voce è un blocco suo, che entra dopo i tre riquadri. -->
- {#if rows[0] === 'sessions'}<div class="hsec inboard" data-entra data-testid="home-sessioni" data-vt={vt('sessions')} style:--vt={vt('sessions')}>{@render secSessions()}{#if open.sessions || !sessionsAny}{@render secClosed()}{/if}</div>{/if}
+ <!-- app-tabellone-aggancio-13-12 (Franz 13/12 09:17, variante A «Lastra»): la fascia «Avvisi e suggerimenti» e la riga Sessioni sono voci
+      del tabellone, attaccate col filo di 1 px; al primo disegno e quando arrivano salgono da sotto e si agganciano (aggancio.ts). -->
+ {#if rows[0] === 'sessions'}<div class="hsec inboard" data-entra data-aggancio-host use:agganciaHost={{ band: !!band && showsSessions, sessions: showsSessions && sessionsAny }} data-testid="home-sessioni" data-vt={vt('sessions')} style:--vt={vt('sessions')}>{@render secSessions()}{#if open.sessions || !sessionsAny}{@render secClosed()}{/if}</div>{/if}
  {#if pin && !(usageCell && pin === 'usage')}<div class="hsec inslot" data-entra data-testid="slot-in-alto">{@render secOf(pin)}</div>{/if}
  {#each rows.filter(k => k !== 'sessions') as k (k)}
    <div class="hsec onboard inboard" data-entra class:held={k === dragKey}>{@render secOf(k)}</div>
@@ -2097,9 +2100,13 @@
   .inboard { gap: 0; border-top: 1px solid var(--line); }
   /* app-avvisi-posizione-02-12: la sottosezione «Avvisi e suggerimenti» sotto la riga Sessioni, una carta dentro il tabellone. */
   .hband { margin: 0 0 8px; }
-  .inboard > .hband { margin: 0 8px 8px; }
-  /* app-home-ordine-08-12: sopra la riga Sessioni il riquadro apre il blocco, con lo stesso respiro sopra e sotto. */
-  .inboard > .hband:first-child { margin-top: 8px; }
+  /* app-tabellone-aggancio-13-12 (variante A «Lastra»): la fascia è una voce del tabellone, non più una carta rientrata dentro di lui:
+     a filo, senza il suo bordo ambra (l'ambra resta su lampadina e titolo); sotto, la riga Sessioni col filo di 1 px delle voci. */
+  .inboard > .hband { margin: 0; }
+  .inboard > .hband > :global(.band) { border: 0; border-radius: 0; background: none; }
+  .inboard > .hband + :global(.sec), .inboard > .hband + :global(.starwrap) { border-top: 1px solid var(--line); }
+  /* Durante l'aggancio la voce ha il fondo del tabellone e passa sopra le righe vicine. */
+  .inboard > :global(.agganciando) { position: relative; z-index: 2; background: var(--s1); }
   .inboard > :global(.sec), .inboard > :global(.starwrap > .sec), .inboard > :global(.secwrap > .sec), .inslot > :global(.secwrap > .sec) { margin: 0; min-height: 46px; padding: 6px 12px 6px 0; font-size: 15.5px; }
   .inboard > :global(.sec .ic), .inboard > :global(.starwrap > .sec .ic), .inboard > :global(.secwrap > .sec .ic), .inslot > :global(.secwrap > .sec .ic) { width: 44px; margin-right: 4px; }
   .usagerow .usmeter { flex: 1; min-width: 40px; margin: 0 12px; }

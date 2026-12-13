@@ -111,7 +111,7 @@ import kotlin.math.roundToInt
  * sta, «39 % · 1/6».
  */
 @Composable
-internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, startAt: Int = 0, open: Boolean = true, onToggle: (() -> Unit)? = null, week: it.pixelbox.cmwatch.contract.KpiSuggestions? = null) {
+internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion, String, String?) -> Unit, startAt: Int = 0, open: Boolean = true, onToggle: (() -> Unit)? = null, week: it.pixelbox.cmwatch.contract.KpiSuggestions? = null, dock: BoardDock? = null) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     // Una voce risposta esce; se il relay la tiene, dopo 3 secondi torna.
@@ -178,10 +178,13 @@ internal fun AvvisiBand(v: Suggestions.Visible, now: Long, onAnswer: (Suggestion
         }
     }
     val pad = 14.dp
-    val bandShape = V3.Shape
+    // app-tabellone-aggancio-13-12 (variante A «Lastra»): nel tabellone della home la fascia è una sua voce, attaccata ai numeri e a
+    // Sessioni col filo grigio delle voci; l'ambra resta su lampadina e titolo. Fuori dal tabellone (plancia, Bacheca) la carta col filo ambra.
+    val bandShape = dock?.shape() ?: V3.Shape
+    val edge = if (dock != null) V3.Line else lerp(V3.Line, V3.Wait, 0.4f)
     // La scheda aperta per intero oltre il tetto di sei righe, se una.
     var expanded by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().background(V3.S1, bandShape).border(1.dp, lerp(V3.Line, V3.Wait, 0.4f), bandShape).testTag("avvisi-fascia")) {
+    Column(Modifier.then(if (dock?.above == true) Modifier.pullUp(8.dp) else Modifier).aggancio(dock?.takeIf { it.frame != null }).fillMaxWidth().background(V3.S1, bandShape).border(1.dp, edge, bandShape).testTag("avvisi-fascia")) {
         val head = Modifier.fillMaxWidth().clip(bandShape).then(if (onToggle != null) Modifier.handCursor().clickable(onClick = onToggle) else Modifier).testTag("avvisi-riga")
         // Chiusa, la riga col numero ha lo stesso respiro sopra e sotto; con la freccia il margine destro è quello delle righe del tabellone.
         BoxWithConstraints(head) {

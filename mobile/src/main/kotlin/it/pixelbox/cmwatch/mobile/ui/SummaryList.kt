@@ -617,6 +617,12 @@ fun SummaryList(
     // app-entrata-home-27-11: la corsa dell'entrata, solo per la prima home del processo e mai col movimento ridotto. Le posizioni vanno
     // ai blocchi composti nei primi due fotogrammi; chi arriva dopo, scorrendo o con un dato nuovo, compare fermo.
     val entrata = remember { if (entrance && parts == null) HomeEntrance.start(off) else null }
+    // app-tabellone-aggancio-13-12 (Franz 13/12 09:17, variante A «Lastra»): la fascia e la riga Sessioni si agganciano al tabellone al
+    // primo disegno della home del processo e quando arrivano; mai scorrendo né tornando alla home. Le presenze di adesso, a ogni composizione.
+    val dockRun = remember { if (entrance && parts == null) AggancioRun(HomeEntrance.firstNow, off) else null }
+    val dockSess = parts == null && (model.rows.isNotEmpty() || justClosed != null)
+    dockRun?.update(band = dockSess && suggestions?.shown?.isNotEmpty() == true, sessions = dockSess, nowMs = nowMs())
+    val dockFirst = dockRun?.dockFirst == true
     androidx.compose.runtime.LaunchedEffect(entrata) {
         if (entrata == null) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
@@ -633,6 +639,10 @@ fun SummaryList(
     val movingIn: (String) -> @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Modifier = { sec ->
         // La voce presa non scivola: al suo posto c'è già la copia che segue il dito, e scivolando passerebbe sopra le altre.
         { (if (dragKey == sec) Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null) else moving()).graphicsLayer { alpha = if (dragKey == sec) 0.35f else 1f } }
+    }
+    // La fascia e la riga Sessioni del tabellone: al primo disegno non entrano dall'alto, si agganciano (HomeAggancio.kt).
+    val movingDocked: (String) -> @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Modifier = { sec ->
+        { (if (dragKey == sec) Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null) else if (dockFirst) movingBase() else moving()).graphicsLayer { alpha = if (dragKey == sec) 0.35f else 1f } }
     }
     val dragEdge = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     // Vicino ai bordi la lista scorre da sola: il dito è consumato prima che arrivi alla lista, quindi i due scorrimenti non litigano.
@@ -882,7 +892,8 @@ fun SummaryList(
                         ) { usageOpen = !usageOpen; save("usage", usageOpen) }
                     }
                     androidx.compose.runtime.CompositionLocalProvider(LocalWeekBarGrow provides weekBar) {
-                        Kpi7(kh, st, now, boardClick, onQuota, joined = !bandAbove && (sessionsInBoard || up.any { k -> k != pin }), usage = cell, filter = bf, slot = { slotContent() })
+                        // app-tabellone-aggancio-13-12: con la fascia sotto i numeri restano attaccati anche a lei (prima la fascia li staccava).
+                        Kpi7(kh, st, now, boardClick, onQuota, joined = bandAbove || sessionsInBoard || up.any { k -> k != pin }, usage = cell, filter = bf, slot = { slotContent() })
                     }
                     val held = dragKey
                     // Sul tabellone si rilascia una sezione che non c'è ancora; con quattro voci lo dice, e il rilascio non cambia niente.
@@ -965,13 +976,18 @@ fun SummaryList(
         val boardKeys = it.pixelbox.cmwatch.rules.HomeCats.board(liveTop.filter { k -> k != listSkip }, sessionsInBoard)
         val bodyBelow: (String) -> Boolean = { k -> (k == "sessions" && ((sessionsLive && (sessionsOpen || justClosed != null)) || (!sessionsLive && bandShown))) || (k == "esiti" && esitiOpen) || (k == "lavori" && lavoriOpen) }
         // Senza il tabellone (lo stato non c'è ancora) la prima riga non ha niente a cui attaccarsi.
-        val boardAbove: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> (i == 0 && kpiState != null && !bandAbove) || (i > 0 && !bodyBelow(boardKeys[i - 1])) } }
+        // app-tabellone-aggancio-13-12: con la fascia in mezzo Sessioni si attacca a lei, che sta attaccata ai numeri.
+        val boardAbove: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> (i == 0 && kpiState != null) || (i > 0 && !bodyBelow(boardKeys[i - 1])) } }
         val boardBelow: (String) -> Boolean = { k -> boardKeys.indexOf(k).let { i -> i >= 0 && i < boardKeys.size - 1 && !bodyBelow(k) } }
         // app-avvisi-posizione-02-12 (Franz 03/12): «Avvisi e suggerimenti» è la prima sottosezione di Sessioni, sotto la sua riga e sopra
         // «Ti aspettano», uguale nella home e in cima alla colonna Sessioni della plancia. Resta anche con Sessioni chiusa o senza sessioni.
         val renderBand: () -> Unit = {
             // Franz 03/12 20:46: la scheda trascinata o lanciata finiva sotto le voci dopo nella lista: la fascia sta sopra le altre voci.
-            sug?.let { v -> item(key = "avvisi-fascia") { Box(movingIn("sessions")().zIndex(1f)) { AvvisiBand(v, now, onSuggestion, open = bandOpen, onToggle = toggleBand, week = it.pixelbox.cmwatch.rules.Kpi.suggestions7d(kpiState, kpiData)) } } }
+            sug?.let { v -> item(key = "avvisi-fascia") {
+                // app-tabellone-aggancio-13-12: nella home la fascia è una voce del tabellone, fra i numeri e la riga Sessioni.
+                val dock = if (parts == null && bandAbove) BoardDock(above = kpiState != null, below = true, frame = aggancioFrame(dockRun, it.pixelbox.cmwatch.rules.Aggancio.Key.BAND)) else null
+                Box((if (dock != null) movingDocked("sessions") else movingIn("sessions"))().zIndex(1f)) { AvvisiBand(v, now, onSuggestion, open = bandOpen, onToggle = toggleBand, week = it.pixelbox.cmwatch.rules.Kpi.suggestions7d(kpiState, kpiData), dock = dock) }
+            } }
         }
         val renderSessions: () -> Unit = {
         val moving = movingIn("sessions")
@@ -990,7 +1006,7 @@ fun SummaryList(
                 // app-posizioni-sistema-27-11 (Franz 27/11 21:27): nella home la testata è la prima riga del tabellone, la stessa scheda delle
                 // voci che Franz ci mette (app-in-cima-uguali-03-11), con la freccia che apre e chiude la lista; non si prende (niente zona
                 // di trascinamento). Nella colonna della plancia la testata della colonna la dice già (bozza 19).
-                if (parts == null) BoardCard(moving(), boardAbove("sessions"), boardBelow("sessions")) {
+                if (parts == null) BoardCard(if (dockFirst) movingBase() else moving(), boardAbove("sessions"), boardBelow("sessions"), dock = aggancioFrame(dockRun, it.pixelbox.cmwatch.rules.Aggancio.Key.SESSIONS)) {
                     SlotRow(Modifier, stringResource(R.string.home_sec_sessions), androidx.compose.material.icons.Icons.Outlined.PlayCircle, model.open.toString(), line.ifEmpty { null }, "home-sez-sessioni", sessionsOpen, dot = if (waitRows.isNotEmpty()) V3.Wait else null, names = boardNames,
                         star = if (favN > 0) ({ if (!sessionsOpen) toggle(); jumpToFavorites() }) else null) { if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) toggle() }
                 }

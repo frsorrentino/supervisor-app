@@ -296,10 +296,11 @@ internal fun Modifier.pullUp(gap: androidx.compose.ui.unit.Dp): Modifier = layou
  * prima); `below`: quella sotto le si attacca. Dove una voce aperta mette il suo corpo fra le righe, il pezzo si chiude con gli angoli.
  */
 @Composable
-internal fun BoardCard(modifier: Modifier = Modifier, above: Boolean = false, below: Boolean = false, content: @Composable () -> Unit) {
-    val r = V3.Corner
-    val shape = RoundedCornerShape(topStart = if (above) 0.dp else r, topEnd = if (above) 0.dp else r, bottomStart = if (below) 0.dp else r, bottomEnd = if (below) 0.dp else r)
-    androidx.compose.foundation.layout.Column(modifier.then(if (above) Modifier.pullUp(8.dp) else Modifier).fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, V3.Line, shape)) {
+internal fun BoardCard(modifier: Modifier = Modifier, above: Boolean = false, below: Boolean = false, dock: it.pixelbox.cmwatch.rules.Aggancio.Frame? = null, content: @Composable () -> Unit) {
+    // app-tabellone-aggancio-13-12: mentre si aggancia la voce ha gli angoli tondi e l'ombra della voce in mano (HomeAggancio.kt).
+    val d = BoardDock(above, below, dock)
+    val shape = d.shape()
+    androidx.compose.foundation.layout.Column(modifier.then(if (above) Modifier.pullUp(8.dp) else Modifier).aggancio(d.takeIf { dock != null }).fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, V3.Line, shape)) {
         androidx.compose.runtime.CompositionLocalProvider(LocalSlotLine provides false, LocalBoardRow provides true) { content() }
     }
 }

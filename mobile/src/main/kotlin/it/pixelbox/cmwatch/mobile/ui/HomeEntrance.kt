@@ -29,8 +29,15 @@ import kotlinx.coroutines.launch
 internal object HomeEntrance {
     private val once = EntrataHome.Once()
 
+    /** Vero se l'ultima [start] era la prima home del processo, anche col movimento ridotto (app-tabellone-aggancio-13-12). */
+    var firstNow = false
+        private set
+
     /** La corsa per la home che si compone adesso; null se in questo processo c'è già stata, o col movimento ridotto. */
-    fun start(reduced: Boolean): EntrataRun? = if (EntrataHome.plays(once.take(), reduced)) EntrataRun() else null
+    fun start(reduced: Boolean): EntrataRun? {
+        firstNow = once.take()
+        return if (EntrataHome.plays(firstNow, reduced)) EntrataRun() else null
+    }
 }
 
 /**
