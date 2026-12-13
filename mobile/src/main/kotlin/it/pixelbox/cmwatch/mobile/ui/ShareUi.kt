@@ -343,7 +343,7 @@ internal fun CapBar(fraction: Float, modifier: Modifier = Modifier) {
 
 /** La carta di un accesso (bozza `franz-accessi.png`). */
 @Composable
-fun ShareCard(e: ShareEntry, onSettings: () -> Unit, onRevoke: () -> Unit) {
+fun ShareCard(e: ShareEntry, onSettings: () -> Unit, onRevoke: () -> Unit, now: Long = System.currentTimeMillis() / 1000) {
     Card {
         Column(Modifier.padding(18.dp).testTag("accesso-${e.name}")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -360,7 +360,7 @@ fun ShareCard(e: ShareEntry, onSettings: () -> Unit, onRevoke: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             day(e.since)?.let { d -> KeyVal(stringResource(R.string.acls_since)) { Text(d, style = V3.Body, color = V3.Tx) } }
-            e.lastUsed?.let { at -> KeyVal(stringResource(R.string.acls_last)) { Text(whenText(at), style = V3.Body, color = V3.Tx) } }
+            e.lastUsed?.let { at -> KeyVal(stringResource(R.string.acls_last)) { Text(whenText(at, now), style = V3.Body, color = V3.Tx) } }
             e.weekPct?.let { pct ->
                 // La quota sopra, la barra rispetto al tetto sotto: su una riga sola il «del tetto» finiva tagliato.
                 KeyVal(stringResource(R.string.acls_week)) {
@@ -404,7 +404,7 @@ private fun canLine(s: ShareSettings): String = listOfNotNull(
 
 /** «Accessi condivisi» (bozza `franz-accessi.png`): una carta per accesso, «Condividi un'altra cartella», la nota su «Togli». */
 @Composable
-fun SharesScreen(entries: List<ShareEntry>?, error: String?, onBack: () -> Unit, onSettings: (ShareEntry) -> Unit, onRevoke: (ShareEntry) -> Unit, onAnother: () -> Unit) {
+fun SharesScreen(entries: List<ShareEntry>?, error: String?, onBack: () -> Unit, onSettings: (ShareEntry) -> Unit, onRevoke: (ShareEntry) -> Unit, onAnother: () -> Unit, now: Long = System.currentTimeMillis() / 1000) {
     V3Theme { Column(Modifier.fillMaxSize().background(V3.Bg).systemBarsPadding().testTag("accessi-condivisi")) {
         PageHead(stringResource(R.string.acls_title), back = true, onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -413,7 +413,7 @@ fun SharesScreen(entries: List<ShareEntry>?, error: String?, onBack: () -> Unit,
                 error != null -> Text(error, style = V3.Body, color = V3.Red, modifier = Modifier.padding(horizontal = 6.dp))
                 entries == null -> Text(stringResource(R.string.acls_loading), style = V3.Body, color = V3.Tx2, modifier = Modifier.padding(horizontal = 6.dp))
                 entries.isEmpty() -> Text(stringResource(R.string.acls_empty), style = V3.Body, color = V3.Tx2, modifier = Modifier.padding(horizontal = 6.dp))
-                else -> entries.forEach { e -> ShareCard(e, { onSettings(e) }, { onRevoke(e) }) }
+                else -> entries.forEach { e -> ShareCard(e, { onSettings(e) }, { onRevoke(e) }, now) }
             }
             OutlinedButton(onClick = onAnother, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("accessi-altra")) {
                 Icon(Icons.Rounded.Add, null, tint = V3.Tx); Spacer(Modifier.width(10.dp)); Text(stringResource(R.string.acls_another), style = V3.Name, color = V3.Tx)

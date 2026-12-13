@@ -44,6 +44,6 @@ class ShareGoldenTest {
 
     @Test fun theSharedAccesses() = paparazzi.snapshot {
         val text = fx.getValue("share_ops").jsonObject.getValue("results").jsonArray[1].jsonObject.getValue("text").jsonPrimitive.content
-        CmPhoneTheme(still = true) { SharesScreen(Shares.entries(text), null, onBack = {}, onSettings = {}, onRevoke = {}, onAnother = {}) }
+        CmPhoneTheme(still = true) { SharesScreen(Shares.entries(text), null, onBack = {}, onSettings = {}, onRevoke = {}, onAnother = {}, now = 1797071500) }
     }
 }
