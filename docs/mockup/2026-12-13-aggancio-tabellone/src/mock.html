@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aggancio al tabellone — __TITLE__</title>
+<!-- app-tabellone-aggancio-13-12: mockup di una variante (oggi, A, B o C). Stessi dati della demo dell'app; tempi e curve da
+     web/src/lib/motion.ts (la molla di --spring-bounce, 620 ms, circa 5% di sforamento) e da entrataHome.ts. -->
+<style>
+@font-face { font-family: 'Barlow'; font-weight: 400; src: url(barlow-400-latin.woff2); }
+@font-face { font-family: 'Barlow'; font-weight: 500 600; src: url(barlow-500-latin.woff2); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url(barlow-semi-condensed-600-latin.woff2); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url(barlow-semi-condensed-700-latin.woff2); }
+@font-face { font-family: 'Geist Mono'; font-weight: 400; src: url(geist-mono-400-latin.woff2); }
+:root { --sans: Barlow, system-ui, sans-serif; --display: 'Barlow Semi Condensed', Barlow, sans-serif; --mono: 'Geist Mono', monospace; --r: 14px; }
+.night { --bg: #0B0B0B; --s1: #111111; --s2: #181818; --s3: #222222; --line: #2A2A2A; --tx: #EEEEEE; --tx2: #9B9B9B; --tx3: #8A8A8A;
+  --wait: #FFB23F; --busy: #8FA8D2; --wfill: #111111; --wline: #2A2A2A; --banner: color-mix(in srgb, #FFB23F 14%, #111111); --warm: color-mix(in srgb, #FFB23F 5%, #111111); --lift: rgba(0,0,0,.55); }
+.day { --bg: #F4F4F4; --s1: #FFFFFF; --s2: #FFFFFF; --s3: #EDEDED; --line: #E4E4E4; --tx: #141414; --tx2: #5B5B5B; --tx3: #656565;
+  --wait: #9A5700; --busy: #4A6A9C; --wfill: #FFF6E5; --wline: #F2D7A2; --banner: #FFF6E5; --warm: #FFFBF3; --lift: rgba(20,20,20,.16); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px; font-family: var(--sans); background: #d9d9d9; color: #141414; }
+body.night-page { background: #1d1d1d; color: #ddd; }
+h1 { font: 700 22px/28px var(--display); margin: 0 0 4px; }
+.lead { margin: 0 0 16px; max-width: 1260px; font-size: 15px; line-height: 21px; }
+.bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.bar button { font: 500 14px var(--sans); padding: 6px 12px; border-radius: 999px; border: 1px solid #999; background: transparent; color: inherit; cursor: pointer; }
+.frames { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.fr > p { margin: 0 0 6px; font: 600 14px var(--sans); }
+/* Il telefono: 412 × 892 dp, come il Pixel di Franz in verticale. La colonna web: la home della plancia, 400 px. */
+.dev { position: relative; overflow: hidden; background: var(--bg); color: var(--tx); font-family: var(--sans); }
+.dev.tel { width: 412px; height: 892px; }
+.dev.web { width: 400px; height: 892px; }
+.appbar { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 16px; }
+.appbar b { font: 700 26px var(--display); }
+.appbar .v { font: 400 14px var(--mono); color: var(--tx2); }
+.appbar .o { font-size: 15px; color: var(--tx2); white-space: nowrap; }
+.appbar .sp { flex: 1; }
+.appbar svg { width: 24px; height: 24px; stroke: var(--tx); fill: none; stroke-width: 1.8; margin-left: 14px; }
+.home { position: relative; padding: 4px 12px 0; }
+/* I pezzi: tabellone, fascia, riga Sessioni (e sul web la lista). Ognuno ha fondo, bordo e angoli suoi: lo script li unisce. */
+.pc { position: relative; background: var(--s1); border: 1px solid var(--line); border-radius: var(--r); will-change: transform; }
+.kpi { display: grid; grid-template-columns: 1.25fr 1fr 1fr; overflow: hidden; }
+.cell { position: relative; padding: 14px 12px 14px; min-height: 108px; border-left: 1px solid var(--line); }
+.cell:first-child { border-left: 0; background: var(--wfill); }
+.cell .n { font: 700 44px/44px var(--display); letter-spacing: -.02em; }
+.cell .n.w { color: var(--wait); }
+.cell .n small { font: 600 22px var(--display); color: var(--tx2); margin-left: 2px; }
+.cell .l { display: block; margin-top: 8px; font-size: 14.5px; line-height: 18px; color: var(--tx2); }
+.cell .l2 { display: block; font-size: 12.5px; color: var(--tx2); margin-top: 2px; }
+.cell .chev { position: absolute; right: 10px; top: 14px; width: 18px; height: 18px; stroke: var(--tx2); fill: none; stroke-width: 2; }
+.cell .track { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--s3); }
+.cell .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 75%; background: var(--wait); }
+.cell .track em { position: absolute; left: 66%; top: -4px; width: 2px; height: 12px; background: var(--tx); }
+.row { display: flex; align-items: center; min-height: 46px; padding: 6px 10px 6px 0; }
+.row .ic { width: 44px; display: grid; place-items: center; flex: none; }
+.row .ic svg { width: 21px; height: 21px; stroke: var(--tx2); fill: none; stroke-width: 1.8; }
+.row .t { font: 600 16px/22px var(--display); }
+.row .c { margin-left: 6px; font: 600 16px var(--display); color: var(--tx2); }
+.row .r { margin-left: auto; font-size: 14px; color: var(--tx2); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.row .r .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wait); }
+.row .r svg.star { width: 18px; height: 18px; fill: var(--wait); stroke: none; }
+.row .ar { width: 34px; display: grid; place-items: center; }
+.row .ar svg { width: 18px; height: 18px; stroke: var(--tx2); fill: none; stroke-width: 2; }
+.band .row .t { color: var(--wait); }
+.band .row .ic svg { stroke: var(--wait); }
+.deck { position: relative; padding: 0 14px 18px; }
+.acard { position: relative; z-index: 2; padding: 12px 14px; border-radius: var(--r); background: var(--s2); }
+.day .acard { box-shadow: inset 0 0 0 1px var(--line); }
+.acard .who { font-size: 13px; color: var(--tx2); }
+.acard .tx { margin: 2px 0 0; font-size: 15.5px; line-height: 22px; }
+.acard .fx { margin: 6px 0 0; font-size: 14px; line-height: 20px; color: var(--tx2); }
+.acard .fx b { font-weight: 500; color: var(--tx); }
+.peek { position: absolute; left: 26px; right: 26px; bottom: 10px; height: 12px; border-radius: 0 0 12px 12px; background: var(--s3); }
+.peek.pk2 { left: 38px; right: 38px; bottom: 4px; opacity: .6; }
+.keys { display: flex; gap: 8px; padding: 0 14px 12px; }
+.ck { display: inline-grid; place-items: center; min-height: 40px; padding: 0 15px; border-radius: 999px; font: 600 15.5px var(--display); background: var(--s3); color: var(--tx); }
+.ck.main { background: var(--banner); color: var(--wait); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 45%, transparent); }
+.ck.q { background: none; color: var(--tx2); padding: 0 8px; }
+.glab { margin: 12px 4px 6px; font: 600 12.5px var(--display); letter-spacing: .12em; color: var(--wait); }
+.glab.o { color: var(--tx2); }
+.sc { display: grid; grid-template-columns: 44px 1fr auto; grid-template-rows: auto auto; gap: 4px 10px; padding: 12px 12px 12px 10px; border-radius: var(--r); background: var(--wfill); border: 1px solid var(--wline); margin-bottom: 8px; }
+.sc.o { background: var(--s1); border-color: var(--line); }
+.sc .bd { width: 34px; height: 34px; border-radius: 9px; border: 2px solid var(--wait); display: grid; place-items: center; font: 700 15px var(--display); color: var(--wait); }
+.sc .m { font: 600 12px var(--display); color: var(--wait); text-align: center; margin-top: 2px; }
+.sc .nm { font: 600 17px var(--display); }
+.sc > div:first-child { grid-row: 1 / 3; }
+.sc .ln { grid-column: 2 / 4; font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc .ctx { font: 400 13px var(--mono); color: var(--tx2); align-self: center; }
+.dock { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 112px; border-radius: 18px; background: var(--s1); border: 1px solid var(--line); padding: 12px 16px; z-index: 5; }
+.dock b { font: 600 16px var(--display); }
+.dock small { display: block; font-size: 14px; color: var(--tx2); margin-top: 2px; }
+.dock .in { margin-top: 14px; height: 40px; border-radius: 999px; background: var(--s2); border: 1px solid var(--line); }
+.web .dock { display: none; }
+.fold { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #e0457b; z-index: 9; }
+.fold span { position: absolute; right: 6px; top: -22px; font: 600 12px var(--sans); color: #e0457b; background: var(--bg); padding: 0 4px; }
+.cnt { margin-top: 6px; font-size: 13px; }
+.notes { max-width: 1260px; margin-top: 18px; font-size: 14.5px; line-height: 21px; }
+</style>
+</head>
+<body>
+<h1>__TITLE__</h1>
+<p class="lead">__LEAD__</p>
+<div class="bar">
+  <button id="play">Rivedi l'aggancio</button>
+  <button id="theme">Giorno / notte</button>
+</div>
+<div class="frames" id="frames"></div>
+<p class="notes">__NOTES__</p>
+<script>
+const VARIANT = '__V__'
+const P = new URLSearchParams(location.search)
+let theme = P.get('tema') || 'day'
+const ICON = {
+  bulb: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  right: '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  star: '<svg class="star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></svg>',
+}
+const kpi = `<div class="kpi">
+  <div class="cell"><div class="n w">3<small>/4</small></div><span class="l">sessioni ferme, la prima da 7 min</span>${ICON.right}</div>
+  <div class="cell"><div class="n">1<small>/4</small></div><span class="l">al lavoro adesso</span>${ICON.right}</div>
+  <div class="cell"><div class="n w">75<small>%</small></div><span class="l">della settimana</span><span class="l2">si azzera mer 2:25</span><div class="track"><i></i><em></em></div></div>
+</div>`
+const band = `<div class="bi"><div class="row"><span class="ic">${ICON.bulb}</span><span class="t">Avvisi e suggerimenti</span><span class="r">43 % accettati · 1/5</span><span class="ar">${ICON.up}</span></div>
+<div class="deck"><div class="acard"><div class="who">blog · 13 m</div><p class="tx">Questa conversazione si sta allungando: conviene un handoff prima del prossimo compito.</p><p class="fx"><b>Rimedio</b> Chiedi a blog di scrivere adesso un handoff e di ripartire da lì col prossimo compito.</p></div><i class="peek"></i><i class="peek pk2"></i></div>
+<div class="keys"><span class="ck main">Accetta</span><span class="ck">Parliamone</span><span class="ck q">Scarta</span></div></div>`
+const sess = `<div class="row"><span class="ic">${ICON.play}</span><span class="t">Sessioni</span><span class="c">4</span><span class="r"><i class="dot"></i>3 ti aspettano · 1 al lavoro ${ICON.star}</span><span class="ar">${ICON.up}</span></div>`
+const card = (b, n, ctx, ln, m, o) => `<div class="sc${o ? ' o' : ''}"><div><div class="bd">${b}</div><div class="m">${m}</div></div><div class="nm">${n}</div><div class="ctx">${ctx}</div><div class="ln">${ln}</div></div>`
+const list = `<div class="glab">TI ASPETTANO 3</div>` + card('S', 'storefront', 'ctx 18%', 'Fai il login nella sandbox dei pagamenti e mandami il codice', "7'") +
+  card('P', 'payments-api', 'ctx 62%', 'Pubblica il deploy 2.8.0: ./deploy.sh --env production', "5'") + card('B', 'blog', 'ctx 64%', 'ok alla pubblicazione del post', "4'") +
+  `<div class="glab o">LE ALTRE</div>` + card('A', 'admin-panel', 'ctx 41%', 'Bash npm test', "25'", true)
+const appbar = `<div class="appbar"><b>Supervisor</b><span class="v">0.2.2640</span><span class="o">4 aperte</span><span class="sp"></span>
+  <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>`
+const dock = `<div class="dock"><b>Master</b><small>09:15 · Fase 2.2 avviata su payments-api</small><div class="in"></div></div>`
+
+// La geometria di ogni variante, da ferma (c = 1, agganciata) e in mano (c = 0).
+//  gap: lo spazio fra due pezzi; inner: il raggio degli angoli che si toccano; inset: rientro dei pezzi agganciati; tuck: quanto il
+//  pezzo passa sotto quello sopra; tint: il fondo della fascia; lit: il filo acceso al contatto.
+const GEO = {
+  oggi: { gap: 8, inner: 14, inset: 0, tuck: 0, tint: 's1', bandLine: true, webNested: true },
+  A: { gap: -1, inner: 0, inset: 0, tuck: 0, tint: 's1', bandLine: false },
+  B: { gap: 4, inner: 6, inset: 0, tuck: 0, tint: 'warm', bandLine: false },
+  C: { gap: -12, inner: 0, inset: 12, tuck: 12, tint: 'warm', bandLine: false },
+}
+const G = GEO[VARIANT]
+
+function frame(kind, reduced) {
+  const web = kind === 'web'
+  const el = document.createElement('div')
+  el.className = `fr`
+  el.innerHTML = `<p>${web ? 'Web, colonna della home (400 px)' : 'Telefono 412 dp'}${reduced ? ' · movimento ridotto' : ''}</p>
+  <div class="dev ${kind} ${theme}" data-k="${kind}${reduced ? '-r' : ''}">${appbar}<div class="home">
+    <div class="pc p0">${kpi}</div><div class="pc p1 band">${band}</div><div class="pc p2 sess">${sess}${web ? `<div class="wl">${list}</div>` : ''}</div>${web ? '' : list}
+  </div>${dock}<div class="fold"><span>fine del primo schermo</span></div></div><div class="cnt"></div>`
+  return el
+}
+// La molla di motion.ts (bounceEase): z = 0,7, ω = 20, circa 5% di sforamento, ferma in 620 ms.
+const z = 0.7, w = 20, wd = w * Math.sqrt(1 - z * z)
+const spring = s => s <= 0 ? 0 : s >= 0.62 ? 1 : 1 - Math.exp(-z * w * s) * (Math.cos(wd * s) + (z * w / wd) * Math.sin(wd * s))
+const out = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 4)
+const clamp = t => Math.min(1, Math.max(0, t))
+// Il pezzo parte 28 px sotto il suo posto, un poco più piccolo e sollevato (ombra), come tenuto dal dito; la molla lo porta su.
+// Il contatto è quando la molla ha fatto l'85% della strada: lì in 140 ms gli angoli che si toccano si chiudono, l'ombra si spegne
+// in 200 ms e il filo fra i due si accende d'ambra e torna grigio in 320 ms.
+const START = { p1: 150, p2: 240 }, RISE = 28
+let tContact = 0
+for (let s = 0; s < 0.62; s += 0.001) if (spring(s) >= 0.85) { tContact = s * 1000; break }
+
+function paint(dev, t, reduced) {
+  const web = dev.classList.contains('web')
+  const nested = web && G.webNested
+  const p = [dev.querySelector('.p0'), dev.querySelector('.p1'), dev.querySelector('.p2')]
+  const st = [1, 0, 0], y = [0, 0, 0], sc = [1, 1, 1], lit = [0, 0, 0]
+  ;['p1', 'p2'].forEach((k, j) => {
+    const i = j + 1, e = t - START[k]
+    if (reduced || VARIANT === 'oggi') { st[i] = 1; lit[i] = reduced && VARIANT !== 'oggi' ? 1 - clamp(e / 320) : 0; return }
+    const s = spring(e / 1000)
+    y[i] = RISE * (1 - s); sc[i] = 0.97 + 0.03 * s
+    st[i] = out((e - tContact) / 140)
+    lit[i] = e < tContact ? 0 : 1 - clamp((e - tContact) / 320)
+  })
+  // Le distanze: in mano 12 px fra i pezzi; agganciati quelle della variante.
+  const gapOf = c => 12 + (G.gap - 12) * c
+  p.forEach((el, i) => {
+    const below = i < 2 ? st[i + 1] : (web && !nested ? 1 : 0)
+    const above = i > 0 ? st[i] : 0
+    const R = 14, inn = G.inner
+    const top = i === 0 ? R : R + (inn - R) * above
+    let bot = i === 2 ? (web ? R : R) : R + (inn - R) * below
+    if (i === 2 && web) bot = R
+    el.style.borderRadius = `${top}px ${top}px ${bot}px ${bot}px`
+    el.style.marginTop = i === 0 ? '0' : `${gapOf(st[i])}px`
+    const ins = i === 0 ? 0 : G.inset * st[i]
+    el.style.marginLeft = el.style.marginRight = `${ins}px`
+    el.style.zIndex = String(3 - i)
+    el.style.transform = `translateY(${y[i].toFixed(2)}px) scale(${sc[i].toFixed(4)})`
+    const shOn = i > 0 ? (1 - st[i]) : 0
+    const tuckShadow = VARIANT === 'C' && i < 2 ? `0 ${6 * below}px ${12 * below}px -6px var(--lift)` : ''
+    el.style.boxShadow = [shOn > 0.001 ? `0 ${12 * shOn}px ${28 * shOn}px var(--lift)` : '', tuckShadow].filter(Boolean).join(', ') || 'none'
+    el.style.background = i === 1 ? `var(--${G.tint})` : 'var(--s1)'
+    el.style.borderColor = 'var(--line)'
+    if (i > 0 && lit[i] > 0.001) el.style.borderTopColor = `color-mix(in srgb, var(--wait) ${Math.round(70 * lit[i])}%, var(--line))`
+  })
+  // Oggi: la fascia ha il suo filo ambra; sul web è una carta dentro il tabellone, rientrata di 8 px, e Sessioni è una riga piatta.
+  if (G.bandLine && !nested) p[1].style.borderColor = 'color-mix(in srgb, var(--wait) 40%, var(--line))'
+  if (nested) {
+    p[0].style.borderRadius = '14px 14px 0 0'; p[0].style.borderBottom = '1px solid var(--line)'
+    p[1].style.margin = '0'; p[1].style.borderRadius = '0'; p[1].style.borderTop = p[1].style.borderBottom = '0'; p[1].style.padding = '8px'
+    const bi = p[1].querySelector('.bi'); bi.style.border = '1px solid color-mix(in srgb, var(--wait) 40%, var(--line))'; bi.style.borderRadius = '14px'
+    p[2].style.marginTop = '0'; p[2].style.borderRadius = '0 0 14px 14px'; p[2].style.borderTop = '0'
+    dev.querySelector('.home').style.setProperty('--wrapb', '1')
+  }
+  if (reduced && VARIANT !== 'oggi') p[1].querySelector('.deck').style.opacity = String(clamp((t - START.p1) / 150))
+  const lst = web ? dev.querySelector('.wl') : null
+  if (lst) lst.style.padding = '0 8px 4px'
+  // La lista sotto entra con l'entrata della home (dissolvenza), non fa parte dell'aggancio.
+  dev.querySelectorAll(':scope .home > .glab, :scope .home > .sc, .wl').forEach(e => { e.style.opacity = reduced || VARIANT === 'oggi' ? 1 : String(clamp((t - 320) / 300)) })
+}
+// Quante schede di sessione intere stanno nel primo schermo del telefono, sopra la barra della master.
+function count(dev) {
+  const lim = dev.querySelector('.dock').getBoundingClientRect().top
+  const n = [...dev.querySelectorAll('.sc')].filter(s => s.getBoundingClientRect().bottom <= lim).length
+  const f = dev.querySelector('.fold'); f.style.top = (lim - dev.getBoundingClientRect().top) + 'px'
+  const sy = Math.round(dev.querySelector('.p2').getBoundingClientRect().bottom - dev.getBoundingClientRect().top)
+  return `${n} · la riga Sessioni finisce a ${sy} px`
+}
+let devs = []
+function build() {
+  const fs = document.getElementById('frames'); fs.innerHTML = ''
+  document.body.classList.toggle('night-page', theme === 'night')
+  ;[['tel', false], ['tel', true], ['web', false]].forEach(([k, r]) => fs.appendChild(frame(k, r)))
+  devs = [...document.querySelectorAll('.dev')].map(d => ({ d, r: d.dataset.k.endsWith('-r') }))
+  window.__frame(5000, false)
+  devs.forEach(({ d }) => { if (d.classList.contains('tel')) d.parentElement.querySelector('.cnt').textContent = `Schede di sessione intere nel primo schermo: ${count(d)}` })
+}
+window.__frame = (ms) => devs.forEach(({ d, r }) => paint(d, ms, r))
+let t0 = 0
+function play() { t0 = performance.now(); const go = n => { const t = n - t0; window.__frame(t); if (t < 1400) requestAnimationFrame(go) }; requestAnimationFrame(go) }
+document.getElementById('play').onclick = play
+document.getElementById('theme').onclick = () => { theme = theme === 'day' ? 'night' : 'day'; build() }
+document.fonts.ready.then(() => { build(); if (!P.has('fermo')) setTimeout(play, 400) })
+</script>
+</body>
+</html>
