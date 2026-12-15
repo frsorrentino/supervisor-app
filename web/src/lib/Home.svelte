@@ -24,9 +24,11 @@
   import Kpi7 from './Kpi7.svelte'
   import BudgetStrip from './BudgetStrip.svelte'
   import { timeSplit, tokenBars } from './budget'
+  import { shareFill, shareLabel } from './fleet'
+  import SubagentsFold from './SubagentsFold.svelte'
   import Kpi4 from './Kpi4.svelte'
   import PluginsSection from './PluginsSection.svelte'
-  import type { FdRuns, KpiData, PluginsPage } from './contract'
+  import type { FdRuns, KpiData, PluginsPage, Subagents } from './contract'
   import { day as kpiDay, dayFigures, HANDOFF, boardFold, boardMatch, boardShown, boardTap, head as kpiHead, resultsOf, hourly, midnight, outcomes as kpiOutcomes, split as kpiSplit, todayShare, turnsOf, waitingSince } from './kpi'
   import { before as kBefore, nextStep as kNext, results as kResultsOf, task as kTask } from './sessionK'
   import type { TimelinePage } from './contract'
@@ -107,7 +109,7 @@
   import type { MonitorCard, MonitorsSummary } from './contract'
   import { agganciaHost } from './aggancio'
   import { entrataHome, type Entrata } from './entrataHome'
-  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
+  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
     suggestionNames?: string[]
     /** I corpi delle voci del programma del 01/11, gli stessi delle pagine: si aprono sul posto (Franz 02/11 08:05). */
     newBody?: Snippet<[string]>
@@ -141,6 +143,8 @@
     kpiData?: KpiData | null
     /** Contratto 1.178 (app-home-affectui-15-12): l'op `fd_runs`, per la tile Token Budget; null senza l'op. */
     fdRuns?: FdRuns | null
+    /** app-home-affectui-15-12: l'elenco intero dei sottoagenti di una sessione (op `subagents`), per «Tutti e N» nella flotta. */
+    onSubagents?: ((session: string) => Promise<Subagents | null>) | null
     /** I tre box in alto aprono la loro pagina (app-box-cliccabili-29-10). */
     onBox?: (b: import('./HomeBox.svelte').Box) => void
     /** Contratto 1.95: l'elenco dei plugin e i comandi della sezione «Plugin e skill»; null = il relay non ha le op. */
@@ -277,6 +281,8 @@
   // (contratto 1.178). Senza origini il tabellone resta com'era.
   const budgetSplit = $derived(usageCell && week ? timeSplit(st.quota[week.account]?.w7_origins) : null)
   const budgetBars = $derived(budgetSplit ? tokenBars(fdRuns) : null)
+  // app-home-affectui-15-12 (Agent Fleet): nella flotta l'albero dei sottoagenti di una sessione sola per volta.
+  let fleetOpen = $state<string | null>(null)
   const pin = $derived(slotKey(savedPin, weekAlarm))
   // Una voce riordinabile si trascina sul posto (Franz 31/10 14:27, supera la regola delle 01:01): col mouse subito, al tocco dopo
   // la pressione lunga, senza menu né selezione. Niente si chiude: la sezione resta dov'è, attenuata, e una copia del titolo segue
@@ -994,7 +1000,7 @@
 {#snippet waitingBlock()}
 {#if waitShown.length}
   <div class="sgroup wait" data-testid="home-sessioni-aspettano">{t.homeWaiting}<small>{waitShown.length}</small></div>
-  {#each waitShown as r (r.session.name)}<div class="cw" data-row={r.session.name} in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, 'waiting')}</div>{/each}
+  {#each waitShown as r (r.session.name)}<div class="cw" data-row={r.session.name} in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, 'waiting')}{@render fleetSubs(r.session)}</div>{/each}
   {#if restShown.length}<div class="sgroup" data-testid="home-sessioni-altre">{t.homeSessionsOthers}</div>{/if}
 {/if}
 {/snippet}
@@ -1038,7 +1044,7 @@
     <!-- Una lista sola, nell'ordine dei gruppi (hanno finito, al lavoro, ferme): il glifo dice lo stato al posto delle
          intestazioni dei gruppi (stile «Studio e Diretta», 30/10). -->
     <div class="list lit">
-      {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, group)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{/each}
+      {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, group)}{@render fleetSubs(r.session)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{/each}
     </div>
     {#if finished.length && !bf}<div class="after"><button class="tonal mini" onclick={askCloseFinished}>{t.closeFinished(finished.length)}</button></div>{/if}
     {#if !bf}<FavSection {st} />{/if}
@@ -1316,6 +1322,11 @@
         </div>
 {/snippet}
 
+<!-- app-home-affectui-15-12 (Agent Fleet): i sottoagenti della sessione sotto la sua card (SubagentsFold, la sezione del 23/11), fuori
+     dalla card chiusa che ha l'altezza fissa; uno solo aperto per volta. -->
+{#snippet fleetSubs(s: Session)}
+  {#if s.subagents && s.subagents.n > 0}<div class="fleetsubs" data-testid="flotta-sottoagenti"><SubagentsFold subs={s.subagents} {now} onAll={onSubagents && st.ops?.includes('subagents') ? () => onSubagents!(s.name) : null} isOpen={fleetOpen === s.name} onToggle={() => (fleetOpen = fleetOpen === s.name ? null : s.name)} /></div>{/if}
+{/snippet}
 {#snippet card(r: Row, group: Group)}
     {@const s = r.session}
     {@const x = text(r)}
@@ -1331,7 +1342,7 @@
          col nome, il contesto, la prossima azione su una riga e il tasto della scelta; il tasto e la freccia la aprono ad accordion con
          tutto il testo per capire, leggere e fare la scelta. Il tocco sulla scheda apre la sessione. -->
     {@const verb = !open ? verbOf(r, group, c) : null}
-    <div class="card r" data-sess={s.name} data-vt={vt(`s-${s.name}`)} style:--vt={vt(`s-${s.name}`)} class:shut={!open && closing !== s.name && confirming !== s.name} class:armed={!!s.closing && closing !== s.name} class:lit={group === 'waiting'} class:waiting={group === 'waiting'} class:on={selected.includes(s.name)}
+    <div class="card r" class:shr={shareLabel(s.w7_share) != null} data-sess={s.name} data-vt={vt(`s-${s.name}`)} style:--vt={vt(`s-${s.name}`)} class:shut={!open && closing !== s.name && confirming !== s.name} class:armed={!!s.closing && closing !== s.name} class:lit={group === 'waiting'} class:waiting={group === 'waiting'} class:on={selected.includes(s.name)}
       role="button" tabindex="0" onclick={() => { if (longFired) { longFired = false; return } onPick(s.name) }} onkeydown={(e) => e.key === 'Enter' && onPick(s.name)}
       oncontextmenu={(e) => { e.preventDefault(); holdEnd(); openCtx(s.name, e.clientX, e.clientY) }} onpointerdown={(e) => holdStart(s.name, e)} onpointerup={holdEnd} onpointerleave={holdEnd} onpointercancel={holdEnd}>
       {#if ctx === s.name}
@@ -1424,6 +1435,9 @@
           <svg viewBox="0 0 24 24" width="22" height="22"><path d={open ? 'M7 14l5-5 5 5' : 'M7 10l5 5 5-5'} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
       </div>
+      <!-- app-home-affectui-15-12 (Agent Fleet): la barra del ramo, la quota della settimana usata dalla sessione e dai suoi sottoagenti
+           (contratto 1.178) sulla settimana dell'account, si riempie una volta; a destra i punti. -->
+      {#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shrow"><span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span></span>{/if}
       <!-- Le tappe della prova stanno nella scheda aperta, sotto il compito che verificano (app-scheda-sessione-a-26-11). -->
       <!-- app-scheda-sessione-semplice-19-11: i blocchi della scheda, gli stessi chiusa e aperta; aperta li mette nell'ordine della K. -->
       {#snippet okDoneB()}
@@ -2108,6 +2122,13 @@
   .inslot { gap: 0; border-top: 1px solid var(--line); }
   /* Le righe In cima nel tabellone (app-utilizzo-una-barra-03-11): righe compatte separate da un filo, la stessa scheda dei tre numeri. */
   .inboard { gap: 0; border-top: 1px solid var(--line); }
+  /* app-home-affectui-15-12 (Agent Fleet): la quota della settimana della sessione, mono e piccola; la barra del ramo di 2 px sotto la testata. */
+  .shrow { display: flex; align-items: center; gap: 8px; height: 14px; margin: -2px 0; }
+  .share { flex: none; font-size: 11.5px; color: var(--tx2); }
+  .shbar { flex: 1; display: block; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--tx) 10%, transparent); overflow: hidden; }
+  .shbar i { display: block; height: 100%; border-radius: 1px; background: var(--tx2); }
+  .fleetsubs { padding: 0 12px 0 56px; }
+  .fleetsubs :global(.subs) { margin: 0 0 6px; }
   /* app-avvisi-posizione-02-12: la sottosezione «Avvisi e suggerimenti» sotto la riga Sessioni, una carta dentro il tabellone. */
   .hband { margin: 0 0 8px; }
   /* app-tabellone-aggancio-13-12 (variante A «Lastra»): la fascia è una voce del tabellone, non più una carta rientrata dentro di lui:
@@ -2227,6 +2248,9 @@
   /* Chiuse, tutte della stessa misura anche con tasti o testi diversi (app-sessioni-compatte-06-11, Franz 06/11 20:25); aperte
      secondo il contenuto. */
   .card.r.shut { height: 86px; overflow: hidden; }
+  /* app-home-affectui-15-12: con la barra del ramo (Agent Fleet) la scheda chiusa cresce della sua riga, così la riga di stato resta intera. */
+  .card.r.shut.shr { height: 104px; }
+  .card.r.shut.shr.armed { height: auto; min-height: 104px; }
   /* La chiusura armata nella scheda chiusa (app-pillola-chiusura-24-11): la scheda resta compatta e cresce solo della pillola, che
      sta in fondo sotto la riga (chiusa la scheda ha solo la testata e la riga, i blocchi sono dell'aperta); prima il fondo la tagliava. */
   .card.r.shut.armed { height: auto; min-height: 86px; }
