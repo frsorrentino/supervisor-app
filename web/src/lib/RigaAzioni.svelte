@@ -39,10 +39,12 @@
 </div>
 
 <style>
-  /* Le misure del mockup (m/a-regia.html, `.az`): chip da 32, 6 di spazio, la riga che scorre di lato senza barra. */
-  .az { flex: none; display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 4px 12px 0; scrollbar-width: none; overscroll-behavior-x: contain; }
+  /* Le misure del mockup (m/a-regia.html, `.az`): chip da 32, 6 di spazio. Col dito la riga scorre di lato senza barra; con mouse o
+     trackpad, e dove il puntatore non si sa, le chip vanno a capo (app-chip-prossimi-web-15-12, segnalazione 15/12: col mouse la rotella
+     non sposta la riga e la barra è nascosta, così le chip oltre il bordo restavano tagliate e irraggiungibili). */
+  .az { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 12px 0; }
   .az::-webkit-scrollbar { display: none; }
-  .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 85%; height: 32px; padding: 0 12px 0 10px; border-radius: 16px;
+  .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 32px; padding: 0 12px 0 10px; border-radius: 16px;
     background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); color: var(--tx); font: 500 13.5px var(--sans); white-space: nowrap; touch-action: manipulation;
     transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 140ms, color 140ms; }
   .chip:hover { background: var(--s3); }
@@ -59,5 +61,10 @@
   .chip.in { background: transparent; color: var(--tx2); cursor: default; }
   .chip.in:hover { background: transparent; }
   .chip.in :global(.dck) { width: 16px; height: 16px; vertical-align: 0; }
+  /* Col dito, la riga che scorre (il mockup). */
+  @media (pointer: coarse) {
+    .az { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .chip { max-width: 85%; }
+  }
   @media (prefers-reduced-motion: reduce) { .chip { transition: none; } .chip:active { transform: none; } }
 </style>
