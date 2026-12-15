@@ -39,8 +39,9 @@ Dopo (giro successivo, stesso compito o compito nuovo): Model Picker; dentro una
 
 - Svelte 5, i token di `web/src/app.css`, temi giorno e notte (il mockup è solo notte: le tinte del giorno si ricavano con lo stesso
   tono e contrasto AA).
-- Palette dei modelli, stabile in tutti i componenti nuovi: Opus `#a78bfa`, Sonnet `#60a5fa`, Fable `#2dd4bf`, Haiku `#4ade80`.
-  Ambra `#FFB23F` solo per «attivo / automazioni / brand». «Needs you» rosa `#fb7185`. Time Split: Richieste blu, Automazioni ambra,
+- Palette dei modelli (Franz 15/12 18:23): Opus resta arancio `--opus #D97757`; Sonnet `#60a5fa`, Fable `#2dd4bf`, Haiku `#4ade80`.
+  «Serve te» / «Needs you» resta **ambra** (`--wait`) in tutta l'app, come il blocco «ferme». Il rosa `#fb7185` solo per la parte
+  oltre il gate in Token Budget (mia scelta: non è «serve te» e non è un errore). Time Split: Richieste blu, Automazioni ambra,
   Sessioni teal.
 - Riduci movimento: niente pulse, sweep, shimmer né crescite; solo dissolvenze brevi.
 - Testi in italiano in `t.ts`; righe `Novita:` nei commit; test prima rossi; golden non toccati (web).
@@ -88,8 +89,8 @@ Ogni riga della lista diventa una card della flotta, nell'ordine e nei gruppi di
 └──────────────────────────────────────────────┘
 ```
 
-- Riga 1: avatar/icona di oggi, nome, a destra `w7_share` come «2,4% sett» (mono) oppure il badge **Needs you** rosa che pulsa
-  (needs_you o domanda aperta). Riga 2: la riga di stato di oggi (esito, strumento, attesa).
+- Riga 1: avatar/icona di oggi, nome, a destra `w7_share` come «2,4% sett» (mono) oppure il badge **Needs you** ambra che pulsa
+  (needs_you o domanda aperta); il badge porta alla voce della sessione nella pila Blocked on You. Riga 2: la riga di stato di oggi (esito, strumento, attesa).
 - Con sottoagenti (`subagents.n > 0`) un chip «3 sottoagenti · 1 al lavoro» apre l'**albero** sotto la card: una riga per
   sottoagente (pallino col colore del modello, descrizione, stato); le altre card si ripiegano (si chiude l'albero aperto prima).
   **Mia scelta:** il tocco sulla card apre la sessione come oggi; l'albero si apre dal chip. Nel mockup «un clic apre l'albero», ma
@@ -130,9 +131,10 @@ dalla riga dei blocchi e diventa la prima tile della striscia «Budget», che st
 Oggi le attese stanno in tre posti: le domande tornate al terminale (`ElicitationCard`) in cima a tutto; le sessioni che aspettano
 Franz come gruppo «Ti aspettano» in cima alla lista Sessioni (Franz 02/11 23:57: «aspettano te sia un sottoinsieme di sessioni»);
 gli ok senza sessione in cima a Lavori. Blocked on You le raccoglie in una pila numerata in cima alla home, la più urgente prima
-(urgenza: scade prima, poi aspetta da più tempo), col tempo d'attesa a destra e la prima evidenziata (bordo rosa). Ogni voce è la
+(urgenza: scade prima, poi aspetta da più tempo), col tempo d'attesa a destra e la prima evidenziata (bordo ambra). Ogni voce è la
 carta di oggi, coi suoi tasti: cambia la pila, non la carta. Righe che entrano a cascata la prima volta; una risolta scivola via e
-le altre salgono (FLIP). Dove va il gruppo «Ti aspettano» di Sessioni lo dice la domanda 3.
+le altre salgono (FLIP). Il gruppo «Ti aspettano» di Sessioni non c'è più (Franz 15/12, opzione a): la carta d'attesa coi tasti sta solo nella
+pila; nella flotta la sessione resta una card normale col badge «Needs you». Nessun doppione.
 
 ### 4. Bordo della master
 
@@ -145,16 +147,9 @@ acceso solo quando la master lavora. A riposo: anello fermo, niente alone. Riduc
 Nomi dei file e dei componenti, la funzione d'urgenza esatta, le tinte del tema giorno, la forma dei test (regole pure in `.ts`
 con vitest; il resto con le foto headless della demo), l'ordine dei commit.
 
-## Domande aperte (di Franz)
+## Decisioni di Franz (15/12 18:23, via master)
 
-1. **Colore di «serve te».** Oggi in tutta l'app chi ti aspetta è ambra (`--wait`, anche il blocco «ferme» del tabellone). La
-   decisione del 15/12 dice «Needs you» rosa e ambra solo per «attivo». Rosa ovunque (anche «ferme» e le carte di oggi), o rosa
-   solo nei componenti nuovi? **Consiglio:** rosa in tutta la home del web, «ferme» compreso, così un significato ha un colore
-   solo sulla stessa schermata; il resto dell'app (chat, telefono) per ora resta ambra.
-2. **Colore di Opus.** Oggi Opus è arancio (`--opus #D97757`, testata delle sessioni). La palette del 15/12 lo vuole viola
-   `#a78bfa` «stabile ovunque». Viola anche nelle parti di oggi? **Consiglio:** sì, sul web: è un token solo (`--opus`).
-3. **Dove stanno le sessioni che ti aspettano.** Il 02/11 hai voluto le sessioni che ti aspettano come gruppo in cima a
-   Sessioni. Con Blocked on You in cima alla home: (a) **consigliata** — la carta d'attesa (coi tasti) sta solo nella pila in cima; nella flotta la sessione resta una card
-   normale col badge «Needs you», e il badge porta alla sua voce della pila (nessun doppione della carta; il gruppo «Ti aspettano»
-   di Sessioni non c'è più);
-   (b) la carta resta anche nel gruppo «Ti aspettano» di Sessioni (doppione, come i Prossimi prima del 30/11).
+1. «Serve te», «Needs you» e il blocco «ferme» restano ambra in tutta l'app.
+2. Opus resta arancio `#D97757`; gli altri modelli come da palette.
+3. Sessioni che ti aspettano: opzione (a), la carta solo nella pila in cima, nella flotta il badge che porta alla pila, il gruppo
+   «Ti aspettano» sparisce.
