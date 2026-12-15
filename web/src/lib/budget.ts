@@ -4,20 +4,21 @@ import type { FdRuns, WeekOrigins } from './contract'
 // Time Split (affectUI agent-time-split): dove è andata la quota della settimana, in tick colorati per origine. Token Budget
 // (affectUI token-budget): i run di fable-director contro il gate 2× / 3×. Valori in punti di quota o rapporti, mai denaro.
 
-/** La palette dei modelli (Franz 15/12 18:23): Opus resta l'arancio dell'app, gli altri come nel mockup. */
+/** La palette dei modelli (Franz 15/12 18:23): Opus resta l'arancio dell'app, gli altri come nel mockup; i token `--tint-*` (v3.css)
+ *  hanno di giorno una tinta più scura dello stesso tono, che sul bianco tiene il contrasto 3:1 delle grafiche. */
 export function modelColor(id: string | null | undefined): string {
   const m = (id ?? '').toLowerCase()
   if (m.includes('opus')) return 'var(--opus)'
-  if (m.includes('sonnet')) return '#60a5fa'
-  if (m.includes('fable')) return '#2dd4bf'
-  if (m.includes('haiku')) return '#4ade80'
+  if (m.includes('sonnet')) return 'var(--tint-blue)'
+  if (m.includes('fable')) return 'var(--tint-teal)'
+  if (m.includes('haiku')) return 'var(--tint-green)'
   return 'var(--text2)'
 }
 
 export type Origin = 'requests' | 'automations' | 'sessions'
 const ORIGINS: Origin[] = ['requests', 'automations', 'sessions']
 /** Richieste blu, Automazioni ambra (l'ambra dell'app è «attivo / automazioni»), Sessioni teal. */
-export const ORIGIN_COLOR: Record<Origin, string> = { requests: '#60a5fa', automations: 'var(--wait)', sessions: '#2dd4bf' }
+export const ORIGIN_COLOR: Record<Origin, string> = { requests: 'var(--tint-blue)', automations: 'var(--wait)', sessions: 'var(--tint-teal)' }
 
 /**
  * I tick della striscia: `ticks` tacche divise fra le origini in proporzione ai punti, coi resti maggiori (la somma torna sempre),

@@ -22,6 +22,8 @@
   import Kpi12 from './Kpi12.svelte'
   import Kpi17 from './Kpi17.svelte'
   import Kpi7 from './Kpi7.svelte'
+  import BudgetStrip from './BudgetStrip.svelte'
+  import { timeSplit, tokenBars } from './budget'
   import Kpi4 from './Kpi4.svelte'
   import PluginsSection from './PluginsSection.svelte'
   import type { FdRuns, KpiData, PluginsPage } from './contract'
@@ -270,6 +272,11 @@
     }
   })
   const kh = $derived(kpiHead(st, kpiPage, now))
+  // app-home-affectui-15-12 (Franz 15/12 18:11, scelta A): la striscia «Budget» nel tabellone. Time Split c'è con le origini della
+  // settimana dell'account del blocco (contratto 1.86) e prende il posto del terzo blocco; Token Budget solo coi run di fable-director
+  // (contratto 1.178). Senza origini il tabellone resta com'era.
+  const budgetSplit = $derived(usageCell && week ? timeSplit(st.quota[week.account]?.w7_origins) : null)
+  const budgetBars = $derived(budgetSplit ? tokenBars(fdRuns) : null)
   const pin = $derived(slotKey(savedPin, weekAlarm))
   // Una voce riordinabile si trascina sul posto (Franz 31/10 14:27, supera la regola delle 01:01): col mouse subito, al tocco dopo
   // la pressione lunga, senza menu né selezione. Niente si chiude: la sezione resta dov'è, attenuata, e una copia del titolo segue
@@ -956,6 +963,7 @@
  <!-- Le voci In cima dentro il tabellone, sotto i tre numeri, al massimo quattro (app-utilizzo-una-barra-03-11): la fascia separata non c'è più. -->
  <!-- app-tabellone-utilizzo-a-13-11 (Franz 13/11 15:41 e 15:46): sotto i tre blocchi niente riga degli esiti, che restano nelle voci
       della Home al loro posto; qui si aprono solo i dettagli dell'utilizzo. -->
+ {#if budgetSplit && usageCell}<div class="hsec inboard" data-entra><BudgetStrip split={budgetSplit} usage={usageCell} bars={budgetBars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div>{/if}
  {#if usageCell}
    {#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}
  {/if}
@@ -976,7 +984,7 @@
   {#if !part || part === 'you'}{#each elicitations as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={!part} />{/each}{/if}
 <!-- Proposta 7 (compito app-kpi-piccole-25-10): tre cifre in testa alla home, prima delle sezioni. Il primo box è l'unico
      avviso di chi aspetta: niente più banner giallo né «N per te» qui (app-home-riordino-29-10). -->
-{#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={usageCell} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
+{#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={usageCell} split={!!budgetSplit} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
 <!-- L'ordine (Franz 29/10 20:48, app-home-riordino-29-10): chi aspetta te, le sessioni, i lavori, gli esiti di oggi; poi
      in «Altro» Utilizzo, Sistema, Plugin e Chiuse col numero in vista. La Notte sta nei Lavori (stile «Studio e Diretta»). -->
 <!-- Ti aspettano si fonde con Sessioni (Franz 02/11 21:41, app-home-nomi-02-11): le sessioni ferme su una domanda e gli ok senza

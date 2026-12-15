@@ -8,9 +8,9 @@ describe('modelColor', () => {
   it('la palette dei modelli; Opus resta arancio', () => {
     expect(modelColor('claude-opus-5-5')).toBe('var(--opus)')
     expect(modelColor('claude-opus-5[1m]')).toBe('var(--opus)')
-    expect(modelColor('claude-sonnet-5-5')).toBe('#60a5fa')
-    expect(modelColor('claude-fable-5-2')).toBe('#2dd4bf')
-    expect(modelColor('claude-haiku-4-5')).toBe('#4ade80')
+    expect(modelColor('claude-sonnet-5-5')).toBe('var(--tint-blue)')
+    expect(modelColor('claude-fable-5-2')).toBe('var(--tint-teal)')
+    expect(modelColor('claude-haiku-4-5')).toBe('var(--tint-green)')
     expect(modelColor('gpt-x')).toBe('var(--text2)')
     expect(modelColor(null)).toBe('var(--text2)')
   })
@@ -27,7 +27,7 @@ describe('timeSplit', () => {
     expect(r.legend.map(l => l.key)).toEqual(['requests', 'automations', 'sessions'])
     expect(r.legend[1].pts).toBe(15.7)
     expect(r.legend[1].share).toBeCloseTo(0.5233, 3)
-    expect(ORIGIN_COLOR.automations).toBe('var(--wait)')
+    expect(ORIGIN_COLOR).toEqual({ requests: 'var(--tint-blue)', automations: 'var(--wait)', sessions: 'var(--tint-teal)' })
   })
   it('senza dato o a somma zero: niente striscia', () => {
     expect(timeSplit(null)).toBeNull()

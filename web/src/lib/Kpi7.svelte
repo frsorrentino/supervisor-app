@@ -19,7 +19,7 @@
   // Senza il dato dell'utilizzo il terzo blocco resta «esiti oggi».
   // app-tabellone-filtri-14-11 (Franz 14/11 14:22): «ferme» e «al lavoro» filtrano la lista delle sessioni sotto; la casella del
   // filtro acceso resta accesa, e a 0 non si tocca e non ha la freccia.
-  let { h, st = null, now = 0, onBox = () => {}, onQuota = () => {}, slot, usage = null, onUsage = () => {}, filter = null }: { h: Head; filter?: 'aspetta' | 'lavoro' | null; st?: State | null; now?: number; onBox?: (b: Box) => void; onQuota?: () => void; slot?: Snippet
+  let { h, st = null, now = 0, onBox = () => {}, onQuota = () => {}, slot, usage = null, onUsage = () => {}, filter = null, split = false }: { h: Head; filter?: 'aspetta' | 'lavoro' | null; split?: boolean; st?: State | null; now?: number; onBox?: (b: Box) => void; onQuota?: () => void; slot?: Snippet
     usage?: { pct: number; tick: number | null; tone: string; label: string; open: boolean; reset?: string | null } | null; onUsage?: () => void } = $props()
   // app-barre-odometer-04-12 (Franz 04/12 08:11, «per i numeri mi immagino un'animazione del genere»): i numeri del tabellone sono
   // l'Odometer di designbookmark (odometro.ts), al posto del rotolo lettera per lettera (Word roll) del 26/11 e del 03/12: da 0 alla
@@ -90,15 +90,17 @@
   }
 </script>
 
-<div class="board lit" class:wk={!!usage} data-kpi="kpi-7" use:slideRing={filter}>
+<!-- app-home-affectui-15-12 (Franz 15/12 18:11, scelta A): con la striscia «Budget» (`split`) il terzo blocco esce dalla riga e diventa la
+     tile Time Split della striscia, che Home mette nella lastra; qui restano «ferme» e «al lavoro», coi loro filtri. -->
+<div class="board lit" class:wk={!!usage && !split} class:two={split} data-kpi="kpi-7" use:slideRing={filter}>
   <button class="cell" class:on={filter === 'aspetta'} aria-pressed={filter === 'aspetta'} disabled={!h.waiting} data-testid="home-box-aspetta" onclick={() => onBox('aspetta')}><span class="ring" aria-hidden="true"></span><b class="n" class:wait={h.waiting > 0}><span use:odometro={h.waiting}></span>{#if h.open}<small class="of">/<span use:odometro={h.open}></span></small>{/if}</b><span class="l">{h.waiting ? t.kpi7Waiting(h.waiting, Math.max(1, Math.round((h.oldestWaitS ?? 0) / 60))) : t.kpi7NoneWaiting}</span>{#if h.waiting}<span class="ms chev" aria-hidden="true">chevron_right</span>{/if}</button>
   <button class="cell" class:on={filter === 'lavoro'} aria-pressed={filter === 'lavoro'} disabled={!h.busy} data-testid="home-box-lavoro" onclick={() => onBox('lavoro')}><span class="ring" aria-hidden="true"></span><b class="n"><span use:odometro={h.busy}></span>{#if h.open}<small class="of">/<span use:odometro={h.open}></span></small>{/if}</b><span class="l">{t.kpi7Busy}</span>{#if h.busy}<span class="ms chev" aria-hidden="true">chevron_right</span>{/if}</button>
-  {#if usage}
+  {#if usage && !split}
     <button class="cell use" data-testid="home-box-utilizzo" aria-expanded={usage.open} onclick={onUsage}><b class="n" style:color={usage.tone === 'var(--tx2)' ? null : usage.tone}><span use:odometro={usage.pct}></span><sup>%</sup></b><span class="l" class:one={!!usage.reset}>{usage.label}</span>{#if usage.reset}<span class="rs" data-testid="home-box-utilizzo-azzera">{usage.reset}</span>{/if}<span class="ms chev" aria-hidden="true">{usage.open ? 'expand_less' : 'expand_more'}</span>
       <!-- app-animazione-barre-numeri-03-12: il pieno cresce da 0 alla comparsa e dal vecchio valore a un cambio, con la molla settle, e la
            percentuale sopra sale con lui (riempimento.ts); prima cresceva solo all'entrata della home (data-entra-barra, app-entrata-home-27-11). -->
       <span class="edge" style:color={usage.tone}><i use:riempi={Math.min(100, usage.pct)} style="width:{Math.min(100, usage.pct)}%"></i></span></button>
-  {:else}
+  {:else if !split}
   <button class="cell" data-testid="home-box-esiti" onclick={() => onBox('esiti')}><b class="n">{#if h.outcomes == null}–{:else}<span use:odometro={h.outcomes}></span>{/if}</b><span class="l">{#if h.outcomes == null}{t.kpi7OutcomesUnknown}{:else if h.red}{t.kpi7Outcomes}, <em>{t.kpi7Red(h.red)}</em>{:else}{t.kpi7Outcomes}{/if}</span><span class="ms chev" aria-hidden="true">chevron_right</span></button>
   {/if}
   <!-- La barra fissa delle 5 ore non c'è più (app-utilizzo-una-barra-03-11): le finestre d'uso stanno nella riga Utilizzo, e una vicina al
@@ -106,7 +108,7 @@
   {#if slot}<div class="slot">{@render slot()}</div>{/if}
   <span class="tr" aria-hidden="true"></span>
 </div>
-{#if usage && usage.tick != null}<i class="now" aria-hidden="true" use:sullaLinea={usage.tick}></i>{/if}
+{#if usage && !split && usage.tick != null}<i class="now" aria-hidden="true" use:sullaLinea={usage.tick}></i>{/if}
 
 <style>
   .slot { grid-column: 1 / -1; min-width: 0; }
@@ -156,6 +158,7 @@
      «della settimana» e «si azzera mer 23:30» stanno su una riga ciascuna; le due righe insieme occupano le
      due della didascalia delle altre; la barra col segno di adesso è una linea di 3 px sul bordo basso, dentro il raggio del tabellone. */
   .board.wk { grid-template-columns: 1.15fr 0.92fr 1.23fr; }
+  .board.two { grid-template-columns: 1fr 1fr; }
   .cell.use { padding-right: 8px; }
   .l.one { min-height: 0; }
   .rs { display: block; font-size: 12px; line-height: 1.25; color: var(--tx3); margin: 0; overflow-wrap: anywhere; }

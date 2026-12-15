@@ -304,8 +304,8 @@ export function world(now: number): World {
     // La settimana personale coi suoi punti, sul ritmo pari a un terzo della settimana: «36% ora» e «ritmo pari» si cercavano lo
     // stesso posto, e il 100% cade prima del rinnovo (web-plancia-j2-ripasso-06-11).
     quota: Object.fromEntries(Object.entries(base.quota).map(([k, q]) => [k, { ...q, reset_h5: q.h5 != null && q.reset_h5 != null ? now + WINDOW_LEFT_S : sh(q.reset_h5), reset_w7: sh(q.reset_w7),
-      // app-home-affectui-15-12 (contratto 1.178): da dove viene la settimana, in punti che sommano w7 (36).
-      ...(k === 'personal' ? { w7_origins: { requests: 10.8, automations: 9.4, sessions: 15.8 } } : {}),
+      // app-home-affectui-15-12 (contratto 1.178): da dove viene la settimana, in punti che sommano w7 (36 e 75).
+      ...(k === 'personal' ? { w7_origins: { requests: 10.8, automations: 9.4, sessions: 15.8 } } : k === 'work' ? { w7_origins: { requests: 30.5, automations: 12, sessions: 32.5 } } : {}),
       ...(k === 'personal' && q.reset_w7 != null ? { w7_points: { start: sh(q.reset_w7)! - 7 * 86400, steps: [[2, 1], [10, 6], [20, 12], [30, 18], [40, 25], [50, 31], [56, 35]] as [number, number][] } } : {}) }])),
     projects: base.projects.map(p => ({ ...p, last_used: sh(p.last_used) })),
     approvals: [...base.approvals.map(a => ({ ...a, requested_at: a.requested_at + d, untested: en ? 'a real phone' : 'un telefono vero', undo: 'in-parte', undo_how: en ? 'pull the build' : 'si ritira la build' })), cartApproval(now)],

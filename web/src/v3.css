@@ -156,6 +156,8 @@
      #5AA2FF stonavano accanto all'ambra di Tocca a te; della stessa luminosità dei grigi, sotto l'ambra. Il verde è Erba #71D083
      (app-verde-nuovo-08-11, scelta di Franz 08/11 14:08): prima la salvia #93B89B; di giorno #2A7E3B, prima #4E7A5B. */
   --wait: #FFB23F; --busy: #8FA8D2; --good: #71D083; --red: #FF5A5F;
+  /* app-home-affectui-15-12: le tinte della striscia «Budget» (palette dei modelli e delle origini del 15/12) e il rosa oltre il gate. */
+  --tint-blue: #60a5fa; --tint-teal: #2dd4bf; --tint-green: #4ade80; --tint-rose: #fb7185;
   --low: var(--s1); --surface: var(--s2); --high: var(--s3); --text: var(--tx); --text2: var(--tx2); --stale: var(--tx3);
   --icon: var(--tx2); --primary: var(--act); --on-primary: var(--on-act); --idle: var(--good); --gone: var(--red); --gone-dim: var(--red);
   --b-warn: var(--wait); --b-good: var(--good); --b-ring: var(--busy); --b-alert: var(--red); --b-track: var(--s3); --b-label: var(--tx2);
@@ -221,6 +223,8 @@ html.theme-day.v3, html.theme-day .v3, html.theme-day dialog {
   --bg: #F4F4F4; --s1: #FFFFFF; --s2: #FFFFFF; --s3: #EDEDED; --line: #E4E4E4;
   --tx: #141414; --tx2: #5B5B5B; --tx3: #656565; --act: #141414; --on-act: #FFFFFF;
   --wait: #9A5700; --busy: #4A6A9C; --good: #2A7E3B; --red: #C9302F;
+  /* Di giorno le stesse tinte più scure: sul bianco #60a5fa, #2dd4bf e #4ade80 stavano sotto il 3:1 delle grafiche. */
+  --tint-blue: #2563EB; --tint-teal: #0D9488; --tint-green: #16A34A; --tint-rose: #E11D48;
   --banner: #FFF6E5; --banner-ink: var(--wait);
 }
 :root:root.theme-day .card { border: 1px solid var(--line); }
