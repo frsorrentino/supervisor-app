@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANELLO_FERMO, ANELLO_RIDOTTO, ANGOLO_PX, anello, COLORE, gira, GIRO_MS, posizione, RAGGIO_PX, SFUMA_MS, SPESSORE_PX } from './bordoMaster'
+import { ALONE, ANELLO_FERMO, ANELLO_RIDOTTO, ANGOLO_PX, anello, COLORE, gira, GIRO_MS, posizione, RAGGIO_COLORI, RAGGIO_PX, SFUMA_MS, SPESSORE_PX } from './bordoMaster'
 
 // Il bordo della master (app-bordo-master-27-11). Gli stessi casi di BordoMasterTest in Kotlin.
 describe('bordo della master', () => {
@@ -51,5 +51,12 @@ describe('bordo della master', () => {
       const p = posizione(ms)
       expect(p >= 0 && p < 1, `${ms}: ${p}`).toBe(true)
     }
+  })
+
+  // app-home-affectui-15-12 (decisioni del 15/12, stile tab-overload): sul web il raggio va rosa → bianco → ambra e, mentre la master
+  // lavora, il foglio ha un alone caldo; l'anello fermo resta salvia. Il telefono (BordoMaster.kt) non cambia.
+  it('il raggio rosa, bianco, ambra e l\'alone caldo del web', () => {
+    expect(RAGGIO_COLORI).toEqual(['#fb7185', '#ffffff', '#FFB23F'])
+    expect(ALONE).toEqual({ colore: '#FFB23F', sfocatura: 24, opacita: 0.35 })
   })
 })

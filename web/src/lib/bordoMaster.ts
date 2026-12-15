@@ -44,3 +44,12 @@ export function posizione(ms: number): number {
   const f = (((ms % GIRO_MS) + GIRO_MS) % GIRO_MS) / GIRO_MS
   return f === 0 ? 0 : 1 - f
 }
+
+/**
+ * app-home-affectui-15-12 (decisioni del 15/12, «Bordo della master»: l'upgrade del raggio che c'è, stile tab-overload di affectUI): sul
+ * web la luce che corre va rosa → bianco → ambra al posto del salvia, e mentre la master lavora il foglio ha un alone caldo fisso. L'anello
+ * fermo resta salvia (COLORE), l'identità della master. Il disegno in MasterSheet.svelte; il telefono (BordoMaster.kt) non cambia.
+ */
+export const RAGGIO_COLORI = ['#fb7185', '#ffffff', '#FFB23F'] as const
+/** L'alone: ambra, sfocato 24 px, al 35 %; si accende e si spegne in SFUMA_MS col raggio, solo quando il raggio gira. */
+export const ALONE = { colore: '#FFB23F', sfocatura: 24, opacita: 0.35 }

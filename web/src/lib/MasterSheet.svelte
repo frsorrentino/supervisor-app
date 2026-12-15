@@ -424,6 +424,8 @@
   <span class="bordo" style:--anello="{Math.round(anello(lavora, fermo) * 100)}%" aria-hidden="true" data-testid="bordo-master">
     {#if gira(lavora, fermo)}<i style:animation-delay="{giroDa()}ms" transition:sfuma></i>{/if}
   </span>
+  <!-- app-home-affectui-15-12: l'alone caldo attorno al foglio mentre la master lavora (bordoMaster.ALONE), insieme al raggio. -->
+  {#if gira(lavora, fermo)}<span class="alone" aria-hidden="true" data-testid="alone-master" transition:sfuma></span>{/if}
 </section>
 
 <style>
@@ -456,13 +458,17 @@
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor; mask-composite: exclude; }
   .bordo i { position: absolute; width: 320px; height: 24px; offset-path: rect(0 auto auto 0 round var(--giro, var(--angolo))); offset-anchor: 35% 50%;
-    background: linear-gradient(to right, transparent, color-mix(in srgb, #93A696 22%, transparent) 18%, color-mix(in srgb, #93A696 50%, transparent) 35%,
-      color-mix(in srgb, #93A696 22%, transparent) 62%, transparent);
+    /* app-home-affectui-15-12 (decisioni del 15/12, bordoMaster.RAGGIO_COLORI): la stessa luce, rosa → bianco → ambra al posto del salvia. */
+    background: linear-gradient(to right, transparent, color-mix(in srgb, #fb7185 45%, transparent) 18%, color-mix(in srgb, #ffffff 70%, transparent) 35%,
+      color-mix(in srgb, #FFB23F 55%, transparent) 62%, transparent);
     animation: bordo-giro 15s linear infinite reverse; }
   @keyframes bordo-giro { from { offset-distance: 0%; } to { offset-distance: 100%; } }
   /* app-master-scorrimento-scatti-01-12: mentre il foglio si muove il raggio si ferma dov'è e riparte da lì all'arrivo. Il bordo mascherato è
      grande quanto il foglio: col raggio che corre andava ridisegnato a ogni fotogramma, e col foglio che cambia misura anche ricalcolato. */
   .msheet.moving .bordo i { animation-play-state: paused; }
+  /* app-home-affectui-15-12 (stile tab-overload): l'alone caldo fuori dal bordo, sotto il foglio, fisso; c'è solo mentre il raggio gira. */
+  .alone { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    box-shadow: 0 0 24px 2px color-mix(in srgb, #FFB23F 35%, transparent), 0 0 2px 0 color-mix(in srgb, #FFB23F 30%, transparent); }
   /* Prova 1447: sopra il bordo un'ombra che sfuma verso il nero, più scura mentre il foglio sale (masterSheet.cues): l'opacità del gradiente
      la scrive paint sull'elemento interno; di giorno tutta l'ombra resta al 35 %. */
   .ombra { position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; pointer-events: none; border-radius: var(--corner, var(--angolo)) var(--corner, var(--angolo)) 0 0; overflow: hidden; }
