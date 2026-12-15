@@ -407,6 +407,8 @@ const it = {
   boxBusyNote: "La riga sotto il nome è l'obiettivo della sessione, quando ne ha uno; poi lo strumento che sta usando adesso.",
   // app-sottoagenti-23-11: la sezione dei sottoagenti sotto la sessione.
   // app-home-affectui-15-12: la striscia «Budget» del tabellone (Time Split e Token Budget).
+  blockedTitle: 'Serve te', blockedNeedsYou: 'Needs you', blockedJump: (name: string) => `${name} ti aspetta: vai alla sua voce in cima`,
+  blockedWaited: (x: string) => `aspetta da ${x}`,
   budgetTitle: 'Budget', budgetSplitTitle: 'Dove è andata la settimana',
   budgetOrigin: { requests: 'Richieste', automations: 'Automazioni', sessions: 'Sessioni' } as Record<'requests' | 'automations' | 'sessions', string>,
   budgetOriginLine: (pts: string, pct: number) => `${pts} · ${pct}%`,
@@ -1018,6 +1020,8 @@ const en: typeof it = {
   boxBusyHead: 'Sessions with a turn running: Claude is working and needs nothing from you. The time counts from the start of the turn.',
   boxBusyNone: 'No session is working now. When one starts, it shows up here with the tool it is using and how long the turn has run.',
   boxBusyNote: "The line under the name is the session's goal, when it has one; then the tool it is using now.",
+  blockedTitle: 'Needs you', blockedNeedsYou: 'Needs you', blockedJump: (name: string) => `${name} is waiting for you: go to its entry on top`,
+  blockedWaited: (x: string) => `waiting ${x}`,
   budgetTitle: 'Budget', budgetSplitTitle: 'Where the week went',
   budgetOrigin: { requests: 'Requests', automations: 'Automations', sessions: 'Sessions' },
   budgetOriginLine: (pts: string, pct: number) => `${pts} · ${pct}%`,

@@ -25,6 +25,7 @@
   import BudgetStrip from './BudgetStrip.svelte'
   import { timeSplit, tokenBars } from './budget'
   import { shareFill, shareLabel } from './fleet'
+  import { order as pileOrder, waited, type Blocked } from './blocked'
   import SubagentsFold from './SubagentsFold.svelte'
   import Kpi4 from './Kpi4.svelte'
   import PluginsSection from './PluginsSection.svelte'
@@ -765,6 +766,25 @@
   // in Lavori restano quelli senza sessione, in una lista compatta (titolo breve, riferimento in mono, tasto piccolo).
   const placed = $derived(fy ? lavoriPlace(fy, new Set(model.rows.map(r => r.session.name)), attached) : null)
   const looseOk = $derived(placed?.loose.ok ?? [])
+  // app-home-affectui-15-12 (Blocked on You; Franz 15/12 18:23, opzione a): quello che aspetta Franz in una pila in cima, la più urgente
+  // prima (blocked.ts): le domande tornate al terminale, le sessioni ferme su di lui (la loro carta coi tasti sta solo qui; nella flotta
+  // resta la riga col segno «Needs you») e gli ok ai compiti senza sessione, che stavano in cima a Lavori. Non la filtra il tabellone.
+  type PileItem = Blocked & { e?: (typeof elicitations)[number]; r?: Row; w?: LavoriRow; wi?: number }
+  const pile = $derived.by((): PileItem[] => {
+    if (part && part !== 'you') return []
+    const xs: PileItem[] = []
+    for (const e of elicitations) xs.push({ kind: 'elicitation', key: `e:${e.id}`, since: e.asked_at, expires: e.expires_at, e })
+    for (const r of waitRows) xs.push({ kind: 'session', key: `s:${r.session.name}`, since: waitingSince(r.session) ?? r.at ?? now, expires: r.session.needs_you?.expires_at ?? null, r })
+    looseOk.forEach((w, i) => xs.push({ kind: 'ok', key: `o:${workKey(w, i)}`, since: w.at ?? now, expires: null, w, wi: i }))
+    return pileOrder(xs)
+  })
+  let pileFlash = $state<string | null>(null)
+  function toPile(name: string) {
+    const k = `s:${name}`
+    document.querySelector(`[data-pile="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    pileFlash = k
+    setTimeout(() => { if (pileFlash === k) pileFlash = null }, 1400)
+  }
   // Franz 24/10 19:46 (B1): in alto solo gli ok che fermano un lavoro; le cose fuori dalla chat e da avviare in «Più tardi».
   let laterOpen = $state(false)
   const laterRows = $derived(placed ? [...placed.loose.outside, ...placed.loose.claude] : [])
@@ -987,7 +1007,7 @@
 {/snippet}
   <!-- Contratto 1.83: dopo 120 s la domanda torna al terminale, quindi sta sopra a tutto il resto. -->
   {#if allDone && (!part || part === 'you')}<div class="alldone" data-testid="tutto-fatto"><svg viewBox="0 0 24 24" width="32" height="32"><path pathLength="1" d="M5 12.5l5 5L20 7" /></svg></div>{/if}
-  {#if !part || part === 'you'}{#each elicitations as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={!part} />{/each}{/if}
+  {#if !part || part === 'you'}{@render blockedPile()}{/if}
 <!-- Proposta 7 (compito app-kpi-piccole-25-10): tre cifre in testa alla home, prima delle sezioni. Il primo box è l'unico
      avviso di chi aspetta: niente più banner giallo né «N per te» qui (app-home-riordino-29-10). -->
 {#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={usageCell} split={!!budgetSplit} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
@@ -997,11 +1017,41 @@
      sessione stanno in cima alla lista di Sessioni, con la loro card ambra; la riga Sessioni si accende quando ce n'è una. -->
 <!-- Franz 02/11 23:57: «aspettano te sia un sottoinsieme di sessioni»: un gruppo in cima a Sessioni con le sole sessioni che
      aspettano Franz, poi «Le altre». Gli ok senza sessione stanno in cima a Lavori: sono ok a dei compiti. -->
+<!-- app-home-affectui-15-12 (Franz 15/12 18:23, opzione a): nella flotta una sessione che aspetta è una riga leggera, col segno «Needs you»
+     che pulsa e porta alla sua voce della pila in cima; la carta coi tasti sta solo nella pila. Il gruppo «Ti aspettano» non c'è più. -->
 {#snippet waitingBlock()}
-{#if waitShown.length}
-  <div class="sgroup wait" data-testid="home-sessioni-aspettano">{t.homeWaiting}<small>{waitShown.length}</small></div>
-  {#each waitShown as r (r.session.name)}<div class="cw" data-row={r.session.name} in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, 'waiting')}{@render fleetSubs(r.session)}</div>{/each}
-  {#if restShown.length}<div class="sgroup" data-testid="home-sessioni-altre">{t.homeSessionsOthers}</div>{/if}
+  {#each waitShown as r (r.session.name)}<div class="cw" data-row={r.session.name} in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render waitStub(r)}{@render fleetSubs(r.session)}</div>{/each}
+{/snippet}
+{#snippet waitStub(r: Row)}
+  {@const s = r.session}
+  {@const rl = railOf(r)}
+  <div class="card r stub" data-stub={s.name} data-testid="flotta-aspetta" role="button" tabindex="0" onclick={() => onPick(s.name)} onkeydown={(e) => e.key === 'Enter' && onPick(s.name)}>
+    <span class="rail">{#if s.favicon && favicons.get(s.favicon)}<SiteAvatar url={favicons.get(s.favicon)!} ring={ringOf(rl.kind)} busy={false} label={`${s.name}, ${t.states[s.state]}`} />{:else}<StateGlyph kind={rl.kind} ctx={s.context} square={square(s)} label={t.states[s.state]} />{/if}</span>
+    <div class="cnt">
+      <div class="top">
+        <span class="nm">{#if idColor(s) && !(s.favicon && favicons.get(s.favicon))}<i class="idc" class:sq={square(s)} style:background={idColor(s)}></i>{/if}<span class="name">{s.name}</span></span>
+        <button class="needs" data-testid="flotta-needs-you" aria-label={t.blockedJump(s.name)} title={t.blockedJump(s.name)} onclick={(e) => { e.stopPropagation(); toPile(s.name) }}>{t.blockedNeedsYou}</button>
+      </div>
+      {#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shrow"><span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span></span>{/if}
+      {#if r.text}<span class="stx">{r.text}</span>{/if}
+    </div>
+  </div>
+{/snippet}
+<!-- app-home-affectui-15-12 (Blocked on You): la pila in cima, numerata, la prima segnata in ambra; a destra da quanto aspetta. Entra a
+     cascata la prima volta (data-entra, entrataHome); una voce risolta scivola via e le altre salgono. -->
+{#snippet blockedPile()}
+{#if pile.length}
+  <section class="pile" data-testid="blocked-on-you" aria-label={t.blockedTitle}>
+    <div class="sgroup wait">{t.blockedTitle}<small>{pile.length}</small></div>
+    {#each pile as b, i (b.key)}
+      <div class="pi" class:first={i === 0} class:flash={pileFlash === b.key} data-pile={b.key} data-entra in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>
+        <div class="ph"><span class="pn">{i + 1}</span><span class="pw mono">{t.blockedWaited(waited(now - b.since))}</span></div>
+        {#if b.e}<ElicitationCard e={b.e} {now} onAnswer={onElicit} entra={false} />
+        {:else if b.r}{@render card(b.r, 'waiting')}
+        {:else if b.w}{@render workCard(b.w, b.wi ?? 0, !primary && b.wi === 0)}{/if}
+      </div>
+    {/each}
+  </section>
 {/if}
 {/snippet}
 <!-- Contratto 1.84 (scheda A): i suggerimenti della master dopo le sessioni, fuori da «Ti aspettano» e dal suo
@@ -1040,10 +1090,10 @@
   {#if part || open.sessions}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin">
     <!-- La pillola del filtro acceso dal tabellone, con la × che lo toglie (app-tabellone-filtri-14-11). -->
     {#if bf}<div class="fpill" data-testid="home-filtro"><span>{bf === 'aspetta' ? t.boardFilterWaiting : t.boardFilterBusy}</span><button aria-label={t.boardFilterOff} data-testid="home-filtro-togli" onclick={() => (boardFilter.on = null)}><span class="ms" aria-hidden="true">close</span></button></div>{/if}
-    {@render waitingBlock()}
     <!-- Una lista sola, nell'ordine dei gruppi (hanno finito, al lavoro, ferme): il glifo dice lo stato al posto delle
          intestazioni dei gruppi (stile «Studio e Diretta», 30/10). -->
     <div class="list lit">
+      {@render waitingBlock()}
       {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, group)}{@render fleetSubs(r.session)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{/each}
     </div>
     {#if finished.length && !bf}<div class="after"><button class="tonal mini" onclick={askCloseFinished}>{t.closeFinished(finished.length)}</button></div>{/if}
@@ -1079,10 +1129,10 @@
 {/snippet}
 {#snippet secLavori()}
 {#if shows('work') && showLavori && (fy || workGroups.some(g => g.category !== 'night'))}
-  {#if !part}{@render sec('lavori', t.lavoriProgress, 'checklist', lavoriCount ? String(lavoriCount) : null, 'home-sez-lavori', open.lavori ? null : (lavoriLine || null), { dot: looseOk.length ? 'var(--wait)' : null })}{/if}
+  {#if !part}{@render sec('lavori', t.lavoriProgress, 'checklist', lavoriCount ? String(lavoriCount) : null, 'home-sez-lavori', open.lavori ? null : (lavoriLine || null), { dot: null })}{/if}
   {#if part || open.lavori}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin">
     <!-- Gli ok ai compiti senza una sessione aperta (Franz 02/11 23:57): in cima ai lavori, con la loro card ambra. -->
-    {#each looseOk as r, i (workKey(r, i))}{@render workCard(r, i, !primary && i === 0)}{/each}
+    <!-- app-home-affectui-15-12: gli ok ai compiti senza sessione stanno nella pila «Serve te» in cima alla home. -->
     {#if laterRows.length && !part}
       <button class="all later" aria-expanded={laterOpen} onclick={() => (laterOpen = !laterOpen)}><span class="wic"></span><span class="otext"><b>{t.lavoriLater(laterRows.length)}</b></span>
         <span class="ms tog">{laterOpen ? 'expand_less' : 'expand_more'}</span></button>
@@ -2248,6 +2298,26 @@
   /* Chiuse, tutte della stessa misura anche con tasti o testi diversi (app-sessioni-compatte-06-11, Franz 06/11 20:25); aperte
      secondo il contenuto. */
   .card.r.shut { height: 86px; overflow: hidden; }
+  /* app-home-affectui-15-12 (Blocked on You): la pila in cima. La voce col numero e da quanto aspetta sopra la sua carta; la prima ha il
+     numero pieno in ambra; quella raggiunta dal segno «Needs you» si accende un momento. */
+  .pile { display: flex; flex-direction: column; gap: 6px; }
+  .pi { display: flex; flex-direction: column; gap: 4px; border-radius: 16px; transition: box-shadow 240ms cubic-bezier(.23, 1, .32, 1); }
+  .pi.flash { box-shadow: 0 0 0 2px var(--wait); }
+  .ph { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+  .pn { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 10px; font: 600 12px var(--sans); color: var(--wait); box-shadow: inset 0 0 0 1.5px var(--wait); }
+  .pi.first .pn { background: var(--wait); color: var(--bg); box-shadow: none; }
+  .pw { font-size: 11.5px; color: var(--tx3); }
+  .pi.first .pw { color: var(--wait); }
+  /* La riga leggera della flotta per una sessione che aspetta: alta quanto serve, col segno «Needs you» ambra che pulsa. */
+  .card.r.stub { height: auto; min-height: 0; }
+  /* Una riga sola, tagliata senza «…» e sfumata a destra come le altre righe della scheda. */
+  .stx { display: block; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--tx2); font-size: 14.5px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .needs { flex: none; margin-left: auto; padding: 3px 10px; border-radius: 12px; font: 600 12px var(--sans); color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent); animation: needs-pulse 2s ease-in-out infinite; }
+  @keyframes needs-pulse { 0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent), 0 0 0 0 color-mix(in srgb, var(--wait) 35%, transparent); }
+    50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent), 0 0 0 5px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .needs { animation: none; } .pi { transition: none; } }
   /* app-home-affectui-15-12: con la barra del ramo (Agent Fleet) la scheda chiusa cresce della sua riga, così la riga di stato resta intera. */
   .card.r.shut.shr { height: 104px; }
   .card.r.shut.shr.armed { height: auto; min-height: 104px; }
