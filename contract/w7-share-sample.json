@@ -1,0 +1,5 @@
+{"_doc": "Contratto 1.178 (supervisor 0.8.260, compito supervisor-contratto-1178-15-12): sessions[].w7_share, copiata dal relay (tests/fixtures/relay/w7-share-sample.json). win:bluey senza w7_share = null (altro host).",
+ "quota": {"personale": {"w7": 30, "reset_w7": 1797300000, "w7_origins": {"sessions": 7.3, "automations": 15.7, "requests": 7.0}}},
+ "sessions": [{"id": "sidA", "name": "alfa", "account": "personale", "w7_share": 23.9},
+              {"id": "sidC", "name": "gamma", "account": "personale", "w7_share": 0.0},
+              {"id": "sidW", "name": "win:bluey", "account": "personale"}]}
