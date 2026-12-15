@@ -23,7 +23,7 @@
   import Kpi17 from './Kpi17.svelte'
   import Kpi7 from './Kpi7.svelte'
   import BudgetStrip from './BudgetStrip.svelte'
-  import { timeSplit, tokenBars } from './budget'
+  import { budgetStrip } from './budget'
   import { shareFill, shareLabel } from './fleet'
   import { order as pileOrder, waited, type Blocked } from './blocked'
   import SubagentsFold from './SubagentsFold.svelte'
@@ -280,8 +280,8 @@
   // app-home-affectui-15-12 (Franz 15/12 18:11, scelta A): la striscia «Budget» nel tabellone. Time Split c'è con le origini della
   // settimana dell'account del blocco (contratto 1.86) e prende il posto del terzo blocco; Token Budget solo coi run di fable-director
   // (contratto 1.178). Senza origini il tabellone resta com'era.
-  const budgetSplit = $derived(usageCell && week ? timeSplit(st.quota[week.account]?.w7_origins) : null)
-  const budgetBars = $derived(budgetSplit ? tokenBars(fdRuns) : null)
+  const budget = $derived(!part ? budgetStrip(usageCell && week ? st.quota[week.account]?.w7_origins : null, fdRuns) : null)
+  const budgetSplit = $derived(budget?.split ?? null)
   // app-home-affectui-15-12 (Agent Fleet): nella flotta l'albero dei sottoagenti di una sessione sola per volta.
   let fleetOpen = $state<string | null>(null)
   const pin = $derived(slotKey(savedPin, weekAlarm))
@@ -989,7 +989,7 @@
  <!-- Le voci In cima dentro il tabellone, sotto i tre numeri, al massimo quattro (app-utilizzo-una-barra-03-11): la fascia separata non c'è più. -->
  <!-- app-tabellone-utilizzo-a-13-11 (Franz 13/11 15:41 e 15:46): sotto i tre blocchi niente riga degli esiti, che restano nelle voci
       della Home al loro posto; qui si aprono solo i dettagli dell'utilizzo. -->
- {#if budgetSplit && usageCell}<div class="hsec inboard" data-entra><BudgetStrip split={budgetSplit} usage={usageCell} bars={budgetBars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div>{/if}
+ {#if budget}<div class="hsec inboard" data-entra><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div>{/if}
  {#if usageCell}
    {#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}
  {/if}
@@ -1030,7 +1030,7 @@
     <div class="cnt">
       <div class="top">
         <span class="nm">{#if idColor(s) && !(s.favicon && favicons.get(s.favicon))}<i class="idc" class:sq={square(s)} style:background={idColor(s)}></i>{/if}<span class="name">{s.name}</span></span>
-        <button class="needs" data-testid="flotta-needs-you" aria-label={t.blockedJump(s.name)} title={t.blockedJump(s.name)} onclick={(e) => { e.stopPropagation(); toPile(s.name) }}>{t.blockedNeedsYou}</button>
+        <button class="needs" data-testid="flotta-needs-you" aria-label={t.blockedJump(s.name)} title={t.blockedJump(s.name)} onclick={(e) => { e.stopPropagation(); toPile(s.name) }} onkeydown={(e) => e.stopPropagation()}>{t.blockedNeedsYou}</button>
       </div>
       {#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shrow"><span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span></span>{/if}
       {#if r.text}<span class="stx">{r.text}</span>{/if}

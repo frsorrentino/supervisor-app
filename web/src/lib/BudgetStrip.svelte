@@ -8,15 +8,16 @@
   // blocco «% settimana»; Token Budget le sta accanto, e c'è solo coi run di fable-director. Le due tile stanno affiancate da 560 px di
   // larghezza della striscia, sotto una sopra l'altra.
   type Usage = { pct: number; tick: number | null; tone: string; label: string; open: boolean; reset?: string | null }
-  let { split, usage, bars = null, working = false, onUsage }: {
-    split: NonNullable<ReturnType<typeof timeSplit>>; usage: Usage; bars?: ReturnType<typeof tokenBars>; working?: boolean; onUsage: () => void
+  // Revisione finale (I1): le due tile sono indipendenti; Time Split c'è con le origini e il blocco dell'utilizzo, Token Budget coi run.
+  let { split = null, usage = null, bars = null, working = false, onUsage }: {
+    split?: ReturnType<typeof timeSplit>; usage?: Usage | null; bars?: ReturnType<typeof tokenBars>; working?: boolean; onUsage: () => void
   } = $props()
 </script>
 
 <section class="bud" data-testid="home-budget" aria-label={t.budgetTitle}>
   <h3 class="bh">{t.budgetTitle}</h3>
-  <div class="tiles" class:two={!!bars}>
-    <TimeSplit {split} {usage} {working} {onUsage} />
+  <div class="tiles" class:two={!!bars && !!split && !!usage}>
+    {#if split && usage}<TimeSplit {split} {usage} {working} {onUsage} />{/if}
     {#if bars}<TokenBudget {bars} />{/if}
   </div>
 </section>

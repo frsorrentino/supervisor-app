@@ -60,3 +60,12 @@ export function tokenBars(fd: FdRuns | null | undefined, cap = 4): { bars: Bar[]
   const median = !used.length ? null : used.length % 2 ? used[m] : (used[m - 1] + used[m]) / 2
   return { bars, warn, block, median, overN: fd.runs.filter(r => r.ratio != null && r.ratio > warn).length, unmeasuredN: bars.filter(b => b.unmeasured).length }
 }
+
+/**
+ * La striscia «Budget» (revisione finale, I1): Time Split e Token Budget sono indipendenti. Senza origini della settimana resta Token
+ * Budget (e il tabellone tiene il suo terzo blocco); senza run resta Time Split; senza nessuna delle due niente striscia.
+ */
+export function budgetStrip(o: WeekOrigins | null | undefined, fd: FdRuns | null | undefined): { split: ReturnType<typeof timeSplit>; bars: ReturnType<typeof tokenBars> } | null {
+  const split = timeSplit(o), bars = tokenBars(fd)
+  return split || bars ? { split, bars } : null
+}

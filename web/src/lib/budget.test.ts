@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { modelColor, timeSplit, tokenBars, ORIGIN_COLOR } from './budget'
+import { budgetStrip, modelColor, timeSplit, tokenBars, ORIGIN_COLOR } from './budget'
 import { parseFdRuns } from './fdRuns'
 import fdRaw from '../../../contract/fd-runs-sample.json?raw'
 
@@ -63,5 +63,24 @@ describe('tokenBars', () => {
     const u = tokenBars({ at: 1, available: true, gate: { warn: 2, block: 3 }, runs: [
       { id: 1, at: 1, session: null, task: null, type: null, outcome: 'ok', budget_out: 100, used_out: null, budget_in: null, used_in: null, ratio: null, tokens_eq: null, models: [] }] })!
     expect(u).toMatchObject({ median: null, overN: 0, unmeasuredN: 1 })
+  })
+})
+
+// Revisione finale (I1): le due tile sono indipendenti; la striscia c'è con almeno una delle due.
+describe('budgetStrip', () => {
+  const fd = parseFdRuns(fdRaw)
+  it('Token Budget anche senza le origini della settimana', () => {
+    const s = budgetStrip(null, fd)!
+    expect(s.split).toBeNull()
+    expect(s.bars?.bars).toHaveLength(2)
+  })
+  it('Time Split anche senza i run', () => {
+    const s = budgetStrip({ requests: 1, automations: 1, sessions: 2 }, null)!
+    expect(s.split?.ticks).toHaveLength(40)
+    expect(s.bars).toBeNull()
+  })
+  it('senza nessuna delle due: niente striscia', () => {
+    expect(budgetStrip(null, null)).toBeNull()
+    expect(budgetStrip({ requests: 0, automations: 0, sessions: 0 }, { at: 1, available: false, gate: { warn: 2, block: 3 }, runs: [] })).toBeNull()
   })
 })
