@@ -1,7 +1,7 @@
 import demoFaviconsRaw from '../../../core/src/main/resources/it/pixelbox/cmwatch/transport/demo-favicons.json?raw'
 import stateRaw from '../../../contract/state-1-question.json?raw'
 import monitorsMockup from '../../../core/src/test/resources/monitors-mockup.json'
-import type { Approval, MonitorCard, MonitorsPage, Subagent, Subagents } from './contract'
+import type { Approval, FdRuns, MonitorCard, MonitorsPage, Subagent, Subagents } from './contract'
 import { DEFAULT_CATS, encode as encodeCats, toTop } from './homeCats'
 import idleRaw from '../../../contract/state-2-idle.json?raw'
 import changesRaw from '../../../contract/changes-sample.json?raw'
@@ -230,6 +230,25 @@ export function resultsDemo(now: number): ResultsPage {
   ] }
 }
 
+/** app-home-affectui-15-12 (contratto 1.178): i punti della settimana di ogni sessione; pricing-page niente dal rinnovo. */
+const DEMO_SHARE: Record<string, number> = { master: 13.6, 'payments-api': 6.2, storefront: 4.1, blog: 2.4, 'admin-panel': 3.7, 'pricing-page': 0 }
+
+/**
+ * app-home-affectui-15-12 (contratto 1.178): gli ultimi 30 run di fable-director, dal più vecchio, uno ogni 3 ore: 8 senza misura,
+ * 3 oltre il gate dei 2× e uno di quelli oltre i 3×, coi modelli misti.
+ */
+export function fdRunsDemo(now: number): FdRuns {
+  const ratios = [0.8, 1.1, null, 0.6, 1.4, 0.9, null, 2.4, 1.2, 0.7, null, 1.0, 1.6, 0.5, null, 3.4, 0.9, 1.3, null, 0.8, 1.1, 2.1, null, 0.6, 1.5, null, 0.9, 1.2, null, 1.0]
+  const mix = [['claude-sonnet-5-5'], ['claude-opus-5-5', 'claude-haiku-5-5'], ['claude-fable-5-2'], ['claude-haiku-5-5'], ['claude-opus-5-5']]
+  const types = ['code-review', 'batch', 'refactor', 'research', 'fix']
+  return { at: now, available: true, gate: { warn: 2, block: 3 }, runs: ratios.map((ratio, i) => {
+    const budget = 2000 + (i % 4) * 1500, used = ratio == null ? null : Math.round(budget * ratio)
+    return { id: 100 + i, at: now - (30 - i) * 3 * 3600, session: ['m', 'p', 'a', 'b'][i % 4], task: `t${100 + i}`, type: types[i % 5], outcome: ratio != null && ratio > 2 ? 'flagged' : 'ok',
+      budget_out: budget, used_out: used, budget_in: budget * 5, used_in: used == null ? null : used * 4, ratio, tokens_eq: used == null ? null : used * 30,
+      models: ratio == null ? [] : mix[i % 5] }
+  }) }
+}
+
 /** Il mondo della demo all'istante `now` (epoch s). */
 export function world(now: number): World {
   const base = decodeState(dress(stateRaw))
@@ -278,13 +297,15 @@ export function world(now: number): World {
     task('demo-video', en ? 'Promo video' : 'Video promo', 'blog', 'session', { paused: { reason: 'Stand by', at: now - 2 * 86400, by: 'phone', waits: 'standby' } }),
   ]
   const state: State = {
-    ...base, ts: now, published_at: now, sessions,
+    ...base, ts: now, published_at: now, sessions: sessions.map(s => (s.name in DEMO_SHARE ? { ...s, w7_share: DEMO_SHARE[s.name] } : s)),
     // Contratto 1.75: win acceso e le tre pubblicazioni di state-2-idle, spostate su adesso come il resto.
     ...(() => { const idle = decodeState(dress(idleRaw)), di = now - idle.ts
       return { hosts_status: idle.hosts_status.map(h => ({ ...h, at: now - 40 })), published_today: idle.published_today.map(x => ({ ...x, at: x.at + di })) } })(),
     // La settimana personale coi suoi punti, sul ritmo pari a un terzo della settimana: «36% ora» e «ritmo pari» si cercavano lo
     // stesso posto, e il 100% cade prima del rinnovo (web-plancia-j2-ripasso-06-11).
     quota: Object.fromEntries(Object.entries(base.quota).map(([k, q]) => [k, { ...q, reset_h5: q.h5 != null && q.reset_h5 != null ? now + WINDOW_LEFT_S : sh(q.reset_h5), reset_w7: sh(q.reset_w7),
+      // app-home-affectui-15-12 (contratto 1.178): da dove viene la settimana, in punti che sommano w7 (36).
+      ...(k === 'personal' ? { w7_origins: { requests: 10.8, automations: 9.4, sessions: 15.8 } } : {}),
       ...(k === 'personal' && q.reset_w7 != null ? { w7_points: { start: sh(q.reset_w7)! - 7 * 86400, steps: [[2, 1], [10, 6], [20, 12], [30, 18], [40, 25], [50, 31], [56, 35]] as [number, number][] } } : {}) }])),
     projects: base.projects.map(p => ({ ...p, last_used: sh(p.last_used) })),
     approvals: [...base.approvals.map(a => ({ ...a, requested_at: a.requested_at + d, untested: en ? 'a real phone' : 'un telefono vero', undo: 'in-parte', undo_how: en ? 'pull the build' : 'si ritira la build' })), cartApproval(now)],
@@ -297,7 +318,7 @@ export function world(now: number): World {
       { kind: 'turn_blocking', session: 'blog', ref: 'blog', title: stopOk.text, since: stopOk.at },
     ].sort((a, b) => a.since - b.since),
     // Contratto 1.84: suggerimenti, anteprima e chiusura salvando lo stato.
-    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
+    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
     // app-root-approva-07-12: una richiesta di root in attesa, come FakeTransport.kt (demo specchio).
     root: [demoRoot(now)],
     // app-preferiti-12-12: tre preferiti e un gruppo di pratiche coi nomi della bozza (gruppo-b-foglio.png), dalla più recente.

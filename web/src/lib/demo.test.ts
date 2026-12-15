@@ -173,3 +173,25 @@ describe('il diff dal telefono nella demo (contratto 1.72)', () => {
     expect(r.ok && r.value.totals).toEqual({ files: 4, added: 8, removed: 2 })
   })
 })
+
+// app-home-affectui-15-12 (contratto 1.178): la demo porta i dati della home nuova.
+describe('demo: dati della home affectUI', () => {
+  it('quota per sessione, origini della settimana e op fd_runs', async () => {
+    const st = w.state
+    const withShare = st.sessions.filter(s => s.w7_share != null)
+    expect(withShare.length).toBeGreaterThanOrEqual(3)
+    expect(withShare.some(s => s.name.startsWith('win:'))).toBe(false)
+    const q = st.quota.personal!
+    const o = q.w7_origins!
+    expect(Math.abs(o.sessions + o.automations + o.requests - q.w7!)).toBeLessThanOrEqual(0.3)
+    expect(st.ops).toContain('fd_runs')
+    const r = await new DemoTransport(() => NOW + 60).send(newCmd('fd_runs', null))
+    expect(r.ok).toBe(true)
+    const fd = JSON.parse(r.text)
+    expect(fd.available).toBe(true)
+    expect(fd.runs).toHaveLength(30)
+    expect(fd.runs.filter((x: { ratio: number | null }) => x.ratio == null).length).toBe(8)
+    expect(fd.runs.filter((x: { ratio: number | null }) => (x.ratio ?? 0) > 3).length).toBe(1)
+    expect(fd.runs.filter((x: { ratio: number | null }) => (x.ratio ?? 0) > 2).length).toBe(3)
+  })
+})

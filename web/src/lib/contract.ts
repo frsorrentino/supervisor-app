@@ -41,6 +41,9 @@ export type Goal = { text: string; since: number; met?: boolean | null }
 export type Session = {
   /** Contratto 1.158 (app-sottoagenti-23-11): i sottoagenti lanciati dalla sessione; assente se nessuno. Tutti con l'op `subagents`. */
   subagents?: Subagents | null
+  /** Contratto 1.178 (app-home-affectui-15-12): i punti della quota settimanale del suo account usati da questa sessione, sottoagenti
+   *  compresi, un decimale; assente su un altro host o a lettura non finita. Punti di quota, mai denaro. */
+  w7_share?: number | null
   /** Contratto 1.154 (D9, app-master-avvia-19-11): true sulla master del PC, assente con un relay precedente. */
   master?: boolean | null
   /** Contratto 1.153 (app-favicon-siti-18-11): l'impronta della favicon del sito; l'immagine con l'op `favicon`. */
@@ -187,6 +190,15 @@ export type Commitment = {
 export type WeekPoints = { start: number; steps: [number, number][] }
 /** Contratto 1.86: da dove viene la settimana, in punti di `w7` (la somma è `w7`). */
 export type WeekOrigins = { sessions: number; automations: number; requests: number }
+/** Contratto 1.178 (app-home-affectui-15-12): un budget chiuso di fable-director. `ratio` = used_out/budget_out, quello che il gate
+ *  confronta con `gate.warn` e `gate.block`; senza la misura dello Stop hook `used_*`, `ratio` e `tokens_eq` sono null e `models` []. */
+export type FdRun = {
+  id: number; at: number; session: string | null; task: string | null; type: string | null; outcome: string
+  budget_out: number | null; used_out: number | null; budget_in: number | null; used_in: number | null; ratio: number | null
+  tokens_eq: number | null; models: string[]
+}
+/** Contratto 1.178: l'op passiva `fd_runs`, gli ultimi 30 run dal più vecchio; `available` false senza fable-director. */
+export type FdRuns = { at: number; available: boolean; gate: { warn: number; block: number }; runs: FdRun[] }
 export type QuotaAccount = {
   h5?: number | null; w7?: number | null; reset_w7?: number | null; reset_h5?: number | null; stale?: boolean; kind?: string | null
   w7_points?: WeekPoints | null; w7_origins?: WeekOrigins | null
@@ -509,6 +521,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'plugins' | 'plugin_check' | 'plugin_update' | 'plugin_update_all'
   /** Contratto 1.96: le cifre delle viste KPI, lettura passiva. */
   | 'kpi'
+  // Contratto 1.178 (app-home-affectui-15-12): gli ultimi run di fable-director, lettura passiva.
+  | 'fd_runs'
   /** Contratto 1.69: arg = default | acceptEdits | plan | auto | bypassPermissions. */
   | 'permission_mode'
   /** Contratto 1.72: la vista «Modifiche» (arg null o file=<percorso>) e il passaggio intero (arg = id della voce). */
