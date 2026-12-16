@@ -12,9 +12,9 @@ describe('barsOf', () => {
     expect(Math.max(...Object.values(cost))).toBe(cost['claude-fable-5-2'])
     expect(Math.min(...Object.values(cost))).toBe(cost['claude-haiku-5-5'])
   })
+  it('Fable 5.1, ancora offerto dal relay: costo 5 come 5.2, qualità un filo sotto', () => expect(barsOf('claude-fable-5-1')).toMatchObject({ speed: 3, quality: 3, cost: 5 }))
   it('la variante con la finestra lunga è lo stesso modello', () => expect(barsOf('claude-opus-5-5[1m]')).toEqual(barsOf('claude-opus-5-5')))
   it('un modello senza riga non ha barre, nemmeno uno vicino', () => {
-    expect(barsOf('claude-fable-5-1')).toBeNull()
     expect(barsOf('claude-opus-5')).toBeNull()
     expect(barsOf(null)).toBeNull()
   })

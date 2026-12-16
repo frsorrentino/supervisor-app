@@ -9,6 +9,7 @@ export const MODEL_BARS: Record<string, Bars> = {
   'claude-opus-5-5': { speed: 2, quality: 5, cost: 4, source: 'listino $4/MTok in; velocità e qualità: giudizio' },
   'claude-sonnet-5-5': { speed: 4, quality: 4, cost: 2, source: 'listino $2/MTok in; velocità e qualità: giudizio' },
   'claude-haiku-5-5': { speed: 5, quality: 3, cost: 1, source: 'il più economico e veloce; giudizio' },
+  'claude-fable-5-1': { speed: 3, quality: 3, cost: 5, source: 'listino $10/MTok in, il più caro, sopra 5.2; qualità un filo sotto 5.2: giudizio' },
   'claude-fable-5-2': { speed: 3, quality: 4, cost: 5, source: 'listino $8/MTok in, il più caro; velocità e qualità: giudizio' },
 }
 

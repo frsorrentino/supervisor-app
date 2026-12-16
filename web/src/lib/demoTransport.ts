@@ -198,7 +198,7 @@ export class DemoTransport implements Transport {
           if (!p) return ko('unknown project')
           const there = s.sessions.find(x => x.name === p.name)
           const fresh: Session = { id: `demo-${p.name}`, name: p.name, account: p.account, account_kind: p.account, project: p.path.split('/').slice(-2).join('/'), state: 'busy', since: t,
-            turn_started: t, tool: 'Bash', tool_note: cmd.text ?? null, model: { id: 'claude-opus-5[1m]', label: 'Opus 5' }, effort: 'medium', context: 3 }
+            turn_started: t, tool: 'Bash', tool_note: cmd.text ?? null, model: { id: 'claude-opus-5-5[1m]', label: 'Opus 5.5' }, effort: 'medium', context: 3 }
           this.set({ ...s, ts: t, sessions: there ? s.sessions.map(x => (x.name === p.name ? { ...x, ...fresh, id: x.id, question: null } : x)) : [...s.sessions, fresh],
             projects: s.projects.map(x => (x.path === p.path ? { ...x, last_used: t } : x)) })
           return ok(`launched ${p.name} (${p.account})`, { session: p.name })

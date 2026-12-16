@@ -249,6 +249,16 @@ export function fdRunsDemo(now: number): FdRuns {
   }) }
 }
 
+// La demo specchio dell'app (Franz 16/12 via master): i modelli di oggi al posto di quelli della fixture del contratto (Opus 5, Sonnet 5,
+// Haiku 4.5, Fable 5.1), così il Model Picker mostra colori e barre (modelBars.ts) come col relay vero. La fixture resta com'è.
+const NOW_MODEL: Record<string, { id: string; label: string }> = {
+  'claude-opus-5[1m]': { id: 'claude-opus-5-5[1m]', label: 'Opus 5.5' }, 'claude-opus-5': { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+  'claude-sonnet-5': { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, 'claude-haiku-4-5': { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+  'claude-fable-5-1': { id: 'claude-fable-5-2', label: 'Fable 5.2' },
+}
+const nowModel = <M extends { id: string; label?: string | null }>(m: M | null | undefined): M | null | undefined => (m && NOW_MODEL[m.id] ? { ...m, ...NOW_MODEL[m.id] } : m)
+const nowSession = (s: Session): Session => ({ ...s, model: nowModel(s.model) ?? s.model, advice: s.advice ? { ...s.advice, model: NOW_MODEL[s.advice.model]?.id ?? s.advice.model } : s.advice })
+
 /** Il mondo della demo all'istante `now` (epoch s). */
 export function world(now: number): World {
   const base = decodeState(dress(stateRaw))
@@ -297,7 +307,8 @@ export function world(now: number): World {
     task('demo-video', en ? 'Promo video' : 'Video promo', 'blog', 'session', { paused: { reason: 'Stand by', at: now - 2 * 86400, by: 'phone', waits: 'standby' } }),
   ]
   const state: State = {
-    ...base, ts: now, published_at: now, sessions: sessions.map(s => (s.name in DEMO_SHARE ? { ...s, w7_share: DEMO_SHARE[s.name] } : s)),
+    ...base, ts: now, published_at: now, sessions: sessions.map(nowSession).map(s => (s.name in DEMO_SHARE ? { ...s, w7_share: DEMO_SHARE[s.name] } : s)),
+    choices: base.choices ? { ...base.choices, models: base.choices.models.map(m => nowModel(m) ?? m) } : base.choices,
     // Contratto 1.75: win acceso e le tre pubblicazioni di state-2-idle, spostate su adesso come il resto.
     ...(() => { const idle = decodeState(dress(idleRaw)), di = now - idle.ts
       return { hosts_status: idle.hosts_status.map(h => ({ ...h, at: now - 40 })), published_today: idle.published_today.map(x => ({ ...x, at: x.at + di })) } })(),
