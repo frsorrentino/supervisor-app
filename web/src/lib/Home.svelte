@@ -25,7 +25,7 @@
   import BudgetStrip from './BudgetStrip.svelte'
   import { budgetStrip } from './budget'
   import { shareFill, shareLabel } from './fleet'
-  import { order as pileOrder, waited, type Blocked } from './blocked'
+  import { servePile, waited } from './blocked'
   import SubagentsFold from './SubagentsFold.svelte'
   import Kpi4 from './Kpi4.svelte'
   import PluginsSection from './PluginsSection.svelte'
@@ -282,6 +282,8 @@
   // (contratto 1.178). Senza origini il tabellone resta com'era.
   const budget = $derived(!part ? budgetStrip(usageCell && week ? st.quota[week.account]?.w7_origins : null, fdRuns) : null)
   const budgetSplit = $derived(budget?.split ?? null)
+  // Chiuso, il gruppo Budget dice nella riga la percentuale della settimana (con Time Split non sta nei blocchi) e i run oltre il gate.
+  const budgetLine = $derived([budget?.split && usageCell ? `${usageCell.pct}% ${usageCell.label}` : '', budget?.bars?.overN ? t.budgetRunsOver(budget.bars.overN) : ''].filter(Boolean).join(' · ') || null)
   // app-home-affectui-15-12 (Agent Fleet): nella flotta l'albero dei sottoagenti di una sessione sola per volta.
   let fleetOpen = $state<string | null>(null)
   const pin = $derived(slotKey(savedPin, weekAlarm))
@@ -521,7 +523,7 @@
   // (home-sections-2) teneva anche le aperture di partenza, non distinguibili da quelle scelte: si riparte una volta da chiuse.
   const SEC = 'home-sections-3'
   // app-avvisi-posizione-02-12 (proposte A e B): i suggerimenti in Bacheca si aprono da soli, coi primi tre.
-  const SEC_START = { suggestions: true, sessions: true, lavori: false, esiti: false, usage: false, night: false, monitors: false }
+  const SEC_START = { servete: true, budget: true, suggestions: true, sessions: true, lavori: false, esiti: false, usage: false, night: false, monitors: false }
   // Nella PWA larga le voci In cima si aprono una volta nella loro colonna (app-in-cima-largo-03-11).
   $effect(() => { if (part && part !== 'top') for (const k of up) if (catFor(k) === part && !untrack(() => open[k])) open[k] = true })
   let open = $state<Record<string, boolean>>((() => { try { return { ...SEC_START, ...JSON.parse(localStorage.getItem(SEC) ?? '{}') } } catch { return { ...SEC_START } } })())
@@ -651,13 +653,13 @@
   // app-posizioni-sistema-27-11 (Franz 27/11 21:27): Sessioni sta nel tabellone come una voce messa a mano, la prima sotto i tre
   // numeri, quando ha qualcosa da mostrare; senza sessioni la sua riga è Chiuse, che resta raggiungibile. Non si salva in `top:` e
   // non conta fra le quattro voci di Franz.
-  const sessionsAny = $derived(!!(restGroups.length || justClosed || waitRows.length))
+  const sessionsAny = $derived(!!(restFlat.some(([r]) => !serve.moved.has(r.session.name)) || justClosed))
   const sessionsInBoard = $derived(!part && (sessionsAny || model.closed.length > 0))
   // Il filtro del tabellone (app-tabellone-filtri-14-11): le righe a schermo sono quelle che la casella accesa conta; i conti e le
   // altre regole guardano ancora tutta la lista. Un filtro rimasto senza sessioni cade da solo.
   const bf = $derived(boardShown(boardFilter.on, kh))
   const waitShown = $derived(bf ? waitRows.filter(r => boardMatch(r.session, bf)) : waitRows)
-  const restShown = $derived(bf ? restFlat.filter(([r]) => boardMatch(r.session, bf)) : restFlat)
+  const restShown = $derived((bf ? restFlat.filter(([r]) => boardMatch(r.session, bf)) : restFlat).filter(([r]) => !serve.moved.has(r.session.name)))
   // Voci 1 e 2: chi ha un compito approvato al lavoro ha la linea sul bordo; quando finisce la linea diventa verde e si spegne
   // (`gather`), una volta. Niente più contorno verde (app-fine-compito-verde-05-11, scelta B, come SummaryList.kt).
   const workingNow = $derived(new Set(st.commitments != null ? commitmentRowsOf(st, now).filter(r => !r.yourTurn).map(r => r.c.session) : []))
@@ -766,25 +768,27 @@
   // in Lavori restano quelli senza sessione, in una lista compatta (titolo breve, riferimento in mono, tasto piccolo).
   const placed = $derived(fy ? lavoriPlace(fy, new Set(model.rows.map(r => r.session.name)), attached) : null)
   const looseOk = $derived(placed?.loose.ok ?? [])
-  // app-home-affectui-15-12 (Blocked on You; Franz 15/12 18:23, opzione a): quello che aspetta Franz in una pila in cima, la più urgente
-  // prima (blocked.ts): le domande tornate al terminale, le sessioni ferme su di lui (la loro carta coi tasti sta solo qui; nella flotta
-  // resta la riga col segno «Needs you») e gli ok ai compiti senza sessione, che stavano in cima a Lavori. Non la filtra il tabellone.
-  type PileItem = Blocked & { e?: (typeof elicitations)[number]; r?: Row; w?: LavoriRow; wi?: number }
-  const pile = $derived.by((): PileItem[] => {
-    if (part && part !== 'you') return []
-    const xs: PileItem[] = []
-    for (const e of elicitations) xs.push({ kind: 'elicitation', key: `e:${e.id}`, since: e.asked_at, expires: e.expires_at, e })
-    for (const r of waitRows) xs.push({ kind: 'session', key: `s:${r.session.name}`, since: waitingSince(r.session) ?? r.at ?? now, expires: r.session.needs_you?.expires_at ?? null, r })
-    looseOk.forEach((w, i) => xs.push({ kind: 'ok', key: `o:${workKey(w, i)}`, since: w.at ?? now, expires: null, w, wi: i }))
-    return pileOrder(xs)
+  // «Serve te» (Franz 16/12 via master, punti 1-3): il primo gruppo del tabellone, richiudibile come gli altri. Una sessione è un solo
+  // elemento: la sessione ferma su Franz, o al lavoro con una domanda MCP, ci sta con la sua scheda, le sue domande e i suoi sottoagenti
+  // e lascia la lista di Sessioni (blocked.ts, servePile); restano voci loro le domande senza sessione e gli ok ai compiti senza
+  // sessione, che stavano in cima a Lavori. Prima chi scade, poi chi aspetta da più tempo. Col filtro del tabellone acceso il gruppo si
+  // apre e tiene le sole sessioni che la casella conta, come la lista.
+  const serve = $derived(servePile({
+    waiting: waitRows.map(r => ({ name: r.session.name, since: waitingSince(r.session) ?? r.at ?? now, expires: r.session.needs_you?.expires_at ?? null, r: [r, 'waiting' as Group] as const })),
+    rest: restFlat.map(([r, g]) => ({ name: r.session.name, r: [r, g] as const })),
+    elicitations,
+    oks: looseOk.map((w, i) => ({ key: `o:${workKey(w, i)}`, since: w.at ?? now, w: [w, i] as const })),
+  }))
+  const serveShown = $derived(part && part !== 'you' ? [] : bf ? serve.items.filter(x => x.kind === 'session' && boardMatch(x.r[0].session, bf)) : serve.items)
+  const serveOpen = $derived(!!bf || !!open.servete)
+  const serveLine = $derived.by(() => {
+    const x = serveShown[0]
+    if (!x) return null
+    const who = x.kind === 'session' ? x.name : x.kind === 'elicitation' ? (x.e.session ?? x.e.server) : fyShort(x.w[0])
+    return `${who} · ${t.blockedWaited(waited(now - x.since))}`
   })
-  let pileFlash = $state<string | null>(null)
-  function toPile(name: string) {
-    const k = `s:${name}`
-    document.querySelector(`[data-pile="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
-    pileFlash = k
-    setTimeout(() => { if (pileFlash === k) pileFlash = null }, 1400)
-  }
+  // Le sessioni in «Serve te» non contano in Sessioni: la riga dice quante ne ha la lista (la master non conta, come in testata).
+  const serveSessN = $derived(serve.items.filter(x => x.kind === 'session' && x.name !== 'master').length)
   // Franz 24/10 19:46 (B1): in alto solo gli ok che fermano un lavoro; le cose fuori dalla chat e da avviare in «Più tardi».
   let laterOpen = $state(false)
   const laterRows = $derived(placed ? [...placed.loose.outside, ...placed.loose.claude] : [])
@@ -989,7 +993,10 @@
  <!-- Le voci In cima dentro il tabellone, sotto i tre numeri, al massimo quattro (app-utilizzo-una-barra-03-11): la fascia separata non c'è più. -->
  <!-- app-tabellone-utilizzo-a-13-11 (Franz 13/11 15:41 e 15:46): sotto i tre blocchi niente riga degli esiti, che restano nelle voci
       della Home al loro posto; qui si aprono solo i dettagli dell'utilizzo. -->
- {#if budget}<div class="hsec inboard" data-entra><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div>{/if}
+ <!-- Franz 16/12 (via master): niente sopra il tabellone. «Serve te» è il primo gruppo e «Budget» il secondo, richiudibili e ricordati come
+      gli altri (toggleSec); chiuso, Budget dice nella riga la percentuale della settimana, che con Time Split non sta nei blocchi. -->
+ {#if !part}{@render secServe()}{/if}
+ {#if budget}<div class="hsec inboard" data-entra data-testid="home-budget">{@render sec('budget', t.budgetTitle, 'data_usage', null, 'home-sez-budget', !open.budget ? budgetLine : null)}{#if open.budget}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div></div>{/if}</div>{/if}
  {#if usageCell}
    {#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}
  {/if}
@@ -1007,7 +1014,7 @@
 {/snippet}
   <!-- Contratto 1.83: dopo 120 s la domanda torna al terminale, quindi sta sopra a tutto il resto. -->
   {#if allDone && (!part || part === 'you')}<div class="alldone" data-testid="tutto-fatto"><svg viewBox="0 0 24 24" width="32" height="32"><path pathLength="1" d="M5 12.5l5 5L20 7" /></svg></div>{/if}
-  {#if !part || part === 'you'}{@render blockedPile()}{/if}
+  {#if part === 'you'}{@render secServe()}{/if}
 <!-- Proposta 7 (compito app-kpi-piccole-25-10): tre cifre in testa alla home, prima delle sezioni. Il primo box è l'unico
      avviso di chi aspetta: niente più banner giallo né «N per te» qui (app-home-riordino-29-10). -->
 {#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={usageCell} split={!!budgetSplit} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
@@ -1015,43 +1022,23 @@
      in «Altro» Utilizzo, Sistema, Plugin e Chiuse col numero in vista. La Notte sta nei Lavori (stile «Studio e Diretta»). -->
 <!-- Ti aspettano si fonde con Sessioni (Franz 02/11 21:41, app-home-nomi-02-11): le sessioni ferme su una domanda e gli ok senza
      sessione stanno in cima alla lista di Sessioni, con la loro card ambra; la riga Sessioni si accende quando ce n'è una. -->
-<!-- Franz 02/11 23:57: «aspettano te sia un sottoinsieme di sessioni»: un gruppo in cima a Sessioni con le sole sessioni che
-     aspettano Franz, poi «Le altre». Gli ok senza sessione stanno in cima a Lavori: sono ok a dei compiti. -->
-<!-- app-home-affectui-15-12 (Franz 15/12 18:23, opzione a): nella flotta una sessione che aspetta è una riga leggera, col segno «Needs you»
-     che pulsa e porta alla sua voce della pila in cima; la carta coi tasti sta solo nella pila. Il gruppo «Ti aspettano» non c'è più. -->
-{#snippet waitingBlock()}
-  {#each waitShown as r (r.session.name)}<div class="cw" data-row={r.session.name} in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render waitStub(r)}{@render fleetSubs(r.session)}</div>{/each}
-{/snippet}
-{#snippet waitStub(r: Row)}
-  {@const s = r.session}
-  {@const rl = railOf(r)}
-  <div class="card r stub" data-stub={s.name} data-testid="flotta-aspetta" role="button" tabindex="0" onclick={() => onPick(s.name)} onkeydown={(e) => e.key === 'Enter' && onPick(s.name)}>
-    <span class="rail">{#if s.favicon && favicons.get(s.favicon)}<SiteAvatar url={favicons.get(s.favicon)!} ring={ringOf(rl.kind)} busy={false} label={`${s.name}, ${t.states[s.state]}`} />{:else}<StateGlyph kind={rl.kind} ctx={s.context} square={square(s)} label={t.states[s.state]} />{/if}</span>
-    <div class="cnt">
-      <div class="top">
-        <span class="nm">{#if idColor(s) && !(s.favicon && favicons.get(s.favicon))}<i class="idc" class:sq={square(s)} style:background={idColor(s)}></i>{/if}<span class="name">{s.name}</span></span>
-        <button class="needs" data-testid="flotta-needs-you" aria-label={t.blockedJump(s.name)} title={t.blockedJump(s.name)} onclick={(e) => { e.stopPropagation(); toPile(s.name) }} onkeydown={(e) => e.stopPropagation()}>{t.blockedNeedsYou}</button>
-      </div>
-      {#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shrow"><span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span></span>{/if}
-      {#if r.text}<span class="stx">{r.text}</span>{/if}
-    </div>
+<!-- Franz 16/12 (via master): «Serve te», il primo gruppo del tabellone. Ogni voce è un elemento solo: la scheda della sessione col segno
+     «Needs you» (ambra pieno sulla prima), sotto le sue domande MCP e i suoi sottoagenti; oppure una domanda senza sessione, o un ok a
+     un compito senza sessione. Una voce risolta scivola via e le altre salgono. -->
+{#snippet secServe()}
+{#if serveShown.length}
+  <div class="hsec inboard" data-entra data-testid="home-serve-te">
+    {@render sec('servete', t.blockedTitle, 'svg:hand', String(serveShown.length), 'home-sez-serve-te', serveOpen ? null : serveLine, { isOpen: serveOpen, hot: true })}
+    {#if serveOpen}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="list lit">
+      {#each serveShown as b, i (b.key)}
+        <div class="cw" data-row={b.kind === 'session' ? b.name : null} data-serve={b.key} in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>
+          {#if b.kind === 'session'}{@render card(b.r[0], b.r[1], i === 0 ? 'first' : 'on')}{#each b.es as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{@render fleetSubs(b.r[0].session)}
+          {:else if b.kind === 'elicitation'}<ElicitationCard e={b.e} {now} onAnswer={onElicit} entra={false} />
+          {:else}{@render workCard(b.w[0], b.w[1], !primary && b.w[1] === 0)}{/if}
+        </div>
+      {/each}
+    </div></div></div>{/if}
   </div>
-{/snippet}
-<!-- app-home-affectui-15-12 (Blocked on You): la pila in cima, numerata, la prima segnata in ambra; a destra da quanto aspetta. Entra a
-     cascata la prima volta (data-entra, entrataHome); una voce risolta scivola via e le altre salgono. -->
-{#snippet blockedPile()}
-{#if pile.length}
-  <section class="pile" data-testid="blocked-on-you" aria-label={t.blockedTitle}>
-    <div class="sgroup wait">{t.blockedTitle}<small>{pile.length}</small></div>
-    {#each pile as b, i (b.key)}
-      <div class="pi" class:first={i === 0} class:flash={pileFlash === b.key} data-pile={b.key} data-entra in:slide={{ duration: reducedMotion() ? 0 : 220 }} out:slide={{ duration: reducedMotion() ? 0 : 160 }} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>
-        <div class="ph"><span class="pn">{i + 1}</span><span class="pw mono">{t.blockedWaited(waited(now - b.since))}</span></div>
-        {#if b.e}<ElicitationCard e={b.e} {now} onAnswer={onElicit} entra={false} />
-        {:else if b.r}{@render card(b.r, 'waiting')}
-        {:else if b.w}{@render workCard(b.w, b.wi ?? 0, !primary && b.wi === 0)}{/if}
-      </div>
-    {/each}
-  </section>
 {/if}
 {/snippet}
 <!-- Contratto 1.84 (scheda A): i suggerimenti della master dopo le sessioni, fuori da «Ti aspettano» e dal suo
@@ -1075,13 +1062,12 @@
 {#if showsSessions && !sessionsAny}{@render bandSub()}{/if}
 {#if showsSessions && sessionsAny}
   <!-- Lo stesso numero di «N aperte» in testata: le sessioni vive, senza la master (app-home-nomi-02-11, punto 6). -->
-  {@const waitN = waitRows.filter(r => r.session.name !== 'master').length}
   <!-- app-posizioni-sistema-27-11 (Franz 27/11 21:27): nella home la testata è la riga di Sessioni nel tabellone, la stessa delle voci
        che Franz ci mette, con la freccia che apre e chiude la lista. Nella colonna Sessioni della plancia niente riga «Sessioni N»: la
        testata della colonna la dice già (bozza 19). -->
   <!-- app-home-ordine-08-12 (Franz 08/12 16:47): «Avvisi e suggerimenti» sopra la riga Sessioni, così la riga sta subito sopra la sua lista. -->
   {@render bandSub()}
-  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(model.open), 'home-sez-sessioni', [waitN ? t.homeSessionsWaiting(waitN) : '', ...sessionsLine.split(' · ')].filter(Boolean).slice(0, 2).join(' · ') || null, { dot: waitRows.length ? 'var(--wait)' : null, star: favN ? jumpToFavorites : null })}{/if}
+  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(Math.max(0, model.open - serveSessN)), 'home-sez-sessioni', sessionsLine.split(' · ').filter(Boolean).slice(0, 2).join(' · ') || null, { star: favN ? jumpToFavorites : null })}{/if}
   {#if justClosed}
     <div class="card just" style:view-transition-name="page-fly">
       <div class="jrow"><Badge s={justClosed.s} size={24} /><span class="jcol"><b>{justClosed.s.name}</b><small>{justClosed.line}</small></span></div>
@@ -1093,7 +1079,6 @@
     <!-- Una lista sola, nell'ordine dei gruppi (hanno finito, al lavoro, ferme): il glifo dice lo stato al posto delle
          intestazioni dei gruppi (stile «Studio e Diretta», 30/10). -->
     <div class="list lit">
-      {@render waitingBlock()}
       {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, group)}{@render fleetSubs(r.session)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{/each}
     </div>
     {#if finished.length && !bf}<div class="after"><button class="tonal mini" onclick={askCloseFinished}>{t.closeFinished(finished.length)}</button></div>{/if}
@@ -1377,7 +1362,7 @@
 {#snippet fleetSubs(s: Session)}
   {#if s.subagents && s.subagents.n > 0}<div class="fleetsubs" data-testid="flotta-sottoagenti"><SubagentsFold subs={s.subagents} {now} onAll={onSubagents && st.ops?.includes('subagents') ? () => onSubagents!(s.name) : null} isOpen={fleetOpen === s.name} onToggle={() => (fleetOpen = fleetOpen === s.name ? null : s.name)} /></div>{/if}
 {/snippet}
-{#snippet card(r: Row, group: Group)}
+{#snippet card(r: Row, group: Group, need: 'first' | 'on' | null = null)}
     {@const s = r.session}
     {@const x = text(r)}
     {@const open = expanded === s.name}
@@ -1392,7 +1377,7 @@
          col nome, il contesto, la prossima azione su una riga e il tasto della scelta; il tasto e la freccia la aprono ad accordion con
          tutto il testo per capire, leggere e fare la scelta. Il tocco sulla scheda apre la sessione. -->
     {@const verb = !open ? verbOf(r, group, c) : null}
-    <div class="card r" class:shr={shareLabel(s.w7_share) != null} data-sess={s.name} data-vt={vt(`s-${s.name}`)} style:--vt={vt(`s-${s.name}`)} class:shut={!open && closing !== s.name && confirming !== s.name} class:armed={!!s.closing && closing !== s.name} class:lit={group === 'waiting'} class:waiting={group === 'waiting'} class:on={selected.includes(s.name)}
+    <div class="card r" class:shr={shareLabel(s.w7_share) != null || !!need} data-sess={s.name} data-vt={vt(`s-${s.name}`)} style:--vt={vt(`s-${s.name}`)} class:shut={!open && closing !== s.name && confirming !== s.name} class:armed={!!s.closing && closing !== s.name} class:lit={group === 'waiting'} class:waiting={group === 'waiting'} class:on={selected.includes(s.name)}
       role="button" tabindex="0" onclick={() => { if (longFired) { longFired = false; return } onPick(s.name) }} onkeydown={(e) => e.key === 'Enter' && onPick(s.name)}
       oncontextmenu={(e) => { e.preventDefault(); holdEnd(); openCtx(s.name, e.clientX, e.clientY) }} onpointerdown={(e) => holdStart(s.name, e)} onpointerup={holdEnd} onpointerleave={holdEnd} onpointercancel={holdEnd}>
       {#if ctx === s.name}
@@ -1487,7 +1472,8 @@
       </div>
       <!-- app-home-affectui-15-12 (Agent Fleet): la barra del ramo, la quota della settimana usata dalla sessione e dai suoi sottoagenti
            (contratto 1.178) sulla settimana dell'account, si riempie una volta; a destra i punti. -->
-      {#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shrow"><span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span></span>{/if}
+      <!-- «Serve te» (Franz 16/12): il segno «Needs you» apre la riga della barra, così il nome in testa resta intero anche sul telefono. -->
+      {#if shareLabel(s.w7_share) || need}<span class="shrow">{#if need}<span class="dup need" class:first={need === 'first'} data-testid="scheda-needs-you">{t.blockedNeedsYou.toUpperCase()}</span>{/if}{#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span>{/if}</span>{/if}
       <!-- Le tappe della prova stanno nella scheda aperta, sotto il compito che verificano (app-scheda-sessione-a-26-11). -->
       <!-- app-scheda-sessione-semplice-19-11: i blocchi della scheda, gli stessi chiusa e aperta; aperta li mette nell'ordine della K. -->
       {#snippet okDoneB()}
@@ -2142,8 +2128,6 @@
   .secstar { position: absolute; z-index: 1; right: 38px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; touch-action: manipulation; }
   .secstar svg { width: 18px; height: 18px; fill: var(--fav, #F4C86A); }
   .secstar:focus-visible { outline: 2px solid var(--icon); outline-offset: 2px; }
-  .sgroup { display: flex; align-items: baseline; gap: 6px; padding: 2px 6px 0; font: 500 12.5px/1.2 var(--sans, inherit); letter-spacing: .1em; text-transform: uppercase; color: var(--tx3); }
-  .sgroup.wait { color: var(--wait); }
   .boardlabel { display: flex; align-items: center; gap: 6px; padding: 10px 4px 2px; font: 500 12.5px/1.2 var(--sans, inherit); letter-spacing: .1em; text-transform: uppercase; color: var(--tx3); }
   .boardlabel .ms { font-size: 16px; letter-spacing: 0; text-transform: none; }
   .boardlabel .reset { margin-left: auto; min-height: 32px; padding: 0 4px 0 12px; font: 500 12.5px var(--sans, inherit); letter-spacing: 0; text-transform: none; color: var(--tx2); cursor: pointer; }
@@ -2298,26 +2282,12 @@
   /* Chiuse, tutte della stessa misura anche con tasti o testi diversi (app-sessioni-compatte-06-11, Franz 06/11 20:25); aperte
      secondo il contenuto. */
   .card.r.shut { height: 86px; overflow: hidden; }
-  /* app-home-affectui-15-12 (Blocked on You): la pila in cima. La voce col numero e da quanto aspetta sopra la sua carta; la prima ha il
-     numero pieno in ambra; quella raggiunta dal segno «Needs you» si accende un momento. */
-  .pile { display: flex; flex-direction: column; gap: 6px; }
-  .pi { display: flex; flex-direction: column; gap: 4px; border-radius: 16px; transition: box-shadow 240ms cubic-bezier(.23, 1, .32, 1); }
-  .pi.flash { box-shadow: 0 0 0 2px var(--wait); }
-  .ph { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
-  .pn { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 10px; font: 600 12px var(--sans); color: var(--wait); box-shadow: inset 0 0 0 1.5px var(--wait); }
-  .pi.first .pn { background: var(--wait); color: var(--bg); box-shadow: none; }
-  .pw { font-size: 11.5px; color: var(--tx3); }
-  .pi.first .pw { color: var(--wait); }
-  /* La riga leggera della flotta per una sessione che aspetta: alta quanto serve, col segno «Needs you» ambra che pulsa. */
-  .card.r.stub { height: auto; min-height: 0; }
-  /* Una riga sola, tagliata senza «…» e sfumata a destra come le altre righe della scheda. */
-  .stx { display: block; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--tx2); font-size: 14.5px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
-  .needs { flex: none; margin-left: auto; padding: 3px 10px; border-radius: 12px; font: 600 12px var(--sans); color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent); animation: needs-pulse 2s ease-in-out infinite; }
-  @keyframes needs-pulse { 0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent), 0 0 0 0 color-mix(in srgb, var(--wait) 35%, transparent); }
-    50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent), 0 0 0 5px transparent; } }
-  @media (prefers-reduced-motion: reduce) { .needs { animation: none; } .pi { transition: none; } }
+  /* «Serve te» (Franz 16/12): il segno «Needs you» nella testa della scheda, ambra; pieno e pulsante sulla prima voce. */
+  .dup.need { color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); }
+  .dup.need.first { color: var(--bg); background: var(--wait); animation: needs-pulse 2s ease-in-out infinite; }
+  .shrow .dup.need { padding: 1px 8px; font-size: 10px; line-height: 12px; }
+  @keyframes needs-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--wait) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .dup.need.first { animation: none; } }
   /* app-home-affectui-15-12: con la barra del ramo (Agent Fleet) la scheda chiusa cresce della sua riga, così la riga di stato resta intera. */
   .card.r.shut.shr { height: 104px; }
   .card.r.shut.shr.armed { height: auto; min-height: 104px; }

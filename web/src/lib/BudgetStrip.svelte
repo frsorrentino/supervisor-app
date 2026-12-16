@@ -14,8 +14,8 @@
   } = $props()
 </script>
 
-<section class="bud" data-testid="home-budget" aria-label={t.budgetTitle}>
-  <h3 class="bh">{t.budgetTitle}</h3>
+<!-- Franz 16/12: la striscia sta nel gruppo «Budget» del tabellone, che ha già il titolo e il filo sopra. -->
+<section class="bud" data-testid="home-budget-striscia" aria-label={t.budgetTitle}>
   <div class="tiles" class:two={!!bars && !!split && !!usage}>
     {#if split && usage}<TimeSplit {split} {usage} {working} {onUsage} />{/if}
     {#if bars}<TokenBudget {bars} />{/if}
@@ -23,8 +23,7 @@
 </section>
 
 <style>
-  .bud { container-type: inline-size; border-top: 1px solid var(--line); }
-  .bh { margin: 0; padding: 10px 12px 0; font: 500 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--tx3); }
+  .bud { container-type: inline-size; }
   .tiles { display: grid; grid-template-columns: 1fr; }
   .tiles > :global(* + *) { border-top: 1px solid var(--line); }
   @container (min-width: 560px) {
