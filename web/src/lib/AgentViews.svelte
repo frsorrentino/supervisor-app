@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { Subagents } from './contract'
+  import type { Handoffs, Subagents } from './contract'
+  import { outcomeTone, roleOf } from './handoffs'
+  import Icon from './Icon.svelte'
   import { lang } from './lang'
   import { lanes, tree, type TreeNode } from './agentViews'
   import { duration, summary, tokens } from './subagents'
@@ -11,18 +13,36 @@
   // sottoagenti. «Agenti · 2 al lavoro, 5 finiti», la barra del contesto, poi Corsie | Albero (mockup viste-agenti.html, palette del
   // 15/12 coi colori dei modelli). Le righe arrivano dallo stato; all'apertura l'op `subagents` porta l'elenco intero (fino a 30).
   // Il contratto non ha prezzi: il costo di un agente sono i suoi token. Handoff arriverà col contratto.
-  let { subs, ctx = null, now, onAll = null }: { subs: Subagents; ctx?: number | null; now: number; onAll?: (() => Promise<Subagents | null>) | null } = $props()
+  // Contratto 1.179: la terza vista, «Passaggi», gli scambi della sessione con le altre (talk e SendMessage) con l'esito di chi riceve.
+  let { subs, ctx = null, now, onAll = null, session = '', handoffsN = 0, onHandoffs = null }: {
+    subs: Subagents | null; ctx?: number | null; now: number; onAll?: (() => Promise<Subagents | null>) | null
+    session?: string; handoffsN?: number; onHandoffs?: (() => Promise<Handoffs | null>) | null
+  } = $props()
 
+  type View = 'lanes' | 'tree' | 'handoffs'
   const KEY = 'sessione-viste-agenti'
-  let view = $state<'lanes' | 'tree'>((() => { try { return localStorage.getItem(KEY) === 'tree' ? 'tree' : 'lanes' } catch { return 'lanes' } })())
-  function setView(v: 'lanes' | 'tree') { view = v; try { localStorage.setItem(KEY, v) } catch { /* resta per questa visita */ } }
+  const hasSubs = $derived(!!subs && subs.n > 0)
+  const hasHand = $derived(handoffsN > 0 && !!onHandoffs)
+  let want = $state<View>((() => { try { const v = localStorage.getItem(KEY); return v === 'tree' || v === 'handoffs' ? v : 'lanes' } catch { return 'lanes' } })())
+  // La vista scelta se c'è; altrimenti la prima che la sessione ha.
+  const view = $derived<View>(want === 'handoffs' ? (hasHand ? 'handoffs' : 'lanes') : hasSubs ? want : 'handoffs')
+  function setView(v: View) { want = v; try { localStorage.setItem(KEY, v) } catch { /* resta per questa visita */ } }
+  let hand = $state<Handoffs | null>(null)
+  let handState = $state<'idle' | 'loading' | 'failed'>('idle')
+  $effect(() => {
+    if (view !== 'handoffs' || hand || handState !== 'idle' || !onHandoffs) return
+    handState = 'loading'
+    onHandoffs().then(r => { hand = r; handState = r ? 'idle' : 'failed' }).catch(() => { handState = 'failed' })
+  })
+  const ICON: Record<string, 'x' | 'hand' | 'upload' | 'check' | 'message' | 'run' | 'circle'> = { problem: 'x', waiting: 'hand', shipped: 'upload', done: 'check', answer: 'message', running: 'run' }
+  const when = (x: number) => { const d = new Date(x * 1000); const today = new Date(now * 1000).toDateString() === d.toDateString(); return today ? hm(x) : d.toLocaleDateString(en ? 'en-GB' : 'it-IT', { day: '2-digit', month: '2-digit' }) + ' ' + hm(x) }
 
   let full = $state<Subagents | null>(null)
-  onMount(() => { if (onAll && subs.n > subs.items.length) void onAll().then(r => { if (r) full = r }).catch(() => {}) })
-  const shown = $derived(full ?? subs)
-  const sum = $derived(summary(subs))
-  const ln = $derived(lanes(shown.items, now))
-  const tr = $derived(tree(shown.items, now))
+  onMount(() => { if (onAll && subs && subs.n > subs.items.length) void onAll().then(r => { if (r) full = r }).catch(() => {}) })
+  const items = $derived((full ?? subs)?.items ?? [])
+  const sum = $derived(subs ? summary(subs) : { running: 0, done: 0 })
+  const ln = $derived(lanes(items, now))
+  const tr = $derived(tree(items, now))
   const en = lang === 'en'
   const pct = (x: number) => `${((x - ln.t0) / (ln.t1 - ln.t0)) * 100}%`
   const hm = (x: number) => new Date(x * 1000).toLocaleTimeString(en ? 'en-GB' : 'it-IT', { hour: '2-digit', minute: '2-digit' })
@@ -31,7 +51,7 @@
 </script>
 
 <section class="av" data-testid="agenti">
-  <div class="avh"><span class="lb">{t.agents.title}</span><span class="sm">{#if sum.running}<b>{t.subagentsSum(sum.running, 0)}</b>{sum.done ? ', ' : ''}{/if}{t.subagentsSum(0, sum.done)}</span></div>
+  <div class="avh"><span class="lb">{t.agents.title}</span><span class="sm">{#if hasSubs}{#if sum.running}<b>{t.subagentsSum(sum.running, 0)}</b>{sum.done ? ', ' : ''}{/if}{t.subagentsSum(0, sum.done)}{/if}{#if hasSubs && hasHand}{' · '}{/if}{#if hasHand}{t.agents.handoffsN(handoffsN)}{/if}</span></div>
   {#if ctx != null}
     <div class="ctx" data-testid="agenti-contesto">
       <span class="cl">{t.agents.ctx}</span>
@@ -40,11 +60,37 @@
     </div>
   {/if}
   <div class="seg" role="tablist" aria-label={t.agents.views}>
-    <button role="tab" aria-selected={view === 'lanes'} class:on={view === 'lanes'} data-testid="agenti-corsie" onclick={() => setView('lanes')}>{t.agents.lanes}</button>
-    <button role="tab" aria-selected={view === 'tree'} class:on={view === 'tree'} data-testid="agenti-albero" onclick={() => setView('tree')}>{t.agents.tree}</button>
+    {#if hasSubs}
+      <button role="tab" aria-selected={view === 'lanes'} class:on={view === 'lanes'} data-testid="agenti-corsie" onclick={() => setView('lanes')}>{t.agents.lanes}</button>
+      <button role="tab" aria-selected={view === 'tree'} class:on={view === 'tree'} data-testid="agenti-albero" onclick={() => setView('tree')}>{t.agents.tree}</button>
+    {/if}
+    {#if hasHand}<button role="tab" aria-selected={view === 'handoffs'} class:on={view === 'handoffs'} data-testid="agenti-passaggi" onclick={() => setView('handoffs')}>{t.agents.handoffs}</button>{/if}
   </div>
 
-  {#if !ln.lanes.length && !tr.length}
+  {#if view === 'handoffs'}
+    <div class="hfs" data-testid="agenti-vista-passaggi">
+      {#if !hand}<p class="none">{handState === 'failed' ? t.agents.failed : t.agents.loading}</p>
+      {:else}
+        {#each hand.items as h (h.id)}
+          {@const out = roleOf(h, session || hand.session) === 'out'}
+          {@const other = out ? h.to : h.from}
+          <div class="hf" class:out>
+            <div class="hh">
+              <span class="hs" aria-hidden="true">{other.charAt(0).toUpperCase()}</span>
+              <span class="hw"><small>{out ? t.agents.to : t.agents.from}</small><b>{other}</b></span>
+              {#if h.status !== 'delivered'}<span class="hst">{t.agents.status[h.status] ?? h.status}</span>{/if}
+              <span class="ha">{when(h.at)}</span>
+            </div>
+            <p class="ht">{h.text}</p>
+            {#if h.files.length}<div class="hfl">{#each h.files as f (f.path)}<span class="hfi" title={f.path}><i aria-hidden="true"></i>{f.name}</span>{/each}</div>{/if}
+            {#if h.outcome}
+              <div class="ho t-{outcomeTone(h.outcome.type)}"><span class="hoi" aria-hidden="true"><Icon name={ICON[h.outcome.type ?? ''] ?? 'circle'} size={15} /></span><span class="hot">{#if h.outcome.type}<b>{t.agents.tipo[h.outcome.type] ?? h.outcome.type}</b>{/if}{h.outcome.line ?? ''}</span></div>
+            {:else if !out && h.status === 'delivered'}<div class="ho t-muted"><span class="hot">{t.agents.noOutcome}</span></div>{/if}
+          </div>
+        {/each}
+      {/if}
+    </div>
+  {:else if !ln.lanes.length && !tr.length}
     <p class="none">{t.agents.none}</p>
   {:else if view === 'lanes'}
     <div class="lanes" data-testid="agenti-vista-corsie">
@@ -117,5 +163,27 @@
   .nn span { display: flex; flex-direction: column; gap: 2px; }
   .nn b { font: 600 13.5px/1 var(--mono); }
   .nn small { font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
+  .hfs { display: flex; flex-direction: column; gap: 8px; }
+  .hf { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--low); border: 1px solid var(--line); border-left: 2px solid var(--busy); }
+  .hf.out { border-left-color: var(--line); }
+  .hh { display: flex; align-items: center; gap: 10px; }
+  .hs { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; font: 700 13px/1 var(--display); color: var(--tx); background: var(--high); border: 1px solid var(--line); }
+  .hw { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; font-size: 14.5px; }
+  .hw small { font-size: 12px; color: var(--text2); }
+  .hw b { font-weight: 600; overflow-wrap: anywhere; }
+  .hst { flex: none; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); }
+  .ha { flex: none; font: 12px/1 var(--mono); color: var(--text2); }
+  .ht { margin: 0; font-size: 14px; color: var(--tx); overflow-wrap: anywhere; }
+  .hfl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hfi { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px; border-radius: 8px; font: 12px/1.3 var(--mono); color: var(--text2); background: var(--high); overflow-wrap: anywhere; }
+  .hfi i { width: 7px; height: 7px; flex: none; transform: rotate(45deg); border-radius: 1px; background: var(--tint-blue); }
+  .ho { display: flex; align-items: flex-start; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--text2); }
+  .ho b { margin-right: 6px; font-weight: 600; }
+  .hoi { display: inline-flex; flex: none; margin-top: 1px; }
+  .hot { min-width: 0; overflow-wrap: anywhere; }
+  .ho.t-good .hoi, .ho.t-good b { color: var(--good); }
+  .ho.t-wait .hoi, .ho.t-wait b { color: var(--wait); }
+  .ho.t-red .hoi, .ho.t-red b { color: var(--red); }
+  .ho.t-busy .hoi, .ho.t-busy b { color: var(--busy); }
   .kids { display: flex; flex-direction: column; gap: 8px; margin-left: 14px; padding-left: 14px; border-left: 1.5px solid var(--line); }
 </style>

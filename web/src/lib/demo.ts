@@ -1,7 +1,7 @@
 import demoFaviconsRaw from '../../../core/src/main/resources/it/pixelbox/cmwatch/transport/demo-favicons.json?raw'
 import stateRaw from '../../../contract/state-1-question.json?raw'
 import monitorsMockup from '../../../core/src/test/resources/monitors-mockup.json'
-import type { Approval, FdRuns, MonitorCard, MonitorsPage, Subagent, Subagents } from './contract'
+import type { Approval, FdRuns, Handoffs, MonitorCard, MonitorsPage, Subagent, Subagents } from './contract'
 import { DEFAULT_CATS, encode as encodeCats, toTop } from './homeCats'
 import idleRaw from '../../../contract/state-2-idle.json?raw'
 import changesRaw from '../../../contract/changes-sample.json?raw'
@@ -279,7 +279,7 @@ export function world(now: number): World {
     }),
     // Al lavoro adesso: nella fixture l'unica in turno è ferma su un login, e il tabellone direbbe 0.
     { id: 'a', name: 'admin-panel', account: 'personal', account_kind: 'personal', project: 'personal/admin-panel', state: 'busy', since: now - 1500, turn_started: now - 1500, context: 41, bg: true,
-      tool: 'Bash npm test', model: { id: 'claude-sonnet-5', label: 'Sonnet 5' }, goal: { text: en ? 'New users table with filters' : 'Nuova tabella utenti con i filtri', since: now - 1500 }, subagents: subagentsDemo(now - 60, false) },
+      tool: 'Bash npm test', model: { id: 'claude-sonnet-5', label: 'Sonnet 5' }, handoffs_n: 3, goal: { text: en ? 'New users table with filters' : 'Nuova tabella utenti con i filtri', since: now - 1500 }, subagents: subagentsDemo(now - 60, false) },
   ]
   // Lavori: due aspettano te e tre lavorano. L'ok della fixture è della release di storefront e sta nella sua scheda; la pausa di blog
   // chiede un'altra cosa rispetto al suo «ok alla pubblicazione», così nessuna scheda chiede la stessa cosa due volte.
@@ -318,7 +318,7 @@ export function world(now: number): World {
       { kind: 'turn_blocking', session: 'blog', ref: 'blog', title: stopOk.text, since: stopOk.at },
     ].sort((a, b) => a.since - b.since),
     // Contratto 1.84: suggerimenti, anteprima e chiusura salvando lo stato.
-    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
+    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'handoffs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
     // app-root-approva-07-12: una richiesta di root in attesa, come FakeTransport.kt (demo specchio).
     root: [demoRoot(now)],
     // app-preferiti-12-12: tre preferiti e un gruppo di pratiche coi nomi della bozza (gruppo-b-foglio.png), dalla più recente.
@@ -747,4 +747,14 @@ export function demoRoot(now: number): import('./contract').RootRequest {
     comando: ['/usr/bin/apt', 'install', '-y', 'fonts-noto-color-emoji'], comando_testo: '/usr/bin/apt install -y fonts-noto-color-emoji',
     sfida: 'ZGVtby1zZmlkYS0zMi1ieXRlLWRlbGxhLWRlbW8tb2s', creata: now - 60, scade: now + 540, consueto: true, fuori_elenco: null, avviso: null, stato: 'in_attesa',
   }
+}
+
+/** Contratto 1.179 (Handoff): gli scambi di admin-panel con la master, come li dà l'op `handoffs`; le altre sessioni non ne hanno. */
+export function handoffsDemo(now: number, session: string): Handoffs {
+  if (session !== 'admin-panel') return { at: now, session, items: [] }
+  return { at: now, session, items: [
+    { id: 'h3', from: 'admin-panel', to: 'master', at: now - 300, via: 'send', status: 'delivered', text: en ? 'Filters done, the users table loads in 0.4 s on all 3 browsers.' : 'Filtri fatti, la tabella utenti si carica in 0,4 s su tutti e 3 i browser.', files: [], outcome: null },
+    { id: 'h2', from: 'master', to: 'admin-panel', at: now - 1500, via: 'send', status: 'delivered', text: en ? 'Franz: ok to the filters, do them as in the mockup ~/ws/admin-panel/mockup/filtri.png' : 'Franz: ok ai filtri, falli come nel mockup ~/ws/admin-panel/mockup/filtri.png', files: [{ name: 'filtri.png', path: '~/ws/admin-panel/mockup/filtri.png' }], outcome: { line: en ? 'Filters built and tested, waiting for the measure on the browsers' : 'Filtri costruiti e provati, aspetto la misura sui browser', type: 'running', at: now - 600 } },
+    { id: 'h1', from: 'master', to: 'admin-panel', at: now - 7200, via: 'talk', status: 'delivered', text: en ? 'New users table: send me a plan before building.' : 'Nuova tabella utenti: mandami un piano prima di costruire.', files: [], outcome: { line: en ? 'Plan sent to the master, three steps' : 'Piano mandato alla master, tre passi', type: 'waiting', at: now - 6600 } },
+  ] }
 }

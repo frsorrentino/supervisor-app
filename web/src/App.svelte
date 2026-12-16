@@ -163,6 +163,7 @@
   import { inVerify, provaOf, readProva, type ProvaRead } from './lib/provaLinks'
   import { closedProve, openProve, provaAlreadyDone, staleProve } from './lib/cardLive'
   import { parseAnswer as parseSubagents } from './lib/subagents'
+  import { parseHandoffs } from './lib/handoffs'
   import { parseFdRuns } from './lib/fdRuns'
   import { monitorsDemo } from './lib/demo'
   import { build, finishedKey, MASTER } from './lib/summary'
@@ -1523,6 +1524,7 @@
     setTimeout(() => { if (openTabOf[name] === what) { const { [name]: _, ...rest } = openTabOf; openTabOf = rest } }, 2000)
   }
   const subagentsOf = (name: string) => run(newCmd('subagents', name, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))
+  const handoffsOf = (name: string) => run(newCmd('handoffs', name, null)).then(r => (r?.ok ? parseHandoffs(r.text) : null))
   function card(name: string) {
     if (name === MASTER || !wide) { pick(name); return }
     if (cols.includes(name)) document.querySelector<HTMLElement>(`.desk .col[data-col="${CSS.escape(name)}"]`)?.animate([{ boxShadow: '0 0 0 2px var(--wait)' }, { boxShadow: '0 0 0 2px transparent' }], { duration: 1200, easing: 'ease-out' })
@@ -2110,7 +2112,7 @@
   <!-- «Per te» (app-formato-unico-12-11): le richieste e i risultati che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={`${openWids}|${st.results?.n_unseen ?? 0}|${(st.results?.items ?? []).map(r => r.id).join(',')}`} now={st.ts} results={!!st.ops?.includes('results')}
     onOpenWait={openWait} onOpenResult={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} {resultsRow} {perTe} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} {resultsRow} {perTe} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? (x, at) => sendAtTo(name, x, at) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}

@@ -36,11 +36,20 @@ export type Subagents = { n: number; running: number; at?: number | null; items:
 /** Un sottoagente: `finished` decide se è finito (un fork senza trascrizione ha `ended` null anche da finito); `wf` e `phase` solo nei Workflow. */
 export type Subagent = { id: string; type: string; desc: string; model?: string | null; bg: boolean; depth: number; started?: number | null; ended?: number | null; finished: boolean; tokens?: { in: number; out: number } | null; wf?: string; phase?: string }
 
+/** Contratto 1.179: un passaggio fra sessioni; `outcome` è il primo fine turno di chi ha ricevuto (type: le chiavi della 1.152). */
+export type Handoff = {
+  id: string; from: string; to: string; at: number; via: 'talk' | 'send' | string; status: 'delivered' | 'pending' | 'expired' | 'cancelled' | string
+  text: string; files: { name: string; path: string }[]; outcome: { line: string | null; type: string | null; at: number } | null
+}
+export type Handoffs = { at: number; session: string; items: Handoff[] }
+
 export type Goal = { text: string; since: number; met?: boolean | null }
 
 export type Session = {
   /** Contratto 1.158 (app-sottoagenti-23-11): i sottoagenti lanciati dalla sessione; assente se nessuno. Tutti con l'op `subagents`. */
   subagents?: Subagents | null
+  /** Contratto 1.179: quanti scambi con le altre sessioni negli ultimi 7 giorni (op `handoffs`); assente = 0. */
+  handoffs_n?: number | null
   /** Contratto 1.178 (app-home-affectui-15-12): i punti della quota settimanale del suo account usati da questa sessione, sottoagenti
    *  compresi, un decimale; assente su un altro host o a lettura non finita. Punti di quota, mai denaro. */
   w7_share?: number | null
@@ -523,6 +532,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'kpi'
   // Contratto 1.178 (app-home-affectui-15-12): gli ultimi run di fable-director, lettura passiva.
   | 'fd_runs'
+  // Contratto 1.179 (Handoff): gli scambi di una sessione con le altre, talk e SendMessage, ognuno con l'esito di chi ha ricevuto.
+  | 'handoffs'
   /** Contratto 1.69: arg = default | acceptEdits | plan | auto | bypassPermissions. */
   | 'permission_mode'
   /** Contratto 1.72: la vista «Modifiche» (arg null o file=<percorso>) e il passaggio intero (arg = id della voce). */

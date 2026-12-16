@@ -52,7 +52,7 @@
   import RigaAzioni from './RigaAzioni.svelte'
   import { ctxChip, pickedOf, rowShown } from './sessionBottom'
   import type { Snippet } from 'svelte'
-  let { onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, onSubagents = null, openTab = null, onOpened = () => {} }: {
+  let { onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
     /**
      * app-posizioni-sistema-27-11 gruppo 4: la master nel suo foglio (MasterSheet). Tiene solo la conversazione: in fondo le Azioni in chip
      * e l'anellino del contesto come le sessioni; la riga dei dati e gli Avvisi vanno nel ⋮ della riga del foglio, niente pillole in cima.
@@ -65,7 +65,7 @@
     /** La voce da portare in vista, da Cerca (app-cerca-pagina-03-11). */
     focus?: string | null; onFocused?: () => void
     /** Franz 16/12: l'elenco intero dei sottoagenti (op `subagents`); `openTab` apre Dettagli o il Model Picker appena la sessione è aperta. */
-    onSubagents?: (() => Promise<import('./contract').Subagents | null>) | null; openTab?: 'dettagli' | 'tune' | null; onOpened?: () => void
+    onSubagents?: (() => Promise<import('./contract').Subagents | null>) | null; onHandoffs?: (() => Promise<import('./contract').Handoffs | null>) | null; openTab?: 'dettagli' | 'tune' | null; onOpened?: () => void
     st: State; s: Session; entries: TranscriptEntry[]; mine: [Sent, Status][]; onSend: (text: string) => void; onBack?: () => void
     onTask?: ((code: string) => void) | null; onHeadsUp?: ((text: string) => void) | null
     onPick: (name: string) => void; onAnswer: (session: string, n: number) => void
@@ -552,7 +552,7 @@
       {#if lastTab === 'dettagli'}
         <div class="sec" data-testid="tendina-dettagli">
           <SessionDetails {s} {st} tune={header?.tuneView() ?? null} onTune={(el) => header?.openTune(el)} {onUsage}
-            onCtx={st.choices && s.state !== 'gone' ? () => header?.openCtx() : null} {onSubagents} />
+            onCtx={st.choices && s.state !== 'gone' ? () => header?.openCtx() : null} {onSubagents} {onHandoffs} />
         </div>
       {/if}
     </Tendina>
