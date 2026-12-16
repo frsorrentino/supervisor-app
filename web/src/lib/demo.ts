@@ -720,7 +720,8 @@ export const waitsDemo = (now: number): WaitItem[] => withStandby([
       { label: en ? 'Drop it' : 'Lascia perdere', style: 'secondary', cmd: { op: 'decisione', session: null, arg: 'demo-a', action: 'drop' }, text_field: 'reason' },
     ],
     msg: { session: 'blog', id: 'demo-blog-cover', text: en ? 'The post is ready and the links are checked.\n\nI need the cover image: send it to me and I publish with the newsletter.' : "Il post è pronto e i link sono controllati.\n\nMi serve l'immagine di copertina: mandamela e pubblico con la newsletter.", key: en ? 'I need the cover image' : "Mi serve l'immagine di copertina", at: now - 1260 } },
-  { id: 'w00000000b2', type: 'chat', kind: 'prossimi', label: 'choose', label_text: en ? 'Choose' : 'Scegli', session: 'payments-api', task: null,
+  // La domanda di una sessione: `prossimi` ha l'etichetta reply come nel relay (cm-attese.py LABELS), e in home sta sotto la riga di payments-api.
+  { id: 'w00000000b2', type: 'chat', kind: 'prossimi', label: 'reply', label_text: en ? 'Reply' : 'Rispondi', session: 'payments-api', task: null,
     text: en ? 'Which branch name for the refunds fix?' : 'Che nome do al branch della correzione dei rimborsi?', at: now - 720, card: null, link: '#/attesa/w00000000b2',
     options: [{ n: 1, label: 'hotfix/refunds', value: 'hotfix/refunds', recommended: true, description: en ? 'it goes out with 2.8.1' : 'esce con la 2.8.1' }, { n: 2, label: 'release/2.9', value: 'release/2.9' }],
     answer: { op: 'prompt', arg: 'payments-api', done: { op: 'attention_done', arg: 'payments-api', kind: 'turn_blocking' } },
