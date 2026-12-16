@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { ResultGroup, WaitAction, WaitItem } from './contract'
-import { adviceOf, groupOf, groupsOf, mainOf, splitBlocking, voceOf, voci } from './perTe'
+import { adviceOf, groupOf, groupsOf, mainOf, splitBlocking, voceOf, voci, withServe } from './perTe'
 
 // Gli stessi casi di PerTeTest.kt.
 const file = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/per-te-cases.json', import.meta.url), 'utf8')) as {
@@ -79,7 +79,7 @@ describe("le due viste: «Per te» nella sessione e Dalla master per sessione", 
     const home = read('./Home.svelte'), app = read('../App.svelte')
     expect(home).toMatch(/k === 'prove' && !unified/)
     // app-standby-per-te-26-11: la sezione c'è anche coi soli compiti in stand by, senza numero.
-    expect(home).toMatch(/k === 'decisioni' && unified && \(perTeRows > 0 \|\| standbyN > 0\)\}\{@render sec\('decisioni', perTeSec\(\)\.name, perTeSec\(\)\.icon, perTeRows > 0 \? String\(perTeRows\) : null/)
+    expect(home).toMatch(/k === 'decisioni' && unified && \(perTeN > 0 \|\| standbyN > 0\)\}\{@render sec\('decisioni', perTeSec\(\)\.name, perTeSec\(\)\.icon, perTeN > 0 \? String\(perTeN\) : null/)
     expect(app).toMatch(/standby=\{standbyList\} canResume=\{standbyOk\}/)
     expect(app).toMatch(/<PerTeGruppi \{run\} groups=\{perTeG\}/)
   })
@@ -105,5 +105,34 @@ describe('Per te in ordine', () => {
   it('un relay prima della 1.160: niente in alto, tutto nei gruppi', () => {
     const groups = groupsOf([w('a1', 'albo', 100), w('s1', 'shop', 300)], [])
     expect(splitBlocking(groups)).toEqual({ top: [], groups })
+  })
+})
+
+// Franz 16/12 (via master): «Serve te» entra in «Per te» della Bacheca. Una sessione che aspetta Franz è un elemento solo: la sua scheda
+// con dentro tutte le sue voci, anche quelle che bloccano un compito; in alto e nei gruppi restano le voci delle altre sessioni.
+describe('withServe', () => {
+  const w = (id: string, session: string, at: number, blocking?: boolean): WaitItem =>
+    ({ id, type: 'carta', kind: 'ok', label: 'decide', label_text: 'Decidi', session, task: id, text: id, at, card: null, link: '', state: 'open', ...(blocking ? { blocking } : {}) }) as WaitItem
+  const gs = () => groupsOf([w('a1', 'albo', 100), w('a2', 'albo', 200), w('a3', 'albo', 50, true), w('s1', 'shop', 300, true), w('s2', 'shop', 400), w('x1', 'xeno', 150)], [])
+  it('le voci di una sessione che aspetta stanno nella sua voce, bloccanti comprese', () => {
+    const r = withServe(splitBlocking(gs()), ['shop'])
+    expect(r.serve.map(g => [g.session, g.voci.map(v => v.key)])).toEqual([['shop', ['s1', 's2']]])
+    expect(r.top.map(v => v.key)).toEqual(['a3'])
+    expect(r.groups.map(g => g.session)).toEqual(['albo', 'xeno'])
+  })
+  it('una sessione che aspetta senza voci ha comunque la sua voce, nell\'ordine dato', () => {
+    const r = withServe(splitBlocking(gs()), ['nuova', 'albo'])
+    expect(r.serve.map(g => [g.session, g.voci.length])).toEqual([['nuova', 0], ['albo', 3]])
+    expect(r.top.map(v => v.key)).toEqual(['s1'])
+    expect(r.groups.map(g => g.session)).toEqual(['xeno', 'shop'])
+  })
+  it('senza sessioni che aspettano non cambia niente', () => {
+    const s = splitBlocking(gs())
+    expect(withServe(s, [])).toEqual({ ...s, serve: [] })
+  })
+  it('ogni sessione una volta sola', () => {
+    const r = withServe(splitBlocking(gs()), ['shop', 'albo'])
+    const names = [...r.serve.map(g => g.session), ...r.groups.map(g => g.session), ...r.top.map(v => v.session)]
+    expect(names.filter(n => n === 'shop' || n === 'albo')).toEqual(['shop', 'albo'])
   })
 })

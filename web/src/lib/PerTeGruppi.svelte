@@ -2,7 +2,8 @@
   import type { CmdResult, WaitItem } from './contract'
   import { newCmd } from './transport'
   import type { InStandBy } from './standby'
-  import { splitBlocking, type Gruppo, type Voce as Item } from './perTe'
+  import { splitBlocking, withServe, type Gruppo, type Voce as Item } from './perTe'
+  import type { ServeHook } from './blocked'
   import { perTeOpen, togglePerTe } from './perTeOpen.svelte'
   import { fold as foldIn } from './motion'
   import { actVoce, adviceText, agoOf, mainLabelOf, silenceOf, subOf } from './voceRow'
@@ -19,7 +20,7 @@
   // subito qui (attese.svelte.ts) e sugli altri dispositivi al primo stato.
   // app-standby-per-te-26-11 (Franz 26/11 20:26; contratto 1.163): in fondo «In stand by», chiuso di base come i gruppi delle sessioni, coi
   // compiti messi da parte col tasto «Stand by» della loro carta; ognuno ha «Riprendi», che lo rimette in «Per te». C'è anche senza voci.
-  let { run, groups, now, current = [], focus = null, onSession, onOpenWait, onOpenResult, reread, onAnswered = () => {}, standby = [], canResume = false }: {
+  let { run, groups, now, current = [], focus = null, onSession, onOpenWait, onOpenResult, reread, onAnswered = () => {}, standby = [], canResume = false, serve = null }: {
     run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; groups: Gruppo[]; now: number
     /** Le sessioni aperte nelle colonne accanto. */
     current?: string[]
@@ -29,9 +30,11 @@
     reread: () => void; onAnswered?: (w: WaitItem) => void
     /** I compiti in stand by (standby.inStandBy), il più recente in cima; `canResume`: il relay conosce l'op `standby`. */
     standby?: InStandBy[]; canResume?: boolean
+    /** Franz 16/12 (via master): le sessioni che aspettano Franz, ognuna un elemento solo: la sua scheda dalla home e sotto le sue voci. */
+    serve?: ServeHook | null
   } = $props()
 
-  const split = $derived(splitBlocking(groups))
+  const split = $derived(withServe(splitBlocking(groups), serve?.names ?? []))
   // «Riprendi» toglie la riga subito; se il PC rifiuta torna. Ripreso davvero, lo stato lo toglie dall'elenco e la riga esce anche da qui.
   const SB = '\u0000standby'
   let gone = $state<ReadonlySet<string>>(new Set())
@@ -73,8 +76,15 @@
     testid="voce-{v.key}" onOpen={() => open(v, session)} onMain={() => void actVoce(run, v, { open: (x) => open(x, session), reread, onAnswered })} />
 {/snippet}
 
-{#if groups.length || shown.length}
+{#if groups.length || shown.length || split.serve.length}
   <div class="pg" bind:this={box} data-testid="per-te-gruppi">
+    <!-- In cima le sessioni che aspettano Franz, la più urgente prima: la scheda e sotto, aperte, tutte le sue voci. -->
+    {#each split.serve as g (keyOf(g))}
+      <div class="grp srv" class:lit={!!g.session && lit === g.session} data-group={keyOf(g)} data-testid="per-te-sessione-{g.session}">
+        {@render serve?.card(g.session ?? '')}
+        {#each g.voci as v (v.key)}{@render row(v, g.session, false)}{/each}
+      </div>
+    {/each}
     {#if split.top.length}
       <div class="grp top" data-testid="per-te-bloccanti">
         <div class="gh loose"><span class="dot wait"></span><b>{t.perTeBlocking}</b><span class="st">{t.perTeGroupN(split.top.length)}</span></div>
@@ -125,6 +135,9 @@
 <style>
   .pg { border-radius: 16px; background: var(--s1); border: 1px solid var(--line); overflow: hidden; }
   .grp + .grp { border-top: 1px solid var(--line); }
+  /* Franz 16/12: la voce di una sessione che aspetta, la scheda e sotto le sue voci; raggiunta da un rimando si accende un momento. */
+  .grp.srv { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-radius: 16px; transition: box-shadow 240ms cubic-bezier(.23, 1, .32, 1); }
+  .grp.srv.lit { box-shadow: 0 0 0 2px var(--wait); }
   .gh { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 48px; padding: 0 8px 0 16px; background: var(--s2); color: var(--tx); text-align: left; }
   .gh .tg { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--tx); text-align: left; cursor: pointer; }
   .gh.loose { padding-right: 16px; gap: 10px; }

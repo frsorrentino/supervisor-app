@@ -131,3 +131,17 @@ export function splitBlocking(groups: readonly Gruppo[]): { top: Bloccante[]; gr
   }
   return { top: top.sort((a, b) => a.since - b.since), groups: rest }
 }
+
+/**
+ * «Serve te» dentro «Per te» (Franz 16/12, via master): una sessione che aspetta Franz è un elemento solo, la sua scheda con dentro tutte
+ * le sue voci, prima quelle che bloccano un compito; anche senza voci ha il suo posto, nell'ordine dato (il più urgente prima). In alto
+ * e nei gruppi restano le voci delle altre sessioni.
+ */
+export function withServe(s: { top: Bloccante[]; groups: Gruppo[] }, names: readonly string[]): { top: Bloccante[]; groups: Gruppo[]; serve: Gruppo[] } {
+  const set = new Set(names)
+  const serve = names.map((n): Gruppo => ({
+    session: n,
+    voci: [...s.top.filter(v => v.session === n).map(({ session: _s, ...v }): Voce => v), ...(s.groups.find(g => g.session === n)?.voci ?? [])],
+  }))
+  return { top: s.top.filter(v => !(v.session && set.has(v.session))), groups: s.groups.filter(g => !(g.session && set.has(g.session))), serve }
+}

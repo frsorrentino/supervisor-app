@@ -115,7 +115,7 @@ describe('slot_rilascio', () => {
     const order = read('./HomeOrder.svelte')
     expect(home).not.toContain('card wrows decide')
     expect(home, 'si aprono sul posto, niente pagina').not.toContain('onPage(')
-    expect(home).toContain('{@render newBody?.(k)}')
+    expect(home).toContain('{@render newBody?.(k, ')
     // Prima raccolta non è più una voce: sta dentro Decidi (app-sezioni-accorpate-03-11).
     for (const k of NUOVE.filter(x => x !== 'prima_raccolta')) {
       expect(home, k).toContain(`sec('${k}'`)

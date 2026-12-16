@@ -1,3 +1,4 @@
+import type { Snippet } from 'svelte'
 import { lang } from './lang'
 
 // app-home-affectui-15-12 (affectUI blocked-on-you; Franz 15/12 18:23, opzione a): quello che aspetta Franz sta in una pila in cima alla
@@ -60,3 +61,6 @@ export function servePile<R, E extends Ask, W>(x: {
   for (const o of x.oks) items.push({ kind: 'ok', key: o.key, since: o.since, expires: null, w: o.w })
   return { items: order(items), moved }
 }
+
+/** Quello che la home dà a «Per te» (PerTeGruppi): le sessioni che aspettano Franz, la più urgente prima, e la loro scheda. */
+export type ServeHook = { names: string[]; card: Snippet<[string]> }
