@@ -23,6 +23,7 @@
   import { heads, lend } from './headMore.svelte'
   import type { Snippet } from 'svelte'
   import { modelColor } from './budget'
+  import { barsOf } from './modelBars'
 
   // La testata della sessione (SheetHeader.kt): una riga con modello · effort in una pillola, la quota delle 5 ore con l'ora
   // dell'azzeramento, il contesto ad anello e il menu ⋮; sotto obiettivo, priorità e finestra. Su desktop a sinistra anche
@@ -416,7 +417,8 @@
         {#if !same}<button class="use" onclick={useAdvice}>{t.adviceUse}</button>{/if}
       </div>
     {/if}
-    <p class="grp">{t.modelTitle}</p>
+    <!-- Franz 16/12 (opzione B): le barre velocità, qualità e costo sono un giudizio indicativo (modelBars.ts), e il titolo lo dice. -->
+    <p class="grp">{t.modelTitle}{#if st.choices?.models.some(m => barsOf(m.id))}<span class="gi">{t.modelBars.note}</span>{/if}</p>
     <div role="radiogroup" aria-label={t.modelTitle}>
       {#each st.choices?.models ?? [] as m}
         {@const label = m.label ?? shortModel(m) ?? m.id}
@@ -428,7 +430,8 @@
             <span class="tt">{label}{#if !on && advice && sameModel(m.id, advice.model)}<span class="rec">{t.adviceTag}</span>{/if}</span>
             {#if on && modelNext}<span class="ts next">{t.tuneNextTurn}</span>{:else if kind}<span class="ts">{t.modelSub[kind]}</span>{/if}
           </span>
-          {#if on}<svg class="ok" viewBox="0 0 24 24" width="24" height="24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+          {#if barsOf(m.id)}{@const b = barsOf(m.id)!}<span class="mb" title={b.source} aria-label="{t.modelBars.speed} {b.speed}/5, {t.modelBars.quality} {b.quality}/5, {t.modelBars.cost} {b.cost}/5">{#each [[t.modelBars.v, b.speed], [t.modelBars.q, b.quality], [t.modelBars.c, b.cost]] as [l, n], i (i)}<span class="mbr"><i>{l}</i><span class="mbt"><span class="mbf" style:width="{Number(n) * 20}%" style:animation-delay="{i * 40}ms"></span></span></span>{/each}</span>{/if}
+          <svg class="ok" class:hid={!on} aria-hidden={!on} viewBox="0 0 24 24" width="24" height="24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
       {/each}
     </div>
@@ -537,10 +540,21 @@
   .tr:hover, .tr.on { background: var(--high); }
   .tr.on { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wait) 60%, transparent); }
   .tr.on .ok { color: var(--wait); }
+  /* Le barre (giudizio indicativo): tre righe sottili col colore del modello, che si riempiono quando il pannello si apre. */
+  .grp .gi { margin-left: 10px; font: 400 11px/1 var(--mono); letter-spacing: .02em; text-transform: none; color: var(--text2); }
+  .mb { flex: none; display: flex; flex-direction: column; gap: 3px; width: 58px; }
+  .mbr { display: flex; align-items: center; gap: 5px; }
+  .mbr i { width: 9px; font: 600 9px/1 var(--mono); font-style: normal; color: var(--text2); }
+  .mbt { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .mbf { display: block; height: 100%; border-radius: 2px; background: var(--mc); transform-origin: left; animation: mb-grow 420ms cubic-bezier(.23, 1, .32, 1) both; }
+  @keyframes mb-grow { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .mbf { animation: none; } }
   .msq { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; font: 700 15px/1 var(--display); color: var(--mc); background: color-mix(in srgb, var(--mc) 14%, var(--high)); border: 1px solid color-mix(in srgb, var(--mc) 40%, transparent); }
   .tt { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 500; white-space: nowrap; }
   .ts { font-size: 12.5px; color: var(--text2); white-space: nowrap; overflow: hidden; }
   .ok { flex: none; color: var(--icon); }
+  /* Il posto della spunta resta anche sulle righe non scelte: le barre stanno in colonna. */
+  .ok.hid { visibility: hidden; }
   .rec { font: 600 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--advice); background: color-mix(in srgb, var(--advice) 14%, transparent); border-radius: 999px; padding: 3px 9px; }
   /* L'effort come gruppo di tasti connessi (ButtonGroup dell'app): la scelta si arrotonda tutta. */
   .bgp { display: flex; gap: 2px; margin: 4px 20px 0; }
