@@ -19,7 +19,7 @@
   $effect(() => { mounted = true })
 </script>
 
-<div class="tb" data-testid="home-budget-runs" role="img" aria-label={t.budgetRunsAria(shown.length, bars.overN)}>
+<div class="tb" data-testid="home-budget-runs" role="img" aria-label={t.budgetRunsAria(shown.length, bars.overN, bars.median == null ? null : tokens(bars.median, lang === 'en'), bars.unmeasuredN)}>
   <span class="top">
     <b class="n">{bars.median == null ? '–' : tokens(bars.median, lang === 'en')}</b>
     <span class="lab">{t.budgetRunsMedian}</span>

@@ -740,7 +740,8 @@
   })
   // Al massimo un bottone pieno: «Fatto» della prima che ti aspetta, se la richiesta non si chiude da sola (correzione 2 del
   // 30/10); senza nessuna, il primo ok di un compito. Le risposte consigliate hanno il bordo chiaro, mai il pieno.
-  const primary = $derived(waitRows[0]?.session.name ?? null)
+  // Il tasto pieno va alla stessa sessione del NEEDS YOU pieno: la prima in cima a Sessioni (minore M3 del 15/12).
+  const primary = $derived(serveSess[0]?.name ?? null)
   // Gli esiti di oggi dalla cronologia (null finché non arriva) e le sessioni vive, che una riga può aprire.
   const out = $derived(kpiPage ? kpiOutcomes(kpiPage, now) : null)
   // Il riassunto a sezione chiusa (Franz 31/10 01:15): quanti esiti, quanti falliti, l'ora dell'ultimo.
@@ -1067,7 +1068,7 @@
          intestazioni dei gruppi (stile «Studio e Diretta», 30/10). -->
     <div class="list lit">
       {#if !bf}{@render orphanList()}{/if}{#each serveShown as b (b.key)}{@render serveEntry(b.name)}{/each}
-      {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, group)}{@render fleetSubs(r.session)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{/each}
+      {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}><div class="cwc">{@render card(r, group)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{@render fleetSubs(r.session)}</div>{/each}
     </div>
     {#if finished.length && !bf}<div class="after"><button class="tonal mini" onclick={askCloseFinished}>{t.closeFinished(finished.length)}</button></div>{/if}
     {#if !bf}<FavSection {st} />{/if}
@@ -2207,6 +2208,8 @@
   .mchip { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font: 700 12.5px/1 var(--display); color: var(--mc); background: color-mix(in srgb, var(--mc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--mc) 40%, transparent); transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
   .mchip:active { transform: scale(.94); }
   /* Franz 16/12 (revisione di «Ti aspetta»): la riga della domanda nella scheda, accento ambra a filo sinistro, niente riquadro. */
+  /* Il filo «al lavoro» sotto la scheda, non sotto i sottoagenti aperti (minore M8 del 15/12). */
+  .cwc { position: relative; }
   .rline { display: flex; align-items: center; gap: 8px; min-height: 26px; padding-left: 8px; border-left: 2px solid var(--wait); }
   .rline .rh { display: inline-flex; flex: none; color: var(--wait); }
   .rline .rq { flex: 1; min-width: 0; font-size: 14px; color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -2040,8 +2040,9 @@
   // solo se il relay ha l'op.
   let fdRuns = $state<FdRuns | null>(null)
   let fdRunsAsked = 0
+  // Senza l'op (relay vecchio, altro trasporto) i run letti prima non restano a schermo (minore M11 del 15/12).
   $effect(() => {
-    if (!tr || !st.ops?.includes('fd_runs')) return
+    if (!tr || !st.ops?.includes('fd_runs')) { untrack(() => { fdRuns = null; fdRunsAsked = 0 }); return }
     void st.ts
     const at = nowS()
     if (at - fdRunsAsked < 300) return
