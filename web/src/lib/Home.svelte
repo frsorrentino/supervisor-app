@@ -39,7 +39,8 @@
   import { homeGlyph } from './permissionModes'
   import { getContext, tick, untrack } from 'svelte'
   import { flip } from 'svelte/animate'
-  import { fade, slide } from 'svelte/transition'
+  import { fade, fly, slide } from 'svelte/transition'
+  import { cubicOut } from 'svelte/easing'
   import { bounceEase, bounceMs, finishScrollAllowed, fold, gather, pass, reducedMotion } from './motion'
   import FavSection from './FavSection.svelte'
   import { favMenuOf, favoritesOf } from './favorites'
@@ -86,7 +87,6 @@
   import SiteAvatar from './SiteAvatar.svelte'
   import { favicons, ringOf } from './favicons.svelte'
   import CatIcon from './CatIcon.svelte'
-  import Icon from './Icon.svelte'
   import { BOARD_MAX, DEFAULT_CATS, EDGE, FOLDING, board as boardKeys, catFor, catKeys, catOrder, toTop as toBoard, fromTop as offBoard, decode as decodeCats, dragCats, encode as encodeCats, flat as flatCats, settle, toggle as toggleCat, top as topOf, type Cat, type CatId, type HomeKey } from './homeCats'
   import { DEFAULT_ORDER, dragTarget, normalize as normalizeOrder, orderArg, overSlot, pinnable, pinned, release, slotKey, type HomeSection } from './homeOrder'
   import { monthName, pagellaRows } from './conti'
@@ -1024,7 +1024,7 @@
      YOU nella riga della quota, sotto le sue domande MCP (si risponde sul posto), le sue reply (aprono la scheda «Ti aspetta») e i sottoagenti. -->
 {#snippet serveEntry(name: string)}
   {@const b = serveSess.find(x => x.name === name)}
-  {#if b}<div class="cw" data-row={b.name} data-serve={b.key}>{@render card(b.r[0], b.r[1], b === serveSess[0] ? 'first' : 'on')}{#each b.es as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{#each perTeReplies[b.name] ?? [] as v (v.key)}<button class="rply" data-testid="scheda-reply" onclick={() => onWait(v.key)}><span class="ri" aria-hidden="true"><Icon name="question" size={20} /></span><span class="rt"><small>{t.perTeGroup.aspetta}</small>{v.title}</span><span class="rgo">{t.cmpReply}</span></button>{/each}{@render fleetSubs(b.r[0].session)}</div>{/if}
+  {#if b}<div class="cw" data-row={b.name} data-serve={b.key}>{@render card(b.r[0], b.r[1], b === serveSess[0] ? 'first' : 'on')}{#each b.es as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{@render fleetSubs(b.r[0].session)}</div>{/if}
 {/snippet}
 <!-- Le domande di una sessione che non c'è più: in cima alla lista di Sessioni. -->
 {#snippet orphanList()}{#each orphanAsks as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{/snippet}
@@ -1604,7 +1604,14 @@
         </div>
       {/if}
       {/snippet}
-      {#if group === 'working' && !open && s.tool}
+      {#if perTeReplies[s.name]?.length}{@const rv = perTeReplies[s.name]}
+        <!-- Franz 16/12 (revisione di «Ti aspetta»): la domanda una volta sola, in una riga al posto del sottotitolo: la mano di «Per te»,
+             la domanda con l'ellissi, «Rispondi» che apre la sua scheda; l'accento ambra a filo sinistro. Più domande: «+N». -->
+        <div class="rline" data-testid="scheda-reply-riga" in:fly={{ y: 4, duration: reducedMotion() ? 0 : 180, easing: cubicOut }}>
+          <span class="rh" aria-hidden="true"><CatIcon name="hand" size={15} /></span><span class="rq">{rv[0].title}</span>{#if rv.length > 1}<span class="rn">+{rv.length - 1}</span>{/if}
+          <button class="rgo" data-testid="scheda-reply" onclick={(e) => { e.stopPropagation(); onWait(rv[0].key) }}>{t.cmpReply}</button>
+        </div>
+      {:else if group === 'working' && !open && s.tool}
         <!-- Chiusa, una sessione al lavoro è una riga: lo strumento, da quanto dura il turno, il contesto (app-home-riordino-29-10). -->
         {@const [tool, ...rest] = s.tool.split(' ')}
         <p class="meta mono2"><span class="tool">{tool}</span>{rest.join(' ')}</p>
@@ -2151,8 +2158,8 @@
   .inboard { gap: 0; border-top: 1px solid var(--line); }
   /* app-home-affectui-15-12 (Agent Fleet): la quota della settimana della sessione, mono e piccola; la barra del ramo di 2 px sotto la testata. */
   .shrow { display: flex; align-items: center; gap: 8px; height: 14px; margin: -2px 0; }
-  .share { flex: none; font-size: 11.5px; color: var(--tx2); }
-  .shbar { flex: 1; display: block; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--tx) 10%, transparent); overflow: hidden; }
+  .share { flex: none; margin-left: 2px; font-size: 11.5px; color: var(--tx2); white-space: nowrap; }
+  .shbar { flex: 1; min-width: 24px; display: block; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--tx) 10%, transparent); overflow: hidden; }
   .shbar i { display: block; height: 100%; border-radius: 1px; background: var(--tx2); }
   .fleetsubs { padding: 0 12px 0 56px; }
   .fleetsubs :global(.subs) { margin: 0 0 6px; }
@@ -2196,15 +2203,17 @@
   .dragg { position: fixed; z-index: 5; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px 0 14px; border-radius: 16px; background: var(--s3); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); pointer-events: none; }
   .dragg .ic { flex: 0 0 auto; }
   .sec.wait span, .sec.wait small { color: var(--wait); }
-  /* Franz 16/12 pomeriggio: la reply di una sessione sotto la sua riga in Sessioni, una riga ambra che apre la scheda «Ti aspetta». */
+  /* Franz 16/12 (Model Picker): il quadratino del modello sulla scheda, col colore della palette del 15/12; apre il pannello. */
   .mchip { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font: 700 12.5px/1 var(--display); color: var(--mc); background: color-mix(in srgb, var(--mc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--mc) 40%, transparent); transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
   .mchip:active { transform: scale(.94); }
-  .rply { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 4px; padding: 8px 14px; border-radius: 14px; background: var(--low); border: 1px solid color-mix(in srgb, var(--wait) 40%, transparent); color: var(--tx); text-align: left; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
-  .rply:active { transform: scale(.98); }
-  .rply .ri { display: inline-flex; color: var(--wait); }
-  .rply .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 15px; overflow-wrap: anywhere; }
-  .rply .rt small { font-size: 12px; font-weight: 600; color: var(--wait); }
-  .rply .rgo { flex: none; font-size: 14px; font-weight: 600; color: var(--wait); }
+  /* Franz 16/12 (revisione di «Ti aspetta»): la riga della domanda nella scheda, accento ambra a filo sinistro, niente riquadro. */
+  .rline { display: flex; align-items: center; gap: 8px; min-height: 26px; padding-left: 8px; border-left: 2px solid var(--wait); }
+  .rline .rh { display: inline-flex; flex: none; color: var(--wait); }
+  .rline .rq { flex: 1; min-width: 0; font-size: 14px; color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rline .rn { flex: none; font: 600 11.5px/1 var(--mono); color: var(--wait); }
+  .rline .rgo { flex: none; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 140ms ease; }
+  .rline .rgo:active { transform: scale(.96); }
+  @media (hover: hover) and (pointer: fine) { .rline .rgo:hover { background: color-mix(in srgb, var(--wait) 24%, transparent); } }
   .cw { position: relative; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow var(--spring-slow-t) var(--spring-slow); }
   .oksent { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 99px; background: var(--act); color: var(--on-act); font-weight: 600; transform-origin: right; animation: oksent var(--spring-bounce-t) var(--spring-bounce); }
   .oksent .ms { font-size: 16px; }
@@ -2291,7 +2300,10 @@
   .dup.need.first { color: var(--bg); background: var(--wait); animation: needs-pulse 2s ease-in-out infinite; }
   .shrow .dup.need { padding: 1px 8px; font-size: 10px; line-height: 12px; }
   @keyframes needs-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--wait) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
-  @media (prefers-reduced-motion: reduce) { .dup.need.first { animation: none; } }
+  /* Il respiro discreto delle altre: l'anello ambra si accende e si spegne piano. */
+  .dup.need:not(.first) { animation: needs-breathe 3.2s ease-in-out infinite; }
+  @keyframes needs-breathe { 0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 18%, transparent); } 50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .dup.need.first, .dup.need { animation: none; } }
   /* app-home-affectui-15-12: con la barra del ramo (Agent Fleet) la scheda chiusa cresce della sua riga, così la riga di stato resta intera. */
   .card.r.shut.shr { height: 104px; }
   .card.r.shut.shr.armed { height: auto; min-height: 104px; }
