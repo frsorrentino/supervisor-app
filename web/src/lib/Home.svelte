@@ -993,13 +993,7 @@
  <!-- Le voci In cima dentro il tabellone, sotto i tre numeri, al massimo quattro (app-utilizzo-una-barra-03-11): la fascia separata non c'è più. -->
  <!-- app-tabellone-utilizzo-a-13-11 (Franz 13/11 15:41 e 15:46): sotto i tre blocchi niente riga degli esiti, che restano nelle voci
       della Home al loro posto; qui si aprono solo i dettagli dell'utilizzo. -->
- <!-- Franz 16/12 (via master): niente sopra il tabellone. «Serve te» è il primo gruppo e «Budget» il secondo, richiudibili e ricordati come
-      gli altri (toggleSec); chiuso, Budget dice nella riga la percentuale della settimana, che con Time Split non sta nei blocchi. -->
- {#if !part}{@render secServe()}{/if}
- {#if budget}<div class="hsec inboard" data-entra data-testid="home-budget">{@render sec('budget', t.budgetTitle, 'data_usage', null, 'home-sez-budget', !open.budget ? budgetLine : null)}{#if open.budget}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div></div>{/if}</div>{/if}
- {#if usageCell}
-   {#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}
- {/if}
+ {#if usageCell && !budgetSplit}{#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}{/if}
  <!-- app-posizioni-sistema-27-11 (Franz 27/11 21:27): Sessioni è la prima voce del tabellone, come una messa a mano (boardKeys in
       homeCats): la riga con la freccia, aperta la lista e sotto Chiuse; senza sessioni resta la riga di Chiuse. Non si prende e niente le
       va sopra; resta aperta anche mentre si trascina una voce del tabellone, perché chiudendosi farebbe salire la voce oltre il bordo, fuori da In cima. Poi l'allarme e le voci di Franz. -->
@@ -1007,6 +1001,13 @@
  <!-- app-tabellone-aggancio-13-12 (Franz 13/12 09:17, variante A «Lastra»): la fascia «Avvisi e suggerimenti» e la riga Sessioni sono voci
       del tabellone, attaccate col filo di 1 px; al primo disegno e quando arrivano salgono da sotto e si agganciano (aggancio.ts). -->
  {#if rows[0] === 'sessions'}<div class="hsec inboard" data-entra data-aggancio-host use:agganciaHost={{ band: !!band && showsSessions, sessions: showsSessions && sessionsAny }} data-testid="home-sessioni" data-vt={vt('sessions')} style:--vt={vt('sessions')}>{@render secSessions()}{#if open.sessions || !sessionsAny}{@render secClosed()}{/if}</div>{/if}
+ <!-- Franz 16/12 (via master): niente sopra il tabellone. «Serve te» e «Budget» sono gruppi del tabellone, sotto Avvisi e
+      suggerimenti e Sessioni, che restano in cima (Franz 16/12, seconda correzione); richiudibili e ricordati come
+      gli altri (toggleSec); chiuso, Budget dice nella riga la percentuale della settimana, che con Time Split non sta nei blocchi. -->
+ {#if !part}{@render secServe()}{/if}
+ {#if budget}<div class="hsec inboard" data-entra data-testid="home-budget">{@render sec('budget', t.budgetTitle, 'data_usage', null, 'home-sez-budget', !open.budget ? budgetLine : null)}{#if open.budget}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div></div>{/if}</div>{/if}
+ <!-- Con Time Split i dettagli dell'utilizzo si aprono sotto Budget, da dove si toccano; senza, sotto i tre blocchi come prima. -->
+ {#if usageCell && budgetSplit}{#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}{/if}
  {#if pin && !(usageCell && pin === 'usage')}<div class="hsec inslot" data-entra data-testid="slot-in-alto">{@render secOf(pin)}</div>{/if}
  {#each rows.filter(k => k !== 'sessions') as k (k)}
    <div class="hsec onboard inboard" data-entra class:held={k === dragKey}>{@render secOf(k)}</div>
