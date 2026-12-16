@@ -23,7 +23,7 @@
   import Kpi17 from './Kpi17.svelte'
   import Kpi7 from './Kpi7.svelte'
   import BudgetStrip from './BudgetStrip.svelte'
-  import { budgetStrip } from './budget'
+  import { budgetStrip, modelColor } from './budget'
   import { shareFill, shareLabel } from './fleet'
   import { servePile } from './blocked'
   import type { Voce } from './perTe'
@@ -91,7 +91,7 @@
   import { DEFAULT_ORDER, dragTarget, normalize as normalizeOrder, orderArg, overSlot, pinnable, pinned, release, slotKey, type HomeSection } from './homeOrder'
   import { monthName, pagellaRows } from './conti'
   import { dataAge, elapsedPct, H5_S, paceText, resetLine, resetText, usageAlarm, W7_S, weekSlot } from './utilizzo'
-  import { resetLabel } from './header'
+  import { resetLabel, shortModel } from './header'
   import { glyphOf, span as spanOf, type GlyphKind } from './rail'
   import { badge as badgeOf, GREY, personal } from './badge'
 
@@ -112,12 +112,12 @@
   import type { MonitorCard, MonitorsSummary } from './contract'
   import { agganciaHost } from './aggancio'
   import { entrataHome, type Entrata } from './entrataHome'
-  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeReplies = {}, onWait = () => {}, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
+  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeReplies = {}, onWait = () => {}, onModel = null, onAgents = null, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
     suggestionNames?: string[]
     /** I corpi delle voci del programma del 01/11, gli stessi delle pagine: si aprono sul posto (Franz 02/11 08:05). */
     newBody?: Snippet<[string]>
     /** Franz 16/12: per sessione, la reply aperta più vecchia; le reply sotto la riga, `onWait` apre la loro scheda; i compiti che «Per te» ha già. */
-    perTeWait?: Record<string, number>; perTeReplies?: Record<string, Voce[]>; onWait?: (id: string) => void; perTeTasks?: ReadonlySet<string>
+    perTeWait?: Record<string, number>; perTeReplies?: Record<string, Voce[]>; onWait?: (id: string) => void; onModel?: ((name: string) => void) | null; onAgents?: ((name: string) => void) | null; perTeTasks?: ReadonlySet<string>
     /**
      * app-riall-2-viste-16-11 (direzione A): con la lista unica Decidi e Verifica diventano «Per te», Dalla master per sessione. Le righe
      * (anche i risultati da guardare), aperta o chiusa e la prima voce le calcola l'app, che le ha per tutte le viste.
@@ -1351,7 +1351,7 @@
 <!-- app-home-affectui-15-12 (Agent Fleet): i sottoagenti della sessione sotto la sua card (SubagentsFold, la sezione del 23/11), fuori
      dalla card chiusa che ha l'altezza fissa; uno solo aperto per volta. -->
 {#snippet fleetSubs(s: Session)}
-  {#if s.subagents && s.subagents.n > 0}<div class="fleetsubs" data-testid="flotta-sottoagenti"><SubagentsFold subs={s.subagents} {now} onAll={onSubagents && st.ops?.includes('subagents') ? () => onSubagents!(s.name) : null} isOpen={fleetOpen === s.name} onToggle={() => (fleetOpen = fleetOpen === s.name ? null : s.name)} /></div>{/if}
+  {#if s.subagents && s.subagents.n > 0}<div class="fleetsubs" data-testid="flotta-sottoagenti"><SubagentsFold subs={s.subagents} {now} onAll={onSubagents && st.ops?.includes('subagents') ? () => onSubagents!(s.name) : null} onViews={onAgents ? () => onAgents!(s.name) : null} isOpen={fleetOpen === s.name} onToggle={() => (fleetOpen = fleetOpen === s.name ? null : s.name)} /></div>{/if}
 {/snippet}
 {#snippet card(r: Row, group: Group, need: 'first' | 'on' | null = null)}
     {@const s = r.session}
@@ -1450,6 +1450,8 @@
         <!-- Contratto 1.177 (design §6): la sessione di una cartella condivisa porta il nome dell'accesso, in lilla. -->
         {#if s.guest}<span class="dup guest">{s.guest.toUpperCase()}</span>{/if}
         <!-- La quota 5h sta una volta sola, nel tabellone; qui il contesto e l'ora dell'ultimo rosso di oggi. -->
+        <!-- Franz 16/12 (Model Picker): il quadratino del modello col suo colore e l'iniziale apre la sessione sul Model Picker. -->
+        {#if s.model && onModel && s.state !== 'gone'}{@const ml = shortModel(s.model) ?? s.model.id}<button class="mchip" style:--mc={modelColor(s.model.id)} data-testid="scheda-modello" aria-label="{t.modelTitle}: {ml}" title={ml} onclick={(e) => { e.stopPropagation(); onModel(s.name) }}>{ml.replace(/^claude-/i, '').charAt(0).toUpperCase()}</button>{/if}
         {#if s.context != null && (group === 'waiting' || group === 'working')}<span class="mono">{t.ctx(s.context)}</span>{/if}
         {#if group !== 'waiting' && lastRed.get(s.name)}<span class="redtag"><StateGlyph kind="red" size={14} />{hhmm(lastRed.get(s.name)!)}</span>{/if}
         {#if part === 'sessions'}<button class="apri" onclick={(e) => { e.stopPropagation(); onPick(s.name) }}>{t.deskOpen}</button>{/if}
@@ -2195,6 +2197,8 @@
   .dragg .ic { flex: 0 0 auto; }
   .sec.wait span, .sec.wait small { color: var(--wait); }
   /* Franz 16/12 pomeriggio: la reply di una sessione sotto la sua riga in Sessioni, una riga ambra che apre la scheda «Ti aspetta». */
+  .mchip { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font: 700 12.5px/1 var(--display); color: var(--mc); background: color-mix(in srgb, var(--mc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--mc) 40%, transparent); transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
+  .mchip:active { transform: scale(.94); }
   .rply { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 4px; padding: 8px 14px; border-radius: 14px; background: var(--low); border: 1px solid color-mix(in srgb, var(--wait) 40%, transparent); color: var(--tx); text-align: left; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
   .rply:active { transform: scale(.98); }
   .rply .ri { display: inline-flex; color: var(--wait); }

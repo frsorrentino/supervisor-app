@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Session, State } from './contract'
+  import type { Session, State, Subagents } from './contract'
+  import AgentViews from './AgentViews.svelte'
   import { notes as notesOf, quotaLabel, resetLabel, tone, type Tone } from './header'
   import type { Glyph } from './permissionModes'
   import LongText from './LongText.svelte'
@@ -12,13 +13,15 @@
   // poi obiettivo, priorità e finestra, a capo. Le modifiche hanno la loro scheda. Il pannello resta nella testata (Header), una volta
   // sola: qui `tune` e i tocchi. app-barra-stato-28-11: l'anellino del contesto è uscito dal campo e sta nella barra di stato, che apre
   // questa scheda; il contesto ha qui la sua riga, che apre il suo foglio (handoff, compatta, finestra più grande).
-  let { s, st, tune, onTune, onUsage, onCtx = null }: {
+  let { s, st, tune, onTune, onUsage, onCtx = null, onSubagents = null }: {
     s: Session; st: State
     /** Modello ed effort come li mostra la testata, con la scelta appena fatta; il segno dei permessi; il puntino del consiglio. */
     tune: { label: string; glyph: Glyph; permTitle: string; tunable: boolean; dot: boolean } | null
     onTune: (anchor: HTMLElement) => void; onUsage: () => void
     /** Il foglio del contesto; null = spento (nessuna scelta dal relay, sessione chiusa). */
     onCtx?: (() => void) | null
+    /** L'elenco intero dei sottoagenti (op `subagents`), per le viste agenti in cima. */
+    onSubagents?: (() => Promise<Subagents | null>) | null
   } = $props()
   const quota = $derived(st.quota[s.account])
   const reset = $derived(resetLabel(quota?.reset_h5, st.ts))
@@ -29,6 +32,8 @@
 </script>
 
 <div class="dt" data-rows data-testid="dettagli">
+  <!-- Franz 16/12 (via master, opzione A): le viste agenti in cima a Dettagli quando la sessione ha lanciato sottoagenti. -->
+  {#if s.subagents?.n}<AgentViews subs={s.subagents} ctx={s.state !== 'gone' ? s.context ?? null : null} now={st.ts} onAll={st.ops?.includes('subagents') ? onSubagents : null} />{/if}
   {#if tune}
     <button class="dr" disabled={!tune.tunable} data-testid="dettagli-modello" onclick={(e) => onTune(e.currentTarget)}>
       <span class="dl">{t.detailsModel}</span>

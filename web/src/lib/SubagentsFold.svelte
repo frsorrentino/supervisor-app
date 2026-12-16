@@ -11,7 +11,9 @@
   // quanto ha lavorato; «Tutti e N» chiede al PC l'elenco intero (op `subagents`, fino a 30). Contratto 1.158.
   // app-home-affectui-15-12 (Agent Fleet): nella card della flotta la sezione è guidata da fuori (`isOpen`, `onToggle`), così se ne apre
   // una sola per volta; il quadratino col colore del modello accanto a ogni riga (la palette del 15/12).
-  let { subs, now, onAll = null, isOpen = null, onToggle = null }: { subs: Subagents; now: number; onAll?: (() => Promise<Subagents | null>) | null
+  let { subs, now, onAll = null, isOpen = null, onToggle = null, onViews = null }: { subs: Subagents; now: number; onAll?: (() => Promise<Subagents | null>) | null
+    /** Franz 16/12: apre la sessione su Dettagli, dove stanno le viste agenti (Corsie e albero). */
+    onViews?: (() => void) | null
     isOpen?: boolean | null; onToggle?: (() => void) | null } = $props()
   let own = $state(false)
   const open = $derived(isOpen ?? own)
@@ -53,6 +55,7 @@
     {:else if full}
       <button class="all" onclick={() => (full = null)}>{t.subagentsFewer}</button>
     {/if}
+    {#if onViews}<button class="all views" data-testid="sottoagenti-viste" onclick={onViews}>{t.agents.open}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>{/if}
   </div></div>{/if}
 </div>
 
@@ -78,4 +81,5 @@
   .tm { font: 12px/18px var(--mono); color: var(--text2); white-space: nowrap; }
   .all { align-self: flex-start; min-height: 40px; padding: 0 2px; font-size: 13.5px; font-weight: 500; color: var(--busy); }
   .all:disabled { color: var(--text2); }
+  .all.views { display: inline-flex; align-items: center; gap: 2px; }
 </style>

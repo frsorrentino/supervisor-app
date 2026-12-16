@@ -22,6 +22,7 @@
   import { adviceOf, adviceSteps, ctxBand, handoffPrompt, tokens } from './masterService'
   import { heads, lend } from './headMore.svelte'
   import type { Snippet } from 'svelte'
+  import { modelColor } from './budget'
 
   // La testata della sessione (SheetHeader.kt): una riga con modello · effort in una pillola, la quota delle 5 ore con l'ora
   // dell'azzeramento, il contesto ad anello e il menu ⋮; sotto obiettivo, priorità e finestra. Su desktop a sinistra anche
@@ -197,7 +198,9 @@
     const w = vw < 600 ? vw - 24 : 380
     const left = vw < 600 ? 12 : Math.round(Math.max(12, Math.min((r?.left ?? 12) - 8, vw - w - 12)))
     tunePos = `top:${top}px;left:${left}px;width:${w}px;max-height:calc(100dvh - ${top + 16}px)`
-    tune?.showModal()
+    // Una pagina di sessione tolta durante la transizione non ha più il pannello nel documento.
+    if (!tune?.isConnected) return
+    tune.showModal()
     // Il fuoco sul pannello, non sulla ✕: l'anello attorno alla ✕ sembrava una scelta.
     tune?.querySelector<HTMLElement>('.tpi')?.focus()
   }
@@ -419,8 +422,8 @@
         {@const label = m.label ?? shortModel(m) ?? m.id}
         {@const on = sameModel(m.id, model?.id)}
         {@const kind = modelKind(m.id)}
-        <button class="tr" class:on role="radio" aria-checked={on} onclick={() => setModel(m)}>
-          <span class="circ">{label.charAt(0).toUpperCase()}</span>
+        <button class="tr" class:on role="radio" aria-checked={on} onclick={() => setModel(m)} style:--mc={modelColor(m.id)}>
+          <span class="msq" aria-hidden="true">{label.charAt(0).toUpperCase()}</span>
           <span class="tx">
             <span class="tt">{label}{#if !on && advice && sameModel(m.id, advice.model)}<span class="rec">{t.adviceTag}</span>{/if}</span>
             {#if on && modelNext}<span class="ts next">{t.tuneNextTurn}</span>{:else if kind}<span class="ts">{t.modelSub[kind]}</span>{/if}
@@ -528,9 +531,13 @@
   .use { margin: 12px 0 0 54px; padding: 9px 18px; border-radius: 999px; font-size: 14px; font-weight: 500; color: color-mix(in srgb, var(--advice) 30%, white); background: color-mix(in srgb, var(--advice) 24%, transparent); }
   .use:hover { filter: brightness(1.15); }
   .grp { margin: 16px 20px 6px; font: 500 12.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text2); }
-  .tr { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 10px 20px; }
+  /* Model Picker (Franz 16/12, mockup affectUI): il quadratino col colore del modello (palette del 15/12, budget.modelColor) e l'iniziale;
+     la riga scelta ha l'anello ambra e la spunta ambra. */
+  .tr { display: flex; align-items: center; gap: 14px; width: calc(100% - 16px); min-height: 64px; margin: 0 8px; padding: 10px 12px; border-radius: 16px; transition: background-color .15s; }
   .tr:hover, .tr.on { background: var(--high); }
-  .tr.on .circ { background: color-mix(in srgb, var(--busy) 25%, transparent); }
+  .tr.on { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wait) 60%, transparent); }
+  .tr.on .ok { color: var(--wait); }
+  .msq { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; font: 700 15px/1 var(--display); color: var(--mc); background: color-mix(in srgb, var(--mc) 14%, var(--high)); border: 1px solid color-mix(in srgb, var(--mc) 40%, transparent); }
   .tt { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 500; white-space: nowrap; }
   .ts { font-size: 12.5px; color: var(--text2); white-space: nowrap; overflow: hidden; }
   .ok { flex: none; color: var(--icon); }
