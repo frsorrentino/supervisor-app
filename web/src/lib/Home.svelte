@@ -86,6 +86,7 @@
   import SiteAvatar from './SiteAvatar.svelte'
   import { favicons, ringOf } from './favicons.svelte'
   import CatIcon from './CatIcon.svelte'
+  import Icon from './Icon.svelte'
   import { BOARD_MAX, DEFAULT_CATS, EDGE, FOLDING, board as boardKeys, catFor, catKeys, catOrder, toTop as toBoard, fromTop as offBoard, decode as decodeCats, dragCats, encode as encodeCats, flat as flatCats, settle, toggle as toggleCat, top as topOf, type Cat, type CatId, type HomeKey } from './homeCats'
   import { DEFAULT_ORDER, dragTarget, normalize as normalizeOrder, orderArg, overSlot, pinnable, pinned, release, slotKey, type HomeSection } from './homeOrder'
   import { monthName, pagellaRows } from './conti'
@@ -1023,7 +1024,7 @@
      YOU nella riga della quota, sotto le sue domande MCP (si risponde sul posto), le sue reply (aprono la scheda «Ti aspetta») e i sottoagenti. -->
 {#snippet serveEntry(name: string)}
   {@const b = serveSess.find(x => x.name === name)}
-  {#if b}<div class="cw" data-row={b.name} data-serve={b.key}>{@render card(b.r[0], b.r[1], b === serveSess[0] ? 'first' : 'on')}{#each b.es as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{#each perTeReplies[b.name] ?? [] as v (v.key)}<button class="rply" data-testid="scheda-reply" onclick={() => onWait(v.key)}><span class="ms" aria-hidden="true">help</span><span class="rt"><small>{t.perTeGroup.aspetta}</small>{v.title}</span><span class="rgo">{t.cmpReply}</span></button>{/each}{@render fleetSubs(b.r[0].session)}</div>{/if}
+  {#if b}<div class="cw" data-row={b.name} data-serve={b.key}>{@render card(b.r[0], b.r[1], b === serveSess[0] ? 'first' : 'on')}{#each b.es as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{#each perTeReplies[b.name] ?? [] as v (v.key)}<button class="rply" data-testid="scheda-reply" onclick={() => onWait(v.key)}><span class="ri" aria-hidden="true"><Icon name="question" size={20} /></span><span class="rt"><small>{t.perTeGroup.aspetta}</small>{v.title}</span><span class="rgo">{t.cmpReply}</span></button>{/each}{@render fleetSubs(b.r[0].session)}</div>{/if}
 {/snippet}
 <!-- Le domande di una sessione che non c'è più: in cima alla lista di Sessioni. -->
 {#snippet orphanList()}{#each orphanAsks as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{/snippet}
@@ -2196,7 +2197,7 @@
   /* Franz 16/12 pomeriggio: la reply di una sessione sotto la sua riga in Sessioni, una riga ambra che apre la scheda «Ti aspetta». */
   .rply { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 4px; padding: 8px 14px; border-radius: 14px; background: var(--low); border: 1px solid color-mix(in srgb, var(--wait) 40%, transparent); color: var(--tx); text-align: left; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
   .rply:active { transform: scale(.98); }
-  .rply .ms { font-size: 20px; color: var(--wait); }
+  .rply .ri { display: inline-flex; color: var(--wait); }
   .rply .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 15px; overflow-wrap: anywhere; }
   .rply .rt small { font-size: 12px; font-weight: 600; color: var(--wait); }
   .rply .rgo { flex: none; font-size: 14px; font-weight: 600; color: var(--wait); }
