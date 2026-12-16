@@ -9,15 +9,17 @@
   // larghezza della striscia, sotto una sopra l'altra.
   type Usage = { pct: number; tick: number | null; tone: string; label: string; open: boolean; reset?: string | null }
   // Revisione finale (I1): le due tile sono indipendenti; Time Split c'è con le origini e il blocco dell'utilizzo, Token Budget coi run.
-  let { split = null, usage = null, bars = null, working = false, onUsage }: {
+  let { split = null, usage = null, bars = null, working = false, onUsage, bare = false }: {
     split?: ReturnType<typeof timeSplit>; usage?: Usage | null; bars?: ReturnType<typeof tokenBars>; working?: boolean; onUsage: () => void
+    /** Franz 16/12: dentro la sezione Utilizzo, Time Split senza la riga del numero. */
+    bare?: boolean
   } = $props()
 </script>
 
-<!-- Franz 16/12: la striscia sta nel gruppo «Budget» del tabellone, che ha già il titolo e il filo sopra. -->
+<!-- Franz 16/12: la striscia sta nella sezione Utilizzo di Risorse, che ha già il titolo e il filo sopra. -->
 <section class="bud" data-testid="home-budget-striscia" aria-label={t.budgetTitle}>
   <div class="tiles" class:two={!!bars && !!split && !!usage}>
-    {#if split && usage}<TimeSplit {split} {usage} {working} {onUsage} />{/if}
+    {#if split && usage}<TimeSplit {split} {usage} {working} {onUsage} head={!bare} />{/if}
     {#if bars}<TokenBudget {bars} />{/if}
   </div>
 </section>

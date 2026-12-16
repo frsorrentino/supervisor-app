@@ -9,18 +9,13 @@
   // settimana. Movimento: i tick crescono da sinistra a onda una volta sola; con una sessione al lavoro l'ultimo tick «Sessioni» brilla
   // piano; puntando una voce della legenda gli altri tick sfumano. Riduci movimento: tutto fermo.
   type Usage = { pct: number; tick: number | null; tone: string; label: string; open: boolean; reset?: string | null }
-  let { split, usage, working = false, onUsage }: { split: NonNullable<ReturnType<typeof timeSplit>>; usage: Usage; working?: boolean; onUsage: () => void } = $props()
+  let { split, usage, working = false, onUsage, head = true }: { split: NonNullable<ReturnType<typeof timeSplit>>; usage: Usage; working?: boolean; onUsage: () => void; head?: boolean } = $props()
   let hot = $state<Origin | null>(null)
   const lastSession = $derived(split.ticks.lastIndexOf('sessions'))
   const fmt = (x: number) => x.toFixed(1).replace(/\.0$/, '').replace('.', lang === 'en' ? '.' : ',')
 </script>
 
-<button class="ts" data-testid="home-budget-split" aria-expanded={usage.open} onclick={onUsage}>
-  <span class="top">
-    <b class="n" style:color={usage.tone === 'var(--tx2)' ? null : usage.tone}><span use:odometro={usage.pct}></span><sup>%</sup></b>
-    <span class="lab"><span>{usage.label}</span>{#if usage.reset}<small data-testid="home-box-utilizzo-azzera">{usage.reset}</small>{/if}</span>
-    <span class="ms chev" aria-hidden="true">{usage.open ? 'expand_less' : 'expand_more'}</span>
-  </span>
+{#snippet origins()}
   <span class="cap">{t.budgetSplitTitle}</span>
   <span class="ticks" aria-hidden="true">
     {#each split.ticks as k, i}<i class:dim={hot && hot !== k} class:live={working && i === lastSession} style:--c={ORIGIN_COLOR[k]} style:--i={i}></i>{/each}
@@ -33,11 +28,26 @@
       </span>
     {/each}
   </span>
+{/snippet}
+<!-- Franz 16/12 (via master): nella sezione Utilizzo di Risorse la tile è senza la riga del numero (`head` falso), perché Utilizzo ha già la
+     barra della settimana: restano i tick per origine e la legenda. -->
+{#if head}
+<button class="ts" data-testid="home-budget-split" aria-expanded={usage.open} onclick={onUsage}>
+  <span class="top">
+    <b class="n" style:color={usage.tone === 'var(--tx2)' ? null : usage.tone}><span use:odometro={usage.pct}></span><sup>%</sup></b>
+    <span class="lab"><span>{usage.label}</span>{#if usage.reset}<small data-testid="home-box-utilizzo-azzera">{usage.reset}</small>{/if}</span>
+    <span class="ms chev" aria-hidden="true">{usage.open ? 'expand_less' : 'expand_more'}</span>
+  </span>
+  {@render origins()}
 </button>
+{:else}
+<div class="ts bare" data-testid="home-budget-split">{@render origins()}</div>
+{/if}
 
 <style>
   .ts { position: relative; display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 10px 12px 12px; text-align: left; color: var(--tx); cursor: pointer; }
   .ts:hover, .ts[aria-expanded='true'] { background: var(--s2); }
+  .ts.bare, .ts.bare:hover { cursor: default; background: none; }
   .ts:focus-visible { outline: 2px solid var(--tx); outline-offset: -2px; }
   .top { display: flex; align-items: flex-start; gap: 10px; padding-right: 22px; }
   .n { flex: none; font: 700 32px/1 var(--display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }

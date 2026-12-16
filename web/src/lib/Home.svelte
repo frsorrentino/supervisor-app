@@ -282,10 +282,7 @@
   // app-home-affectui-15-12 (Franz 15/12 18:11, scelta A): la striscia «Budget» nel tabellone. Time Split c'è con le origini della
   // settimana dell'account del blocco (contratto 1.86) e prende il posto del terzo blocco; Token Budget solo coi run di fable-director
   // (contratto 1.178). Senza origini il tabellone resta com'era.
-  const budget = $derived(!part ? budgetStrip(usageCell && week ? st.quota[week.account]?.w7_origins : null, fdRuns) : null)
-  const budgetSplit = $derived(budget?.split ?? null)
-  // Chiuso, il gruppo Budget dice nella riga la percentuale della settimana (con Time Split non sta nei blocchi) e i run oltre il gate.
-  const budgetLine = $derived([budget?.split && usageCell ? `${usageCell.pct}% ${usageCell.label}` : '', budget?.bars?.overN ? t.budgetRunsOver(budget.bars.overN) : ''].filter(Boolean).join(' · ') || null)
+  const budget = $derived(budgetStrip(week ? st.quota[week.account]?.w7_origins : null, fdRuns))
   // app-home-affectui-15-12 (Agent Fleet): nella flotta l'albero dei sottoagenti di una sessione sola per volta.
   let fleetOpen = $state<string | null>(null)
   const pin = $derived(slotKey(savedPin, weekAlarm))
@@ -534,7 +531,7 @@
   // (home-sections-2) teneva anche le aperture di partenza, non distinguibili da quelle scelte: si riparte una volta da chiuse.
   const SEC = 'home-sections-3'
   // app-avvisi-posizione-02-12 (proposte A e B): i suggerimenti in Bacheca si aprono da soli, coi primi tre.
-  const SEC_START = { budget: true, suggestions: true, sessions: true, lavori: false, esiti: false, usage: false, night: false, monitors: false }
+  const SEC_START = { suggestions: true, sessions: true, lavori: false, esiti: false, usage: false, night: false, monitors: false }
   // Nella PWA larga le voci In cima si aprono una volta nella loro colonna (app-in-cima-largo-03-11).
   $effect(() => { if (part && part !== 'top') for (const k of up) if (catFor(k) === part && !untrack(() => open[k])) open[k] = true })
   let open = $state<Record<string, boolean>>((() => { try { return { ...SEC_START, ...JSON.parse(localStorage.getItem(SEC) ?? '{}') } } catch { return { ...SEC_START } } })())
@@ -1002,11 +999,10 @@
 {#snippet secPagella()}{#if pagN && newBody && shows('tools')}{@render sec('pagella', t.pagellaTitle, 'svg:chart', String(pagN), 'home-pagella')}{@render nuovaBody('pagella' as HomeSection)}{/if}{/snippet}
 {#snippet slotBox()}
  {@const live = dragOrder ?? order}
- {@const rows = boardKeys(live.slice(0, edgeAt(live)).filter(k => k !== listSkip && !(usageCell && k === 'usage')), sessionsInBoard)}
+ {@const rows = boardKeys(live.slice(0, edgeAt(live)).filter(k => k !== listSkip), sessionsInBoard)}
  <!-- Le voci In cima dentro il tabellone, sotto i tre numeri, al massimo quattro (app-utilizzo-una-barra-03-11): la fascia separata non c'è più. -->
  <!-- app-tabellone-utilizzo-a-13-11 (Franz 13/11 15:41 e 15:46): sotto i tre blocchi niente riga degli esiti, che restano nelle voci
       della Home al loro posto; qui si aprono solo i dettagli dell'utilizzo. -->
- {#if usageCell && !budgetSplit}{#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}{/if}
  <!-- app-posizioni-sistema-27-11 (Franz 27/11 21:27): Sessioni è la prima voce del tabellone, come una messa a mano (boardKeys in
       homeCats): la riga con la freccia, aperta la lista e sotto Chiuse; senza sessioni resta la riga di Chiuse. Non si prende e niente le
       va sopra; resta aperta anche mentre si trascina una voce del tabellone, perché chiudendosi farebbe salire la voce oltre il bordo, fuori da In cima. Poi l'allarme e le voci di Franz. -->
@@ -1014,12 +1010,9 @@
  <!-- app-tabellone-aggancio-13-12 (Franz 13/12 09:17, variante A «Lastra»): la fascia «Avvisi e suggerimenti» e la riga Sessioni sono voci
       del tabellone, attaccate col filo di 1 px; al primo disegno e quando arrivano salgono da sotto e si agganciano (aggancio.ts). -->
  {#if rows[0] === 'sessions'}<div class="hsec inboard" data-entra data-aggancio-host use:agganciaHost={{ band: !!band && showsSessions, sessions: showsSessions && sessionsAny }} data-testid="home-sessioni" data-vt={vt('sessions')} style:--vt={vt('sessions')}>{@render secSessions()}{#if open.sessions || !sessionsAny}{@render secClosed()}{/if}</div>{/if}
- <!-- Franz 16/12 (via master): «Budget» è un gruppo del tabellone sotto Avvisi e suggerimenti e Sessioni, richiudibile e ricordato come
-      gli altri (toggleSec); chiuso dice nella riga la percentuale della settimana, che con Time Split non sta nei blocchi. -->
- {#if budget}<div class="hsec inboard" data-entra data-testid="home-budget">{@render sec('budget', t.budgetTitle, 'data_usage', null, 'home-sez-budget', !open.budget ? budgetLine : null)}{#if open.budget}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} onUsage={() => toggleSec('usage')} /></div></div>{/if}</div>{/if}
- <!-- Con Time Split i dettagli dell'utilizzo si aprono sotto Budget, da dove si toccano; senza, sotto i tre blocchi come prima. -->
- {#if usageCell && budgetSplit}{#if open.usage && usage}<div class="hsec onboard inboard" data-entra bind:this={usageEl}><div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div></div>{/if}{/if}
- {#if pin && !(usageCell && pin === 'usage')}<div class="hsec inslot" data-entra data-testid="slot-in-alto">{@render secOf(pin)}</div>{/if}
+ <!-- Franz 16/12 (via master): «Budget» non sta più nel tabellone ma in Risorse, dentro Utilizzo (secUsage); col terzo blocco va via anche la
+      % della settimana, che resta per sessione sulle righe. Un utilizzo vicino al limite entra da solo nel tabellone (pin, slotKey). -->
+ {#if pin}<div class="hsec inslot" data-entra data-testid="slot-in-alto">{@render secOf(pin)}</div>{/if}
  {#each rows.filter(k => k !== 'sessions') as k (k)}
    <div class="hsec onboard inboard" data-entra class:held={k === dragKey}>{@render secOf(k)}</div>
  {/each}
@@ -1028,7 +1021,7 @@
   {#if allDone && (!part || part === 'you')}<div class="alldone" data-testid="tutto-fatto"><svg viewBox="0 0 24 24" width="32" height="32"><path pathLength="1" d="M5 12.5l5 5L20 7" /></svg></div>{/if}
 <!-- Proposta 7 (compito app-kpi-piccole-25-10): tre cifre in testa alla home, prima delle sezioni. Il primo box è l'unico
      avviso di chi aspetta: niente più banner giallo né «N per te» qui (app-home-riordino-29-10). -->
-{#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={usageCell} split={!!budgetSplit} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
+{#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={null} split={true} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
 <!-- L'ordine (Franz 29/10 20:48, app-home-riordino-29-10): chi aspetta te, le sessioni, i lavori, gli esiti di oggi; poi
      in «Altro» Utilizzo, Sistema, Plugin e Chiuse col numero in vista. La Notte sta nei Lavori (stile «Studio e Diretta»). -->
 <!-- Ti aspettano si fonde con Sessioni (Franz 02/11 21:41, app-home-nomi-02-11): le sessioni ferme su una domanda e gli ok senza
@@ -1184,8 +1177,7 @@
     <!-- Nella plancia Utilizzo sta aperto in cima alla colonna col suo grafico (pwa2, 30/10). -->
     <div class="sec static"><span class="ic"><span class="ms">data_usage</span></span><span class="st">{t.homeUsage}</span></div>
     <div class="card wrows"><div class="footer exp" class:flash={usageFlash} bind:this={usageEl}>{@render usage()}</div></div>
-  {:else if usageCell}
-    <!-- L'utilizzo è il terzo blocco del tabellone: qui niente, i dettagli si aprono nella riga sotto (slotBox). -->
+    {@render budgetIn()}
   {:else if usage && showUsage && !part}
     <div class="secwrap" bind:this={usageEl}>{#if week && (listSkip === 'usage' || (up as string[]).includes('usage'))}
       <!-- Nel tabellone Utilizzo è una riga con la sua barra (app-utilizzo-una-barra-03-11); con l'allarme la riga è ambra e dice la
@@ -1200,9 +1192,12 @@
         <span class="rt">{a ? [`${pct}%`, reset ? t.quotaResetsAt(reset) : null].filter(Boolean).join(' · ') : t.usageWeekPct(pct)}</span><span class="ms tog" class:up={open.usage}>expand_more</span>
       </button>
     {:else}{@render sec('usage', t.homeUsage, 'data_usage', null, 'home-sez-utilizzo', usageLine)}{/if}</div>
-    {#if open.usage}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div></div></div>{/if}
+    {#if open.usage}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div>{@render budgetIn()}</div></div>{/if}
   {/if}
 {/snippet}
+<!-- Franz 16/12 (via master): Budget è osservazione, non azione: sta in Utilizzo, sotto le barre. Time Split senza la riga del numero (la
+     settimana la dice già Utilizzo): dove è andata la settimana per origine; accanto i run di fable-director contro il gate. -->
+{#snippet budgetIn()}{#if budget}<div class="card wrows budin" data-testid="home-budget"><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} bare onUsage={() => {}} /></div>{/if}{/snippet}
 {#snippet secSystem()}
   {#if sys && shows('tools')}
     {@render sec('system', t.homeSystem, 'memory', null, 'home-sez-sistema', sysOpen ? null : summaryLine(sys, lang), { isOpen: sysOpen, onclick: () => (sysManual = { level: sys.level, open: !sysOpen }), dot: sysOpen || sys.level === 'green' ? null : SYS_TONE[sys.level] })}
@@ -2285,6 +2280,8 @@
      secondo il contenuto. */
   .card.r.shut { height: 86px; overflow: hidden; }
   /* «Serve te» (Franz 16/12): il segno «Needs you» nella testa della scheda, ambra; pieno e pulsante sulla prima voce. */
+  /* Franz 16/12: Budget dentro Utilizzo, una carta sotto le barre. */
+  .budin { margin-top: 8px; padding: 0; overflow: hidden; }
   .dup.need { color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); }
   .dup.need.first { color: var(--bg); background: var(--wait); animation: needs-pulse 2s ease-in-out infinite; }
   .shrow .dup.need { padding: 1px 8px; font-size: 10px; line-height: 12px; }
