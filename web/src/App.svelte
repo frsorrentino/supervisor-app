@@ -98,11 +98,12 @@
   import PerTe from './lib/PerTe.svelte'
   import VoceList from './lib/VoceList.svelte'
   import PerTeGruppi from './lib/PerTeGruppi.svelte'
-  import type { ServeHook } from './lib/blocked'
   import { canResume, inStandBy } from './lib/standby'
   import { filePending, fileProgress } from './lib/fileProgress.svelte'
   import { boxOpen, boxToggle } from './lib/riquadri.svelte'
   import { applyClosed, openWaits, perTeGroups, readResults, readWaits } from './lib/attese.svelte'
+  import { splitReplies } from './lib/perTe'
+  import { boardFilter } from './lib/boardFilter.svelte'
   import { closedIds, isDecide, isVerify, perSession } from './lib/attese'
   import AppBar, { type Page as PageName } from './lib/AppBar.svelte'
   import RootSheet from './lib/RootSheet.svelte'
@@ -1037,11 +1038,14 @@
   const resSig = $derived(`${st.results?.n_unseen ?? 0}|${(st.results?.items ?? []).map(r => r.id).join(',')}`)
   let askedRes: string | null = null
   $effect(() => { const sig = resSig; if (!unified || !st.ops?.includes('results') || !tr || sig === askedRes) return; askedRes = sig; untrack(() => void readResults(run)) })
-  const perTeG = $derived(unified ? perTeGroups() : [])
+  // Franz 16/12 pomeriggio (via master): una sessione sta solo in Sessioni. Le sue reply escono da «Per te» e vanno sotto la sua riga
+  // (perTe.splitReplies); in «Per te» restano Decidi, Prova, Verifica e le reply senza sessione.
+  const perTeSplit = $derived(unified ? splitReplies(perTeGroups()) : { groups: [], replies: {} })
+  const perTeG = $derived(perTeSplit.groups)
   const perTeRows = $derived(perTeG.reduce((n, g) => n + g.voci.length, 0))
-  // Franz 16/12: la sessione con una voce che aspetta Franz (non una verifica) entra in «Per te» con la sua scheda; gli ok che «Per te»
+  // La sessione con una reply aperta aspetta Franz da quella più vecchia: sta in cima a Sessioni col segno NEEDS YOU. Gli ok che «Per te»
   // elenca già non tornano in Lavori.
-  const perTeWait = $derived(Object.fromEntries(perTeG.flatMap(g => { const w = g.voci.filter(v => v.group !== 'verifica'); return g.session && w.length ? [[g.session, Math.min(...w.map(v => v.since))]] : [] })))
+  const perTeWait = $derived(Object.fromEntries(Object.entries(perTeSplit.replies).map(([n, v]) => [n, Math.min(...v.map(x => x.since))])))
   const perTeTasks = $derived(new Set((uItems ?? []).map(w => w.task).filter((x): x is string => !!x)))
   // app-standby-per-te-26-11 (contratto 1.163): i compiti messi da parte col tasto «Stand by», in fondo a «Per te»; «Riprendi» col relay che lo sa fare.
   const standbyList = $derived(inStandBy(st.commitments))
@@ -1506,9 +1510,9 @@
   function openAlert(a: Alert, from: string | null = null) {
     if (a.type === 'finished') { seenAlerts = new Set([...seenAlerts, alertKey(a)]); pick(a.session) }
     else if (a.sessions.length === 1) pick(a.sessions[0])
-    else openQueue(from)
+    // Una sola coda (Franz 16/12 pomeriggio): più sessioni ferme si vedono in Sessioni col filtro «ferme», non nella pagina «Ti aspettano».
+    else { void from; openPage(null); boardFilter.on = 'aspetta' }
   }
-  const openQueue = (from: string | null = null) => { queueSkip = from; openPage('queue') }
   // Il tocco su una scheda della home: sulla plancia apre e chiude la sua colonna (Franz, 05/10 11:09), sul telefono apre.
   // Il clic sulla scheda va al posto della colonna in vista; già in colonna la illumina invece di chiuderla (Franz 04/11,
   // app-scheda-sostituisce-04-11). Il + nel bordo aggiunge, il filo chiude.
@@ -2142,14 +2146,14 @@
 {#snippet sessionTodo(name: string)}<CinqueMinuti rows allOpen only={(g) => g.items.some(i => i.session === name)} onAsk={(x) => sendTo(MASTER, x)} {st} {run} onApprove={approve} onDone={(i) => { if (i.kind === 'needs_you' && i.session) attentionDone({ kind: 'needs_you', ref: i.session, since: i.since }); else { const c = st.commitments?.find(x => x.task === i.task); if (c) doneForPerson(c) } }} />{#if todo[name]?.v}<DaProvare {run} only={(p) => provaSession(p) === name} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFiles={cardFilesFn} share={st.share} />{/if}{/snippet}
 {#snippet decisionsBody(rows = false)}<CinqueMinuti {rows} onWait={openWait} only={(g) => !decOfSession(g)} onAsk={(x) => sendTo(MASTER, x)} {st} {run} onApprove={approve} onDone={(i) => { if (i.kind === 'needs_you' && i.session) attentionDone({ kind: 'needs_you', ref: i.session, since: i.since }); else { const c = st.commitments?.find(x => x.task === i.task); if (c) doneForPerson(c) } }} />{/snippet}
 <!-- I corpi delle voci del programma del 01/11, gli stessi delle pagine: si aprono sul posto nella home (Franz 02/11 08:05). -->
-{#snippet sectionBody(k: string, serve: ServeHook | null = null)}
+{#snippet sectionBody(k: string)}
   {#if k === 'seguiti'}<Seguiti {run} summary={st.seguiti} onLavori={() => openPage('lavori')} onMaster={() => { openPage(null); pick(MASTER) }} />
   {:else if k === 'prima_raccolta'}<PrimaRaccolta {run} summary={st.prima_raccolta} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFeatures={() => openPage('features')} />
   <!-- Verifica (app-tocca-sezioni-06-11): le prove, poi i lavori consegnati da guardare. -->
   <!-- app-riall-1-dati-16-11: con la lista unica Verifica elenca le voci verify di tutte le sessioni, per intero. -->
   {:else if k === 'prove'}{#if uItems}<VoceList {run} items={uItems.filter(isVerify)} now={st.ts} testid="verifica-voci" onOpenWait={openWait} />{:else if st.prove && st.prove.n + st.prove.ko + st.prove.red > 0}<DaProvare {run} onWait={openWait} only={(p) => { const s = provaSession(p); return !(s && liveSet.has(s)) }} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFiles={cardFilesFn} share={st.share} />{/if}{#if st.results?.n_unseen}{@render guardare('body')}{/if}
   <!-- Prima raccolta sta dentro Decidi finché c'è (app-sezioni-accorpate-03-11, scelta A). -->
-  {:else if k === 'decisioni'}{#if uItems}<PerTeGruppi {run} groups={perTeG} {serve} now={st.ts} current={wide ? (cols.length === 1 ? cols : perTeFocus && cols.includes(perTeFocus.session) ? [perTeFocus.session] : []) : []} focus={perTeFocus} onSession={(n) => { openPage(null); pick(n) }} onOpenWait={openWait}
+  {:else if k === 'decisioni'}{#if uItems}<PerTeGruppi {run} groups={perTeG} now={st.ts} current={wide ? (cols.length === 1 ? cols : perTeFocus && cols.includes(perTeFocus.session) ? [perTeFocus.session] : []) : []} focus={perTeFocus} onSession={(n) => { openPage(null); pick(n) }} onOpenWait={openWait}
     onOpenResult={(id, s) => { watchSession = s; watchOpenId = id; openPage('guardare') }} reread={() => void readResults(run)} onAnswered={(w) => waitCardsRefresh(w)} standby={standbyList} canResume={standbyOk} />{:else}{#if st.prima_raccolta}<PrimaRaccolta {run} summary={st.prima_raccolta} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFeatures={() => openPage('features')} />{/if}{#if st.decisions?.n}{@render decisionsBody(true)}{/if}{/if}
   {:else if k === 'da_guardare'}{@render guardare('body')}
   {:else if k === 'rendiconti'}<Rendiconti page={contiPage} failed={contiFailed} onLoad={(m, p) => void loadConti(m, p)} onAsk={askDraft} />
@@ -2161,7 +2165,7 @@
   onExternal={(r) => fileAction(r.session ?? '', r.path, 'open', `result:${r.id}:${r.path}`)} onExternalFile={(r, f) => fileAction(r.session ?? '', f.path, 'open', `result:${r.id}:${f.path}`)} onSession={(n) => { openPage(null); pick(n) }}
   onAll={() => { watchSession = null; watchOpenId = null; openPage('guardare') }} onOpen={(r) => { watchSession = null; watchOpenId = r.id; openPage('guardare') }} />{/snippet}
 <!-- app-entrata-home-27-11: la home dell'app entra a blocchi alla prima apertura della pagina, col primo stato; le colonne no. -->
-{#snippet homeView(part: 'sessions' | 'you' | 'work' | 'out' | 'tools' | 'top' | null)}<Home st={stShown} {part} entrata={part ? null : ready ? 'via' : 'attesa'} {perTeRows} {perTeOpen} onPerTeToggle={perTeToggle} {perTeFocus} perTeBySession={Object.fromEntries(perTeG.filter(g => g.session).map(g => [g.session, g.voci.length]))} {perTeWait} perTeTasks={perTeTasks} perTeFirst={perTeG[0]?.voci[0]?.title ?? null} {monitors} conti={st.ops?.includes('conti') ? contiPage : null} monitorsSum={stShown.monitors ?? null} onMonitor={openMonitor} onNewMonitor={() => talk(t.monitorsNewDraft)} onMine={mineGo} onRestart={handoff} onHomeOrder={!part && st.ops?.includes('home_order') ? (a) => saveHomeOrder(a, false) : null} afterSessions={part === 'work' ? deskTasks : undefined} selected={[]} onPick={card} onAnswer={answer} onStep={(n, x) => { pick(n); sendTo(n, x) }} usage={quotaPanels} usageBlock={usageV3}
+{#snippet homeView(part: 'sessions' | 'you' | 'work' | 'out' | 'tools' | 'top' | null)}<Home st={stShown} {part} entrata={part ? null : ready ? 'via' : 'attesa'} {perTeRows} {perTeOpen} onPerTeToggle={perTeToggle} {perTeFocus} perTeBySession={Object.fromEntries(perTeG.filter(g => g.session).map(g => [g.session, g.voci.length]))} {perTeWait} perTeReplies={perTeSplit.replies} onWait={openWait} perTeTasks={perTeTasks} perTeFirst={perTeG[0]?.voci[0]?.title ?? null} {monitors} conti={st.ops?.includes('conti') ? contiPage : null} monitorsSum={stShown.monitors ?? null} onMonitor={openMonitor} onNewMonitor={() => talk(t.monitorsNewDraft)} onMine={mineGo} onRestart={handoff} onHomeOrder={!part && st.ops?.includes('home_order') ? (a) => saveHomeOrder(a, false) : null} afterSessions={part === 'work' ? deskTasks : undefined} selected={[]} onPick={card} onAnswer={answer} onStep={(n, x) => { pick(n); sendTo(n, x) }} usage={quotaPanels} usageBlock={usageV3}
         night={nightBoxShown ? nightModel : undefined} {nightTitle} {justClosed} closing={leaving && !leaving.refused && !failedClose ? leaving.name : null} closeRefused={leaving?.refused ? { name: leaving.name, why: leaving.refused, armable: !!leaving.armable } : failedClose} onCloseArm={arm} onCloseSeen={() => (leaving = null)} elicitations={openElicitations(st, now).filter(e => !elicitSent.has(e.id))} onElicit={elicit} newBody={sectionBody} suggestionNames={suggestionNamesOf(sug.all, k => t.sugKind[k] ?? t.sugKindOther)} suggestionsAt={sug.shown[0]?.at} band={sug.shown.length ? bandCard : null} suggestionsN={sug.shown.length} suggestionsTotal={sug.total} onClosePreview={st.ops?.includes('close_preview') && st.ops?.includes('close') ? closePreview : null} onCloseMany={closeMany} onSystem={tr && !demo ? sysAct : null} {kpiPage} {kpiData} {fdRuns} onSubagents={(n) => run(newCmd('subagents', n, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))} onBox={(b) => openPage(`box-${b}`)} onQuota={() => openPage('overview')} pluginsLoad={tr && st.ops?.includes('plugins') ? pluginsLoad : null} pluginsRun={tr && st.ops?.includes('plugin_update') ? pluginsRun : null} onNight={() => openPage('night')}
         onApprove={approve} {todo} {sessionTodo} onApprovalClose={closeApproval} onDone={attentionDone} onOk={(n, x) => sendTo(n, x)} onClose={(n, save) => (save ? cmd(n)('close', 'save') : cmd(n)('slash', 'exit'))} closeSave={!!st.ops?.includes('close')} onSessionCmd={(n, op, arg) => cmd(n)(op, arg)} agenda={agenda.page} {donePages} onLavori={() => openPage('lavori')} onEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
         {usageFocus} onUsageFocused={() => (usageFocus = 0)} onSpeak={(x) => toggle(x)}
@@ -2314,7 +2318,7 @@
     {#snippet head()}<AppBar {st} now={now} openCount={summary.open} onPage={openPage} onFeedback={openFeedback} quota={false} />{/snippet}
     <!-- Lo spazio in cima della home (app-home-in-cima-02-11): una fascia a tutta larghezza sopra le colonne. -->
     {#snippet topBand()}{@render homeView('top')}{/snippet}
-    {#snippet you()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="0ms"><DeskHead kind="you" h={kpiHeadOf(st, kpiPage, now)} master={fromMaster} {st} {now} onOpen={() => openPage('box-aspetta')} />{@render homeView('you')}</div>{:else}{@render pskel()}{/if}{/snippet}
+    {#snippet you()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="0ms"><DeskHead kind="you" h={kpiHeadOf(st, kpiPage, now)} master={fromMaster} {st} {now} onOpen={() => { openPage(null); boardFilter.on = 'aspetta' }} />{@render homeView('you')}</div>{:else}{@render pskel()}{/if}{/snippet}
     {#snippet sessions()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="0ms"><DeskHead kind="work" h={kpiHeadOf(st, kpiPage, now)} {st} {now} open={summary.open} onOpen={() => openPage('box-lavoro')} />{@render homeView('sessions')}</div>{:else}{@render pskel()}{/if}{/snippet}
     {#snippet work()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="60ms"><DeskHead kind="work" h={kpiHeadOf(st, kpiPage, now)} {st} {now} progress={lavoriInProgress(st, agenda.page, now, Intl.DateTimeFormat().resolvedOptions().timeZone, todayIso()).total} onOpen={() => openPage('lavori')} />{@render homeView('work')}<DeskWork part="done" st={stShown} agenda={agenda.page} {now} {events} {donePages} onLavori={() => openPage('lavori')} /></div>{:else}{@render pskel()}{/if}{/snippet}
     {#snippet out()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="120ms"><DeskHead kind="out" h={kpiHeadOf(st, kpiPage, now)} {st} {now} onOpen={() => openPage('box-esiti')} />{@render homeView('out')}<DeskNight night={nightModel} loading={night.loading} onNight={() => openPage('night')} /><DeskWork part="done" st={stShown} agenda={agenda.page} {now} {events} {donePages} onLavori={() => openPage('lavori')} /></div>{:else}{@render pskel()}{/if}{/snippet}

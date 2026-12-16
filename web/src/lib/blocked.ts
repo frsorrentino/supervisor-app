@@ -1,4 +1,3 @@
-import type { Snippet } from 'svelte'
 import { lang } from './lang'
 
 // app-home-affectui-15-12 (affectUI blocked-on-you; Franz 15/12 18:23, opzione a): quello che aspetta Franz sta in una pila in cima alla
@@ -23,9 +22,9 @@ export function waited(s: number): string {
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`
 }
 
-// Franz 16/12 (via master, punto 2): una sessione è un solo elemento. «Serve te» è il primo gruppo del tabellone: la sessione ferma su
-// Franz ci sta con la sua scheda e le sue domande MCP in una voce sola; una sessione al lavoro con una domanda ci si sposta dalla lista
-// (`moved`, che la lista salta). Restano voci loro le domande di una sessione che non c'è e gli ok ai compiti senza sessione.
+// Franz 16/12 (via master): una sessione è un solo elemento e sta solo in Sessioni. Chi aspetta Franz (ferma su di lui, al lavoro con una
+// domanda MCP o con una reply aperta) va in cima alla lista col segno NEEDS YOU e le sue domande sotto la riga; una al lavoro con una
+// domanda ci si sposta dal suo posto (`moved`, che la lista salta). Le domande di una sessione che non c'è restano voci loro.
 type Ask = { id: string; session?: string | null; asked_at: number; expires_at: number | null }
 export type ServeItem<R, E extends Ask, W> =
   | (Blocked & { kind: 'session'; name: string; r: R; es: E[] })
@@ -61,6 +60,3 @@ export function servePile<R, E extends Ask, W>(x: {
   for (const o of x.oks) items.push({ kind: 'ok', key: o.key, since: o.since, expires: null, w: o.w })
   return { items: order(items), moved }
 }
-
-/** Quello che la home dà a «Per te» (PerTeGruppi): le sessioni che aspettano Franz, la più urgente prima, e la loro scheda. */
-export type ServeHook = { names: string[]; card: Snippet<[string]> }

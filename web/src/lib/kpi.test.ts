@@ -220,3 +220,25 @@ describe('tabellone_filtri', async () => {
   for (const x of c.quietTaps) it(x.name, () => expect(boardTap(x.cur, x.tap, head(quiet, null, 1000))).toBe(x.out))
   for (const x of c.quietShown) it(x.name, () => expect(boardShown(x.cur, head(quiet, null, 1000))).toBe(x.out))
 })
+
+// Franz 16/12 pomeriggio: le sessioni che aspettano Franz (ferme, con una domanda MCP o con una reply aperta) stanno in cima a Sessioni
+// col segno NEEDS YOU; «ferme» le conta tutte e filtra quelle, «al lavoro» conta e filtra le altre. Il numero è le righe.
+describe('serveHead', async () => {
+  const { head, serveHead } = await import('./kpi')
+  const s = (name: string, state: string, extra: Partial<Session> = {}): Session => ({ id: name, name, account: 'p', state, since: 0, ...extra } as Session)
+  const ferma = s('b', 'waiting', { question: { id: 'q', text: '?', asked_at: 50, options: [] } } as Partial<Session>)
+  const st = { v: 1, ts: 100, sessions: [s('a', 'busy'), ferma, s('c', 'busy'), s('d', 'idle'), s('master', 'busy')], quota: {} } as unknown as State
+  const h = head(st, null, 100, 'UTC')
+  it('una al lavoro con una domanda passa da «al lavoro» a «ferme», con la sua attesa', () => {
+    const x = serveHead(h, [{ since: 50, session: ferma }, { since: 20, session: st.sessions[2] }], 100)
+    expect([x.waiting, x.busy, x.oldestWaitS, x.open]).toEqual([2, 1, 80, h.open])
+  })
+  it('la master non conta', () => {
+    const x = serveHead(h, [{ since: 10, session: st.sessions[4] }, { since: 50, session: ferma }], 100)
+    expect([x.waiting, x.busy, x.oldestWaitS]).toEqual([1, 2, 50])
+  })
+  it('senza nessuno che aspetta: ferme a 0, nessuna attesa', () => {
+    const x = serveHead(h, [], 100)
+    expect([x.waiting, x.busy, x.oldestWaitS]).toEqual([0, 2, null])
+  })
+})

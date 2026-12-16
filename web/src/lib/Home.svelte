@@ -25,12 +25,13 @@
   import BudgetStrip from './BudgetStrip.svelte'
   import { budgetStrip } from './budget'
   import { shareFill, shareLabel } from './fleet'
-  import { servePile, type ServeHook } from './blocked'
+  import { servePile } from './blocked'
+  import type { Voce } from './perTe'
   import SubagentsFold from './SubagentsFold.svelte'
   import Kpi4 from './Kpi4.svelte'
   import PluginsSection from './PluginsSection.svelte'
   import type { FdRuns, KpiData, PluginsPage, Subagents } from './contract'
-  import { day as kpiDay, dayFigures, HANDOFF, boardFold, boardMatch, boardShown, boardTap, head as kpiHead, resultsOf, hourly, midnight, outcomes as kpiOutcomes, split as kpiSplit, todayShare, turnsOf, waitingSince } from './kpi'
+  import { day as kpiDay, dayFigures, HANDOFF, boardFold, boardMatch, boardShown, boardTap, head as kpiHead, serveHead, resultsOf, hourly, midnight, outcomes as kpiOutcomes, split as kpiSplit, todayShare, turnsOf, waitingSince } from './kpi'
   import { before as kBefore, nextStep as kNext, results as kResultsOf, task as kTask } from './sessionK'
   import type { TimelinePage } from './contract'
   import { actionOf, consumersLine, isOpen as sysIsOpen, num as sysNum, summaryLine, type Manual } from './system'
@@ -110,12 +111,12 @@
   import type { MonitorCard, MonitorsSummary } from './contract'
   import { agganciaHost } from './aggancio'
   import { entrataHome, type Entrata } from './entrataHome'
-  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
+  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeReplies = {}, onWait = () => {}, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
     suggestionNames?: string[]
     /** I corpi delle voci del programma del 01/11, gli stessi delle pagine: si aprono sul posto (Franz 02/11 08:05). */
-    newBody?: Snippet<[string, ServeHook | null]>
-    /** Franz 16/12: per sessione, la voce di «Per te» che aspetta Franz più vecchia (non le verifiche); i compiti che «Per te» ha già. */
-    perTeWait?: Record<string, number>; perTeTasks?: ReadonlySet<string>
+    newBody?: Snippet<[string]>
+    /** Franz 16/12: per sessione, la reply aperta più vecchia; le reply sotto la riga, `onWait` apre la loro scheda; i compiti che «Per te» ha già. */
+    perTeWait?: Record<string, number>; perTeReplies?: Record<string, Voce[]>; onWait?: (id: string) => void; perTeTasks?: ReadonlySet<string>
     /**
      * app-riall-2-viste-16-11 (direzione A): con la lista unica Decidi e Verifica diventano «Per te», Dalla master per sessione. Le righe
      * (anche i risultati da guardare), aperta o chiusa e la prima voce le calcola l'app, che le ha per tutte le viste.
@@ -486,16 +487,7 @@
     // app-tabellone-filtri-14-11: le prime due caselle filtrano la lista delle sessioni sul posto; il secondo tocco toglie il filtro.
     // Le sessioni stanno nel tabellone, subito sotto le caselle (app-posizioni-sistema-27-11, Franz 27/11 21:27): la lista filtrata è
     // già in vista e la pagina non ci scorre più, che portava le caselle fuori dallo schermo.
-    if (b === 'aspetta' || b === 'lavoro') {
-      boardFilter.on = boardTap(bf, b, kh)
-      // Franz 16/12: le sessioni ferme stanno in «Per te» della Bacheca; «ferme» apre la Bacheca e «Per te» e ci porta la pagina.
-      if (boardFilter.on === 'aspetta' && unified && serveSess.length) {
-        if (cats.some(c => c.id === 'you' && !c.open)) setCats(toggleCat(cats, 'you'))
-        if (!perTeOpen) onPerTeToggle()
-        requestAnimationFrame(() => setTimeout(() => document.querySelector('[data-testid="home-per-te"]')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }), 60))
-      }
-      return
-    }
+    if (b === 'aspetta' || b === 'lavoro') { boardFilter.on = boardTap(bf, b, khS); return }
     // Esiti sta in Lavori: il suo riquadro apre Lavori e la sottosezione Esiti, poi la pagina ci scorre.
     const id: CatId = cats.some(c => c.id === 'out') ? 'out' : 'work'
     if (!open.esiti) toggleSec('esiti')
@@ -659,11 +651,10 @@
   const restGroups = $derived(groups.filter(([g]) => g !== 'waiting'))
   // Una sola chiave per voce: quando una riga cambia gruppo scivola al posto nuovo invece di sparire e ricomparire.
   const restFlat = $derived(restGroups.flatMap(([g, rows]) => rows.map(r => [r, g] as const)))
-  // «Serve te» dentro «Per te» della Bacheca (Franz 16/12, via master). Una sessione è un solo elemento: la sessione ferma su Franz, al
-  // lavoro con una domanda MCP o con una voce di «Per te» che lo aspetta ci sta con la sua scheda (segno NEEDS YOU, domande, sottoagenti) e
-  // le sue voci, e lascia la lista di Sessioni (blocked.ts servePile, perTe.ts withServe). Gli ok senza sessione tornano in Lavori,
-  // tranne quelli che «Per te» ha già; le domande di una sessione che non c'è stanno in cima a «Per te». Senza la lista unica (relay
-  // vecchio) niente si sposta: le sessioni ferme restano in cima alla lista come prima.
+  // Franz 16/12 pomeriggio (via master): una sessione sta solo in Sessioni. Chi aspetta Franz (ferma su di lui, al lavoro con una domanda
+  // MCP o con una reply aperta) va in cima alla lista, la più urgente prima, col segno NEEDS YOU nella riga della quota; sotto la riga le
+  // sue domande MCP, rispondibili sul posto, e le sue reply, che aprono la scheda «Ti aspetta». Le domande di una sessione che non c'è
+  // più stanno in cima alla lista. In «Per te» della Bacheca restano solo le voci che non sono una sessione.
   const serve = $derived(servePile({
     waiting: [
       ...waitRows.map(r => ({ name: r.session.name, since: waitingSince(r.session) ?? r.at ?? now, expires: r.session.needs_you?.expires_at ?? null, r: [r, 'waiting' as Group] as const })),
@@ -676,18 +667,20 @@
   const serveSess = $derived(serve.items.flatMap(x => (x.kind === 'session' ? [x] : [])))
   const serveNames = $derived(new Set(serveSess.map(x => x.name)))
   const orphanAsks = $derived(serve.items.flatMap(x => (x.kind === 'elicitation' ? [x.e] : [])))
-  // Le sessioni in «Per te» non contano in Sessioni: la riga dice quante ne ha la lista (la master non conta, come in testata).
-  const serveSessN = $derived(unified ? serveSess.filter(x => x.name !== 'master').length : 0)
+  // Il tabellone conta come la lista: «ferme» sono le sessioni in cima col segno NEEDS YOU, «al lavoro» le altre (kpi.serveHead).
+  const khS = $derived(serveHead(kh, serveSess.map(x => ({ since: x.since, session: x.r[0].session })), now))
   // app-posizioni-sistema-27-11 (Franz 27/11 21:27): Sessioni sta nel tabellone come una voce messa a mano, la prima sotto i tre
   // numeri, quando ha qualcosa da mostrare; senza sessioni la sua riga è Chiuse, che resta raggiungibile. Non si salva in `top:` e
   // non conta fra le quattro voci di Franz.
-  const sessionsAny = $derived(!!(restFlat.some(([r]) => !(unified && serveNames.has(r.session.name))) || justClosed || (!unified && serve.items.length)))
+  const sessionsAny = $derived(!!(restFlat.length || justClosed || serve.items.length))
   const sessionsInBoard = $derived(!part && (sessionsAny || model.closed.length > 0))
   // Il filtro del tabellone (app-tabellone-filtri-14-11): le righe a schermo sono quelle che la casella accesa conta; i conti e le
   // altre regole guardano ancora tutta la lista. Un filtro rimasto senza sessioni cade da solo.
-  const bf = $derived(boardShown(boardFilter.on, kh))
+  const bf = $derived(boardShown(boardFilter.on, khS))
   const waitShown = $derived(bf ? waitRows.filter(r => boardMatch(r.session, bf)) : waitRows)
-  const restShown = $derived((bf ? restFlat.filter(([r]) => boardMatch(r.session, bf)) : restFlat).filter(([r]) => !(unified && serveNames.has(r.session.name))))
+  // Col filtro «ferme» la lista tiene chi è in cima, con «al lavoro» solo le altre: le stesse che le caselle contano.
+  const serveShown = $derived(bf === 'lavoro' ? [] : bf ? serveSess.filter(x => x.name !== 'master' && x.r[0].session.state !== 'gone') : serveSess)
+  const restShown = $derived((bf === 'aspetta' ? [] : bf ? restFlat.filter(([r]) => boardMatch(r.session, bf)) : restFlat).filter(([r]) => !serveNames.has(r.session.name)))
   // Voci 1 e 2: chi ha un compito approvato al lavoro ha la linea sul bordo; quando finisce la linea diventa verde e si spegne
   // (`gather`), una volta. Niente più contorno verde (app-fine-compito-verde-05-11, scelta B, come SummaryList.kt).
   const workingNow = $derived(new Set(st.commitments != null ? commitmentRowsOf(st, now).filter(r => !r.yourTurn).map(r => r.c.session) : []))
@@ -913,8 +906,8 @@
   // app-riall-1-dati-16-11 (contratto 1.151): con la lista unica Decidi e Verifica contano le voci che elencano.
   // app-standby-per-te-26-11: i compiti in stand by tengono la sezione «Per te» anche senza voci (contratto 1.163).
   const standbyN = $derived(inStandBy(st.commitments).length)
-  // Il numero di «Per te»: le sue voci, più le sessioni che aspettano senza voci e le domande senza sessione (Franz 16/12).
-  const perTeN = $derived(perTeRows + serveSess.filter(x => !perTeBySession[x.name]).length + orphanAsks.length)
+  // Il numero di «Per te»: le sue voci (le reply di una sessione stanno sotto la sua riga in Sessioni).
+  const perTeN = $derived(perTeRows)
   const tcu = $derived(toccaCounts(st, unified ? openWaits() : null))
   const hasProve = $derived(unified ? tcu.prove > 0 : !!st.prove && st.prove.n + st.prove.ko + st.prove.red > 0)
   // Il progetto accanto al titolo di un compito cede il posto al titolo: se il titolo non ci sta intero, il progetto non si
@@ -1021,18 +1014,18 @@
   {#if allDone && (!part || part === 'you')}<div class="alldone" data-testid="tutto-fatto"><svg viewBox="0 0 24 24" width="32" height="32"><path pathLength="1" d="M5 12.5l5 5L20 7" /></svg></div>{/if}
 <!-- Proposta 7 (compito app-kpi-piccole-25-10): tre cifre in testa alla home, prima delle sezioni. Il primo box è l'unico
      avviso di chi aspetta: niente più banner giallo né «N per te» qui (app-home-riordino-29-10). -->
-{#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={kh} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={null} split={true} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
+{#if !part}<div bind:this={boardEl} class="boardwrap" data-entra><Kpi7 h={khS} {st} {now} filter={bf} onBox={openCat} {onQuota} slot={slotBox} usage={null} split={true} onUsage={() => toggleSec('usage')} />{#if slotOpen}<div class="slotdrop" class:hot={slotHot && !slotFull} data-testid={slotFull ? 'slot-pieno' : 'slot-rilascia'}>{slotFull ? t.boardFull : t.slotDrop}</div>{/if}</div>{/if}
 <!-- L'ordine (Franz 29/10 20:48, app-home-riordino-29-10): chi aspetta te, le sessioni, i lavori, gli esiti di oggi; poi
      in «Altro» Utilizzo, Sistema, Plugin e Chiuse col numero in vista. La Notte sta nei Lavori (stile «Studio e Diretta»). -->
 <!-- Ti aspettano si fonde con Sessioni (Franz 02/11 21:41, app-home-nomi-02-11): le sessioni ferme su una domanda e gli ok senza
      sessione stanno in cima alla lista di Sessioni, con la loro card ambra; la riga Sessioni si accende quando ce n'è una. -->
-<!-- Franz 16/12 (via master): la voce di una sessione che aspetta Franz in «Per te» della Bacheca (PerTeGruppi la disegna con le sue voci
-     sotto): la scheda col segno NEEDS YOU nella riga della quota, le sue domande MCP e i suoi sottoagenti. -->
+<!-- Franz 16/12 pomeriggio (via master): la sessione che aspetta Franz, in cima a Sessioni e un elemento solo: la scheda col segno NEEDS
+     YOU nella riga della quota, sotto le sue domande MCP (si risponde sul posto), le sue reply (aprono la scheda «Ti aspetta») e i sottoagenti. -->
 {#snippet serveEntry(name: string)}
   {@const b = serveSess.find(x => x.name === name)}
-  {#if b}<div class="cw" data-row={b.name} data-serve={b.key}>{@render card(b.r[0], b.r[1], b === serveSess[0] ? 'first' : 'on')}{#each b.es as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{@render fleetSubs(b.r[0].session)}</div>{/if}
+  {#if b}<div class="cw" data-row={b.name} data-serve={b.key}>{@render card(b.r[0], b.r[1], b === serveSess[0] ? 'first' : 'on')}{#each b.es as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{#each perTeReplies[b.name] ?? [] as v (v.key)}<button class="rply" data-testid="scheda-reply" onclick={() => onWait(v.key)}><span class="ms" aria-hidden="true">help</span><span class="rt"><small>{t.perTeGroup.aspetta}</small>{v.title}</span><span class="rgo">{t.cmpReply}</span></button>{/each}{@render fleetSubs(b.r[0].session)}</div>{/if}
 {/snippet}
-<!-- Le domande di una sessione che non c'è più: in cima a «Per te», e senza la lista unica in cima alla lista di Sessioni. -->
+<!-- Le domande di una sessione che non c'è più: in cima alla lista di Sessioni. -->
 {#snippet orphanList()}{#each orphanAsks as e (e.id)}<ElicitationCard {e} {now} onAnswer={onElicit} entra={false} />{/each}{/snippet}
 <!-- Contratto 1.84 (scheda A): i suggerimenti della master dopo le sessioni, fuori da «Ti aspettano» e dal suo
      numero, a filo e non pieni: un consiglio non blocca nessuno (correzione 1 del 30/10). -->
@@ -1060,7 +1053,7 @@
        testata della colonna la dice già (bozza 19). -->
   <!-- app-home-ordine-08-12 (Franz 08/12 16:47): «Avvisi e suggerimenti» sopra la riga Sessioni, così la riga sta subito sopra la sua lista. -->
   {@render bandSub()}
-  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(Math.max(0, model.open - serveSessN)), 'home-sez-sessioni', sessionsLine.split(' · ').filter(Boolean).slice(0, 2).join(' · ') || null, { star: favN ? jumpToFavorites : null })}{/if}
+  {#if !part}{@render sec('sessions', t.homeSessions, 'play_circle', String(model.open), 'home-sez-sessioni', sessionsLine.split(' · ').filter(Boolean).slice(0, 2).join(' · ') || null, { star: favN ? jumpToFavorites : null })}{/if}
   {#if justClosed}
     <div class="card just" style:view-transition-name="page-fly">
       <div class="jrow"><Badge s={justClosed.s} size={24} /><span class="jcol"><b>{justClosed.s.name}</b><small>{justClosed.line}</small></span></div>
@@ -1072,7 +1065,7 @@
     <!-- Una lista sola, nell'ordine dei gruppi (hanno finito, al lavoro, ferme): il glifo dice lo stato al posto delle
          intestazioni dei gruppi (stile «Studio e Diretta», 30/10). -->
     <div class="list lit">
-      {#if !unified}{@render orphanList()}{#each serveSess.filter(x => !bf || boardMatch(x.r[0].session, bf)) as b (b.key)}{@render serveEntry(b.name)}{/each}{/if}
+      {#if !bf}{@render orphanList()}{/if}{#each serveShown as b (b.key)}{@render serveEntry(b.name)}{/each}
       {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}>{@render card(r, group)}{@render fleetSubs(r.session)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{/each}
     </div>
     {#if finished.length && !bf}<div class="after"><button class="tonal mini" onclick={askCloseFinished}>{t.closeFinished(finished.length)}</button></div>{/if}
@@ -1256,12 +1249,12 @@
     {:else if k === 'prove' && !unified && (hasProve || st.results?.n_unseen)}{@render sec('prove', t.homeSecVerify, 'checklist', String(tcu.prove + (st.results?.n_unseen ?? 0)), 'home-da-provare', !open['prove'] ? rightOf('prove') : null, { hot: tcu.prove > 0 })}{@render nuovaBody(k)}
     <!-- Con la lista unica (app-riall-2-viste-16-11) Decidi è «Per te», Dalla master per sessione: tutte le voci, il numero sono le righe. -->
     <!-- app-standby-per-te-26-11: c'è anche con i soli compiti in stand by, senza numero (non aspettano Franz), così si possono riprendere. -->
-    {:else if k === 'decisioni' && unified && (perTeN > 0 || standbyN > 0)}{@render sec('decisioni', perTeSec().name, perTeSec().icon, perTeN > 0 ? String(perTeN) : null, 'home-per-te', perTeOpen ? null : perTeN > 0 ? (perTeFirst ?? serveSess[0]?.name ?? null) : t.standbyRight(standbyN), { hot: perTeN > 0, isOpen: perTeOpen, onclick: onPerTeToggle })}{@render nuovaBody(k)}
+    {:else if k === 'decisioni' && unified && (perTeN > 0 || standbyN > 0)}{@render sec('decisioni', perTeSec().name, perTeSec().icon, perTeN > 0 ? String(perTeN) : null, 'home-per-te', perTeOpen ? null : perTeN > 0 ? perTeFirst : t.standbyRight(standbyN), { hot: perTeN > 0, isOpen: perTeOpen, onclick: onPerTeToggle })}{@render nuovaBody(k)}
     {:else if k === 'decisioni' && !unified && (st.decisions?.n || st.prima_raccolta)}{@render sec('decisioni', perTeSec().name, perTeSec().icon, tcu.decidi ? String(tcu.decidi) : null, 'home-da-decidere', !open['decisioni'] ? rightOf('decisioni') : null, { hot: true })}{@render nuovaBody(k)}
     {/if}
   {/if}
 {/snippet}
-{#snippet nuovaBody(k: HomeSection)}{#if k === 'decisioni' && unified ? perTeOpen : open[k]}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="newbody" data-testid={`corpo-${k}`}>{#if k === 'decisioni' && unified}{@render orphanList()}{/if}{@render newBody?.(k, k === 'decisioni' && unified ? { names: serveSess.map(x => x.name), card: serveEntry } : null)}{#if k === 'prove' && !unified}{@render proveElsewhere()}{/if}</div></div>{/if}{/snippet}
+{#snippet nuovaBody(k: HomeSection)}{#if k === 'decisioni' && unified ? perTeOpen : open[k]}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="newbody" data-testid={`corpo-${k}`}>{@render newBody?.(k)}{#if k === 'prove' && !unified}{@render proveElsewhere()}{/if}</div></div>{/if}{/snippet}
 <!-- Le prove delle sessioni aperte stanno nelle loro schede: qui una riga per sessione col numero, e il tocco apre la sua scheda (app-verifica-conto-elenco-12-11). -->
 {#snippet proveElsewhere()}
   {#each proveInSessions(todo) as r (r.session)}
@@ -1462,7 +1455,7 @@
         {#if verb}<button class="verb" class:wait={group === 'waiting'} data-testid="scheda-scelta" onclick={(e) => { e.stopPropagation(); expanded = s.name }}>{verb}</button>{/if}
         <!-- app-riall-3-doppioni-16-11 (direzione A): quello che la sessione aspetta sta in «Per te»; la scheda lo dice e porta lì. -->
         <!-- Compatta, la mano di «Per te» col numero: il nome della sessione resta intero. -->
-        {#if unified && !need && (perTeBySession[s.name] ?? 0) > 0}<button class="verb wait ptn" data-testid="scheda-per-te" aria-label="{t.forYou} {perTeBySession[s.name]}" title="{t.forYou} {perTeBySession[s.name]}" onclick={(e) => { e.stopPropagation(); onPick(s.name) }}><CatIcon name="hand" size={17} />{perTeBySession[s.name]}</button>{/if}
+        {#if unified && (perTeBySession[s.name] ?? 0) > 0}<button class="verb wait ptn" data-testid="scheda-per-te" aria-label="{t.forYou} {perTeBySession[s.name]}" title="{t.forYou} {perTeBySession[s.name]}" onclick={(e) => { e.stopPropagation(); onPick(s.name) }}><CatIcon name="hand" size={17} />{perTeBySession[s.name]}</button>{/if}
         <button class="chev" aria-label={open ? t.close : t.open} onclick={(e) => { e.stopPropagation(); expanded = open ? null : s.name }}>
           <svg viewBox="0 0 24 24" width="22" height="22"><path d={open ? 'M7 14l5-5 5 5' : 'M7 10l5 5 5-5'} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
@@ -2200,6 +2193,13 @@
   .dragg { position: fixed; z-index: 5; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px 0 14px; border-radius: 16px; background: var(--s3); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); pointer-events: none; }
   .dragg .ic { flex: 0 0 auto; }
   .sec.wait span, .sec.wait small { color: var(--wait); }
+  /* Franz 16/12 pomeriggio: la reply di una sessione sotto la sua riga in Sessioni, una riga ambra che apre la scheda «Ti aspetta». */
+  .rply { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 4px; padding: 8px 14px; border-radius: 14px; background: var(--low); border: 1px solid color-mix(in srgb, var(--wait) 40%, transparent); color: var(--tx); text-align: left; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
+  .rply:active { transform: scale(.98); }
+  .rply .ms { font-size: 20px; color: var(--wait); }
+  .rply .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 15px; overflow-wrap: anywhere; }
+  .rply .rt small { font-size: 12px; font-weight: 600; color: var(--wait); }
+  .rply .rgo { flex: none; font-size: 14px; font-weight: 600; color: var(--wait); }
   .cw { position: relative; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow var(--spring-slow-t) var(--spring-slow); }
   .oksent { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 99px; background: var(--act); color: var(--on-act); font-weight: 600; transform-origin: right; animation: oksent var(--spring-bounce-t) var(--spring-bounce); }
   .oksent .ms { font-size: 16px; }

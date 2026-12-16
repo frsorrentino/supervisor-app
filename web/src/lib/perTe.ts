@@ -133,15 +133,18 @@ export function splitBlocking(groups: readonly Gruppo[]): { top: Bloccante[]; gr
 }
 
 /**
- * «Serve te» dentro «Per te» (Franz 16/12, via master): una sessione che aspetta Franz è un elemento solo, la sua scheda con dentro tutte
- * le sue voci, prima quelle che bloccano un compito; anche senza voci ha il suo posto, nell'ordine dato (il più urgente prima). In alto
- * e nei gruppi restano le voci delle altre sessioni.
+ * Una sessione sta solo in Sessioni (Franz 16/12 pomeriggio, via master): le sue reply, la domanda con cui si ferma su Franz, escono da
+ * «Per te» e vanno sotto la sua riga, la più vecchia prima. In «Per te» restano Decidi, Prova, Verifica e le reply senza sessione, che
+ * una riga non ce l'hanno; un gruppo rimasto senza voci sparisce.
  */
-export function withServe(s: { top: Bloccante[]; groups: Gruppo[] }, names: readonly string[]): { top: Bloccante[]; groups: Gruppo[]; serve: Gruppo[] } {
-  const set = new Set(names)
-  const serve = names.map((n): Gruppo => ({
-    session: n,
-    voci: [...s.top.filter(v => v.session === n).map(({ session: _s, ...v }): Voce => v), ...(s.groups.find(g => g.session === n)?.voci ?? [])],
-  }))
-  return { top: s.top.filter(v => !(v.session && set.has(v.session))), groups: s.groups.filter(g => !(g.session && set.has(g.session))), serve }
+export function splitReplies(groups: readonly Gruppo[]): { groups: Gruppo[]; replies: Record<string, Voce[]> } {
+  const replies: Record<string, Voce[]> = {}
+  const out: Gruppo[] = []
+  for (const g of groups) {
+    const mine = g.session ? g.voci.filter(v => v.group === 'aspetta') : []
+    if (mine.length) replies[g.session!] = [...mine].sort((a, b) => a.since - b.since)
+    const left = mine.length ? g.voci.filter(v => v.group !== 'aspetta') : g.voci
+    if (left.length) out.push(mine.length ? { ...g, voci: left } : g)
+  }
+  return { groups: out, replies }
 }

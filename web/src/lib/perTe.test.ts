@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { ResultGroup, WaitAction, WaitItem } from './contract'
-import { adviceOf, groupOf, groupsOf, mainOf, splitBlocking, voceOf, voci, withServe } from './perTe'
+import { adviceOf, groupOf, groupsOf, mainOf, splitBlocking, splitReplies, voceOf, voci } from './perTe'
 
 // Gli stessi casi di PerTeTest.kt.
 const file = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/per-te-cases.json', import.meta.url), 'utf8')) as {
@@ -108,31 +108,25 @@ describe('Per te in ordine', () => {
   })
 })
 
-// Franz 16/12 (via master): «Serve te» entra in «Per te» della Bacheca. Una sessione che aspetta Franz è un elemento solo: la sua scheda
-// con dentro tutte le sue voci, anche quelle che bloccano un compito; in alto e nei gruppi restano le voci delle altre sessioni.
-describe('withServe', () => {
-  const w = (id: string, session: string, at: number, blocking?: boolean): WaitItem =>
-    ({ id, type: 'carta', kind: 'ok', label: 'decide', label_text: 'Decidi', session, task: id, text: id, at, card: null, link: '', state: 'open', ...(blocking ? { blocking } : {}) }) as WaitItem
-  const gs = () => groupsOf([w('a1', 'albo', 100), w('a2', 'albo', 200), w('a3', 'albo', 50, true), w('s1', 'shop', 300, true), w('s2', 'shop', 400), w('x1', 'xeno', 150)], [])
-  it('le voci di una sessione che aspetta stanno nella sua voce, bloccanti comprese', () => {
-    const r = withServe(splitBlocking(gs()), ['shop'])
-    expect(r.serve.map(g => [g.session, g.voci.map(v => v.key)])).toEqual([['shop', ['s1', 's2']]])
-    expect(r.top.map(v => v.key)).toEqual(['a3'])
-    expect(r.groups.map(g => g.session)).toEqual(['albo', 'xeno'])
+// Franz 16/12 pomeriggio (via master): una sessione sta solo in Sessioni. La sua domanda (reply) esce da «Per te» e va sotto la sua
+// riga; in «Per te» restano Decidi, Prova, Verifica e le reply senza sessione, che una riga non ce l'hanno.
+describe('splitReplies', () => {
+  const w = (id: string, session: string | null, at: number, label = 'decide'): WaitItem =>
+    ({ id, type: 'carta', kind: 'ok', label, label_text: label, session, task: id, text: id, at, card: null, link: '', state: 'open' }) as WaitItem
+  const gs = () => groupsOf([w('a1', 'albo', 100, 'reply'), w('a2', 'albo', 200), w('s1', 'shop', 300, 'reply'), w('s2', 'shop', 50, 'reply'), w('x1', 'xeno', 150, 'verify'), w('l1', null, 120, 'reply')], [])
+  it('le reply di una sessione vanno sotto la sua riga, la più vecchia prima', () => {
+    const r = splitReplies(gs())
+    expect(Object.fromEntries(Object.entries(r.replies).map(([k, v]) => [k, v.map(x => x.key)]))).toEqual({ albo: ['a1'], shop: ['s2', 's1'] })
   })
-  it('una sessione che aspetta senza voci ha comunque la sua voce, nell\'ordine dato', () => {
-    const r = withServe(splitBlocking(gs()), ['nuova', 'albo'])
-    expect(r.serve.map(g => [g.session, g.voci.length])).toEqual([['nuova', 0], ['albo', 3]])
-    expect(r.top.map(v => v.key)).toEqual(['s1'])
-    expect(r.groups.map(g => g.session)).toEqual(['xeno', 'shop'])
+  it('in «Per te» restano le altre voci; un gruppo rimasto vuoto sparisce', () => {
+    const r = splitReplies(gs())
+    expect(r.groups.map(g => [g.session, g.voci.map(v => v.key)])).toEqual([['albo', ['a2']], ['xeno', ['x1']], [null, ['l1']]])
   })
-  it('senza sessioni che aspettano non cambia niente', () => {
-    const s = splitBlocking(gs())
-    expect(withServe(s, [])).toEqual({ ...s, serve: [] })
+  it('le reply senza sessione restano in «Per te»', () => {
+    expect(splitReplies(gs()).groups.find(g => g.session == null)?.voci.map(v => v.group)).toEqual(['aspetta'])
   })
-  it('ogni sessione una volta sola', () => {
-    const r = withServe(splitBlocking(gs()), ['shop', 'albo'])
-    const names = [...r.serve.map(g => g.session), ...r.groups.map(g => g.session), ...r.top.map(v => v.session)]
-    expect(names.filter(n => n === 'shop' || n === 'albo')).toEqual(['shop', 'albo'])
+  it('senza reply non cambia niente', () => {
+    const g = groupsOf([w('a2', 'albo', 200), w('x1', 'xeno', 150, 'verify')], [])
+    expect(splitReplies(g)).toEqual({ groups: g, replies: {} })
   })
 })

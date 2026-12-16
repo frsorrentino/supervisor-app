@@ -158,6 +158,16 @@ export function head(st: State, page: TimelinePage | null, now: number, timeZone
   }
 }
 
+/**
+ * Franz 16/12 pomeriggio: chi aspetta Franz sta in cima a Sessioni col segno NEEDS YOU, ferma, con una domanda MCP o con una reply aperta
+ * (`serve`, dalla home). «Ferme» le conta tutte, con l'attesa più lunga; «al lavoro» perde quelle che contava. La master non conta.
+ */
+export function serveHead(h: Head, serve: readonly { since: number; session: Session }[], now: number): Head {
+  const mine = serve.filter(x => x.session.name !== 'master' && x.session.state !== 'gone')
+  const moved = mine.filter(x => atWork(x.session) && waitingSince(x.session) == null).length
+  return { ...h, waiting: mine.length, oldestWaitS: mine.length ? now - Math.min(...mine.map(x => x.since)) : null, busy: Math.max(0, h.busy - moved) }
+}
+
 // ---- Le caselle del tabellone come filtri (app-tabellone-filtri-14-11, Franz 14/11 14:22), porta di Kpi.kt ----
 
 /**
