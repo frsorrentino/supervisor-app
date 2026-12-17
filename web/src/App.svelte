@@ -49,6 +49,8 @@
   import Badge from './lib/Badge.svelte'
   import { morphStart } from './lib/motion'
   import { lift, settle as settleCard } from './lib/cardFx'
+  import FoldHead from './lib/FoldHead.svelte'
+  import type { PlanciaFold } from './lib/masterSheet'
   import { fly, retractNeck } from './lib/director'
   import type { AgendaPage, Cmd, CmdOp, CmdResult, DonePage, Event, FdRuns, KpiData, PluginsPage, SearchPage, Session, State, TimelinePage, TranscriptEntry, TranscriptPage } from './lib/contract'
   import { older } from './lib/chatFeed'
@@ -1244,7 +1246,9 @@
       preChat = null
     }
     void vt.finished.catch(() => {}).finally(end)
-    void vt.ready.catch(() => {}).finally(() => setTimeout(end, 1200))
+    // Il paracadute se `finished` non arriva: ben oltre i 470 ms del passaggio più lungo, anche su una macchina lenta (a 1200 ms, con
+    // le animazioni rallentate per registrarle, toglieva le classi a metà e la scena vecchia ripartiva con la dissolvenza del browser).
+    void vt.ready.catch(() => {}).finally(() => setTimeout(end, 2500))
   }
   // La scheda di una sessione nella home, se si vede.
   function cardOf(name: string): HTMLElement | null {
@@ -2328,7 +2332,8 @@
     {#snippet topBand()}{@render homeView('top')}{/snippet}
     {#snippet you()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="0ms"><DeskHead kind="you" h={kpiHeadOf(st, kpiPage, now)} master={fromMaster} {st} {now} onOpen={() => { openPage(null); boardFilter.on = 'aspetta' }} />{@render homeView('you')}</div>{:else}{@render pskel()}{/if}{/snippet}
     {#snippet sessions()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="0ms"><DeskHead kind="work" h={kpiHeadOf(st, kpiPage, now)} {st} {now} open={summary.open} onOpen={() => openPage('box-lavoro')} />{@render homeView('sessions')}</div>{:else}{@render pskel()}{/if}{/snippet}
-    {#snippet work()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="60ms"><DeskHead kind="work" h={kpiHeadOf(st, kpiPage, now)} {st} {now} progress={lavoriInProgress(st, agenda.page, now, Intl.DateTimeFormat().resolvedOptions().timeZone, todayIso()).total} onOpen={() => openPage('lavori')} />{@render homeView('work')}<DeskWork part="done" st={stShown} agenda={agenda.page} {now} {events} {donePages} onLavori={() => openPage('lavori')} /></div>{:else}{@render pskel()}{/if}{/snippet}
+    <!-- Con la master doppia (Franz 17/12) Lavori sta sotto Bacheca come una sua voce, che si apre e si chiude (`fold`). -->
+    {#snippet work(fold: PlanciaFold | null)}{#if ready}{@const prog = lavoriInProgress(st, agenda.page, now, Intl.DateTimeFormat().resolvedOptions().timeZone, todayIso()).total}<div class="pboot" class:boot={bootFade} style:animation-delay="60ms">{#if fold}<FoldHead icon="play_circle" title={t.catName.work} count={String(prog)} right={t.deskLavoriSub(kpiHeadOf(st, kpiPage, now).outcomes ?? 0)} open={fold.open} onToggle={fold.toggle} testid="plancia-lavori" />{:else}<DeskHead kind="work" h={kpiHeadOf(st, kpiPage, now)} {st} {now} progress={prog} onOpen={() => openPage('lavori')} />{/if}{#if !fold || fold.open}{@render homeView('work')}<DeskWork part="done" st={stShown} agenda={agenda.page} {now} {events} {donePages} onLavori={() => openPage('lavori')} />{/if}</div>{:else}{@render pskel()}{/if}{/snippet}
     {#snippet out()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="120ms"><DeskHead kind="out" h={kpiHeadOf(st, kpiPage, now)} {st} {now} onOpen={() => openPage('box-esiti')} />{@render homeView('out')}<DeskNight night={nightModel} loading={night.loading} onNight={() => openPage('night')} /><DeskWork part="done" st={stShown} agenda={agenda.page} {now} {events} {donePages} onLavori={() => openPage('lavori')} /></div>{:else}{@render pskel()}{/if}{/snippet}
     {#snippet tools()}{#if ready}<div class="pboot" class:boot={bootFade} style:animation-delay="180ms"><DeskHead kind="tools" h={kpiHeadOf(st, kpiPage, now)} {st} {now} onOpen={() => openPage('overview')} />{@render homeView('tools')}<DeskTools {st} {now} onPick={card} onTalk={talk} onLaunch={(pr) => cmd(pr.name)('launch', pr.path)} /></div>{:else}{@render pskel()}{/if}{/snippet}
   </Plancia>

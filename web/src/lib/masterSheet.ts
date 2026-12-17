@@ -65,6 +65,18 @@ export function planciaCols(width: number, homeCols: number, master: boolean, co
   return Math.max(1, Math.min(homeCols, all - 1))
 }
 /**
+ * Senza altre sessioni in colonna la master è doppia (Franz 17/12 via master: «la master doveva occupare 2 colonne attuali e le altre 3
+ * rimanere della loro dimensione», «sacrificando Lavori, che va sotto Bacheca»). Solo con la master e con tutte le colonne della home
+ * in vista: allora Lavori lascia la sua e la master la prende. Questa è la misura delle altre, in px, la stessa di oggi; altrimenti null.
+ */
+/** La voce che si apre e si chiude dentro una colonna (Lavori sotto Bacheca). */
+export type PlanciaFold = { open: boolean; toggle: () => void }
+export function planciaSide(width: number, homeCols: number, master: boolean): number | null {
+  if (!master || planciaCols(width, homeCols, master) < homeCols) return null
+  const cols = homeCols + 1
+  return (width - (cols + 1) * PLANCIA_GAP) / cols
+}
+/**
  * app-anello-angoli-28-11 (Franz 28/11 17:45, «quando la master è ingrandita, mantenesse le rotondità degli angoli»): il foglio sta a 8 px dai
  * lati e dal fondo del posto che lo contiene (la zona sicura in fondo la toglie già #app), così i quattro angoli tondi si vedono a ogni
  * misura e l'anello della master li gira tutti, attorno al campo. In alto niente stacco (GAP_PX): all'intera il foglio tocca la barra

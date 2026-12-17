@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ANGOLO_PX } from './bordoMaster'
-import { anchors, band, chevron, COLUMN_TOP, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, PLANCIA_COL, PLANCIA_GAP, planciaCols, progress, project, RATE, READER_CORNER, READER_GAP, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
+import { anchors, band, chevron, COLUMN_TOP, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, PLANCIA_COL, PLANCIA_GAP, planciaCols, planciaSide, progress, project, RATE, READER_CORNER, READER_GAP, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
 // Il foglio della master (app-posizioni-sistema-27-11 gruppo 4). Gli stessi casi di MasterSheetTest in Kotlin.
@@ -268,5 +268,20 @@ describe('il foglio a ogni fotogramma', () => {
 
   it('mentre il foglio si muove il raggio del bordo si ferma', () => {
     expect(src).toMatch(/\.msheet\.moving \.bordo i \{ animation-play-state: paused; \}/)
+  })
+})
+
+// Franz 17/12 (via master, correzione): senza altre sessioni in colonna la master occupa due colonne di oggi; le altre tre restano alla
+// loro misura e Lavori va sotto Bacheca, liberando il posto.
+describe('planciaSide: la misura delle colonne quando la master è doppia', () => {
+  it('è quella di oggi, con le quattro colonne della home e la master tutte uguali', () => {
+    // 1872: quattro colonne della home più la master, 360 px l'una
+    expect(planciaSide(1872, 4, true)).toBe(360)
+    expect(planciaSide(1920, 4, true)).toBe((1920 - 6 * PLANCIA_GAP) / 5)
+  })
+  it('solo se c’è la master e tutte le colonne della home stanno: altrimenti la plancia di oggi', () => {
+    // 1536: la quarta colonna della home già scende sotto la terza, non c'è un posto da liberare
+    expect(planciaSide(1536, 4, true)).toBeNull()
+    expect(planciaSide(1920, 4, false)).toBeNull()
   })
 })
