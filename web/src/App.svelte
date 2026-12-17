@@ -43,7 +43,7 @@
   import { nightTitleParts, okAlso, proveDone } from './lib/decide'
   import { waitGone } from './lib/waitGone'
   import InAppBar from './lib/InAppBar.svelte'
-  import { setContext, untrack, tick } from 'svelte'
+  import { setContext, untrack, tick, type Snippet } from 'svelte'
   import type { Attachment } from 'svelte/attachments'
   import { moveInto, offstage, park } from './lib/park'
   import Badge from './lib/Badge.svelte'
@@ -2255,7 +2255,7 @@
 {/snippet}
 
 <!-- Un account fermo (dato vecchio) non ha il suo riquadro se l'altro è aggiornato, come nella riga in alto (Franz, 08/10 20:32). -->
-{#snippet usageV3()}<Utilizzo rings={overview.rings} st={stShown} page={kpiPage} data={kpiData} {now} onDetails={goUsage} />{/snippet}
+{#snippet usageV3(details: Snippet | null)}<Utilizzo rings={overview.rings} st={stShown} page={kpiPage} data={kpiData} {now} onDetails={goUsage} {details} />{/snippet}
 {#snippet quotaPanels()}{#each overview.rings.some(r => !r.stale) ? overview.rings.filter(r => !r.stale) : overview.rings as r (r.account)}<QuotaPanel ring={r} now={now} dataAgeS={dataAge(st, now)} />{/each}<TodayPanel bars={overview.today} usage={usageRows(st.usage_today)} />{/snippet}
 
 {#snippet inspector()}

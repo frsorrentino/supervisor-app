@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import type { KpiData, State, TimelinePage } from './contract'
   import type { Ring } from './overview'
   import { dayFigures, split } from './kpi'
@@ -9,7 +10,7 @@
   // di quella riga, una aperta per volta. Tutte le frecce su una verticale. Barra e grafico hanno la stessa colonna, così la tacca e
   // «adesso» cadono nello stesso punto; il resto sta nella pagina «Utilizzo e limiti», da «Tutti i dettagli».
   // quota-senza-cinque-ore: senza il dato di un account la sua riga delle 5 ore sparisce, e la settimana mostra sempre giorno e ritmo.
-  let { rings, st, page, data, now, onDetails, startOpen = null }: { rings: Ring[]; st: State; page: TimelinePage | null; data: KpiData | null; now: number; onDetails: () => void; startOpen?: string | null } = $props()
+  let { rings, st, page, data, now, onDetails, startOpen = null, details = null }: { rings: Ring[]; st: State; page: TimelinePage | null; data: KpiData | null; now: number; onDetails: () => void; startOpen?: string | null; details?: Snippet | null } = $props()
   let open = $state<string | null>(startOpen)
   const toggle = (k: string) => (open = open === k ? null : k)
   const shown = $derived(rings.some(r => !r.stale) ? rings.filter(r => !r.stale) : rings)
@@ -126,7 +127,15 @@
       </div>
     {/if}
   {/if}
-  <button class="row wide more" onclick={onDetails}><span class="lab grow">{t.usageDetails}</span><span class="ms ar" aria-hidden="true">chevron_right</span></button>
+  <!-- Franz 17/12 (via master): «Dettagli» si apre e si chiude come le sorelle, chiusa all'inizio; dentro i grafici del budget (Dove
+       è andata la settimana, Run di fable-director) e in fondo il passaggio alla pagina «Utilizzo e limiti», che prima apriva il ›. -->
+  <button class="row wide more" aria-expanded={open === 'details'} onclick={() => toggle('details')}><span class="lab grow">{t.usageDetails}</span>{@render arrow('details')}</button>
+  {#if open === 'details'}
+    <div class="dets">
+      {#if details}{@render details()}{/if}
+      <button class="row wide more go" onclick={onDetails}><span class="lab grow">{t.menuQuadro}</span><span class="ms ar" aria-hidden="true">chevron_right</span></button>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -166,4 +175,6 @@
   .hours { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
   .hours i { flex: 1; border-radius: 1.5px; background: var(--tx2); }
   .hours i.zero { background: var(--s3); }
+  .dets { border-top: 1px solid var(--line); }
+  .row.go .lab { font: 400 14px var(--sans); color: var(--tx2); }
 </style>

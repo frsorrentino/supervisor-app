@@ -128,7 +128,7 @@
     /** app-riall-3-doppioni-16-11: le righe di «Per te» di ogni sessione, per «Per te N ›» sulla sua scheda. */
     perTeBySession?: Record<string, number>
     /** Il blocco Utilizzo aperto, scelta D (30/10 20:11); le colonne della plancia tengono le schede (`usage`). */
-    usageBlock?: Snippet
+    usageBlock?: Snippet<[Snippet | null]>
     /** La riga della quota nel tabellone apre il quadro (stile «Studio e Diretta», 30/10: era nella testata). */
     onQuota?: () => void
     /** Una colonna della plancia (pwa2, Franz 30/10): «sessions» le sessioni (app-home-sessioni-a-se-08-11), «you» le attese e i
@@ -1187,12 +1187,14 @@
         <span class="rt">{a ? [`${pct}%`, reset ? t.quotaResetsAt(reset) : null].filter(Boolean).join(' · ') : t.usageWeekPct(pct)}</span><span class="ms tog" class:up={open.usage}>expand_more</span>
       </button>
     {:else}{@render sec('usage', t.homeUsage, 'data_usage', null, 'home-sez-utilizzo', usageLine)}{/if}</div>
-    {#if open.usage}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin"><div class="card wrows">{@render (usageBlock ?? usage)()}</div>{@render budgetIn()}</div></div>{/if}
+    {#if open.usage}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin">{#if usageBlock}<div class="card wrows">{@render usageBlock(budget ? budgetBare : null)}</div>{:else}<div class="card wrows">{@render usage()}</div>{@render budgetIn()}{/if}</div></div>{/if}
   {/if}
 {/snippet}
 <!-- Franz 16/12 (via master): Budget è osservazione, non azione: sta in Utilizzo, sotto le barre. Time Split senza la riga del numero (la
      settimana la dice già Utilizzo): dove è andata la settimana per origine; accanto i run di fable-director contro il gate. -->
 {#snippet budgetIn()}{#if budget}<div class="card wrows budin" data-testid="home-budget"><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} bare onUsage={() => {}} /></div>{/if}{/snippet}
+<!-- Lo stesso dentro «Dettagli» di Utilizzo (Franz 17/12), senza la carta: sta già nella carta di Utilizzo. -->
+{#snippet budgetBare()}{#if budget}<div data-testid="home-budget"><BudgetStrip split={budget.split} usage={usageCell} bars={budget.bars} working={kh.busy > 0} bare onUsage={() => {}} /></div>{/if}{/snippet}
 {#snippet secSystem()}
   {#if sys && shows('tools')}
     {@render sec('system', t.homeSystem, 'memory', null, 'home-sez-sistema', sysOpen ? null : summaryLine(sys, lang), { isOpen: sysOpen, onclick: () => (sysManual = { level: sys.level, open: !sysOpen }), dot: sysOpen || sys.level === 'green' ? null : SYS_TONE[sys.level] })}
