@@ -1233,8 +1233,15 @@
     if (!document.startViewTransition) { pinned = c; save('cm.columns', columnsPref(c)); return }
     if (opening) preChat = focus
     const root = document.documentElement
+    // Proposta 3 (scelta da Franz il 17/12): testata e corpo della colonna sono gruppi a sé, e arrivano o se ne vanno in cascata.
+    const parts = (on: boolean) => {
+      const col = focus ? document.querySelector<HTMLElement>(`.desk .col[data-col="${CSS.escape(focus)}"] .column`) : null
+      const head = col?.firstElementChild as HTMLElement | null, body = col?.querySelector<HTMLElement>('.cbody') ?? null
+      for (const [el, n] of [[head, 'edge-head'], [body, 'edge-body']] as const) if (el) el.style.viewTransitionName = on ? n : ''
+    }
     root.classList.add(opening ? 'fx-edge-in' : 'fx-edge-out')
-    const vt = document.startViewTransition(async () => { pinned = c; save('cm.columns', columnsPref(c)); await tick() })
+    if (!opening) parts(true)
+    const vt = document.startViewTransition(async () => { if (!opening) parts(false); pinned = c; save('cm.columns', columnsPref(c)); await tick(); if (opening) parts(true) })
     for (const p of [vt.ready, vt.finished, vt.updateCallbackDone]) p.catch(() => {})
     let over = false
     const end = () => {
@@ -1243,6 +1250,7 @@
       // La colonna arrivata non rifà la sua dissolvenza d'ingresso quando la classe se ne va (data-shown, Desk.svelte).
       for (const el of document.querySelectorAll<HTMLElement>('.desk .col[data-col]')) el.dataset.shown = ''
       root.classList.remove('fx-edge-in', 'fx-edge-out')
+      parts(false)
       preChat = null
     }
     void vt.finished.catch(() => {}).finally(end)

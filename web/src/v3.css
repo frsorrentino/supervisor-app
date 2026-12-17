@@ -360,10 +360,11 @@ html:is(.fx-open, .fx-close)::view-transition-old(*.home-reflow), html:is(.fx-op
 /* Dalla home piena alla prima colonna e ritorno (app-sessioni-apri-chiudi-17-12; viaTransition in App.svelte). Il cruscotto (la radice)
    e il banco con la colonna (`desk-cols`) e la home stretta (`desk-home`) non volano: cambiano in fila, mai due testi pieni
    sovrapposti (regola del 05/11). Aprendo, quello che c'era sparisce in 120 ms con la curva di casa che frena subito; da 90 ms la
-   colonna e la home stretta arrivano come una riga che si apre (rowOpenClose in motion.ts): l'opacità in 200 ms senza rimbalzo,
+   colonna e la home stretta arrivano: l'opacità in 200 ms senza rimbalzo,
    posizione e scala da 0,96 e 4 px più su con la molla di casa (--spring-bounce) accorciata a 300 ms. Chiudendo, la colonna se ne
    va così all'indietro in 190 ms accelerando (scelta di Franz, 17/12) e il cruscotto arriva quando lei è quasi sparita, da 170 ms;
-   la pagina intera si muove appena (0,985), per non sembrare uno zoom. Col movimento ridotto il cambio è secco. */
+   la pagina intera si muove appena (0,985), per non sembrare uno zoom. Sopra questa base la cascata della proposta 3, più sotto.
+   Col movimento ridotto il cambio è secco. */
 :root { --edge-in: cubic-bezier(0.32, 0, 0.67, 0); --edge-out: cubic-bezier(0.23, 1, 0.32, 1); }
 html:is(.fx-edge-in, .fx-edge-out)::view-transition-group(*) { animation: none; }
 html:is(.fx-edge-in, .fx-edge-out)::view-transition-old(*) { animation: edge-gone 120ms var(--edge-out) both; }
@@ -378,6 +379,30 @@ html.fx-edge-out::view-transition-new(*) { animation-delay: 170ms; }
 @keyframes edge-leave { to { opacity: 0; transform: translateY(-4px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) {
   html:is(.fx-edge-in, .fx-edge-out)::view-transition-old(*), html:is(.fx-edge-in, .fx-edge-out)::view-transition-new(*) { animation: none; }
+}
+
+/* Proposta 3, scelta da Franz il 17/12 (rowCascade in motion.ts): il contenuto di una riga che si apre entra in
+   cascata, glifo, titolo, sottorighe e sottoagenti a 50 ms l'uno dall'altro, con la molla morbida di casa (--spring) da 6 px più su;
+   chiudendo sfuma tutto in 110 ms prima che la riga se ne vada. Nella scena della prima sessione testata e corpo della
+   colonna sono gruppi a sé: aprendo arrivano dopo la cornice, a 50 ms l'uno dall'altro, poi la home stretta; chiudendo sfumano
+   per primi e la colonna parte 50 ms dopo, accelerando, così la sua cornice non resta mai vuota. */
+.cw.casc-in .card.r > .rail, .cw.casc-in .card.r .cnt > *, .cw.casc-in .fleetsubs { animation: casc-in 340ms var(--spring) both; }
+.cw.casc-in .card.r .cnt > .top { animation-delay: 50ms; }
+.cw.casc-in .card.r .cnt > :not(.top) { animation-delay: 100ms; }
+.cw.casc-in .fleetsubs { animation-delay: 150ms; }
+.cw.casc-out .card.r > .rail, .cw.casc-out .card.r .cnt > *, .cw.casc-out .fleetsubs { animation: casc-out 110ms var(--edge-out) both; }
+@keyframes casc-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes casc-out { to { opacity: 0; } }
+html.fx-edge-in::view-transition-new(desk-cols) { animation: edge-fade 160ms var(--edge-out) 90ms both; }
+html.fx-edge-in::view-transition-new(edge-head) { animation: edge-fade 200ms var(--edge-out) 110ms both, casc-rise 340ms var(--spring) 110ms both; }
+html.fx-edge-in::view-transition-new(edge-body) { animation: edge-fade 200ms var(--edge-out) 160ms both, casc-rise 340ms var(--spring) 160ms both; }
+html.fx-edge-in::view-transition-new(desk-home) { animation: edge-fade 200ms var(--edge-out) 210ms both, edge-rise 300ms var(--spring-bounce) 210ms both; }
+html.fx-edge-out::view-transition-old(edge-head), html.fx-edge-out::view-transition-old(edge-body) { animation: casc-out 110ms var(--edge-out) both; }
+html.fx-edge-out::view-transition-old(desk-cols) { animation-delay: 50ms; }
+html.fx-edge-out::view-transition-new(*) { animation-delay: 220ms; }
+@keyframes casc-rise { from { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cw.casc-in *, .cw.casc-out * { animation: none !important; }
 }
 
 /* Le schede e le righe della home fuori schermo non si stilano né si impaginano (app-fluidita-06-11): nelle transizioni il
