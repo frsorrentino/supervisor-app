@@ -15,7 +15,7 @@
 <div class="panel">
 {#if usage}
   <div class="title"><span class="lab">{t.todayUsageLabel.toUpperCase()}</span></div>
-  {#each usage.rows as u (u.session)}
+  {#each usage.rows as u (u.key)}
     <div class="urow"><span class="un">{u.session}</span><i><b use:riempi={Math.min(100, u.pct)} style:width="{Math.min(100, u.pct)}%"></b></i><em>{u.pct}&nbsp;%</em></div>
   {/each}
   {#if usage.others}<div class="urow dim"><span class="un">{t.todayUsageOthers(usage.others.n)}</span><i><b use:riempi={Math.min(100, usage.others.pct)} style:width="{Math.min(100, usage.others.pct)}%"></b></i><em>{usage.others.pct}&nbsp;%</em></div>{/if}
