@@ -526,7 +526,13 @@
   // app-avvisi-posizione-02-12 (proposte A e B): i suggerimenti in Bacheca si aprono da soli, coi primi tre.
   const SEC_START = { suggestions: true, sessions: true, lavori: false, esiti: false, usage: false, night: false, monitors: false }
   // Nella PWA larga le voci In cima si aprono una volta nella loro colonna (app-in-cima-largo-03-11).
-  $effect(() => { if (part && part !== 'top') for (const k of up) if (catFor(k) === part && !untrack(() => open[k])) open[k] = true })
+  // Non in Risorse, dove le voci partono chiuse come in Bacheca (Franz 17/12); e l'effetto non legge `open`: prima ogni chiusura lo
+  // rifaceva partire e la voce si riapriva subito.
+  $effect(() => {
+    if (!part || part === 'top' || part === 'tools') return
+    const ks = up.filter(k => catFor(k) === part)
+    untrack(() => { for (const k of ks) if (!open[k]) open[k] = true })
+  })
   let open = $state<Record<string, boolean>>((() => { try { return { ...SEC_START, ...JSON.parse(localStorage.getItem(SEC) ?? '{}') } } catch { return { ...SEC_START } } })())
   // Le voci di Dalla master: anche nelle colonne del cruscotto il titolo è un tasto che le apre e le chiude sul posto, come
   // «Compiti in corso» (web-tocca-apribile-06-11, Franz 06/11 01:24: «non sono più chiudibili e apribili», il titolo si
@@ -1169,10 +1175,13 @@
 <!-- Utilizzo, Sistema, Plugin e skill e Chiuse: la stessa struttura delle altre voci (Franz 31/10 17:04), una voce per volta. -->
 {#snippet secUsage()}
   {#if usage && showUsage && (part === 'tools' || part === 'top')}
-    <!-- Nella plancia Utilizzo sta aperto in cima alla colonna col suo grafico (pwa2, 30/10). -->
-    <div class="sec static"><span class="ic"><span class="ms">data_usage</span></span><span class="st">{t.homeUsage}</span></div>
-    <div class="card wrows"><div class="footer exp" class:flash={usageFlash} bind:this={usageEl}>{@render usage()}</div></div>
-    {@render budgetIn()}
+    <!-- Nella colonna Risorse Utilizzo si apre e si chiude col titolo come le voci di Bacheca, chiusa all'inizio (Franz 17/12; prima
+         stava sempre aperta in cima alla colonna col suo grafico, pwa2 del 30/10). Chiusa dice la settimana di ogni account. -->
+    {@render sec('usage', t.homeUsage, 'data_usage', null, 'home-sez-utilizzo', usageLine)}
+    {#if open.usage}<div class="fold" in:fold out:fold={{ ms: 150 }}><div class="foldin">
+      <div class="card wrows"><div class="footer exp" class:flash={usageFlash} bind:this={usageEl}>{@render usage()}</div></div>
+      {@render budgetIn()}
+    </div></div>{/if}
   {:else if usage && showUsage && !part}
     <div class="secwrap" bind:this={usageEl}>{#if week && (listSkip === 'usage' || (up as string[]).includes('usage'))}
       <!-- Nel tabellone Utilizzo è una riga con la sua barra (app-utilizzo-una-barra-03-11); con l'allarme la riga è ambra e dice la

@@ -32,7 +32,8 @@ export const DEFAULT_CATS: Cat[] = [
  * tutte quelle di Dalla master e le due che ci stanno dentro, Da guardare e Prima raccolta. I Monitoraggi mancavano e nella colonna
  * avevano una testata ferma, senza freccia e col numero semplice (app-monitoraggi-testata-10-11, segnalazione di Franz del 10/11 09:43).
  */
-export const FOLDING = new Set<string>(['decisioni', 'prove', 'seguiti', 'suggestions', 'monitors', 'da_guardare', 'prima_raccolta'])
+// Utilizzo e Pagella anche nella colonna Risorse (Franz 17/12, home desktop: in Bacheca le voci si chiudevano, in Risorse no).
+export const FOLDING = new Set<string>(['decisioni', 'prove', 'seguiti', 'suggestions', 'monitors', 'da_guardare', 'prima_raccolta', 'usage', 'pagella'])
 
 export const REV = 'rev:8'
 /**

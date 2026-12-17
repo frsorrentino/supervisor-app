@@ -13,17 +13,19 @@
   let chosen = $state<Project | null>(null)
   // Le sezioni di Risorse si aprono e si chiudono col titolo come quelle di Tocca a te (web-pubblicazioni-voci-06-11), ricordate
   // in questo browser; le pubblicazioni di oggi sono passate in Esiti.
-  const SHUT = 'cm.tools_shut'
-  let shut = $state<Record<string, boolean>>((() => { try { return JSON.parse(localStorage.getItem(SHUT) ?? '{}') } catch { return {} } })())
-  function toggle(k: string) { shut = { ...shut, [k]: !shut[k] }; try { localStorage.setItem(SHUT, JSON.stringify(shut)) } catch { /* resta per questa visita */ } }
+  // Franz 17/12: chiuse all'inizio, come le voci di Bacheca e le altre di Risorse. La chiave nuova ricorda le aperture, non le
+  // chiusure, così chi aveva le voci aperte di partenza le ritrova chiuse una volta (come home-sections-3).
+  const OPEN = 'cm.tools_open'
+  let shown = $state<Record<string, boolean>>((() => { try { return JSON.parse(localStorage.getItem(OPEN) ?? '{}') } catch { return {} } })())
+  function toggle(k: string) { shown = { ...shown, [k]: !shown[k] }; try { localStorage.setItem(OPEN, JSON.stringify(shown)) } catch { /* resta per questa visita */ } }
 </script>
 
 {#snippet head(k: string, icon: string, title: string, n: number | null = null)}
-  <button class="vsec vtog" aria-expanded={!shut[k]} onclick={() => toggle(k)}><span class="ic"><span class="ms" aria-hidden="true">{icon}</span></span>{title}{#if n}<small>{n}</small>{/if}<span class="ms tg" aria-hidden="true">{shut[k] ? 'expand_more' : 'expand_less'}</span></button>
+  <button class="vsec vtog" aria-expanded={!!shown[k]} onclick={() => toggle(k)}><span class="ic"><span class="ms" aria-hidden="true">{icon}</span></span>{title}{#if n}<small>{n}</small>{/if}<span class="ms tg" aria-hidden="true">{shown[k] ? 'expand_less' : 'expand_more'}</span></button>
 {/snippet}
 
 {@render head('win', 'computer', t.dashWin)}
-{#if !shut.win}<div class="vlist">
+{#if shown.win}<div class="vlist">
   {#each hosts as h (h.name)}
     <div class="vrow">
       <span class="ic"><span class="ms" aria-hidden="true">computer</span></span>
@@ -43,7 +45,7 @@
 
 {#if recurring.length}
   {@render head('recurring', 'repeat', t.recurring, recurring.length)}
-  {#if !shut.recurring}<div class="vlist">
+  {#if shown.recurring}<div class="vlist">
     {#each recurring as r (r.id)}
       <button class="vrow" onclick={() => onTalk(r.prompt)}><span class="ic"><span class="ms" aria-hidden="true">repeat</span></span><span class="tx"><b>{r.label}</b></span></button>
     {/each}
@@ -52,7 +54,7 @@
 
 {#if recent.length}
   {@render head('launch', 'bolt', t.dashLaunch)}
-  {#if !shut.launch}<div class="vlist">
+  {#if shown.launch}<div class="vlist">
     <div class="vchips">
       {#each recent as p (p.path)}
         <button class="vchip" class:on={chosen === p} aria-pressed={chosen === p} onclick={() => (chosen = chosen === p ? null : p)}>{p.name}</button>
