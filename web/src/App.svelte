@@ -48,7 +48,7 @@
   import { moveInto, offstage, park } from './lib/park'
   import Badge from './lib/Badge.svelte'
   import { morphStart } from './lib/motion'
-  import { flatten, lift, settle as settleCard } from './lib/cardFx'
+  import { lift, settle as settleCard } from './lib/cardFx'
   import { fly, retractNeck } from './lib/director'
   import type { AgendaPage, Cmd, CmdOp, CmdResult, DonePage, Event, FdRuns, KpiData, PluginsPage, SearchPage, Session, State, TimelinePage, TranscriptEntry, TranscriptPage } from './lib/contract'
   import { older } from './lib/chatFeed'
@@ -1220,33 +1220,31 @@
     preChat = null
     if (closing) { const el = cardOf(focus!); if (el) settleCard(el) }
   }
-  // Apertura e chiusura con la View Transition (fino a 44720875 per tutte): il collo, poi la transizione coi tempi di
-  // `html.fx-open`/`fx-close` e il volo solo con transform (flatten).
-  async function viaTransition(c: string[], focus: string | null, opening: boolean, closing: boolean, from: HTMLElement | null) {
+  // Dalla home piena alla prima colonna e ritorno (app-sessioni-apri-chiudi-17-12, Franz 17/12 dal desktop: chiudendo l'ultima
+  // sessione la scheda compariva enorme e per mezzo secondo lo schermo restava quasi nero). Prima la scheda volava nella colonna e
+  // le schede della home nei loro posti nuovi, con le fotografie stirate (flatten); qui niente volo: le due aree del banco, il
+  // cruscotto o la colonna (`desk-cols`) e la master o la home stretta (`desk-home`), hanno la stessa misura prima e dopo e cambiano
+  // contenuto in fila. Quello che esce sfuma in fretta, quello che entra arriva come una riga che si apre (proposta 1: da 0,96 e
+  // 4 px più su, la molla di casa accorciata a 300 ms); chiudendo, la colonna se ne va così all'indietro in 190 ms, accelerando
+  // (scelta di Franz). Tempi e curve in v3.css, `html.fx-edge-in` e `html.fx-edge-out`.
+  async function viaTransition(c: string[], focus: string | null, opening: boolean, _closing: boolean, _from: HTMLElement | null) {
     if (!document.startViewTransition) { pinned = c; save('cm.columns', columnsPref(c)); return }
     if (opening) preChat = focus
-    let done = () => {}
-    if (opening && from) {
-      const at = c.indexOf(focus!), near = c[at - 1] ?? c[at + 1]
-      const el = near ? document.querySelector<HTMLElement>(`.desk .col[data-col="${CSS.escape(near)}"]`) : null
-      done = await lift(from, el, c[at - 1] ? 1 : -1)
-    }
-    document.documentElement.classList.add(opening ? 'fx-open' : 'fx-close')
-    const vt = smooth(() => { done(); pinned = c; save('cm.columns', columnsPref(c)) }, null, focus)
+    const root = document.documentElement
+    root.classList.add(opening ? 'fx-edge-in' : 'fx-edge-out')
+    const vt = document.startViewTransition(async () => { pinned = c; save('cm.columns', columnsPref(c)); await tick() })
+    for (const p of [vt.ready, vt.finished, vt.updateCallbackDone]) p.catch(() => {})
     let over = false
     const end = () => {
       if (over) return
       over = true
-      // Le colonne ferme durante il volo non ripartono con la loro dissolvenza d'ingresso togliendo fx-open (data-shown, Desk.svelte).
+      // La colonna arrivata non rifà la sua dissolvenza d'ingresso quando la classe se ne va (data-shown, Desk.svelte).
       for (const el of document.querySelectorAll<HTMLElement>('.desk .col[data-col]')) el.dataset.shown = ''
-      document.documentElement.classList.remove('fx-open', 'fx-close')
+      root.classList.remove('fx-edge-in', 'fx-edge-out')
       preChat = null
-      if (closing) { const el = cardOf(focus!); if (el) settleCard(el) }
     }
-    void (vt?.finished ?? Promise.resolve()).catch(() => {}).finally(end)
-    // Contati da quando il volo parte: su una macchina lenta la fotografia della pagina dura a lungo.
-    void vt?.ready.then(flatten, () => {})
-    void (vt?.ready ?? Promise.resolve()).catch(() => {}).finally(() => setTimeout(end, 1200))
+    void vt.finished.catch(() => {}).finally(end)
+    void vt.ready.catch(() => {}).finally(() => setTimeout(end, 1200))
   }
   // La scheda di una sessione nella home, se si vede.
   function cardOf(name: string): HTMLElement | null {

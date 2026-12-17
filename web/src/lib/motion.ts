@@ -240,3 +240,30 @@ export const genie = (node: Element, { fallback = 1 }: { fallback?: number } = {
     },
   })
 }
+
+/**
+ * Una sessione che si apre o si chiude nella lista della home (app-sessioni-apri-chiudi-17-12, proposta 1 approvata da Franz il
+ * 17/12): aprendo la riga compare dalla cima, da 0,96 e 4 px più su, con la molla di casa accorciata a 300 ms (lo sforamento tocca
+ * solo la scala, come vuole --spring-bounce); chiudendo fa lo stesso all'indietro in 190 ms, partendo piano e accelerando.
+ * È una `transition:`, quindi si inverte a metà. Il posto della riga lo aprono e lo chiudono i vicini con l'`animate:flip` che c'è
+ * già: Svelte toglie dal flusso la riga che esce (`position: absolute` più un `transform` che la tiene dov'era), quindi qui niente
+ * altezza, che sposterebbe i vicini una seconda volta, e niente `transform`, che cancellerebbe quello di Svelte: `translate` e
+ * `scale` si sommano. Con il movimento ridotto niente.
+ */
+export const ROW_OPEN_MS = 300, ROW_CLOSE_MS = 190, SUBS_LAG_MS = 50
+const ROW_FROM = 0.96, ROW_RISE = 4
+const easeIn = (t: number) => t * t * t
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
+type Dir = { direction?: 'in' | 'out' | 'both' }
+const rise = (t: number) => `translate: 0 ${(-ROW_RISE * (1 - t)).toFixed(2)}px`
+
+export const rowOpenClose = (_: Element) => ({ direction }: Dir = {}) => ({
+  duration: reducedMotion() ? 0 : direction === 'out' ? ROW_CLOSE_MS : ROW_OPEN_MS,
+  easing: direction === 'out' ? easeIn : bounceEase,
+  css: (t: number) => `opacity: ${clamp01(t).toFixed(3)}; ${rise(t)}; scale: ${(ROW_FROM + (1 - ROW_FROM) * t).toFixed(4)}; transform-origin: 50% 0`,
+})
+
+/** I sottoagenti di una sessione che si apre arrivano 50 ms dopo la riga, così entrano come un gruppo; chiudendo vanno con lei. */
+export const subsFollow = (_: Element) => ({ direction }: Dir = {}) => direction === 'out' || reducedMotion()
+  ? { duration: 0 }
+  : { delay: SUBS_LAG_MS, duration: ROW_OPEN_MS - SUBS_LAG_MS, easing: bounceEase, css: (t: number) => `opacity: ${clamp01(t).toFixed(3)}; ${rise(t)}` }

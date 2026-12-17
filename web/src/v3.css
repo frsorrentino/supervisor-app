@@ -357,6 +357,29 @@ html:is(.fx-open, .fx-close)::view-transition-old(*.home-reflow), html:is(.fx-op
 ::view-transition-group(neck-top), ::view-transition-group(neck-bottom) { z-index: 4; }
 @keyframes fx-neck { to { transform: scaleY(0); } }
 
+/* Dalla home piena alla prima colonna e ritorno (app-sessioni-apri-chiudi-17-12; viaTransition in App.svelte). Il cruscotto (la radice)
+   e il banco con la colonna (`desk-cols`) e la home stretta (`desk-home`) non volano: cambiano in fila, mai due testi pieni
+   sovrapposti (regola del 05/11). Aprendo, quello che c'era sparisce in 120 ms con la curva di casa che frena subito; da 90 ms la
+   colonna e la home stretta arrivano come una riga che si apre (rowOpenClose in motion.ts): l'opacità in 200 ms senza rimbalzo,
+   posizione e scala da 0,96 e 4 px più su con la molla di casa (--spring-bounce) accorciata a 300 ms. Chiudendo, la colonna se ne
+   va così all'indietro in 190 ms accelerando (scelta di Franz, 17/12) e il cruscotto arriva quando lei è quasi sparita, da 170 ms;
+   la pagina intera si muove appena (0,985), per non sembrare uno zoom. Col movimento ridotto il cambio è secco. */
+:root { --edge-in: cubic-bezier(0.32, 0, 0.67, 0); --edge-out: cubic-bezier(0.23, 1, 0.32, 1); }
+html:is(.fx-edge-in, .fx-edge-out)::view-transition-group(*) { animation: none; }
+html:is(.fx-edge-in, .fx-edge-out)::view-transition-old(*) { animation: edge-gone 120ms var(--edge-out) both; }
+html:is(.fx-edge-in, .fx-edge-out)::view-transition-new(*) { transform-origin: 50% 0; animation: edge-fade 200ms var(--edge-out) 90ms both, edge-rise 300ms var(--spring-bounce) 90ms both; }
+html:is(.fx-edge-in, .fx-edge-out)::view-transition-new(root) { animation-name: edge-fade, edge-settle; }
+html.fx-edge-out::view-transition-old(desk-cols) { transform-origin: 50% 0; animation: edge-leave 190ms var(--edge-in) both; }
+html.fx-edge-out::view-transition-new(*) { animation-delay: 170ms; }
+@keyframes edge-gone { to { opacity: 0; } }
+@keyframes edge-fade { from { opacity: 0; } }
+@keyframes edge-rise { from { transform: translateY(-4px) scale(.96); } }
+@keyframes edge-settle { from { transform: translateY(-4px) scale(.985); } }
+@keyframes edge-leave { to { opacity: 0; transform: translateY(-4px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) {
+  html:is(.fx-edge-in, .fx-edge-out)::view-transition-old(*), html:is(.fx-edge-in, .fx-edge-out)::view-transition-new(*) { animation: none; }
+}
+
 /* Le schede e le righe della home fuori schermo non si stilano né si impaginano (app-fluidita-06-11): nelle transizioni il
    browser rifà lo stile di tutto il documento più volte, e con questo salta quello che non si vede. Misurato a CPU 4x nella
    demo: chiudere una colonna da 1253 a 781 ms di fotogramma più lungo, da 1,3 a 0,8 s di stile. */

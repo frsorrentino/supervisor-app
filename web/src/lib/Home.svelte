@@ -41,7 +41,7 @@
   import { flip } from 'svelte/animate'
   import { fade, fly, slide } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
-  import { bounceEase, bounceMs, finishScrollAllowed, fold, gather, pass, reducedMotion } from './motion'
+  import { bounceEase, bounceMs, finishScrollAllowed, fold, gather, pass, reducedMotion, rowOpenClose, subsFollow } from './motion'
   import FavSection from './FavSection.svelte'
   import { favMenuOf, favoritesOf } from './favorites'
   import { favCtx } from './favContext'
@@ -1074,7 +1074,7 @@
          intestazioni dei gruppi (stile «Studio e Diretta», 30/10). -->
     <div class="list lit">
       {#if !bf}{@render orphanList()}{/if}{#each serveShown as b (b.key)}{@render serveEntry(b.name)}{/each}
-      {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }}><div class="cwc">{@render card(r, group)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{@render fleetSubs(r.session)}</div>{/each}
+      {#each restShown as [r, group] (r.session.name)}<div class="cw" data-row={r.session.name} animate:flip={{ duration: bounceMs(), easing: bounceEase }} transition:rowOpenClose><div class="cwc">{@render card(r, group)}{#if group === 'working' && workingNow.has(r.session.name)}<span class="edge-line" out:gather></span>{/if}</div>{@render fleetSubs(r.session)}</div>{/each}
     </div>
     {#if finished.length && !bf}<div class="after"><button class="tonal mini" onclick={askCloseFinished}>{t.closeFinished(finished.length)}</button></div>{/if}
     {#if !bf}<FavSection {st} />{/if}
@@ -1363,7 +1363,7 @@
 <!-- app-home-affectui-15-12 (Agent Fleet): i sottoagenti della sessione sotto la sua card (SubagentsFold, la sezione del 23/11), fuori
      dalla card chiusa che ha l'altezza fissa; uno solo aperto per volta. -->
 {#snippet fleetSubs(s: Session)}
-  {#if s.subagents && s.subagents.n > 0}<div class="fleetsubs" data-testid="flotta-sottoagenti"><SubagentsFold subs={s.subagents} {now} onAll={onSubagents && st.ops?.includes('subagents') ? () => onSubagents!(s.name) : null} onViews={onAgents ? () => onAgents!(s.name) : null} isOpen={fleetOpen === s.name} onToggle={() => (fleetOpen = fleetOpen === s.name ? null : s.name)} /></div>{/if}
+  {#if s.subagents && s.subagents.n > 0}<div class="fleetsubs" data-testid="flotta-sottoagenti" transition:subsFollow|global><SubagentsFold subs={s.subagents} {now} onAll={onSubagents && st.ops?.includes('subagents') ? () => onSubagents!(s.name) : null} onViews={onAgents ? () => onAgents!(s.name) : null} isOpen={fleetOpen === s.name} onToggle={() => (fleetOpen = fleetOpen === s.name ? null : s.name)} /></div>{/if}
 {/snippet}
 {#snippet card(r: Row, group: Group, need: 'first' | 'on' | null = null)}
     {@const s = r.session}
@@ -2353,6 +2353,9 @@
   .list { background: var(--s1); border: 1px solid var(--line); border-radius: var(--angolo); overflow: hidden; display: flex; flex-direction: column; }
   .list .card { background: none; border-radius: 0; }
   .list .cw + .cw .card { border-top: 1px solid var(--line); }
+  /* app-sessioni-apri-chiudi-17-12: le schede della lista sono trasparenti; mentre una riga entra o esce i vicini le scorrono sopra, e
+     senza fondo si vedrebbero i due testi sovrapposti. Col fondo della lista su ogni riga, a riposo, non cambia niente. */
+  .list .cw { background: var(--s1); }
   .list .card:hover, .list .card:focus-visible { box-shadow: none; background: var(--s2); }
   .list .card.on { background: var(--s2); box-shadow: none; }
   .after { display: flex; justify-content: flex-end; }
