@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Cancel
@@ -175,7 +176,16 @@ internal fun RootSheetBody(
                     Box(Modifier.padding(top = 10.dp).fillMaxWidth().background(V3.Red.copy(alpha = 0.25f)).heightIn(min = 1.dp, max = 1.dp))
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Switch) { onLetto(!letto) }.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.root_read_all), style = Body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
-                        Switch(letto, onLetto, Modifier.testTag("root-letto"), colors = SwitchDefaults.colors(checkedTrackColor = V3.Wait, checkedThumbColor = V3.Bg))
+                        // Franz, 19/12: spento era nero su nero (i grigi di default del tema scuro). Spento: bordo e pallino grigio chiaro;
+                        // acceso: ambra con la spunta nel pallino, così lo stato si legge anche senza colore.
+                        Switch(
+                            letto, onLetto, Modifier.testTag("root-letto"),
+                            thumbContent = if (letto) { { Icon(Icons.Rounded.Check, null, Modifier.size(SwitchDefaults.IconSize), tint = V3.Wait) } } else null,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = V3.Wait, checkedThumbColor = V3.Bg, checkedBorderColor = V3.Wait,
+                                uncheckedTrackColor = V3.S3, uncheckedThumbColor = V3.Tx2, uncheckedBorderColor = V3.Tx2,
+                            ),
+                        )
                     }
                 }
             } else Note(Icons.Rounded.CheckCircle, V3.Good, stringResource(R.string.root_usual))

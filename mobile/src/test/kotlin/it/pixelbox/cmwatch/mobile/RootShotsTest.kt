@@ -60,6 +60,12 @@ class RootShotsTest {
         RootSheetBody(r, r.creata + 30, RootFase.CHIEDI, null, false, {}, {}, {}, {})
     }
 
+    /** Franz, 19/12: «Ho letto il comando intero» acceso, ambra con la spunta; spento è fuoriElenco. */
+    @Test fun fuoriElencoLetto() = sheet {
+        val r = root[2]
+        RootSheetBody(r, r.creata + 30, RootFase.CHIEDI, null, true, {}, {}, {}, {})
+    }
+
     @Test fun esito() = sheet {
         val r = root[0]
         RootSheetBody(r, r.iniziata!! + 60, RootFase.MANDATA, null, false, {}, {}, {}, {})
