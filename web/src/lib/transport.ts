@@ -124,7 +124,8 @@ export function localAccess(url: URL, store: Store): { base: string; token: stri
 }
 
 // Contratto 1.37: anche approve e decision dicono da dove arrivano. Contratto 1.163: anche standby, che il relay senza device rifiuta.
-const DEVICE_OPS = new Set<CmdOp>(['prompt', 'resume', 'launch', 'report', 'approve', 'decision', 'prova', 'decisione', 'prima_raccolta_azione', 'seguiti_azione', 'feedback_app', 'standby'])
+// 19/12: anche silence, conti_azione e le feedback_* (_touch_refused nel relay): senza device «Dai per risolto se tace» non partiva mai.
+const DEVICE_OPS = new Set<CmdOp>(['prompt', 'resume', 'launch', 'report', 'approve', 'decision', 'prova', 'decisione', 'prima_raccolta_azione', 'seguiti_azione', 'feedback_app', 'standby', 'silence', 'conti_azione', 'feedback_consent', 'feedback_send', 'feedback_text'])
 
 /**
  * Un comando nuovo dalla web app: `by` = "web" come mette il relay di default. `question` (contratto 1.52): per `answer` e

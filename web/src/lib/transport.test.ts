@@ -122,6 +122,11 @@ describe('accesso locale', () => {
     expect(newCmd('transcript', 'x', '50').device).toBeUndefined()
   })
 
+  it('le op che il relay accetta solo da un tocco (_touch_refused) portano device "web": senza, «silence: vale solo un tocco da un dispositivo abbinato»', () => {
+    for (const op of ['silence', 'conti_azione', 'feedback_consent', 'feedback_send', 'feedback_text', 'feedback_app', 'standby', 'prova', 'decisione', 'prima_raccolta_azione', 'seguiti_azione'] as const)
+      expect({ op, device: newCmd(op, 'x').device }).toEqual({ op, device: 'web' })
+  })
+
   it('il file della chat si chiede a pezzi (contratto 1.34), come il telefono: oltre 843 KB il nodo unico è rifiutato', () => {
     expect(newCmd('file', 'x', '/w/a.pdf').parts).toBe(true)
     expect('parts' in newCmd('prompt', 'x', 'hi')).toBe(false)
