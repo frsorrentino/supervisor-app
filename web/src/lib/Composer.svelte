@@ -158,7 +158,7 @@
   let barW = $state(0)
   const narrow = $derived(barW > 0 && barW < 320)
   const inField = $derived(narrow ? null : field)
-  const placeholder = $derived(inField ?? (s.question ? t.answerFree : toMaster ? t.masterPlaceholder : t.writeTo(s.name)))
+  const placeholder = $derived(inField ?? (s.question && !s.question.unreadable ? t.answerFree : toMaster ? t.masterPlaceholder : t.writeTo(s.name)))
   // app-posizioni-sistema-27-11 gruppo 4: con l'anellino del contesto (le sessioni, e la master nel suo foglio) il segnaposto sta su una riga.
 </script>
 

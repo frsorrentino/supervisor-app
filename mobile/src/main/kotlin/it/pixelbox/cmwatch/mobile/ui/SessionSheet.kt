@@ -1298,7 +1298,7 @@ private fun Composer(
                 // Il destinatario esplicito, «Scrivi a fable-director» (osservazioni del 03/10). Gruppo 3: accanto all'anellino resta su una
                 // riga, tagliato senza puntini, invece di andare a capo.
                 else Text(
-                    when { s.question != null -> stringResource(R.string.answer_free); toMaster -> stringResource(R.string.master_placeholder); else -> stringResource(if (it.pixelbox.cmwatch.rules.Preposition.ad(s.name)) R.string.write_to_ad else R.string.write_to, s.name) },
+                    when { s.question?.unreadable == false -> stringResource(R.string.answer_free); toMaster -> stringResource(R.string.master_placeholder); else -> stringResource(if (it.pixelbox.cmwatch.rules.Preposition.ad(s.name)) R.string.write_to_ad else R.string.write_to, s.name) },
                     maxLines = if (oneLine) 1 else 2, softWrap = !oneLine, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                 )
             },
