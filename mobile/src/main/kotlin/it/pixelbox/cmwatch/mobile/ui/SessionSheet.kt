@@ -3455,13 +3455,13 @@ private fun EsitoRow(line: String, type: it.pixelbox.cmwatch.rules.Kpi.OutcomeTy
     }
 }
 
-/** Una frase della sessione fra un passo e l'altro. */
+/** Una frase della sessione fra un passo e l'altro: corpo, interlinea e colore della risposta (app-testo-lavoro-leggibile-22-12, Franz 22/12 17:34). */
 @Composable
 private fun SayNode(e: TranscriptEntry, flashed: Boolean, actions: SheetActions) {
     val label = stringResource(R.string.outcome_label)
     val r = remember(e.text, label, actions.sessions) { readEntry(e.text.orEmpty(), label, actions.sessions) }
     WorkNode(V3.Line, flashed, mark = { Box(Modifier.size(8.dp).clip(CircleShape).background(V3.Tx3)) }) {
-        Box(Modifier.padding(top = 3.dp)) { Quotable(r.waits.text, e.at) { SelectionContainer { DocBody(r.body, index = false, tone = V3.Tx2) } } }
+        Box(Modifier.padding(top = 3.dp)) { Quotable(r.waits.text, e.at) { SelectionContainer { DocBody(r.body, index = false, tone = V3.Tx) } } }
         r.outcome?.let { line -> EsitoRow(line, it.pixelbox.cmwatch.rules.Kpi.OutcomeType.of(e.outcomeType), strong = false) }
         EntryExtras(e, r, actions)
     }

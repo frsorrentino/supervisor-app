@@ -690,7 +690,9 @@
   .nd.say > .ic::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tx3); }
   .nd.tool > .ic { border-color: color-mix(in srgb, var(--good) 50%, var(--line)); }
   .nd.tool.bad > .ic { border-color: color-mix(in srgb, var(--gone) 60%, var(--line)); }
-  .saytext { display: flex; flex-direction: column; gap: 8px; color: var(--tx2); font-size: 15.5px; line-height: 24px; padding-top: 3px; min-width: 0; }
+  /* Le frasi della sessione hanno corpo, interlinea e colore della risposta: li ereditano da .turn, a ogni larghezza
+     (app-testo-lavoro-leggibile-22-12, Franz 22/12 17:34). */
+  .saytext { display: flex; flex-direction: column; gap: 8px; padding-top: 3px; min-width: 0; }
   .tc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px; min-height: 32px; width: 100%; text-align: left; padding: 4px 8px 4px 12px; border-radius: 12px; background: var(--ftile); border: 1px solid var(--line); color: var(--tx); }
   .tc:not(:disabled):hover { border-color: var(--tx3); }
   .tc .tn { font-family: var(--display); font-weight: 600; font-size: 15.5px; }
