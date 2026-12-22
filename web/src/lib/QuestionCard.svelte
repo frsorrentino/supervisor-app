@@ -8,6 +8,7 @@
   import Md from './Md.svelte'
   import Options from './Options.svelte'
   import StateGlyph from './StateGlyph.svelte'
+  import ContoRovescia from './ContoRovescia.svelte'
   // La domanda in fondo alla chat (QuestionCard dell'app) nella forma delle schede di «Ti aspettano» (Franz 30/10 21:19): fondo
   // neutro, il colore solo nel glifo di stato, rosso col rischio alto; il testo con ▶, le opzioni con la consigliata a bordo
   // chiaro e numero pieno, sotto «Parliamone» e, per i permessi, «Consenti tutto».
@@ -39,7 +40,9 @@
       {:else}<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>{/if}
     </button>
   </div>
-  <Options {q} {onAnswer} />
+  {#if q.expires_at}<ContoRovescia at={q.expires_at} />{/if}
+  <!-- Contratto 1.181: un dialogo che il relay non riconosce non ha opzioni, e nessun tasto di risposta. -->
+  {#if !q.unreadable}<Options {q} {onAnswer} />{/if}
   <!-- Contratto 1.161 (issue #4): «Parliamone» e «Consenti sempre» solo se il dialogo li ha davvero. -->
   {#if chat(q) || allowAllVisible(q)}<div class="more">
     {#if chat(q)}<button class="outl" onclick={onChat}>{t.chatAboutThis}</button>{/if}

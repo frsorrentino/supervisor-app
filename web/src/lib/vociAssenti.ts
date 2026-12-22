@@ -4,10 +4,10 @@ import { allowAllVisible } from './questionRules'
 // Le voci che l'app non offre più quando il relay dice che non ci sono (app-issue4-cause-app-26-11, contratto 1.161, issue #4), porta
 // di VociAssenti.kt: «Chat about this», «Scrivi», «Consenti sempre», la notte, Riapri, gli slash e Chiudi.
 
-/** «Chat about this»: solo se c'è in fondo al dialogo; senza `foot` come prima. */
-export const chat = (q: Question): boolean => q.foot == null || q.foot.includes('chat')
+/** «Chat about this»: solo se c'è in fondo al dialogo; senza `foot` come prima. Mai su un dialogo che il relay non riconosce (1.181). */
+export const chat = (q: Question): boolean => !q.unreadable && (q.foot == null || q.foot.includes('chat'))
 /** «Scrivi»: solo se il dialogo ha «Type something.»; senza `foot` come prima. */
-export const type = (q: Question): boolean => q.foot == null || q.foot.includes('type')
+export const type = (q: Question): boolean => !q.unreadable && (q.foot == null || q.foot.includes('type'))
 /** «Consenti sempre»: le regole di sempre e `allow_all` che non dice false. */
 export const allowAll = (q: Question): boolean => allowAllVisible(q)
 /** La notte: `ops` ha `night` solo con un rapporto su disco; senza `ops` come prima. */

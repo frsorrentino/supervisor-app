@@ -6,7 +6,7 @@
   // La plancia (TabletDesk, seconda versione): la home di lato, a sinistra o a destra con ⇄; da una a quattro sessioni in
   // colonne affiancate. Una colonna presa per la testata e lasciata sopra un'altra scambia il posto con lei; i bordi fra le
   // colonne si trascinano a scatti di un dodicesimo (la colonna che cresce prende da tutte le altre).
-  let { cols, shares, homeRight, onCols, onShares, onHomeSide, home, column, empty, override = null, details = null, tab = null, strip = null }: {
+  let { cols, shares, homeRight, onCols, onShares, onHomeSide, home, column, empty, override = null, details = null, tab = null, strip = null, front = null, onStrips = () => {} }: {
     cols: string[]; shares: number[]; homeRight: boolean
     onCols: (c: string[]) => void; onShares: (s: number[]) => void; onHomeSide?: (() => void) | null
     home: Snippet; column: Snippet<[string, (e: PointerEvent) => void]>; empty: Snippet
@@ -18,6 +18,8 @@
     details?: Snippet | null
     /** app-colonne-strette-05-11: la colonna a striscia, col tocco che la riapre; null = mai strisce. */
     strip?: Snippet<[string, () => void]> | null
+    /** app-richiesta-in-vista-22-12: la colonna da riportare intera, e quali adesso sono strisce. */
+    front?: { name: string } | null; onStrips?: (strips: Set<string>) => void
   } = $props()
 
   const GAP = 12
@@ -40,6 +42,8 @@
   })
   const touch = (name: string) => { if (recent[0] !== name) recent = touchRecent(recent, name) }
   const strips = $derived(strip ? stripsOf(cols, widthPx, recent) : new Set<string>())
+  $effect(() => { const f = front; if (f) untrack(() => touch(f.name)) })
+  $effect(() => { const x = strips; untrack(() => onStrips(x)) })
 
   // Il bordo che si trascina e di quanto; la colonna presa per la testata e di quanto.
   let border = $state(-1)

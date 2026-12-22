@@ -91,6 +91,28 @@ Esito: Messaggio generico pronto"""),
     @Test fun turn() = paparazzi.snapshot { shot() }
     @Test fun turnDay() = paparazzi.snapshot { shot(day = true) }
     @Test fun working() = paparazzi.snapshot { shot(turn + working) }
+    // app-richiesta-in-vista-22-12: la richiesta aperta sopra il campo mentre la sessione lavora; la scheda di un ok, di giorno.
+    @androidx.compose.runtime.Composable
+    private fun asking(items: List<it.pixelbox.cmwatch.rules.InVista.Item>, day: Boolean = false) {
+        val s = st.sessions.first { it.question == null }
+        CmPhoneTheme(still = true, day = day) { SessionSheet(s, st.ts, emptyList(), 120, none, feed = ChatFeed.merge(turn + working, emptyList()), inVista = items) }
+    }
+    private val fingerprint = it.pixelbox.cmwatch.rules.InVista.Item(it.pixelbox.cmwatch.rules.InVista.Kind.NEEDS_YOU, "Metti ora l'impronta sul Pixel: Google la chiede per l'accesso ad Ads Widget", st.ts - 60, st.ts + 1740, null, it.pixelbox.cmwatch.rules.AttentionQueue.Done("needs_you", "ads-widget"))
+    private val okCard = it.pixelbox.cmwatch.rules.InVista.Item(it.pixelbox.cmwatch.rules.InVista.Kind.OK, "Deploy della 2.8.1", st.ts - 600, null, "w0000000000", null)
+    private fun phone() = paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "it"))
+    @Test fun inVista() { phone(); paparazzi.snapshot { asking(listOf(fingerprint, okCard)) } }
+    @Test fun inVistaDay() { phone(); paparazzi.snapshot { asking(listOf(fingerprint), day = true) } }
+    @Test fun inVistaOkDay() { phone(); paparazzi.snapshot { asking(listOf(okCard), day = true) } }
+    // Contratto 1.181: il permesso che si blocca da solo, col conto; e il dialogo che il relay non riconosce, senza tasti.
+    @androidx.compose.runtime.Composable
+    private fun asked(day: Boolean, change: (it.pixelbox.cmwatch.contract.Question) -> it.pixelbox.cmwatch.contract.Question) {
+        val s = st.sessions.first { it.question != null }
+        androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalEpoch provides { st.ts }) {
+            CmPhoneTheme(still = true, day = day) { SessionSheet(s.copy(question = change(s.question!!)), st.ts, emptyList(), 120, none, feed = ChatFeed.merge(turn, emptyList())) }
+        }
+    }
+    @Test fun inVistaDomandaScade() { phone(); paparazzi.snapshot { asked(false) { it.copy(expiresAt = st.ts + 83, urgent = true) } } }
+    @Test fun inVistaDomandaIlleggibileDay() { phone(); paparazzi.snapshot { asked(true) { it.copy(unreadable = true, options = emptyList(), what = null, body = null, text = "La sessione aspetta una risposta, ma il dialogo non si riconosce: rispondi al PC") } } }
     @Test fun quote() = paparazzi.snapshot { shot(quoted) }
     @Test fun quoteDay() = paparazzi.snapshot { shot(quoted, day = true) }
     @Test fun turn320Font13() {

@@ -63,6 +63,8 @@ const it = {
   ctxCompactSub: '/compact: riassume e tiene il filo', ctxWiderSub: 'Stesso modello, più spazio',
   ctxHandoffClearPrompt: (c: string) => `Scrivi l'handoff con ${c}.`,
   // app-tasti-riscontro-20-11 (Franz 20/11 08:35: «ogni tasto dia un feedback»): «Handoff, poi /clear» dice cosa succede.
+  // app-richiesta-in-vista-22-12: la richiesta aperta sopra il campo e l'avviso da un'altra chat.
+  pinNeeds: 'Serve te', pinOk: 'Aspetta il tuo ok', pinChoice: 'Aspetta la tua scelta', pinQuestion: 'Aspetta la tua risposta', pinAnswer: 'Rispondi', pinBlocks: (left: string) => `Si blocca da sola tra ${left}`, pinOpen: 'Apri', pinMore: (n: number) => (n === 1 ? "Un'altra in «Per te»" : `Altre ${n} in «Per te»`), pinFrom: (s: string) => `${s}: serve te`,
   tapSending: 'Mando al PC', tapDone: 'Fatto', tapQueued: 'In coda: la sessione lo legge a fine turno',
   tapRevoked: 'Dispositivo revocato', trackNotTaken: 'Il PC non ha ancora preso il comando', trackWorking: 'Il PC ci sta lavorando', trackQueued: (n: string) => `In coda: ${n} lavora, lo legge a fine turno`, trackDelivered: (n: string) => `Consegnato a ${n}`, trackNoAnswer: 'Nessuna risposta dal PC: riprova o guarda la sessione',
   handoffSent: (n: string) => `Handoff mandato a ${n}`, handoffSentClear: (n: string) => `Handoff mandato a ${n}: il /clear parte a turno finito`, handoffNone: (n: string) => `${n} non ha un comando di handoff`, handoffGone: (n: string) => `${n} non c'è più fra le sessioni`,
@@ -703,6 +705,7 @@ const en: typeof it = {
   ctxHandoffClear: 'Handoff, then /clear', ctxHandoffClearSub: 'Writes where things stand in docs, then clears the context when the turn ends',
   ctxCompactSub: '/compact: summarises and keeps the thread', ctxWiderSub: 'Same model, more room',
   ctxHandoffClearPrompt: (c: string) => `Write the handoff with ${c}.`,
+  pinNeeds: 'Needs you', pinOk: 'Waiting for your ok', pinChoice: 'Waiting for your choice', pinQuestion: 'Waiting for your answer', pinAnswer: 'Answer', pinBlocks: (left: string) => `Blocks by itself in ${left}`, pinOpen: 'Open', pinMore: (n: number) => (n === 1 ? 'One more in “For you”' : `${n} more in “For you”`), pinFrom: (s: string) => `${s}: needs you`,
   tapSending: 'Sending to the PC', tapDone: 'Done', tapQueued: 'Queued: the session reads it when the turn ends',
   tapRevoked: 'Device revoked', trackNotTaken: 'The PC has not taken the command yet', trackWorking: 'The PC is working on it', trackQueued: (n: string) => `Queued: ${n} is working, it reads it when the turn ends`, trackDelivered: (n: string) => `Delivered to ${n}`, trackNoAnswer: 'No answer from the PC: try again or look at the session',
   handoffSent: (n: string) => `Handoff sent to ${n}`, handoffSentClear: (n: string) => `Handoff sent to ${n}: /clear runs when the turn ends`, handoffNone: (n: string) => `${n} has no handoff command`, handoffGone: (n: string) => `${n} is no longer among the sessions`,

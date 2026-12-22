@@ -25,6 +25,8 @@
   import ElsewherePill from './ElsewherePill.svelte'
   import type { Alert } from './elsewhere'
   import QuestionCard from './QuestionCard.svelte'
+  import InVista from './InVista.svelte'
+  import { pinned } from './inVista'
   import { CHAT_ARG, optionText } from './questionRules'
   import { openFailure, openLimit, passArg, passTargets, ways } from './alertEvents'
   import { append, box as boxOf, inDraft } from './composer'
@@ -52,7 +54,7 @@
   import RigaAzioni from './RigaAzioni.svelte'
   import { ctxChip, pickedOf, rowShown } from './sessionBottom'
   import type { Snippet } from 'svelte'
-  let { onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
+  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
     /**
      * app-posizioni-sistema-27-11 gruppo 4: la master nel suo foglio (MasterSheet). Tiene solo la conversazione: in fondo le Azioni in chip
      * e l'anellino del contesto come le sessioni; la riga dei dati e gli Avvisi vanno nel ⋮ della riga del foglio, niente pillole in cima.
@@ -62,6 +64,8 @@
     resultsRow?: import('svelte').Snippet<[boolean, ((fresh: number, all: number) => void) | null]> | null
     /** «Per te» in cima alla chat: tutto ciò che aspetta la persona in questa sessione (app-formato-unico-12-11); nella sessione le voci nella tendina. */
     perTe?: import('svelte').Snippet<[boolean, ((n: number) => void) | null]> | null
+    /** app-richiesta-in-vista-22-12: «Fatto» e «Apri» della richiesta fissa sopra il campo. */
+    onDone?: ((d: import('./queue').Done) => void) | null; onOpenWait?: ((wid: string) => void) | null
     /** La voce da portare in vista, da Cerca (app-cerca-pagina-03-11). */
     focus?: string | null; onFocused?: () => void
     /** Franz 16/12: l'elenco intero dei sottoagenti (op `subagents`); `openTab` apre Dettagli o il Model Picker appena la sessione è aperta. */
@@ -348,7 +352,8 @@
     untrack(() => { const n = mineStep(s0, jumpAt, -1); if (n && n !== jumpAt) { jumpOlder = false; requestAnimationFrame(() => jumpTo(n)) } })
   })
   const jumpPos = $derived(minePosition(stops, jumpAt))
-  function jumpClose() { jumping = false; jumpAt = null; jumpOlder = false; if (list) { atEnd = true; auto = true; list.scrollTo({ top: endOf(list), behavior: 'smooth' }) } }
+  function jumpClose() { jumping = false; jumpAt = null; jumpOlder = false; toQuestion() }
+  function toQuestion() { if (list) { atEnd = true; auto = true; list.scrollTo({ top: endOf(list), behavior: 'smooth' }) } }
   let auto = false
   // Il fondo vero della lista, non mezzo pixel oltre: con lo zoom delle dita il gesto laterale sposta l'inquadratura (viewport.ts).
   const endOf = (el: HTMLElement) => listEnd(el.scrollHeight, parseFloat(getComputedStyle(el).height) || el.clientHeight)
@@ -558,6 +563,10 @@
     </Tendina>
   {/if}
   </div>
+
+  <!-- app-richiesta-in-vista-22-12 (Franz 22/12 17:34): la richiesta aperta resta qui, fuori dal trascritto che scorre, finché non si chiude.
+       La domanda ha già la sua carta in fondo al trascritto: la fascia c'è solo quando si è scorsi via da lì. -->
+  {#if onDone && onOpenWait}<InVista items={pinned(st, s.name).filter(p => p.kind !== 'question' || !atEnd)} onQuestion={toQuestion} now={st.ts} {onDone} onOpen={onOpenWait} onMore={() => (barOn ? choose('perte') : boxToggle(s.name, 'perte'))} />{/if}
 
   <!-- Sopra il campo, «Azioni» e «Contesto» come pillole (app-riquadri-chiusi-16-11); restano nella master fino al suo foglio (gruppo 4). -->
   {#if !bottomOn}

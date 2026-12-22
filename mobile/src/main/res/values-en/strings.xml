@@ -539,6 +539,15 @@
     <string name="queue_stop_head">Stopped for you</string>
     <string name="queue_stop_open">Open the chat</string>
     <string name="attention_done">Done</string>
+    <!-- app-richiesta-in-vista-22-12: la richiesta aperta sopra il campo. -->
+    <string name="pin_needs">Needs you</string>
+    <string name="pin_ok">Waiting for your ok</string>
+    <string name="pin_choice">Waiting for your choice</string>
+    <string name="pin_question">Waiting for your answer</string>
+    <string name="pin_answer">Answer</string>
+    <string name="pin_blocks">Blocks by itself in %1$s</string>
+    <string name="pin_open">Open</string>
+    <plurals name="pin_more"><item quantity="one">One more in “For you”</item><item quantity="other">%1$d more in “For you”</item></plurals>
     <string name="attention_ok">Ok</string>
     <string name="expires_at">expires at %1$s</string>
     <string name="expires_tomorrow">expires tomorrow at %1$s</string>

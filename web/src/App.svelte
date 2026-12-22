@@ -142,6 +142,9 @@
   import type { Pratica } from './lib/guestHome'
   import { loadTheme, setTheme } from './lib/theme'
   import Queue from './lib/Queue.svelte'
+  import AvvisoRichiesta from './lib/AvvisoRichiesta.svelte'
+  import { arrived, outOfSight, type Ask } from './lib/inVista'
+  import { ring } from './lib/suona'
   import QuotaPanel from './lib/QuotaPanel.svelte'
   import { dataAge } from './lib/utilizzo'
   import Inspector from './lib/Inspector.svelte'
@@ -209,7 +212,9 @@
   // app-web-risposta-toglie-attesa-12-11: lo stato del PC com'è arrivato e le risposte partite; `st` è quello che si vede.
   let rawSt: State = untrack(() => st)
   let marks: Record<string, Answered> = {}
-  const seen = (s: State): State => { rawSt = s; marks = liveMarks(marks, s); return applyAnswered(s, marks) }
+  // app-richiesta-in-vista-22-12: le richieste nuove suonano una volta a pagina aperta; l'avviso resta finché la richiesta è aperta e la sua chat non è a schermo.
+  let asks = $state<Ask[]>([]), lastSt: State | null = null
+  const seen = (s: State): State => { for (const a of arrived(lastSt, s)) { asks = [...asks.filter(x => x.session !== a.session), a]; ring(a) } lastSt = s; rawSt = s; marks = liveMarks(marks, s); return applyAnswered(s, marks) }
   /** Una risposta a `name` parte: la voce che aspettava sparisce subito; l'esito del PC dice fino a quando. */
   function answering(name: string): (r: CmdResult | null) => void {
     const m = markAnswer(rawSt, name)
@@ -1270,6 +1275,9 @@
   function setShares(s: number[]) { shares = s; save('cm.shares', sharesPref(s)) }
   // Aprire una sessione (da «Per te», da una ricerca, dal controller della lettura): la master si espande nella home,
   // le altre entrano in colonna sulla plancia o diventano la pagina sul telefono.
+  // Le colonne ridotte a striscia (Desk) e quella da riaprire: una striscia non si legge, quindi per l'avviso non è a schermo.
+  let deskStrips = $state(new Set<string>()), deskFront = $state<{ name: string } | null>(null)
+  const askShown = $derived(outOfSight(asks, st, { page: page != null, wide, open, cols, strips: deskStrips }))
   function pick(name: string) {
     // Aprire una sessione la toglie da «Hanno finito», come nell'app.
     const o = st.sessions.find(x => x.name === name)?.outcome
@@ -2123,7 +2131,7 @@
   <!-- «Per te» (app-formato-unico-12-11): le richieste e i risultati che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={`${openWids}|${st.results?.n_unseen ?? 0}|${(st.results?.items ?? []).map(r => r.id).join(',')}`} now={st.ts} results={!!st.ops?.includes('results')}
     onOpenWait={openWait} onOpenResult={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} {resultsRow} {perTe} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} {resultsRow} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? (x, at) => sendAtTo(name, x, at) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}
@@ -2353,7 +2361,7 @@
   <div class="dstage">
   <!-- Con la master la home sta a destra, sotto il suo foglio (app-posizioni-sistema-27-11 gruppo 4); le frecce della home restano solo
        senza master. -->
-  <Desk {cols} {shares} homeRight={master ? true : homeRight} tab={wco ? columnTab : null} onCols={dropCols} onShares={setShares} override={page ? deskPage : null} details={details && cols.length && !page ? inspector : null}
+  <Desk {cols} {shares} front={deskFront} onStrips={(x) => (deskStrips = x)} homeRight={master ? true : homeRight} tab={wco ? columnTab : null} onCols={dropCols} onShares={setShares} override={page ? deskPage : null} details={details && cols.length && !page ? inspector : null}
     onHomeSide={master ? null : () => smooth(() => { homeRight = !homeRight; save('cm.home_right', homeRight ? '1' : '0') })}>
     {#snippet home()}{@render homePane()}{/snippet}
     <!-- app-colonne-strette-05-11 (scelta A): la colonna senza posto leggibile è una striscia; la X la toglie come quella della testata. -->
@@ -2440,6 +2448,7 @@
 {#if demo}<div class="demobar" data-testid="demo-avviso"><span>{t.demoBanner}</span>{#if demoWhy === 'offline'}<button onclick={demoRetry}>{t.demoRetry}</button>{:else if demoWhy === 'denied'}<button onclick={demoPair}>{t.demoPair}</button>{/if}</div>{/if}
 {#if !demo && (!ready || down)}<span class="demo mono">{ready ? t.relayDown : t.relayConnecting}</span>{/if}
 {#if notice}<div class="notice" role="status">{notice}</div>{/if}
+{#if askShown && !embed}{@const a = askShown}<AvvisoRichiesta ask={a} onOpen={() => { openPage(null); pick(a.session); deskFront = { name: a.session } }} onClose={() => (asks = asks.filter(x => x !== a))} />{/if}
 <UndoSnack />
 {/if}
 

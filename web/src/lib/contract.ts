@@ -20,13 +20,19 @@ export type Question = { id: string; kind: 'permission' | 'ask' | 'plan'; text: 
   /** Contratto 1.101, solo per un permesso: cosa si approva, una riga, senza segreti; assente con un relay precedente. */
   what?: string | null
   /** Contratto 1.101, solo per un permesso: il testo del dialogo, senza segreti. */
-  body?: string | null }
+  body?: string | null
+  /** Contratto 1.181: quando Claude Code blocca da solo la richiesta (epoch s), e che per questo è urgente; assenti senza conto alla rovescia. */
+  expires_at?: number | null; urgent?: boolean | null
+  /** Contratto 1.181: la sessione aspetta ma il relay non riconosce il dialogo: `text` lo dice, `options` è vuoto, nessun tasto di risposta. */
+  unreadable?: boolean | null }
 /** Contratto 1.55: una domanda risolta al terminale, nello stato per 5 minuti. */
 /** Contratto 1.66: question | turn_failed | quota_limit | task_red. */
 /** Contratto 1.80: `closes` = come si chiude da sola (answer | prompt | check); `expires_at` per needs_you (epoch s). */
 export type Attention = { kind: string; session?: string | null; ref?: string | null; title: string; since: number; closes?: string | null; expires_at?: number | null
   /** Contratto 1.130: l'id della domanda che aspetta, per aprire la sua scheda «Ti aspetta». */
-  wid?: string | null }
+  wid?: string | null
+  /** Contratto 1.180 e 1.181: da fare adesso; una domanda il cui dialogo non si riconosce. */
+  urgent?: boolean | null; unreadable?: boolean | null }
 export type Resolved = { id: string; text: string; at: number; by: string }
 /** Contratto 1.60: `preview` = short e full senza segreti, solo quando il relay ha nascosto qualcosa. */
 export type Outcome = { short: string; full: string; at: number; preview?: { short: string; full: string } | null }
@@ -74,7 +80,8 @@ export type Session = {
   heads_up?: { text: string; seen_at: number } | null
   /** Contratto 1.146: sessione viva lanciata con `claude --bg`; assente altrimenti e per una sparita. Lì `/logout` scollega tutte le sessioni del PC. */
   bg?: boolean
-  needs_you?: { reason: string; at: number; until?: boolean; expires_at?: number | null; task?: string | null; from?: string | null } | null; turn_blocking?: { text: string; at: number } | null
+  /** Contratto 1.180: `urgent` = va fatto adesso (needs-you --now: impronta, passkey, codice, tasto); assente = può aspettare. */
+  needs_you?: { reason: string; at: number; urgent?: boolean; until?: boolean; expires_at?: number | null; task?: string | null; from?: string | null } | null; turn_blocking?: { text: string; at: number } | null
   /** Contratto 1.69: la sessione può arrivare a bypassPermissions. */
   permission_bypass?: boolean
   /** Contratto 1.72: i conteggi delle modifiche della cartella; null fuori da git, senza modifiche o con git fermo. */

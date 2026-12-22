@@ -15,6 +15,8 @@ describe('voci assenti', () => {
     expect(chat(q({ foot: ['type'] }))).toBe(false)
     expect(type(q({ foot: ['chat'] }))).toBe(false)
     expect(chat(q({ foot: [] }))).toBe(false)
+    // Contratto 1.181: un dialogo che il relay non riconosce non ha tasti di risposta.
+    expect(chat(q({ unreadable: true }))).toBe(false); expect(type(q({ unreadable: true }))).toBe(false)
   })
   it('consenti sempre solo se c’è', () => {
     expect(allowAll(q())).toBe(true); expect(allowAll(q({ allow_all: true }))).toBe(true); expect(allowAll(q({ allow_all: false }))).toBe(false)

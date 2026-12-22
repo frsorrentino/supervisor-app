@@ -2910,6 +2910,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             } },
                             perTeCount = if (barOn) perTeItems.size else 0,
+                            inVista = state?.let { st -> it.pixelbox.cmwatch.rules.InVista.pinned(st, session.name) }.orEmpty(), onInVistaDone = attentionDone, onInVistaOpen = { w -> waitOpen = w },
                             newResults = if (barOn) it.pixelbox.cmwatch.rules.SessionTabs.newResults(resultsLine.groups.map { g -> g.unseen }) else 0,
                             // Con l'ispettore obiettivo e bassa priorità stanno lì: in testata non si ripetono (revisione della master, 04/10).
                             notesInHeader = lead == null || !inspectorOn,

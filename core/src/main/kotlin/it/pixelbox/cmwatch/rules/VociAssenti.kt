@@ -12,11 +12,11 @@ import it.pixelbox.cmwatch.contract.State
  * attaccate al PC o con un lavoro in sottofondo: il PC rifiutava. Uguali sul web (web/src/lib/vociAssenti.ts).
  */
 object VociAssenti {
-    /** «Chat about this»: solo se c'è in fondo al dialogo; senza `foot` (relay precedente, altro host) come prima. */
-    fun chat(q: Question): Boolean = q.foot == null || "chat" in q.foot
+    /** «Chat about this»: solo se c'è in fondo al dialogo; senza `foot` (relay precedente, altro host) come prima. Mai su un dialogo che il relay non riconosce (1.181). */
+    fun chat(q: Question): Boolean = !q.unreadable && (q.foot == null || "chat" in q.foot)
 
     /** «Scrivi» (la risposta libera, `answer` con `text:`): solo se il dialogo ha «Type something.»; senza `foot` come prima. */
-    fun type(q: Question): Boolean = q.foot == null || "type" in q.foot
+    fun type(q: Question): Boolean = !q.unreadable && (q.foot == null || "type" in q.foot)
 
     /** «Consenti sempre»: le regole di sempre e il «don't ask again» che c'è davvero (`allow_all`, assente = come prima). */
     fun allowAll(q: Question): Boolean = QuestionRules.allowAllVisible(q)

@@ -268,6 +268,12 @@ enum class CmdOp {
     @SerialName("allow_all") val allowAll: Boolean? = null,
     /** Contratto 1.161: le voci fisse in fondo al dialogo che ci sono davvero, "type" e "chat"; assente se non letta dallo schermo. */
     val foot: List<String>? = null,
+    /** Contratto 1.181: quando Claude Code blocca da solo la richiesta (epoch s); assente senza conto alla rovescia. */
+    @SerialName("expires_at") val expiresAt: Long? = null,
+    /** Contratto 1.181: ha un conto alla rovescia, si avvisa sempre. */
+    val urgent: Boolean = false,
+    /** Contratto 1.181: il relay non riconosce il dialogo: `text` lo dice, `options` è vuoto, nessun tasto di risposta. */
+    val unreadable: Boolean = false,
 ) {
     /** Contratto 1.101: cosa si approva, se è un permesso e il relay lo sa. */
     val approves: String? get() = what?.trim()?.takeIf { kind == QuestionKind.PERMISSION && it.isNotEmpty() }
@@ -286,8 +292,10 @@ enum class CmdOp {
     val wid: String? = null,
     /** Contratto 1.80: come si chiude da sola: answer (la domanda), prompt (il prompt dopo o la chiusura), check (lo verifica il relay). */
     val closes: String? = null,
-    /** Contratto 1.80: per needs_you, quando scade (epoch s). */
+    /** Contratto 1.80: per needs_you, quando scade (epoch s); 1.181: anche per una domanda col conto alla rovescia. */
     @SerialName("expires_at") val expiresAt: Long? = null,
+    /** Contratto 1.180 e 1.181: da fare adesso; una domanda il cui dialogo non si riconosce. */
+    val urgent: Boolean = false, val unreadable: Boolean = false,
 )
 
 /** Contratto 1.55: una domanda uscita dallo stato senza risposta da un dispositivo; resta 5 minuti. */
@@ -422,6 +430,8 @@ enum class CmdOp {
     val until: Boolean = false, @SerialName("expires_at") val expiresAt: Long? = null,
     /** Contratto 1.84: `task` = il compito a cui serve, `from` = chi l'ha chiesto quando non è questa sessione. */
     val task: String? = null, val from: String? = null,
+    /** Contratto 1.180: va fatto adesso (needs-you --now: impronta, passkey, codice, tasto); assente = può aspettare. */
+    val urgent: Boolean = false,
 )
 
 @Serializable data class TurnBlocking(val text: String, val at: Long = 0)

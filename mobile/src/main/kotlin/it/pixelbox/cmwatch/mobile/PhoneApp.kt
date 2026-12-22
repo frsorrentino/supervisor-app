@@ -21,6 +21,7 @@ import it.pixelbox.cmwatch.mobile.push.PhoneNotifier
 import it.pixelbox.cmwatch.mobile.push.WatchPresence
 import it.pixelbox.cmwatch.mobile.pair.KeystoreKeyWrap
 import it.pixelbox.cmwatch.pairing.PairingRecord
+import it.pixelbox.cmwatch.rules.InVista
 import it.pixelbox.cmwatch.rules.PhoneAlert
 import it.pixelbox.cmwatch.rules.Wake
 import it.pixelbox.cmwatch.mobile.pair.PairingController
@@ -195,9 +196,13 @@ class PhoneApp : Application() {
         val watchPaired = PairingRecord.fromJson(s.pairingJson)?.watchName != null
         for (a in Wake.plan(prev, cur)) when (a) {
             // app-ospite-12-12: in modo ospite contano le sue tre scelte (GuestNotifyPrefs).
-            is Wake.Action.Notify -> if (!foreground() && (cur.guest == null || GuestNotifyPrefs.allows(GuestNotifyPrefs.read(this), a.kind, cur.sessions.firstOrNull { it.name == a.session }))) {
+            // app-richiesta-in-vista-22-12: una richiesta needs-you avvisa anche ad app aperta, da qualunque pagina: può scadere in un minuto.
+            is Wake.Action.Notify -> if ((!foreground() || InVista.alertsInForeground(a.kind, cur.sessions.firstOrNull { it.name == a.session })) && (cur.guest == null || GuestNotifyPrefs.allows(GuestNotifyPrefs.read(this), a.kind, cur.sessions.firstOrNull { it.name == a.session }))) {
                 // Contratto 1.62: Franz è al PC su quella sessione, la notifica arriva senza suono.
-                val mode = if (cur.sessions.firstOrNull { it.name == a.session }?.atPc == true) PhoneAlert.Mode.SILENT
+                // Ad app aperta suona il telefono, anche con l'orologio al polso: è quello che la persona ha in mano.
+                val mode = if (InVista.urgent(a.kind, cur.sessions.firstOrNull { it.name == a.session })) PhoneAlert.Mode.SOUND
+                    else if (cur.sessions.firstOrNull { it.name == a.session }?.atPc == true) PhoneAlert.Mode.SILENT
+                    else if (foreground()) PhoneAlert.Mode.SOUND
                     else PhoneAlert.mode(a.kind, watchPaired, watchPaired && watch.reachable())
                 when (a.kind) {
                     Wake.NotifyKind.QUESTION -> cur.sessions.firstOrNull { it.name == a.session }?.let { notifier.question(it, mode) }

@@ -104,11 +104,12 @@ class PhoneNotifier(private val ctx: Context) {
         val text = Emoji.strip(it.pixelbox.cmwatch.rules.QuestionRules.notificationText(q, labels.permissionAsks))
         val b = NotificationCompat.Builder(ctx, strong(mode)).setSmallIcon(icon(EventKind.QUESTION))
             .setContentTitle(plan.title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setSubText(plan.subText).setContentIntent(open(openCode(s.name, queue = true), queue = true)).setOnlyAlertOnce(true)
+            .setSubText(plan.subText).setContentIntent(open(openCode(s.name, queue = true), queue = true)).setOnlyAlertOnce(!q.urgent)
         q.options.take(3).forEach { o ->
             b.addAction(0, it.pixelbox.cmwatch.rules.QuestionRules.optionLabel(o), broadcast(ReplyRoute.OPTION, s.name, o.n, id(s.name) * 10 + o.n))
         }
-        b.addAction(
+        // Contratto 1.181: su un dialogo che il relay non riconosce nessun tasto di risposta.
+        if (!q.unreadable) b.addAction(
             NotificationCompat.Action.Builder(0, labels.reply, broadcast(ReplyRoute.REPLY, s.name, 0, id(s.name) * 10 + 9, mutable = true))
                 .addRemoteInput(RemoteInput.Builder(ReplyRoute.TEXT).setLabel(labels.reply).build()).build(),
         )

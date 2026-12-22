@@ -556,6 +556,15 @@
     <string name="queue_stop_head">Ferma per te</string>
     <string name="queue_stop_open">Apri la chat</string>
     <string name="attention_done">Fatto</string>
+    <!-- app-richiesta-in-vista-22-12: la richiesta aperta sopra il campo. -->
+    <string name="pin_needs">Serve te</string>
+    <string name="pin_ok">Aspetta il tuo ok</string>
+    <string name="pin_choice">Aspetta la tua scelta</string>
+    <string name="pin_question">Aspetta la tua risposta</string>
+    <string name="pin_answer">Rispondi</string>
+    <string name="pin_blocks">Si blocca da sola tra %1$s</string>
+    <string name="pin_open">Apri</string>
+    <plurals name="pin_more"><item quantity="one">Un\'altra in «Per te»</item><item quantity="other">Altre %1$d in «Per te»</item></plurals>
     <string name="attention_ok">Ok</string>
     <string name="expires_at">scade alle %1$s</string>
     <string name="expires_tomorrow">scade domani alle %1$s</string>

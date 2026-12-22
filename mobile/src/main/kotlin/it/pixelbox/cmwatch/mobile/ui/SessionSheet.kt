@@ -313,6 +313,8 @@ fun SessionSheet(
     quotes: QuoteDraft? = null,
     /** app-posizioni-sistema-27-11 gruppo 2: quante voci di «Per te» e quanti risultati nuovi ha la sessione, per i numeri della riga di icone. */
     perTeCount: Int = 0, newResults: Int = 0,
+    /** app-richiesta-in-vista-22-12: le richieste aperte di questa sessione, fisse sopra il campo ([InVista]); «Fatto» e «Apri». */
+    inVista: List<it.pixelbox.cmwatch.rules.InVista.Item> = emptyList(), onInVistaDone: (it.pixelbox.cmwatch.rules.AttentionQueue.Done) -> Unit = {}, onInVistaOpen: (String) -> Unit = {},
     /** Negli snapshot: la scheda aperta, con la sua tendina già giù (gruppo 2). */
     tabStart: SessionTabs.Key? = null,
 ) {
@@ -1026,6 +1028,13 @@ fun SessionSheet(
             if (niche) Spacer(Modifier.height(readingRoom()))
             ReadingSlot(s.name, overlay = true)
         }
+        // app-richiesta-in-vista-22-12 (Franz 22/12 17:34): la richiesta aperta resta qui, fuori dal trascritto che scorre, finché non si chiude.
+        // La domanda ha già la sua carta in fondo al trascritto: la fascia c'è solo quando si è scorsi via da lì.
+        InVistaBar(
+            inVista.filter { p -> p.kind != it.pixelbox.cmwatch.rules.InVista.Kind.QUESTION || !follow }, now, onInVistaDone, onInVistaOpen,
+            onMore = if (barOn) ({ pickTab(SessionTabs.Key.PERTE.id) }) else null,
+            onQuestion = { follow = true; jumpScope.launch { list.scrollToEnd(animate = true) } },
+        )
         if (home != null && LocalMasterLook.current.thread) MasterThread()
         if (jumping) MineJumpBar(
             it.pixelbox.cmwatch.rules.MineJump.position(stops, jumpAt), canUp = jumpAt != stops.firstOrNull()?.flash || more, canDown = jumpAt != stops.lastOrNull()?.flash,
@@ -1647,7 +1656,9 @@ internal fun QuestionCard(
                     else PermissionText(card, q.id, actions.speak)
                 }
             }
-            QuestionOptions(q, firstFilled = false, holdHint, onHold, actions.answer, tonal = V3.S3, v3 = true)
+            q.expiresAt?.let { Countdown(it) }
+            // Contratto 1.181: un dialogo che il relay non riconosce non ha opzioni, e nessun tasto di risposta.
+            if (!q.unreadable) QuestionOptions(q, firstFilled = false, holdHint, onHold, actions.answer, tonal = V3.S3, v3 = true)
             val allowAll = QuestionRules.allowAllVisible(q)
             // Contratto 1.161 (issue #4): «Parliamone» solo se il dialogo l'ha davvero.
             val chatOk = it.pixelbox.cmwatch.rules.VociAssenti.chat(q)

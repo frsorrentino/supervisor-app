@@ -28,6 +28,9 @@ class VociAssentiTest {
     @Test fun chatAndTypeFollowTheFoot() {
         assertTrue(VociAssenti.chat(q()))
         assertTrue(VociAssenti.type(q()))
+        // Contratto 1.181: un dialogo che il relay non riconosce non ha tasti di risposta.
+        assertFalse(VociAssenti.chat(q().copy(unreadable = true)))
+        assertFalse(VociAssenti.type(q().copy(unreadable = true)))
         assertTrue(VociAssenti.chat(q(foot = listOf("type", "chat"))))
         assertFalse(VociAssenti.chat(q(foot = listOf("type"))))
         assertFalse(VociAssenti.type(q(foot = listOf("chat"))))

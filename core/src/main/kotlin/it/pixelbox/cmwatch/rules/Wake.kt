@@ -21,7 +21,8 @@ object Wake {
         val before = prev?.sessions?.associateBy { it.name }.orEmpty()
         for (s in cur.sessions) {
             val p = before[s.name]
-            s.question?.let { q -> if (p?.question?.id != q.id) out += Action.Notify(NotifyKind.QUESTION, s.name) }
+            // Contratto 1.181: il conto alla rovescia può comparire dopo la domanda, e allora si avvisa di nuovo.
+            s.question?.let { q -> if (p?.question?.id != q.id || q.urgent && !p.question.urgent) out += Action.Notify(NotifyKind.QUESTION, s.name) }
             s.outcome?.let { o -> if (s.followed && p?.outcome?.at != o.at) out += Action.Notify(NotifyKind.OUTCOME, s.name) }
             // 1.68: quando compare o cambia; all'avvio (nessuno stato prima) no, ci sono i promemoria del relay.
             StrongAlert.stop(s)?.let { st -> if (p != null && StrongAlert.stop(p) != st) out += Action.Notify(NotifyKind.STOPPED, s.name) }
