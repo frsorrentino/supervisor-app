@@ -32,6 +32,18 @@ object PhoneOverview {
      */
     fun lineRings(rings: List<Ring>): List<Ring> = rings.filter { !it.stale }.ifEmpty { rings }
 
+    /**
+     * Il blocco Utilizzo aperto (app-quota-altro-account-22-12, Franz 21/12 20:58): ogni account letto resta, anche con la lettura
+     * vecchia, col suo valore e «non aggiornata». Come `shown` in Utilizzo.svelte.
+     */
+    fun blockRings(rings: List<Ring>): List<Ring> = rings.filter { it.h5 != null || it.w7 != null }
+
+    /**
+     * Un altro account dello stesso tipo: allora si scrive il nome vero e non «Professionale». Guarda tutti gli account, anche quelli
+     * che il blocco non mostra: `ospiti` prendeva il nome di quello di lavoro quando la lettura di questo era vecchia.
+     */
+    fun sameKind(r: Ring, all: List<Ring>): Boolean = all.count { it.personal == r.personal } > 1
+
     /** Una riga del contesto: le soglie della card delle misure, più modello ed effort come li legge il PC. */
     data class ContextRow(val name: String, val pct: Int, val tone: BriefCards.Tone, val model: String?, val effort: String?)
 

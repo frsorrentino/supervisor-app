@@ -76,7 +76,7 @@ private val GAP = 10.dp
 @Composable
 internal fun UtilizzoV3(rings: List<PhoneOverview.Ring>, st: State, page: TimelinePage?, data: KpiData?, now: Long, onDetails: () -> Unit, startOpen: String? = null, zone: ZoneId = ZoneId.systemDefault()) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
-    val shown = PhoneOverview.lineRings(rings)
+    val shown = PhoneOverview.blockRings(rings)
     // La colonna dei valori si allarga coi caratteri di sistema; barra e grafico restano allineati perché la dividono.
     val valW = 80.dp * LocalDensity.current.fontScale
     val many = shown.size > 1
@@ -107,7 +107,7 @@ internal fun UtilizzoV3(rings: List<PhoneOverview.Ring>, st: State, page: Timeli
                     }
                 } else {
                     UseRow(open == kw, { toggle(kw) }) {
-                        Label(usageAccount(r.account, r.personal, shown.count { it.personal == r.personal } > 1))
+                        Label(usageAccount(r.account, r.personal, PhoneOverview.sameKind(r, rings)))
                         Spacer(Modifier.width(GAP))
                         Meter(w7, null, UtilizzoRules.elapsedPct(r.weekResetAt, UtilizzoRules.W7_S, now), Modifier.weight(1f), stale = r.stale)
                         Spacer(Modifier.width(GAP))

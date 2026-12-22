@@ -74,4 +74,16 @@ class PhoneOverviewTest {
         assertEquals(allStale, PhoneOverview.lineRings(allStale))
         assertEquals(emptyList<PhoneOverview.Ring>(), PhoneOverview.lineRings(emptyList()))
     }
+
+    // app-quota-altro-account-22-12: la lettura vecchia del lavoro spariva e `ospiti`, stesso tipo, ne prendeva il nome.
+    @Test fun usageBlockKeepsAStaleAccountUnderItsOwnName() {
+        fun ring(name: String, personal: Boolean, w7: Int?, stale: Boolean = false) = PhoneOverview.Ring(name, personal, null, w7, null, null, stale = stale)
+        val rings = listOf(ring("personale", true, 84), ring("ospiti", false, 84), ring("professionale", false, 95, stale = true))
+        assertEquals(listOf("personale" to 84, "ospiti" to 84, "professionale" to 95), PhoneOverview.blockRings(rings).map { it.account to it.w7 })
+        assertEquals(listOf(false, true, true), rings.map { PhoneOverview.sameKind(it, rings) })
+        // Mai letto: non si mostra, ma il suo tipo conta lo stesso per il nome degli altri.
+        val unread = listOf(ring("personale", true, 84), ring("ospiti", false, 84), ring("professionale", false, null))
+        assertEquals(listOf("personale", "ospiti"), PhoneOverview.blockRings(unread).map { it.account })
+        assertTrue(PhoneOverview.sameKind(unread[1], unread))
+    }
 }

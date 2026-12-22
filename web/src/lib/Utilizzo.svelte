@@ -13,7 +13,9 @@
   let { rings, st, page, data, now, onDetails, startOpen = null, details = null }: { rings: Ring[]; st: State; page: TimelinePage | null; data: KpiData | null; now: number; onDetails: () => void; startOpen?: string | null; details?: Snippet | null } = $props()
   let open = $state<string | null>(startOpen)
   const toggle = (k: string) => (open = open === k ? null : k)
-  const shown = $derived(rings.some(r => !r.stale) ? rings.filter(r => !r.stale) : rings)
+  // app-quota-altro-account-22-12 (Franz 21/12 20:58): qui ogni account letto resta, anche con la lettura vecchia, col suo valore e «non
+  // aggiornata»; la regola del 05/10 (solo i freschi) resta per le righe strette. Il nome guarda tutti gli account, anche quelli senza dati.
+  const shown = $derived(rings.filter(r => r.h5 != null || r.w7 != null))
   const many = $derived(shown.length > 1)
   const hm = (s: number) => new Date(s * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const pc = (x: number | null | undefined) => Math.max(0, Math.min(100, Math.round(x ?? 0)))
@@ -66,7 +68,7 @@
         </div>
       {:else}
         <button class="row" aria-expanded={open === `w7:${r.account}`} onclick={() => toggle(`w7:${r.account}`)}>
-          {@render label(shown.filter(x => x.personal === r.personal).length > 1 ? r.account : r.personal ? t.usageAccountPersonal : t.usageAccountWork)}{@render meter(w, null, elapsedPct(r.weekResetAt, W7_S, now), r.stale)}
+          {@render label(rings.filter(x => x.personal === r.personal).length > 1 ? r.account : r.personal ? t.usageAccountPersonal : t.usageAccountWork)}{@render meter(w, null, elapsedPct(r.weekResetAt, W7_S, now), r.stale)}
           <span class="val" class:dim={r.stale}>{w}%</span>{@render arrow(`w7:${r.account}`)}
         </button>
         {#if resetOf(r.account, false)}<p class="note rs" data-testid="utilizzo-azzera-w7">{resetOf(r.account, false)}</p>{/if}
