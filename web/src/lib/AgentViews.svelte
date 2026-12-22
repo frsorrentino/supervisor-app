@@ -9,7 +9,7 @@
   import { modelName } from './conti'
   import { t } from './t'
 
-  // Le viste agenti della sessione (Franz 16/12 via master, opzione A): in cima alla scheda Dettagli quando la sessione ha lanciato
+  // Le viste agenti della sessione (Franz 16/12 via master, opzione A; in fondo dal 22/12): nella scheda Dettagli quando la sessione ha lanciato
   // sottoagenti. «Agenti · 2 al lavoro, 5 finiti», la barra del contesto, poi Corsie | Albero (mockup viste-agenti.html, palette del
   // 15/12 coi colori dei modelli). Le righe arrivano dallo stato; all'apertura l'op `subagents` porta l'elenco intero (fino a 30).
   // Il contratto non ha prezzi: il costo di un agente sono i suoi token. Handoff arriverà col contratto.
@@ -127,7 +127,8 @@
 {/snippet}
 
 <style>
-  .av { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-bottom: 1px solid var(--line); }
+  .av { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+  .av:first-child { border-top: 0; }
   .avh { display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--text2); }
   .avh .lb { font-weight: 600; font-size: 15px; color: var(--tx); }
   .avh b { color: var(--busy); font-weight: 600; }

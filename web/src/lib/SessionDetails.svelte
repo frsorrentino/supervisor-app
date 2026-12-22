@@ -20,7 +20,7 @@
     onTune: (anchor: HTMLElement) => void; onUsage: () => void
     /** Il foglio del contesto; null = spento (nessuna scelta dal relay, sessione chiusa). */
     onCtx?: (() => void) | null
-    /** L'elenco intero dei sottoagenti (op `subagents`), per le viste agenti in cima. */
+    /** L'elenco intero dei sottoagenti (op `subagents`), per le viste agenti in fondo. */
     onSubagents?: (() => Promise<Subagents | null>) | null
     /** Contratto 1.179: gli scambi della sessione con le altre (op `handoffs`). */
     onHandoffs?: (() => Promise<Handoffs | null>) | null
@@ -34,9 +34,6 @@
 </script>
 
 <div class="dt" data-rows data-testid="dettagli">
-  <!-- Franz 16/12 (via master, opzione A): le viste agenti in cima a Dettagli quando la sessione ha lanciato sottoagenti. -->
-  {#if s.subagents?.n || (s.handoffs_n && st.ops?.includes('handoffs'))}<AgentViews subs={s.subagents ?? null} ctx={s.state !== 'gone' ? s.context ?? null : null} now={st.ts} onAll={st.ops?.includes('subagents') ? onSubagents : null}
-    session={s.name} handoffsN={s.handoffs_n ?? 0} onHandoffs={st.ops?.includes('handoffs') ? onHandoffs : null} />{/if}
   {#if tune}
     <button class="dr" disabled={!tune.tunable} data-testid="dettagli-modello" onclick={(e) => onTune(e.currentTarget)}>
       <span class="dl">{t.detailsModel}</span>
@@ -68,6 +65,10 @@
   {/if}
   <!-- app-play-lettura-ovunque-27-11: le note vanno a capo; l'obiettivo lungo ha il ▶ accanto. -->
   {#each notes as n}<div class="dn"><LongText text={n} /></div>{/each}
+  <!-- app-dettagli-ordine-22-12 (Franz 22/12 12:07: «le prime info visibili devono essere le righe di modello quota contesto etc, poi tutto il
+       resto»): le viste agenti in fondo, quando la sessione ha lanciato sottoagenti o ha scambi (dal 16/12 stavano in cima). -->
+  {#if s.subagents?.n || (s.handoffs_n && st.ops?.includes('handoffs'))}<AgentViews subs={s.subagents ?? null} ctx={s.state !== 'gone' ? s.context ?? null : null} now={st.ts} onAll={st.ops?.includes('subagents') ? onSubagents : null}
+    session={s.name} handoffsN={s.handoffs_n ?? 0} onHandoffs={st.ops?.includes('handoffs') ? onHandoffs : null} />{/if}
 </div>
 
 <style>
