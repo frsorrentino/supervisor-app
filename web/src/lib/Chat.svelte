@@ -1,5 +1,6 @@
 <script lang="ts">
   import DropZone from './DropZone.svelte'
+  import { inAppHash, touchedUrl } from './selezione'
   import { corsaInArrivo, volaFile } from './molla'
   import { untrack } from 'svelte'
   import { COPY_HOLD_MS, newPill } from './animazioni'
@@ -128,7 +129,7 @@
   // alla selezione «Cita» e «Cita tutto»; i pezzi vanno sopra il campo e partono in Markdown con la risposta (Composer).
   let quotes = $state<Quote[]>([])
   let quoteId = 0
-  let qsel = $state<{ x: number; y: number; text: string; all: string; at: number | null } | null>(null)
+  let qsel = $state<{ x: number; y: number; text: string; all: string; at: number | null; url: string | null } | null>(null)
   function selected() {
     const sel = document.getSelection()
     if (!sel || sel.isCollapsed || !sel.rangeCount || !list) { qsel = null; return }
@@ -138,7 +139,7 @@
     const r = sel.getRangeAt(0).getBoundingClientRect()
     const text = sel.toString()
     if (text !== qsel?.text) qcopied = false
-    qsel = { x: r.left + r.width / 2, y: r.top, text, all: el.dataset.quote ?? '', at: Number(el.dataset.quoteAt) || null }
+    qsel = { x: r.left + r.width / 2, y: r.top, text, all: el.dataset.quote ?? '', at: Number(el.dataset.quoteAt) || null, url: touchedUrl(sel.getRangeAt(0), el) }
   }
   // app-copia-selezione-04-12 (Franz 04/12 12:37, «oltre a cita e cita tutto deve esserci copia»): «Copia» mette negli appunti
   // esattamente il testo selezionato; il tasto diventa «Copiato» per COPY_HOLD_MS, come il tasto Copia dell'app, poi la barra si
@@ -154,6 +155,12 @@
     qcopyTimer = setTimeout(() => { if (qsel?.text === text && qcopied) { document.getSelection()?.removeAllRanges(); qsel = null }; qcopied = false }, COPY_HOLD_MS)
   }
   $effect(() => () => clearTimeout(qcopyTimer))
+  // app-apri-url-selezione-22-12 (Franz 22/12 18:19): «Apri» quando la selezione tocca un indirizzo; quelli di supervisor si aprono qui.
+  function openSel(url: string) {
+    const hash = inAppHash(url)
+    if (hash) location.hash = hash; else window.open(url, '_blank', 'noopener')
+    document.getSelection()?.removeAllRanges(); qsel = null
+  }
   $effect(() => { document.addEventListener('selectionchange', selected); return () => document.removeEventListener('selectionchange', selected) })
   function quote(text: string, at: number | null) {
     const c = cut(text)
@@ -613,6 +620,7 @@
   {#if qsel}{@const p = qsel}
     <div class="qpick" role="toolbar" style="left:{p.x}px;top:{p.y}px">
       <button type="button" data-testid="copia-selezione" onmousedown={(e) => e.preventDefault()} onclick={() => copySel(p.text)}><span class="qw" use:swapOnChange={qcopied}>{qcopied ? t.copiedWord : t.copy}</span></button>
+      {#if p.url}{@const u = p.url}<button type="button" data-testid="apri-selezione" title={u} onmousedown={(e) => e.preventDefault()} onclick={() => openSel(u)}>{t.linkOpen}</button>{/if}
       <button type="button" data-testid="cita" onmousedown={(e) => e.preventDefault()} onclick={() => quote(p.text, p.at)}>{t.quote}</button>
       <button type="button" data-testid="cita-tutto" onmousedown={(e) => e.preventDefault()} onclick={() => quote(p.all, p.at)}>{t.quoteAll}</button>
     </div>

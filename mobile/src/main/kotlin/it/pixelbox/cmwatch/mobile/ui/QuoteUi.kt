@@ -1,8 +1,31 @@
 package it.pixelbox.cmwatch.mobile.ui
 
-import android.content.ClipboardManager
-import android.content.Context
 import android.view.ActionMode
+import android.view.KeyEvent
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextLayoutResult
+import it.pixelbox.cmwatch.rules.SceltaTesto
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -34,10 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.TextToolbar
-import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,72 +94,125 @@ class QuoteDraft {
 /** Le citazioni della sessione aperta: le scrive la trascrizione, le legge il campo. */
 internal val LocalQuoteDraft = staticCompositionLocalOf<QuoteDraft?> { null }
 
+/** I testi di un messaggio come stanno sullo schermo: dicono in quale punto cade una selezione. */
+internal class TextPlaces {
+    class Spot(val text: String) { var layout: TextLayoutResult? = null; var at: LayoutCoordinates? = null }
+    val spots = mutableListOf<Spot>()
+
+    /** L'indirizzo che la selezione `selected` tocca; `rect` è il suo riquadro rispetto a `root`. */
+    fun url(selected: String, rect: Rect, root: LayoutCoordinates): String? {
+        val seen = spots.filter { it.at?.isAttached == true && it.layout != null }
+        return SceltaTesto.urlOf(selected, seen.map { it.text }) { p ->
+            val s = seen[p.block]
+            val box = runCatching { s.layout!!.getPathForRange(p.from, p.to).getBounds().translate(root.localPositionOf(s.at!!)) }.getOrNull()
+            if (box == null) Float.MAX_VALUE else (box.topLeft - rect.topLeft).getDistance() + (box.bottomRight - rect.bottomRight).getDistance()
+        }
+    }
+}
+
+/** I testi del messaggio attorno, per [TextPlaces]; null fuori da un messaggio. */
+internal val LocalTextPlaces = staticCompositionLocalOf<TextPlaces?> { null }
+
+/** Il posto di `text` fra i testi del messaggio: il Modifier ne segue la posizione, `onLayout` prende la misura. */
+@Composable
+internal fun rememberTextSpot(text: String): TextPlaces.Spot? {
+    val places = LocalTextPlaces.current ?: return null
+    val spot = remember(text) { TextPlaces.Spot(text) }
+    DisposableEffect(places, spot) { places.spots += spot; onDispose { places.spots -= spot } }
+    return spot
+}
+
+internal fun Modifier.spot(s: TextPlaces.Spot?): Modifier = if (s == null) this else onGloballyPositioned { s.at = it }
+
+/** Gli appunti della selezione: con `take` acceso il testo copiato resta qui e quelli del telefono non cambiano. */
+internal class SelectionClipboard(private val real: Clipboard) : Clipboard by real {
+    private var take = false
+    private var taken: String? = null
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        if (take) taken = clipEntry?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() else real.setClipEntry(clipEntry)
+    }
+
+    /**
+     * Il testo selezionato adesso. Compose non lo dà al menu: il tasto «copia» della tastiera, mandato alla selezione che ha il fuoco,
+     * lo consegna subito qui, senza toglierla.
+     */
+    fun selected(view: View): String? {
+        take = true; taken = null
+        try { runCatching { view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COPY)) } } finally { take = false }
+        return taken?.takeIf { it.isNotBlank() }
+    }
+}
+
 /**
- * Il menu della selezione con «Cita» e «Cita tutto» accanto a «Copia» e «Seleziona tutto». Compose non dà il testo selezionato:
- * «Cita» lo fa copiare negli appunti, lo legge e rimette negli appunti quello che c'era.
+ * Il menu della selezione: «Copia», «Apri» se tocca un indirizzo (app-apri-url-selezione-22-12, Franz 22/12 18:19), «Cita» e «Cita tutto»,
+ * poi le voci di Android. Fino al 22/12 stava su `LocalTextToolbar`, che la SelectionContainer di Compose 1.11 non guarda più: sul telefono
+ * si vedeva il menu di Compose, senza «Cita».
  */
-internal class QuoteToolbar(
-    private val view: View, private val labels: List<String>, private val onQuote: (String) -> Unit, private val onQuoteAll: () -> Unit,
-) : TextToolbar {
-    private var mode: ActionMode? = null
-    private var rect = Rect.Zero
-    private var copy: (() -> Unit)? = null
-    private var all: (() -> Unit)? = null
-    override var status: TextToolbarStatus = TextToolbarStatus.Hidden
-        private set
+internal class SelectionMenu(
+    private val view: View, private val clip: SelectionClipboard, private val places: TextPlaces, private val labels: Labels,
+    private val onQuote: (String) -> Unit, private val onQuoteAll: () -> Unit, private val onOpen: (String) -> Unit,
+) : TextContextMenuProvider {
+    data class Labels(val open: String, val quote: String, val quoteAll: String, val copied: String)
+    data class Entry(val label: String, val first: Boolean, val run: () -> Unit)
 
-    private val callback = object : ActionMode.Callback2() {
-        override fun onCreateActionMode(m: ActionMode, menu: Menu): Boolean { fill(menu); return true }
-        override fun onPrepareActionMode(m: ActionMode, menu: Menu): Boolean { menu.clear(); fill(menu); return true }
-        override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean {
-            when (item.itemId) {
-                COPY -> {
-                    copy?.invoke()
-                    // app-copia-selezione-04-12 (Franz 04/12 12:37): la copia si conferma con un avviso breve. Da Android 13 lo dà il
-                    // sistema (l'anteprima degli appunti) e un secondo avviso sarebbe un doppione; prima, «Copiato» in un toast.
-                    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(view.context, labels[4], android.widget.Toast.LENGTH_SHORT).show()
-                }
-                QUOTE -> quoteSelection()
-                QUOTE_ALL -> onQuoteAll()
-                ALL -> { all?.invoke(); return true }
+    /** Dove sta il messaggio nella finestra: il riquadro della selezione si misura da qui. */
+    var root: LayoutCoordinates? = null
+
+    /** Le voci, nell'ordine in cui si vedono; `close` chiude il menu. */
+    fun entries(data: TextContextMenuData, selected: String?, url: String?, close: () -> Unit): List<Entry> {
+        val session = object : TextContextMenuSession { override fun close() = close() }
+        val items = data.components.filterIsInstance<TextContextMenuItem>()
+        fun of(i: TextContextMenuItem, first: Boolean, after: () -> Unit = {}) = Entry(i.label, first) { i.onClick(session); after() }
+        val copy = items.firstOrNull { it.key === TextContextMenuKeys.CopyKey }
+        return listOfNotNull(
+            // app-copia-selezione-04-12: la copia si conferma con un avviso breve; da Android 13 lo dà il sistema.
+            copy?.let { of(it, true) { if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(view.context, labels.copied, android.widget.Toast.LENGTH_SHORT).show() } },
+            url?.let { u -> Entry(labels.open, true) { close(); onOpen(u) } },
+            selected?.let { t -> Entry(labels.quote, true) { close(); onQuote(t) } },
+            Entry(labels.quoteAll, true) { close(); onQuoteAll() },
+        ) + items.filter { it !== copy }.map { of(it, false) }
+    }
+
+    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+        val at = root?.takeIf { it.isAttached } ?: return
+        var selected: String? = null
+        var url: String? = null
+        fun read() { selected = clip.selected(view); url = selected?.let { places.url(it, dataProvider.contentBounds(at), at) } }
+        read()
+        val closed = CompletableDeferred<Unit>()
+        var shown = emptyList<Entry>()
+        fun fill(menu: Menu) {
+            menu.clear()
+            shown = entries(dataProvider.data(), selected, url) { closed.complete(Unit) }
+            shown.forEachIndexed { i, e -> menu.add(0, i, i, e.label).setShowAsAction(if (e.first) MenuItem.SHOW_AS_ACTION_ALWAYS else MenuItem.SHOW_AS_ACTION_IF_ROOM) }
+        }
+        val mode = view.startActionMode(object : ActionMode.Callback2() {
+            override fun onCreateActionMode(m: ActionMode, menu: Menu): Boolean { fill(menu); return true }
+            override fun onPrepareActionMode(m: ActionMode, menu: Menu): Boolean { fill(menu); return true }
+            override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean { shown.getOrNull(item.itemId)?.run?.invoke(); return true }
+            override fun onDestroyActionMode(m: ActionMode) { closed.complete(Unit) }
+            override fun onGetContentRect(m: ActionMode, v: View, out: android.graphics.Rect) {
+                val c = root?.takeIf { it.isAttached } ?: return
+                val r = dataProvider.contentBounds(c).translate(c.positionInRoot())
+                out.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
             }
-            hide()
-            return true
-        }
-        override fun onDestroyActionMode(m: ActionMode) { mode = null; status = TextToolbarStatus.Hidden }
-        override fun onGetContentRect(m: ActionMode, v: View, out: android.graphics.Rect) {
-            out.set(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt())
-        }
+        }, ActionMode.TYPE_FLOATING) ?: return
+        try {
+            coroutineScope {
+                // La chat che scorre porta il menu con sé. Una selezione che cambia a menu aperto (Android la allarga da solo a tutto
+                // l'indirizzo, «Seleziona tutto») cambia misura: il testo si rilegge.
+                var size = dataProvider.contentBounds(at).size
+                val follow = launch {
+                    snapshotFlow { root?.takeIf { it.isAttached }?.let(dataProvider::contentBounds) }.collect { b ->
+                        if (b != null && b.size != size) { size = b.size; read(); mode.invalidate() }
+                        mode.invalidateContentRect()
+                    }
+                }
+                closed.await()
+                follow.cancel()
+            }
+        } finally { mode.finish() }
     }
-
-    private fun fill(menu: Menu) {
-        if (copy != null) menu.add(0, COPY, 0, labels[0]).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        if (copy != null) menu.add(0, QUOTE, 1, labels[1]).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        menu.add(0, QUOTE_ALL, 2, labels[2]).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        if (all != null) menu.add(0, ALL, 3, labels[3]).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-    }
-
-    private fun quoteSelection() {
-        val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val before = runCatching { cm?.primaryClip }.getOrNull()
-        copy?.invoke()
-        // La copia di Compose può arrivare un attimo dopo: si legge al giro dopo e si rimette quello che c'era.
-        view.postDelayed({
-            val text = runCatching { cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(view.context)?.toString() }.getOrNull()
-            runCatching { if (before != null) cm?.setPrimaryClip(before) else if (android.os.Build.VERSION.SDK_INT >= 28) cm?.clearPrimaryClip() }
-            text?.takeIf { it.isNotBlank() }?.let(onQuote)
-        }, 80)
-    }
-
-    override fun showMenu(rect: Rect, onCopyRequested: (() -> Unit)?, onPasteRequested: (() -> Unit)?, onCutRequested: (() -> Unit)?, onSelectAllRequested: (() -> Unit)?) {
-        this.rect = rect; copy = onCopyRequested; all = onSelectAllRequested
-        val m = mode
-        if (m == null) { mode = view.startActionMode(callback, ActionMode.TYPE_FLOATING); status = TextToolbarStatus.Shown } else m.invalidate()
-    }
-
-    override fun hide() { mode?.finish(); mode = null; status = TextToolbarStatus.Hidden }
-
-    private companion object { const val COPY = 1; const val QUOTE = 2; const val QUOTE_ALL = 3; const val ALL = 4 }
 }
 
 /** Un testo della trascrizione che si può citare: il menu della selezione ha «Cita» e «Cita tutto» (`text`, con l'ora `at`). */
@@ -148,9 +221,19 @@ internal fun Quotable(text: String, at: Long?, content: @Composable () -> Unit) 
     val draft = LocalQuoteDraft.current
     if (draft == null) { content(); return }
     val view = LocalView.current
-    val labels = listOf(stringResource(android.R.string.copy), stringResource(R.string.quote), stringResource(R.string.quote_all), stringResource(android.R.string.selectAll), stringResource(R.string.copied_word))
-    val bar = remember(view, text, at, labels) { QuoteToolbar(view, labels, { t -> draft.add(t, at) }, { draft.add(text, at) }) }
-    CompositionLocalProvider(LocalTextToolbar provides bar) { content() }
+    val uri by rememberUpdatedState(LocalUriHandler.current)
+    val real = LocalClipboard.current
+    val clip = remember(real) { SelectionClipboard(real) }
+    val places = remember { TextPlaces() }
+    val labels = SelectionMenu.Labels(stringResource(R.string.link_open), stringResource(R.string.quote), stringResource(R.string.quote_all), stringResource(R.string.copied_word))
+    val focus = LocalFocusManager.current
+    val menu = remember(view, clip, text, at, labels, focus) {
+        // Senza il fuoco la selezione si toglie, come fa «Copia»: se resta, il menu ricompare da solo.
+        SelectionMenu(view, clip, places, labels, { t -> focus.clearFocus(); draft.add(t, at) }, { focus.clearFocus(); draft.add(text, at) }, { u -> focus.clearFocus(); runCatching { uri.openUri(u) } })
+    }
+    CompositionLocalProvider(LocalClipboard provides clip, LocalTextContextMenuToolbarProvider provides menu, LocalTextPlaces provides places) {
+        Box(Modifier.onGloballyPositioned { menu.root = it }, propagateMinConstraints = true) { content() }
+    }
 }
 
 private val HM = DateTimeFormatter.ofPattern("HH:mm")

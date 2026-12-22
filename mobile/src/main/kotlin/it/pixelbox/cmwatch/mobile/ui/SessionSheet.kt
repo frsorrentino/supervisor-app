@@ -805,7 +805,7 @@ fun SessionSheet(
                     }
                 }
                 // Che cosa sta facendo, come la riga dell'app nativa: asterisco, tempo del turno, strumento o pensiero.
-                if (s.state == SessionState.BUSY || s.state == SessionState.AWAITING) item(key = "live") { ActivityLine(s, now) }
+                if (s.state == SessionState.BUSY || s.state == SessionState.AWAITING) item(key = "live") { ActivityLine(s, now, groupedFeed) }
                 // La domanda dopo la chat, sopra la barra: il suo bottone pieno resta in vista (revisione 30/09).
                 s.question?.let { q ->
                     item(key = "q-" + q.id) {
@@ -1741,6 +1741,7 @@ private fun MineBubble(m: Sent, status: ChatRules.Status, reason: String?, actio
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             StatusMark(status, m.scheduledFor ?: m.sentAt.takeIf { status == ChatRules.Status.SCHEDULED })
             CopyIconAction(m.text)
+            PlayOwn(m.text, actions.speak)
             // La matita solo su un messaggio non arrivato, per correggerlo e rimandarlo (Franz, 03/10 21:11): su uno già
             // elaborato non modificava niente, rimetteva solo il testo nel campo come Copia.
             if (status == ChatRules.Status.FAILED || status == ChatRules.Status.UNCERTAIN) SmallAction(Icons.Rounded.Edit, stringResource(R.string.edit)) { onEdit(m.text) }
@@ -1760,7 +1761,7 @@ private fun MineBubble(m: Sent, status: ChatRules.Status, reason: String?, actio
 
 /** Un messaggio scritto altrove (al PC, dall'orologio): a destra come i propri, su una superficie più bassa, con da dove. */
 @Composable
-private fun UserBubble(e: TranscriptEntry, onResend: (String) -> Unit) {
+private fun UserBubble(e: TranscriptEntry, speak: (String) -> Unit, onResend: (String) -> Unit) {
     val clip = LocalClipboardManager.current
     val text = e.text.orEmpty()
     Column(Modifier.fillMaxWidth().padding(start = 24.dp), horizontalAlignment = Alignment.End) {
@@ -1780,7 +1781,26 @@ private fun UserBubble(e: TranscriptEntry, onResend: (String) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             if (e.queued) Text(stringResource(R.string.chat_queued), style = MaterialTheme.typography.labelMedium, color = Cm.stale)
             CopyIconAction(text)
+            PlayOwn(text, speak)
         }
+    }
+}
+
+/**
+ * Il ▶ sotto i messaggi della persona (app-play-miei-messaggi-22-12, Franz 22/12 18:19), come sotto le risposte: legge il testo scritto da
+ * lei, senza le citazioni della sessione; il secondo tocco ferma.
+ */
+@Composable
+private fun PlayOwn(message: String, speak: (String) -> Unit) {
+    val text = remember(message) { it.pixelbox.cmwatch.rules.SceltaTesto.own(message) }
+    if (text.isBlank()) return
+    val reading = LocalSpeaking.current == text
+    if (reading) RatePill()
+    FilledTonalIconButton(onClick = { speak(text) }, modifier = Modifier.size(36.dp).testTag("chat-play-mio")) {
+        Icon(
+            if (reading) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, stringResource(if (reading) R.string.stop_reading else R.string.read_aloud),
+            tint = Cm.actionIcon, modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -3231,6 +3251,7 @@ private fun QuotedText(text: String) {
 /** Una citazione: barra a sinistra, testo tenue, al massimo [Citazione.LINES] righe finché non si tocca «altro». */
 @Composable
 internal fun QuoteBlock(text: String) {
+    val spot = rememberTextSpot(text)
     var open by remember(text) { mutableStateOf(false) }
     var over by remember(text) { mutableStateOf(false) }
     val bar = V3.Tx.copy(alpha = 0.28f)
@@ -3238,9 +3259,9 @@ internal fun QuoteBlock(text: String) {
         Modifier.drawBehind { drawRect(bar, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp).testTag("citazione"),
     ) {
         Text(
-            text, style = V3.Small.copy(fontSize = 14.sp, lineHeight = 20.sp, color = V3.Tx2),
+            text, modifier = Modifier.spot(spot), style = V3.Small.copy(fontSize = 14.sp, lineHeight = 20.sp, color = V3.Tx2),
             maxLines = if (open) Int.MAX_VALUE else it.pixelbox.cmwatch.rules.Citazione.LINES, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-            onTextLayout = { r -> if (!open) over = r.hasVisualOverflow },
+            onTextLayout = { r -> spot?.layout = r; if (!open) over = r.hasVisualOverflow },
         )
         if (over && !open) Text(
             stringResource(R.string.quote_more), style = V3.Small.copy(fontSize = 13.5.sp, color = V3.Tx, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
@@ -3266,7 +3287,11 @@ private fun CommandCard(code: String) {
             Icon(Icons.Rounded.Terminal, null, tint = V3.Tx3, modifier = Modifier.size(18.dp))
             CopyPill { code }
         }
-        Text(code, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 13.5.sp, lineHeight = 21.sp), color = V3.Tx, modifier = Modifier.fillMaxWidth().padding(end = 6.dp))
+        val spot = rememberTextSpot(code)
+        Text(
+            code, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 13.5.sp, lineHeight = 21.sp), color = V3.Tx, modifier = Modifier.fillMaxWidth().padding(end = 6.dp).spot(spot),
+            onTextLayout = { r -> spot?.layout = r },
+        )
     }
 }
 
@@ -3294,7 +3319,7 @@ private object F3 {
         it.pixelbox.cmwatch.rules.Kpi.OutcomeType.RUNNING -> V3.Busy.copy(alpha = .26f).compositeOver(paper)
         else -> V3.Tx.copy(alpha = .12f).compositeOver(paper)
     }
-    val label get() = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 1.4.sp, color = V3.Tx3)
+    val label get() = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 1.4.sp, color = V3.Tx2)
 }
 
 /** Il lampo giallo della voce trovata da Cerca. */
@@ -3342,13 +3367,13 @@ private fun TurnRowBody(
                 // Il pannello che un comando slash ha aperto sul PC (/cost) risponde sotto il comando.
                 q.sent.panel?.let { p -> ClaudeBubble(p, q.sent.sentAt, ttsMinChars, actions.speak, sessions = actions.sessions, onOpenSession = actions.openSession) }
             }
-            is ChatFeed.Item.User -> Box(Modifier.fillMaxWidth().flashed(flash != null && q.entry.id == flash)) { UserBubble(q.entry, onResend = { x -> actions.send(PhonePrimary.Target.PROMPT, x) }) }
+            is ChatFeed.Item.User -> Box(Modifier.fillMaxWidth().flashed(flash != null && q.entry.id == flash)) { UserBubble(q.entry, actions.speak, onResend = { x -> actions.send(PhonePrimary.Target.PROMPT, x) }) }
             else -> Unit
         }
         // Un turno partito senza richiesta (un avviso automatico, una notifica): una testata piccola con l'ora al posto del fumetto.
         if (t.auto) Text(
             listOfNotNull(stringResource(R.string.chat_auto_turn), (t.work.firstOrNull()?.entry?.at ?: t.answer?.at)?.let(::hhmm)).joinToString(" · "),
-            style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 12.5.sp, lineHeight = 16.sp), color = V3.Tx3, modifier = Modifier.padding(horizontal = 6.dp).testTag("chat-avviso-automatico"),
+            style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 12.5.sp, lineHeight = 16.sp), color = V3.Tx2, modifier = Modifier.padding(horizontal = 6.dp).testTag("chat-avviso-automatico"),
         )
         // app-messaggio-master-effetto-27-11: la risposta nata a chat aperta e ferma arriva con l'effetto E. Il turno la passa a scheda e riga dei
         // dati insieme, così nessuna delle due compare per un fotogramma al posto sbagliato; negli screenshot fermi niente arrivo.
@@ -3390,25 +3415,34 @@ private fun WorkZone(t: it.pixelbox.cmwatch.rules.ChatTurns.Row.Turn, flash: Str
             )
             if (fold) Icon(if (all) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, stringResource(if (all) R.string.steps_close else R.string.steps_open), tint = V3.Tx3, modifier = Modifier.size(20.dp))
         }
-        val line = V3.Line
         Column(
-            Modifier.fillMaxWidth().drawBehind {
-                val x = 14.dp.toPx()
-                if (size.height > 44.dp.toPx()) drawLine(line, androidx.compose.ui.geometry.Offset(x, 12.dp.toPx()), androidx.compose.ui.geometry.Offset(x, size.height - 16.dp.toPx()), 2.dp.toPx())
-            },
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth(),
+            // app-passi-leggibili-22-12: i passi di fila stanno stretti, una frase della sessione ha aria sopra e sotto.
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            it.pixelbox.cmwatch.rules.ChatTurns.shownWork(t.work, all).forEach { w ->
-                key(w.entry.id) { if (w.say) SayNode(w.entry, flash == w.entry.id, actions) else ToolNode(w.entry, flash == w.entry.id) }
+            val work = it.pixelbox.cmwatch.rules.ChatTurns.shownWork(t.work, all)
+            work.forEachIndexed { i, w ->
+                key(w.entry.id) {
+                    if (i > 0 && (w.say || work[i - 1].say)) Spacer(Modifier.height(2.dp))
+                    androidx.compose.runtime.CompositionLocalProvider(LocalLastNode provides (i == work.lastIndex)) {
+                        if (w.say) SayNode(w.entry, flash == w.entry.id, actions) else ToolNode(w.entry, flash == w.entry.id)
+                    }
+                }
             }
         }
     }
 }
 
+/** L'ultimo nodo del lavoro: la linea va da un cerchio al prossimo e dopo di lui non sporge, anche se il suo testo va a capo. */
+private val LocalLastNode = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** Un nodo della linea: il cerchio sulla linea e, accanto, il contenuto. */
 @Composable
 private fun WorkNode(ring: androidx.compose.ui.graphics.Color, flashed: Boolean, mark: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().flashed(flashed), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val last = LocalLastNode.current
+    val line = V3.Line
+    val thread = if (last) Modifier else Modifier.drawBehind { val x = 14.dp.toPx(); drawLine(line, androidx.compose.ui.geometry.Offset(x, 12.dp.toPx()), androidx.compose.ui.geometry.Offset(x, size.height + 20.dp.toPx()), 2.dp.toPx()) }
+    Row(Modifier.fillMaxWidth().then(thread).flashed(flashed), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(28.dp).clip(CircleShape).background(F3.seam).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) { mark() }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
@@ -3482,16 +3516,16 @@ private fun ToolNode(e: TranscriptEntry, flashed: Boolean) {
         val shape = RoundedCornerShape(12.dp)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 32.dp).clip(shape).background(F3.tile).border(1.dp, V3.Line, shape)
-                .then(if (can) Modifier.handCursor().clickable { open = !open } else Modifier).padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .then(if (can) Modifier.handCursor().clickable { open = !open } else Modifier).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(ln.name, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp, lineHeight = 20.sp), color = V3.Tx, maxLines = 1)
-            // Su una riga: il codice tagliato senza puntini; la descrizione di un comando è una frase, coi puntini se è lunga
-            // (app-chat-bash-descrizione-13-11).
+            // La descrizione di un comando si legge intera: va a capo, tre righe al più, a colore pieno; lo strumento lo dice l'icona. Comandi e
+            // percorsi restano su una riga, più piccoli, col nome dello strumento (app-passi-leggibili-22-12, Franz 22/12 18:17).
+            if (!ln.prose) Text(ln.name, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 13.sp, lineHeight = 21.sp), color = V3.Tx2, maxLines = 1)
             Text(
-                ln.arg, color = V3.Tx2,
-                style = if (ln.prose) androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 15.sp, lineHeight = 20.sp) else androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 20.sp),
-                maxLines = 1, softWrap = ln.prose, overflow = if (ln.prose) androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip, modifier = Modifier.weight(1f),
+                ln.arg, color = if (ln.prose) V3.Tx else V3.Tx2,
+                style = if (ln.prose) androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 15.sp, lineHeight = 21.sp) else androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 13.sp, lineHeight = 21.sp),
+                maxLines = if (!ln.prose) 1 else if (open) Int.MAX_VALUE else 3, softWrap = ln.prose, overflow = androidx.compose.ui.text.style.TextOverflow.Clip, modifier = Modifier.weight(1f),
             )
             val pill = androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 13.sp, lineHeight = 19.sp, fontFeatureSettings = "tnum")
             if (error) Text(stringResource(R.string.chat_step_failed), style = pill, color = V3.Red, modifier = Modifier.clip(CircleShape).background(V3.Red.copy(alpha = .16f)).padding(horizontal = 9.dp, vertical = 1.dp))
@@ -3508,7 +3542,7 @@ private fun ToolNode(e: TranscriptEntry, flashed: Boolean) {
             if (can) Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, stringResource(if (open) R.string.steps_close else R.string.steps_open), tint = V3.Tx3, modifier = Modifier.size(20.dp))
         }
         if (open && can) Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            dt.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = V3.Tx2) }
+            dt.note?.takeIf { n -> !ln.prose || n != ln.arg }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = V3.Tx2) }
             dt.text?.let { Text(it, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 12.5.sp, lineHeight = 19.sp), color = V3.Tx) }
             // Contratto 1.72: il diff del passo, già aperto.
             e.diff?.let { d -> StepDiffRow(e.id, d, startOpen = true) }
@@ -3749,7 +3783,7 @@ private fun AnswerTail(e: TranscriptEntry, actions: SheetActions, arr: Arrival? 
             )
         }.orEmpty()
         val tail = (cost + listOfNotNull(e.at?.let(::hhmm))).joinToString(" · ")
-        if (tail.isNotEmpty()) Text(tail, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 12.5.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"), color = V3.Tx3, modifier = Modifier.padding(end = 2.dp))
+        if (tail.isNotEmpty()) Text(tail, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Sans, fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"), color = V3.Tx2, modifier = Modifier.padding(end = 2.dp))
     }
 }
 
@@ -4086,7 +4120,7 @@ val LocalBlocksOf = androidx.compose.runtime.staticCompositionLocalOf<(String) -
  * pensando»). Ferma con le animazioni spente.
  */
 @Composable
-private fun ActivityLine(s: Session, now: Long) {
+private fun ActivityLine(s: Session, now: Long, feed: List<ChatFeed.Item>? = null) {
     val off = animationsOff()
     // Il contatore e il lampeggio non sono movimento: vanno anche con le animazioni di sistema a zero, come il cursore
     // di testo (Franz, 01/10 15:57: sul suo telefono le scale sono a 0 e la riga restava ferma). Fermi solo negli
@@ -4110,7 +4144,10 @@ private fun ActivityLine(s: Session, now: Long) {
     val spinState = motion?.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2400, easing = androidx.compose.animation.core.LinearEasing)), label = "a")
     val pulseState = motion?.animateFloat(0.7f, 1.15f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
     val secs = s.turnStarted?.let { (nowS - it).coerceAtLeast(0) }
-    val what = s.toolNote?.takeIf { it.isNotBlank() } ?: s.tool?.takeIf { it.isNotBlank() } ?: stringResource(R.string.live_thinking)
+    // app-passi-leggibili-22-12: la descrizione, anche quando lo stato non la porta: la dice l'ultimo passo della trascrizione.
+    val last = remember(feed) { feed?.asReversed()?.firstNotNullOfOrNull { i -> (i as? ChatFeed.Item.Steps)?.entries?.lastOrNull() ?: (i as? ChatFeed.Item.Tool)?.entry } }
+    val doing = remember(s.tool, s.toolNote, last) { it.pixelbox.cmwatch.rules.SceltaTesto.doing(s.tool, s.toolNote, last) }
+    val what = doing?.text ?: stringResource(R.string.live_thinking)
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.foundation.Canvas(Modifier.size(18.dp).graphicsLayer { val spin = spinState?.value ?: 0f; val pulse = pulseState?.value ?: 1f; rotationZ = spin; scaleX = pulse; scaleY = pulse; alpha = if (motion == null) fade else 0.55f + 0.45f * ((pulse - 0.7f) / 0.45f) }) {
             val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
@@ -4122,8 +4159,12 @@ private fun ActivityLine(s: Session, now: Long) {
             }
         }
         Text(
-            listOfNotNull(secs?.let { elapsed(it) }, what).joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium, color = Cm.text2,
+            androidx.compose.ui.text.buildAnnotatedString {
+                secs?.let { pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2)); append(elapsed(it) + " · "); pop() }
+                if (doing?.raw == true) pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2, fontFamily = V3.Mono, fontSize = 13.sp))
+                append(what)
+            },
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp), color = Cm.text, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
         )
     }
 }

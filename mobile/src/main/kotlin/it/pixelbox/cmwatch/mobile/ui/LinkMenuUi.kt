@@ -72,8 +72,9 @@ internal fun LinkText(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     val web = remember(text) { webLinks(text) }
+    val spot = rememberTextSpot(text.text)
     if (web.isEmpty()) {
-        Text(text, modifier, color = color, style = style, maxLines = maxLines, overflow = overflow, softWrap = softWrap, onTextLayout = { r -> onTextLayout?.invoke(r) })
+        Text(text, modifier.spot(spot), color = color, style = style, maxLines = maxLines, overflow = overflow, softWrap = softWrap, onTextLayout = { r -> spot?.layout = r; onTextLayout?.invoke(r) })
         return
     }
     var menu by remember { mutableStateOf<String?>(null) }
@@ -120,12 +121,12 @@ internal fun LinkText(
     }
     Text(
         text,
-        modifier.then(press).semantics {
+        modifier.spot(spot).then(press).semantics {
             // Con TalkBack: «Copia link: l'offerta» fra le azioni del testo, una per link.
             customActions = web.map { (label, url) -> CustomAccessibilityAction("$copyLabel: $label") { clip.setText(AnnotatedString(url)); true } }
         },
         color = color, style = style, maxLines = maxLines, overflow = overflow, softWrap = softWrap,
-        onTextLayout = { r -> layout[0] = r; onTextLayout?.invoke(r) },
+        onTextLayout = { r -> layout[0] = r; spot?.layout = r; onTextLayout?.invoke(r) },
     )
     menu?.let { url -> LinkMenuPanel(url, onDismiss = { menu = null }) }
 }

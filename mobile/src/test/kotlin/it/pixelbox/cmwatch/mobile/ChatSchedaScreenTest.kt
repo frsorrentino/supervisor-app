@@ -113,6 +113,18 @@ Esito: Messaggio generico pronto"""),
     }
     @Test fun inVistaDomandaScade() { phone(); paparazzi.snapshot { asked(false) { it.copy(expiresAt = st.ts + 83, urgent = true) } } }
     @Test fun inVistaDomandaIlleggibileDay() { phone(); paparazzi.snapshot { asked(true) { it.copy(unreadable = true, options = emptyList(), what = null, body = null, text = "La sessione aspetta una risposta, ma il dialogo non si riconosce: rispondi al PC") } } }
+    // app-passi-leggibili-22-12: le descrizioni si leggono intere, a capo; comandi, percorsi e nome dello strumento stanno indietro.
+    private val steps = listOf(
+        TranscriptEntry("p0", "user", text = "Controlla i rimborsi parziali e aggiorna la guida", at = t, origin = "phone"),
+        TranscriptEntry("p1", "tool", text = "npm run test:refunds -- --seed 23", at = t + 5, tool = "Bash", note = "Rifà la prova dei rimborsi con lo stesso ordine che ieri perdeva un centesimo"),
+        TranscriptEntry("p2", "tool", text = "/home/dev/payments-api/src/refunds/partial.ts", at = t + 10, tool = "Read"),
+        TranscriptEntry("p3", "assistant", text = "I tre ordini reggono, compreso il 23 che cadeva. Manca la prova su staging; intanto aggiorno la guida.", at = t + 20),
+        TranscriptEntry("p4", "tool", text = "grep -rn rimborso docs/", at = t + 30, tool = "Bash", note = "Cerca nei documenti i punti che parlano del rimborso a rate"),
+        TranscriptEntry("p5", "tool", text = "git log --oneline -5 -- docs/refunds.md", at = t + 40, tool = "Bash"),
+        TranscriptEntry("p6", "tool", text = "npm run test:staging", at = t + 50, tool = "Bash", note = "Prova su staging"),
+    )
+    @Test fun passi() { phone(); paparazzi.snapshot { shot(steps) } }
+    @Test fun passiDay() { phone(); paparazzi.snapshot { shot(steps, day = true) } }
     @Test fun quote() = paparazzi.snapshot { shot(quoted) }
     @Test fun quoteDay() = paparazzi.snapshot { shot(quoted, day = true) }
     @Test fun turn320Font13() {

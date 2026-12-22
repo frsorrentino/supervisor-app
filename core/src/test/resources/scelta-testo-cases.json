@@ -1,0 +1,221 @@
+{
+ "_": "app-apri-url-selezione-22-12, app-passi-leggibili-22-12, app-play-miei-messaggi-22-12: gli stessi casi per core (SceltaTestoTest.kt) e web (sceltaTesto.test.ts).",
+ "at": [
+  {
+   "name": "tutto l'indirizzo",
+   "text": "Vedi https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data, poi dimmi.",
+   "sel": "https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data",
+   "out": "https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data"
+  },
+  {
+   "name": "un pezzo in mezzo a un indirizzo lungo apre quello intero",
+   "text": "Vedi https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data, poi dimmi.",
+   "sel": "rapporti/2026",
+   "out": "https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data"
+  },
+  {
+   "name": "la selezione comincia prima e finisce dentro",
+   "text": "Vedi https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data, poi dimmi.",
+   "sel": "Vedi https://super",
+   "out": "https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data"
+  },
+  {
+   "name": "solo la punteggiatura dopo l'indirizzo",
+   "text": "Vedi https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data, poi dimmi.",
+   "sel": ", poi",
+   "out": null
+  },
+  {
+   "name": "nessun indirizzo",
+   "text": "Vedi https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data, poi dimmi.",
+   "sel": "poi dimmi",
+   "out": null
+  },
+  {
+   "name": "dentro un comando",
+   "text": "curl -s https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data | head -3",
+   "sel": "supervisor.example",
+   "out": "https://supervisor.example.com/progetti/atlas-shop/rapporti/2026/12/22/rimborsi-della-settimana-con-un-nome-lungo?vista=completa&ordine=data"
+  },
+  {
+   "name": "un indirizzo di supervisor",
+   "text": "Scheda: https://supervisor.example.com/#/attesa/w0123456789",
+   "sel": "attesa",
+   "out": "https://supervisor.example.com/#/attesa/w0123456789"
+  },
+  {
+   "name": "altri schemi mai",
+   "text": "javascript:alert(1) file:///etc/passwd mailto:a@b.it intent://x ftp://a.b/c",
+   "sel": "javascript:alert(1) file:///etc/passwd mailto:a@b.it intent://x ftp://a.b/c",
+   "out": null
+  },
+  {
+   "name": "un dominio senza schema resta testo",
+   "text": "vai su example.com oggi",
+   "sel": "example.com",
+   "out": null
+  },
+  {
+   "name": "due indirizzi: il primo toccato",
+   "text": "https://a.example/uno e https://b.example/due",
+   "sel": "uno e https://b",
+   "out": "https://a.example/uno"
+  }
+ ],
+ "of": [
+  {
+   "name": "la stessa parola fuori dall'indirizzo: decide il posto, fuori",
+   "sel": "supervisor",
+   "blocks": [
+    "supervisor sta su https://supervisor.example.com/x"
+   ],
+   "near": 0,
+   "out": null
+  },
+  {
+   "name": "la stessa parola fuori dall'indirizzo: decide il posto, dentro",
+   "sel": "supervisor",
+   "blocks": [
+    "supervisor sta su https://supervisor.example.com/x"
+   ],
+   "near": 1,
+   "out": "https://supervisor.example.com/x"
+  },
+  {
+   "name": "nel secondo blocco",
+   "sel": "b/c",
+   "blocks": [
+    "niente qui",
+    "curl https://a.example/b/c"
+   ],
+   "near": 0,
+   "out": "https://a.example/b/c"
+  },
+  {
+   "name": "una selezione su più blocchi non attacca il testo dopo",
+   "sel": "Vedi https://a.example/bPoi il resto",
+   "blocks": [
+    "Vedi https://a.example/b",
+    "Poi il resto"
+   ],
+   "near": 0,
+   "out": "https://a.example/b"
+  },
+  {
+   "name": "più blocchi senza indirizzi",
+   "sel": "unodue",
+   "blocks": [
+    "uno",
+    "due"
+   ],
+   "near": 0,
+   "out": null
+  },
+  {
+   "name": "vuota",
+   "sel": "  ",
+   "blocks": [
+    "https://a.example/b  c"
+   ],
+   "near": 0,
+   "out": null
+  }
+ ],
+ "doing": [
+  {
+   "name": "la descrizione dello stato",
+   "tool": "Bash S=/tmp/x; cd $S",
+   "tool_note": "Ricompila la variante",
+   "last": null,
+   "out": {
+    "text": "Ricompila la variante",
+    "raw": false
+   }
+  },
+  {
+   "name": "senza, quella dell'ultimo passo se è lo stesso comando",
+   "tool": "Bash S=/tmp/x; cd $S; nice -n 19 cmake",
+   "tool_note": null,
+   "last": {
+    "tool": "Bash",
+    "text": "S=/tmp/x; cd $S;\n  nice -n 19 cmake --build . | tail -2",
+    "note": "Ricompila la variante"
+   },
+   "out": {
+    "text": "Ricompila la variante",
+    "raw": false
+   }
+  },
+  {
+   "name": "un altro comando non presta la sua",
+   "tool": "Bash git status",
+   "tool_note": null,
+   "last": {
+    "tool": "Bash",
+    "text": "ls -la",
+    "note": "Elenca i file"
+   },
+   "out": {
+    "text": "Bash git status",
+    "raw": true
+   }
+  },
+  {
+   "name": "il comando solo se la descrizione manca",
+   "tool": "Bash ls -la",
+   "tool_note": " ",
+   "last": {
+    "tool": "Bash",
+    "text": "ls -la",
+    "note": null
+   },
+   "out": {
+    "text": "Bash ls -la",
+    "raw": true
+   }
+  },
+  {
+   "name": "un file: le ultime due parti del percorso",
+   "tool": "Read /tmp/claude-1000/s/1/scratchpad/v20/tendina2.png",
+   "tool_note": null,
+   "last": null,
+   "out": {
+    "text": "Read v20/tendina2.png",
+    "raw": true
+   }
+  },
+  {
+   "name": "niente strumento",
+   "tool": null,
+   "tool_note": null,
+   "last": {
+    "tool": "Bash",
+    "text": "ls",
+    "note": "Elenca"
+   },
+   "out": null
+  }
+ ],
+ "mine": [
+  {
+   "name": "solo testo mio",
+   "text": "Fai la prova",
+   "out": "Fai la prova"
+  },
+  {
+   "name": "la citazione sopra non è mia",
+   "text": "> Hai due strade.\n> Quale?\n\nLa prima",
+   "out": "La prima"
+  },
+  {
+   "name": "due risposte a due citazioni",
+   "text": "> uno\n\nsì\n\n> due\n\nno",
+   "out": "sì\n\nno"
+  },
+  {
+   "name": "solo citazione",
+   "text": "> uno",
+   "out": ""
+  }
+ ]
+}

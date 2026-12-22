@@ -13,6 +13,7 @@
   import StepDiffRow from './StepDiffRow.svelte'
   import ImageViewer from './ImageViewer.svelte'
   import { sepMemory, sepReason, type Item } from './chatFeed'
+  import { liveDoing, ownText } from './sceltaTesto'
   import { entryIds, failedCount, foldable, rowOf, shownWork, stepDetail, stepLine, toolCount, turns, type Request, type Row } from './chatTurns'
   import { copyText, rich, sections, stripTipo } from './answer'
   import { reducedMotion } from './motion'
@@ -226,17 +227,27 @@
   const live = $derived(s.state === 'busy' || s.state === 'awaiting')
   $effect(() => { if (!live) return; const id = setInterval(() => (tick = Math.round((Date.now() - opened) / 1000)), 1000); return () => clearInterval(id) })
   const elapsed = (x: number) => (x < 60 ? `${x} s` : x < 3600 ? `${Math.floor(x / 60)} min ${x % 60} s` : `${Math.floor(x / 3600)} h ${Math.floor((x % 3600) / 60)} min`)
-  const liveText = $derived([s.turn_started != null ? elapsed(Math.max(0, now + tick - s.turn_started)) : null, s.tool_note?.trim() || s.tool?.trim() || t.thinking].filter(Boolean).join(' · '))
+  const liveTime = $derived(s.turn_started != null ? elapsed(Math.max(0, now + tick - s.turn_started)) : null)
+  // app-passi-leggibili-22-12: la descrizione, anche quando lo stato non la porta: la dice l'ultimo passo della trascrizione.
+  const lastTool = $derived.by(() => { for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.type === 'steps') return it.entries.at(-1); if (it.type === 'tool') return it.entry } return null })
+  const doing = $derived(liveDoing(s, lastTool))
 </script>
 
-{#snippet actions(text: string, at: number | null | undefined)}
-  {@const reading = speech.text === text}
-  <div class="acts">
-    <CopyButton {text} />
+<!-- Il tasto che legge un testo: sotto le risposte e, dal 22/12, anche sotto i messaggi della persona (app-play-miei-messaggi-22-12). -->
+{#snippet playBtn(text: string)}
+  {#if text.trim()}
+    {@const reading = speech.text === text}
     <button class="play" aria-label={reading ? t.stopReading : t.readAloud} onclick={() => toggle(text, s.name)}>
       {#if reading}<svg viewBox="0 0 24 24" width="18" height="18"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" /></svg>
       {:else}<svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>{/if}
     </button>
+  {/if}
+{/snippet}
+
+{#snippet actions(text: string, at: number | null | undefined)}
+  <div class="acts">
+    <CopyButton {text} />
+    {@render playBtn(text)}
     {#if at}<span class="time">{hm(at)}</span>{/if}
   </div>
 {/snippet}
@@ -431,13 +442,13 @@
   <div class="nd tool" class:bad={e.error} class:found={flash === e.id} data-entry={e.id}>
     <span class="ic"><Icon name={toolIcon(e)} size={17} color={e.error ? 'var(--gone)' : 'var(--good)'} label={e.tool ?? undefined} /></span>
     <button class="tc" disabled={!can} aria-expanded={can ? !!open[e.id] : undefined} onclick={() => (open[e.id] = !open[e.id])}>
-      <span class="tn">{ln.name}</span>{#if ln.prose}<span class="ta">{ln.arg}</span>{:else}<code>{ln.arg}</code>{/if}
+      {#if ln.prose}<span class="ta" class:whole={open[e.id]}>{ln.arg}</span>{:else}<span class="tn">{ln.name}</span><code>{ln.arg}</code>{/if}
       {#if e.error}<span class="pill bad">{t.stepFailed}</span>{:else if e.diff}<span class="pill"><span class="a">+{e.diff.added}</span> <span class="d">−{e.diff.removed}</span></span>{/if}
       {#if can}<svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d={open[e.id] ? 'M7 14l5-5 5 5' : 'M7 10l5 5 5-5'} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
     </button>
     {#if open[e.id] && can}
       <div class="td">
-        {#if dt.note}<p>{dt.note}</p>{/if}
+        {#if dt.note && !(ln.prose && dt.note === ln.arg)}<p>{dt.note}</p>{/if}
         {#if dt.text}<pre>{dt.text}</pre>{/if}
         <!-- Contratto 1.72: il diff del passo, con «Mostra tutto». -->
         {#if e.diff}<StepDiffRow id={e.id} diff={e.diff} {onDiff} startOpen />{/if}
@@ -473,6 +484,7 @@
         <span class="mark" style="color:{tone}"><span class="pop" use:popOnChange={q.status}><Icon name={ic} size={16} color={tone} /></span>{q.status === 'scheduled' ? t.chatStatus.scheduled(hm(q.sent.scheduledFor ?? q.sent.sentAt)) : t.chatStatus[q.status]('')}</span>
       {:else if q.entry.queued}<span class="meta stale">{t.chatStatus.queued('')}</span>{/if}
       <CopyButton {text} />
+      {@render playBtn(ownText(text))}
     </div>
   </div>
 {/snippet}
@@ -523,7 +535,7 @@
     <svg class="star" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
       {#each Array(8) as _, i}{@const a = (i * Math.PI) / 4}<line x1={9 + Math.cos(a) * 2.2} y1={9 + Math.sin(a) * 2.2} x2={9 + Math.cos(a) * 8.5} y2={9 + Math.sin(a) * 8.5} />{/each}
     </svg>
-    <span>{liveText}</span>
+    <span class="lt">{#if liveTime}<span class="ls">{`${liveTime} · `}</span>{/if}<span class:raw={doing?.raw}>{doing?.text ?? t.thinking}</span></span>
   </div>
 {/if}
 
@@ -642,7 +654,11 @@
   .fname { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
   .fsize { font-size: 12.5px; color: var(--text2); white-space: nowrap; }
   .sfail { color: var(--b-alert, var(--gone)); font-weight: 600; }
-  .live { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 14px; color: var(--text2); }
+  .live { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; font-size: 15px; line-height: 21px; color: var(--text); }
+  .live .star { flex: none; margin-top: 1.5px; }
+  .live .lt { max-height: 63px; overflow: hidden; overflow-wrap: anywhere; }
+  .live .ls { white-space: pre; color: var(--text2); font-variant-numeric: tabular-nums; }
+  .live .raw { font: 13px/21px var(--mono); color: var(--text2); }
   .star { stroke: var(--opus); stroke-width: 2; stroke-linecap: round; animation: spin 2.4s linear infinite, pulse 1.4s ease-in-out infinite alternate; }
   @keyframes spin { to { rotate: 360deg; } }
   @keyframes pulse { from { scale: .75; opacity: .6; } to { scale: 1.1; opacity: 1; } }
@@ -662,7 +678,7 @@
   /* Una richiesta lunga si legge come testo, non come titolo. */
   .bubble .t.long { font-family: inherit; font-weight: 400; font-size: 16px; line-height: 25px; }
   .me + .scard { margin-top: 10px; }
-  .autoh { margin: 0 6px 8px; font-size: 12.5px; line-height: 16px; color: var(--tx3); }
+  .autoh { margin: 0 6px 8px; font-size: 12.5px; line-height: 16px; color: var(--tx2); }
   .scard { border-radius: var(--angolo); overflow: hidden; }
   :global(html.theme-day) .scard { box-shadow: 0 0 0 1px var(--line); margin: 1px; }
   .z { background: var(--zbg); }
@@ -678,13 +694,17 @@
   .zf.z-problem { --zbg: color-mix(in srgb, var(--gone) 10%, var(--fpaper)); }
   .zf.z-waiting { --zbg: color-mix(in srgb, var(--wait) 10%, var(--fpaper)); }
   .zf.z-running { --zbg: color-mix(in srgb, var(--busy) 10%, var(--fpaper)); }
-  .zh { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; margin: 0 0 12px; font: 500 11.5px/16px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
+  .zh { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; margin: 0 0 12px; font: 500 11.5px/16px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tx2); }
   .zh span { flex: 1; }
   .zh .sfail { letter-spacing: .12em; }
   /* Il lavoro: una linea del tempo, un nodo per voce. */
   .tl { position: relative; padding-left: 40px; }
-  .tl::before { content: ''; position: absolute; left: 14px; top: 12px; bottom: 16px; width: 2px; border-radius: 1px; background: var(--line); }
-  .nd { position: relative; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  /* app-passi-leggibili-22-12: i passi di fila stanno stretti, una frase della sessione ha aria sopra e sotto. */
+  .nd { position: relative; margin-bottom: 6px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .nd.say { margin-block: 14px; }
+  /* La linea va da un cerchio al prossimo: dopo l'ultimo non sporge, anche se il suo testo va a capo. */
+  .nd:not(:last-child)::before { content: ''; position: absolute; left: -26px; top: 12px; bottom: -24px; width: 2px; background: var(--line); }
+  .nd:first-child { margin-top: 0; }
   .nd:last-child { margin-bottom: 0; }
   .nd > .ic { position: absolute; left: -40px; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--fseam); border: 1.5px solid var(--line); }
   .nd.say > .ic::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tx3); }
@@ -693,13 +713,15 @@
   /* Le frasi della sessione hanno corpo, interlinea e colore della risposta: li ereditano da .turn, a ogni larghezza
      (app-testo-lavoro-leggibile-22-12, Franz 22/12 17:34). */
   .saytext { display: flex; flex-direction: column; gap: 8px; padding-top: 3px; min-width: 0; }
-  .tc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px; min-height: 32px; width: 100%; text-align: left; padding: 4px 8px 4px 12px; border-radius: 12px; background: var(--ftile); border: 1px solid var(--line); color: var(--tx); }
+  .tc { display: flex; align-items: flex-start; gap: 10px; min-height: 32px; width: 100%; text-align: left; padding: 5px 8px 5px 12px; border-radius: 12px; background: var(--ftile); border: 1px solid var(--line); color: var(--tx); }
   .tc:not(:disabled):hover { border-color: var(--tx3); }
-  .tc .tn { font-family: var(--display); font-weight: 600; font-size: 15.5px; }
-  .tc code { font: 13px/20px var(--mono); color: var(--tx2); min-width: 0; white-space: nowrap; overflow: hidden; }
-  /* La descrizione di un comando è una frase: su una riga, coi puntini se è lunga (app-chat-bash-descrizione-13-11). */
-  .tc .ta { font-size: 15px; line-height: 20px; color: var(--tx2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tc .chev { color: var(--tx3); }
+  .tc .tn { font-size: 13px; line-height: 21px; color: var(--tx2); }
+  .tc code { flex: 1; font: 13px/21px var(--mono); color: var(--tx2); min-width: 0; white-space: nowrap; overflow: hidden; }
+  /* La descrizione di un comando si legge intera: va a capo, tre righe al più, a colore pieno; lo strumento lo dice l'icona
+     (app-passi-leggibili-22-12, Franz 22/12 18:17). */
+  .tc .ta { flex: 1; font-size: 15px; line-height: 21px; max-height: 63px; color: var(--tx); min-width: 0; overflow: hidden; overflow-wrap: anywhere; }
+  .tc .ta.whole { max-height: none; }
+  .tc .chev { flex: none; color: var(--tx3); }
   .pill { font-size: 13px; line-height: 19px; padding: 1px 9px; border-radius: 999px; background: var(--s3); color: var(--tx2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pill.bad { background: color-mix(in srgb, var(--gone) 16%, transparent); color: var(--gone); }
   .pill .a { color: var(--good); } .pill .d { color: var(--gone); }
@@ -742,7 +764,7 @@
   .zf .fesito p { font-weight: 600; font-size: 16.5px; line-height: 24px; }
   .tipo { justify-self: start; font-family: var(--display); font-weight: 600; font-size: 14px; line-height: 20px; padding: 1px 11px; border-radius: 999px; background: color-mix(in srgb, currentColor 18%, transparent); }
   .tm { display: flex; align-items: center; margin: 6px 6px 0; }
-  .tmr { margin-left: auto; font-size: 12.5px; color: var(--tx3); font-variant-numeric: tabular-nums; }
+  .tmr { margin-left: auto; font-size: 13px; color: var(--tx2); font-variant-numeric: tabular-nums; }
   .t-problem { color: var(--gone); } .t-waiting { color: var(--wait); } .t-shipped, .t-done { color: var(--good); } .t-running { color: var(--busy); } .t-answer, .t-none { color: var(--tx2); }
   .fyou { background: var(--s3); border-radius: 14px; padding: 12px; margin: 2px 0; display: flex; flex-direction: column; gap: 10px; }
   .fyh { display: flex; align-items: center; gap: 8px; color: var(--wait); font-weight: 600; }
@@ -754,7 +776,7 @@
     .zw { padding: 12px 8px 12px 6px; }
     .za { padding: 16px; } .zf { padding: 12px 16px 14px; grid-template-columns: 1fr; gap: 6px; }
     .zf .k { margin-top: 6px; } .zf .k:first-child { margin-top: 0; }
-    .tl { padding-left: 34px; } .tl::before { left: 13px; }
+    .tl { padding-left: 34px; } .nd:not(:last-child)::before { left: -21px; }
     .nd > .ic { left: -34px; width: 28px; height: 28px; }
     .tc { padding-left: 10px; column-gap: 8px; }
     .lead.big > p:first-child { font-size: 17px; line-height: 26px; }
