@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { State, Suggestion } from './contract'
-import { HEADS_UP, KINDS, bandOpen, bandSeen, carousel, known, options, others, remedy, visible, who } from './suggestions'
+import { HEADS_UP, KINDS, accept, bandOpen, bandSeen, carousel, known, options, others, remedy, visible, who } from './suggestions'
 
 const sg = (id: string, at: number, expires_at: number | null = null): Suggestion => ({ id, kind: 'cleanup', key: `k-${id}`, text: id, prompt: `p ${id}`, at, expires_at })
 const st = (suggestions?: Suggestion[]) => ({ suggestions } as unknown as State)
@@ -48,6 +48,16 @@ describe('Suggerimenti della master (contratto 1.84, scheda A)', () => {
     expect(options(q('c', 2, 0, 'choice', ['A']))).toEqual([])
     expect(options(q('c', 2, 0, 'choice', ['A', 'B', 'C', 'D', 'E']))).toEqual([])
     expect(options(q('i', 2, 0, 'idea', ['A', 'B']))).toEqual([])
+  })
+  // app-suggerimento-scelta-24-12 (22/12: accettata senza opzione, nel prompt restava {choice}). Come acceptOnAChoiceNeedsItsOption.
+  it("Accetta su una scelta manda l'opzione selezionata; senza non manda niente", () => {
+    const c = q('c', 2, 0, 'choice', ['A', 'B'])
+    expect(accept(c, null)).toBeNull()
+    expect(accept(c, 'Z')).toBeNull()
+    expect(accept(c, 'B')).toEqual({ action: 'choose', choice: 'B' })
+    expect(accept(q('c', 2, 0, 'choice'), null)).toBeNull()
+    expect(accept(q('c', 2, 0, 'choice', ['A']), 'A')).toBeNull()
+    expect(accept(q('i', 2, 0, 'idea'), null)).toEqual({ action: 'accept' })
   })
   // app-avvisi-posizione-02-12, proposta B: la fascia in cima alla home apre la voce toccata, altrimenti la prima.
   it("la fascia apre la voce toccata finché c'è, se no la prima", () => {

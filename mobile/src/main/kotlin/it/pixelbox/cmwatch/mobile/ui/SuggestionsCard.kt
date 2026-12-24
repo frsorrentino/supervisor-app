@@ -99,7 +99,8 @@ internal fun SuggestionsCard(v: Suggestions.Visible, onAnswer: (Suggestion, Stri
                         SugText(stringResource(R.string.sug_never)) { answer(s, "never", null) }
                     } else SugText(stringResource(R.string.sug_more)) { more = more + s.id }
                     val opts = Suggestions.options(s)
-                    if (opts.isEmpty()) V3Pill(stringResource(R.string.sug_accept)) { answer(s, "accept", null) }
+                    // app-suggerimento-scelta-24-12: una scelta senza opzioni leggibili non si accetta.
+                    if (opts.isEmpty()) { if (Suggestions.accept(s, null) != null) V3Pill(stringResource(R.string.sug_accept)) { answer(s, "accept", null) } }
                     else opts.forEach { o -> V3Pill(o) { answer(s, "choose", o) } }
                 }
             }

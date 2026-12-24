@@ -2,7 +2,7 @@
   import { pageUrl } from './monitors'
   import type { Suggestion } from './contract'
   import { t } from './t'
-  import { options } from './suggestions'
+  import { accept, options } from './suggestions'
   import ItemList from './ItemList.svelte'
   import { split, suggestion } from './itemRows'
   import { later } from './undo.svelte'
@@ -52,7 +52,7 @@
         <button class="text" onclick={() => answer(s, 'later')}>{t.sugLater}</button>
         <button class="text" onclick={() => answer(s, 'never')}>{t.sugNever}</button>
       {:else}<button class="text" aria-expanded="false" onclick={() => (more = new Set([...more, s.id]))}>{t.sugMore}</button>{/if}
-      {#each options(s) as o (o)}<button class="tonal" onclick={() => answer(s, 'choose', o)}>{o}</button>{:else}<button class="tonal" onclick={() => answer(s, 'accept')}>{t.sugAccept}</button>{/each}
+      {#each options(s) as o (o)}<button class="tonal" onclick={() => answer(s, 'choose', o)}>{o}</button>{:else}{#if accept(s, null)}<button class="tonal" onclick={() => answer(s, 'accept')}>{t.sugAccept}</button>{/if}{/each}
     </span>
   </div>{/if}{/snippet}</ItemList>
 {#if othersN}<button class="others" type="button" data-testid="suggerimenti-altri" onclick={() => (every = true)}>{t.sugOthers(othersN)}</button>{/if}

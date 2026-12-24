@@ -25,6 +25,11 @@ export function visible(st: State, done: Set<string>, now: number): { shown: Sug
 // I tasti di una `choice`: le sue 2-4 etichette; altrimenti nessuno, e la voce ha Accetta come le altre.
 export const options = (s: Suggestion): string[] => (s.kind === 'choice' && s.options && s.options.length >= 2 && s.options.length <= 4 ? s.options : [])
 
+// Che cosa manda Accetta (app-suggerimento-scelta-24-12): su una scelta l'opzione selezionata, e senza niente, perché un accept senza
+// opzione lasciava {choice} nel prompt e il 22/12 un tocco solo ha cambiato due siti in produzione; sulle altre voci accept. Come Suggestions.accept.
+export const accept = (s: Suggestion, picked: string | null | undefined): { action: 'accept' } | { action: 'choose'; choice: string } | null =>
+  s.kind !== 'choice' ? { action: 'accept' } : picked != null && options(s).includes(picked) ? { action: 'choose', choice: picked } : null
+
 // La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12): le voci della scheda
 // nel loro ordine, una aperta per intero coi tasti Accetta, Parliamone e Scarta, le altre in riga; un tocco su una riga la apre lì. Aperta
 // quella toccata finché c'è; se non c'è più (risposta, scaduta, tolta da un altro dispositivo) la prima. Come Suggestions.bandOpen.

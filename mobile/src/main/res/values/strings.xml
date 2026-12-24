@@ -1608,6 +1608,7 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="sug_kind_observe">Note del plugin</string>
     <string name="sug_kind_other">Suggerimento</string>
     <string name="sug_accept">Accetta</string>
+    <string name="sug_pick">Scegli un’opzione, poi tocca Accetta.</string>
     <string name="sug_discuss">Parliamone</string>
     <string name="sug_discuss_prompt">Parliamone, senza farlo: %1$s Spiegami cosa faresti e perché.</string>
     <string name="sug_later">Non ora</string>

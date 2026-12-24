@@ -3,7 +3,7 @@
   import { since } from './durations'
   import { split } from './itemRows'
   import SectionArrow from './SectionArrow.svelte'
-  import { bandSeen, carousel, options, remedy, who } from './suggestions'
+  import { accept, bandSeen, carousel, options, remedy, who } from './suggestions'
   import { reducedMotion } from './motion'
   import { SwipeDeck } from './swipeDeck'
   import { untrack } from 'svelte'
@@ -17,7 +17,7 @@
   // resta aperta e con A l'avviso passa nella chat della sua sessione): le note «Heads up» di Claude Code (contratto 1.172) e i suggerimenti
   // della master, le stesse tre voci della scheda in Bacheca. La voce aperta è intera, con chi la riguarda e da quanto, il testo, per una
   // nota il rimedio che Accetta le manda, e i tasti Accetta (il velo ambra dei Tasti B), Parliamone e Scarta; le altre sono righe, e un
-  // tocco su una riga la apre lì. Una `choice` ha le sue opzioni al posto di Accetta. Come AvvisiBand.kt.
+  // tocco su una riga la apre lì. Una `choice` ha le sue opzioni nella scheda: il tocco ne seleziona una, Accetta la manda. Come AvvisiBand.kt.
   // Dal 03/12 (Franz, ritocchi della B) è la prima sottosezione di Sessioni, sotto la sua riga e sopra «Ti aspettano», e la sola casa dei
   // suggerimenti: in Bacheca non ci sono più. La riga del titolo la chiude e la apre con la freccia della riga Sessioni (SectionArrow);
   // chiusa resta la riga col numero. Lo stato resta sul dispositivo; un avviso Heads up nuovo la riapre da sola, un suggerimento nuovo
@@ -139,8 +139,18 @@
   function act(action: 'accept' | 'never' | 'discuss') {
     if (deck.moving) return
     const s = cards.find(c => c.id === deck.top?.id)
-    if (s) answer(s, action)
+    if (!s) return
+    if (action !== 'accept') { answer(s, action); return }
+    // app-suggerimento-scelta-24-12: su una scelta Accetta manda l'opzione selezionata; senza, apre la scheda intera con le opzioni.
+    const a = accept(s, picked[s.id])
+    if (a) answer(s, a.action, a.action === 'choose' ? a.choice : undefined)
+    else expanded = s.id
   }
+  // L'opzione selezionata di ogni scelta: un tocco la seleziona e basta, un altro la toglie; Accetta è la conferma.
+  let picked = $state<Record<string, string | null>>({})
+  const pick = (s: Suggestion, o: string) => { if (!answering[s.id]) picked[s.id] = picked[s.id] === o ? null : o }
+  const taken = $derived(chose(topAnswer, 'accept') || chose(topAnswer, 'choose'))
+  const topReady = $derived.by(() => { void frameN; const s = cards.find(c => c.id === deck.top?.id); return !s || accept(s, picked[s.id]) != null })
   // La scheda aperta per intero oltre il tetto, se una; e chi va oltre il tetto (data-over), per la sfumatura in fondo.
   let expanded = $state<string | null>(null)
   function overflow(node: HTMLElement) {
@@ -228,7 +238,7 @@
   <p class="text">{s.text}</p>
   {#if fix}<p class="fix"><b>{t.sugRemedy}</b> {fix}</p>{/if}
   <!-- Una scelta della master tiene le sue opzioni nella scheda, come pastiglie: sono il contenuto della domanda. -->
-  {#if options(s).length}<div class="opts">{#each options(s) as o (o)}<button class="ck" class:done={chose(a, 'choose', o)} class:fade={!!a && !chose(a, 'choose', o)} data-testid={chose(a, 'choose', o) ? 'avviso-confermata' : undefined} onclick={() => answer(s, 'choose', o)}><span class="lbl">{o}</span>{#if chose(a, 'choose', o)}<Check />{/if}</button>{/each}</div>{/if}
+  {#if options(s).length}<p class="fix" data-testid="avviso-scegli">{t.sugPick}</p><div class="opts">{#each options(s) as o (o)}<button class="ck" class:sel={!a && picked[s.id] === o} aria-pressed={picked[s.id] === o} class:done={chose(a, 'choose', o)} class:fade={!!a && !chose(a, 'choose', o)} data-testid={chose(a, 'choose', o) ? 'avviso-confermata' : undefined} onclick={(e) => { e.stopPropagation(); pick(s, o) }}><span class="lbl">{o}</span>{#if chose(a, 'choose', o)}<Check />{/if}</button>{/each}</div>{/if}
   </div>
 {/snippet}
 
@@ -266,7 +276,7 @@
            senza cambiare aspetto. -->
       <!-- app-feedback-scelte-05-12: mentre la scheda in cima conferma, il tasto toccato è verde con la spunta e gli altri spenti. -->
       <div class="keys" data-testid="avvisi-tasti">
-        <button class="ck main" class:done={chose(topAnswer, 'accept')} class:fade={!!topAnswer && !chose(topAnswer, 'accept')} data-testid="avviso-accetta" onclick={() => act('accept')}><span class="lbl">{t.sugAccept}</span>{#if chose(topAnswer, 'accept')}<Check />{/if}</button>
+        <button class="ck main" class:done={taken} class:fade={(!!topAnswer && !taken) || (!topAnswer && !topReady)} aria-disabled={!topReady} data-testid="avviso-accetta" onclick={() => act('accept')}><span class="lbl">{t.sugAccept}</span>{#if taken}<Check />{/if}</button>
         <button class="ck" class:done={chose(topAnswer, 'discuss')} class:fade={!!topAnswer && !chose(topAnswer, 'discuss')} data-testid="avviso-parliamone" onclick={() => act('discuss')}><span class="lbl">{t.sugDiscuss}</span>{#if chose(topAnswer, 'discuss')}<Check />{/if}</button>
         <button class="ck quiet" class:fade={!!topAnswer} data-testid="avviso-scarta" onclick={() => act('never')}>{t.sugDiscard}</button>
       </div>
@@ -332,6 +342,8 @@
   .keys { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; }
   .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .opts .ck { min-height: 40px; padding: 0 14px; }
+  /* L'opzione selezionata: il filo ambra di Accetta, che la manda. */
+  .opts .ck.sel { color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 60%, transparent); }
   .keys .ck { min-height: 44px; padding: 0 16px; }
   .ck.quiet { background: transparent; color: var(--tx2); padding: 0 10px; }
   /* app-feedback-scelte-05-12: gli altri tasti spenti mentre lo scelto conferma (come .fade di Decidi); Accetta confermato perde il filo ambra. */

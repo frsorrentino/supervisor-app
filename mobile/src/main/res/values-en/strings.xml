@@ -1516,6 +1516,7 @@ It starts at your last message to the master.</string>
     <string name="sug_kind_observe">Plugin notes</string>
     <string name="sug_kind_other">Suggestion</string>
     <string name="sug_accept">Accept</string>
+    <string name="sug_pick">Pick an option, then tap Accept.</string>
     <string name="sug_discuss">Let\'s talk</string>
     <string name="sug_discuss_prompt">Let\'s talk about it, without doing it: %1$s Tell me what you would do and why.</string>
     <string name="sug_later">Not now</string>

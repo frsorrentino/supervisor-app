@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Gli stessi casi di suggestions.test.ts (contratto 1.84, scheda A). */
@@ -64,6 +65,18 @@ class SuggestionsTest {
         assertEquals(emptyList<String>(), Suggestions.options(q("c", 2, 0, "choice", listOf("A"))))
         assertEquals(emptyList<String>(), Suggestions.options(q("c", 2, 0, "choice", listOf("A", "B", "C", "D", "E"))))
         assertEquals(emptyList<String>(), Suggestions.options(q("i", 2, 0, "idea", listOf("A", "B"))))
+    }
+
+    // app-suggerimento-scelta-24-12 (22/12: accettata senza opzione, nel prompt restava {choice}): Accetta su una scelta manda l'opzione
+    // selezionata; senza, o se non è fra le sue, non manda niente. Sulle altre voci resta accept.
+    @Test fun acceptOnAChoiceNeedsItsOption() {
+        val c = q("c", 2, 0, "choice", listOf("A", "B"))
+        assertNull(Suggestions.accept(c, null))
+        assertNull(Suggestions.accept(c, "Z"))
+        assertEquals(Suggestions.Accept("choose", "B"), Suggestions.accept(c, "B"))
+        assertNull(Suggestions.accept(q("c", 2, 0, "choice"), null))
+        assertNull(Suggestions.accept(q("c", 2, 0, "choice", listOf("A")), "A"))
+        assertEquals(Suggestions.Accept("accept", null), Suggestions.accept(q("i", 2, 0, "idea"), null))
     }
 
     // app-avvisi-posizione-02-12, proposta B: la fascia in cima alla home apre la voce toccata, altrimenti la prima.

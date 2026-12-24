@@ -31,8 +31,16 @@ object Suggestions {
         return Visible(all.filter { it in shown }, all.size, all)
     }
 
-    /** I tasti di una `choice`: le sue 2-4 etichette; altrimenti nessuno, e la voce ha Accetta come le altre. */
+    /** I tasti di una `choice`: le sue 2-4 etichette; altrimenti nessuno, e la voce non si accetta ([accept]). */
     fun options(s: Suggestion): List<String> = s.options?.takeIf { s.kind == "choice" && it.size in 2..4 }.orEmpty()
+
+    /**
+     * Che cosa manda Accetta (app-suggerimento-scelta-24-12): su una scelta l'opzione selezionata, e senza niente, perché un accept senza
+     * opzione lasciava {choice} nel prompt e il 22/12 un tocco solo ha cambiato due siti in produzione; sulle altre voci accept.
+     */
+    data class Accept(val action: String, val choice: String? = null)
+    fun accept(s: Suggestion, picked: String?): Accept? =
+        if (s.kind != "choice") Accept("accept") else picked?.takeIf { it in options(s) }?.let { Accept("choose", it) }
 
     /**
      * La fascia «Avvisi e suggerimenti» in cima alla home (app-avvisi-posizione-02-12, proposta B, la consigliata, 03/12): le voci della

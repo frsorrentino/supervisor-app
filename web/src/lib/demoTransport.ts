@@ -508,6 +508,8 @@ ${it.caption ?? ''}`.trim() }))
           const sg = s.suggestions?.find(x => x.id === cmd.arg)
           if (!sg) return ko(`unknown suggestion ${cmd.arg}`)
           if (cmd.action === 'discuss') return ok('sent to master to talk it over')
+          // Contratto 1.182: una scelta non si accetta senza la sua opzione.
+          if (cmd.action === 'accept' && sg.kind === 'choice') return ko(`suggestion: choose one of ${(sg.options ?? []).join(', ')}`)
           if (cmd.action === 'choose' && !(sg.options ?? []).includes(cmd.choice ?? '')) return ko(`suggestion: «${cmd.choice}» is not one of its options`)
           this.set({ ...s, suggestions: s.suggestions!.filter(x => x.id !== sg.id) })
           return ok(cmd.action === 'accept' ? 'sent to master' : cmd.action === 'choose' ? 'sent to master with the choice' : cmd.action === 'later' ? 'hidden until the next round' : 'never again')

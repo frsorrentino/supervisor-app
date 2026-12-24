@@ -35,8 +35,8 @@ import org.junit.Test
 /**
  * app-feedback-scelte-05-12 (Franz 05/12 22:08, dal telefono: «i tasti di scelta dentro le schede funzionano, ma alla pressione non si ha
  * alcun feedback, la scheda scompare all'istante»). La scheda Scelta di «Avvisi e suggerimenti» con «Dopo 60 minuti» e «Lascia così», e
- * sotto un'idea. Come nell'app, la risposta toglie subito la voce dallo stato (sugDone in MainActivity). Il dito tocca «Dopo 60 minuti»:
- * il comando parte subito; la scheda resta col tasto scelto confermato per circa un secondo; poi esce, e in cima resta l'idea. Paparazzi
+ * sotto un'idea. Come nell'app, la risposta toglie subito la voce dallo stato (sugDone in MainActivity). Il dito tocca «Dopo 60 minuti»
+ * e poi Accetta (app-suggerimento-scelta-24-12): il comando parte subito; la scheda resta col tasto scelto confermato per circa un secondo; poi esce, e in cima resta l'idea. Paparazzi
  * fa da motore dei fotogrammi, come in AvvisiMazzoGestureTest; il tempo si conta sui fotogrammi.
  */
 class AvvisiSceltaFeedbackTest {
@@ -55,6 +55,7 @@ class AvvisiSceltaFeedbackTest {
 
     @Test fun aChoiceConfirmsForAboutASecondThenTheCardLeaves() {
         val answered = mutableListOf<String>()
+        val before = mutableListOf<Int>()
         // Il tempo dal tocco (ms, sui fotogrammi) → la scheda Scelta c'è, il tasto scelto è confermato, il contatore.
         val seen = mutableListOf<Triple<Long, Boolean, Pair<Boolean, String>>>()
         lateinit var view: ComposeView
@@ -71,11 +72,17 @@ class AvvisiSceltaFeedbackTest {
                     repeat(30) { withFrameNanos {} }
                     val root = view.getChildAt(0)
                     fun tree() = (root as ViewRootForTest).semanticsOwner.unmergedRootSemanticsNode
-                    val b = find(tree()) { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Dopo 60 minuti" } == true }!!.boundsInRoot
-                    val t = SystemClock.uptimeMillis()
-                    root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, b.center.x, b.center.y, 0))
-                    withFrameNanos {}
-                    root.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, b.center.x, b.center.y, 0))
+                    suspend fun tap(label: String) {
+                        val b = find(tree()) { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }!!.boundsInRoot
+                        val t = SystemClock.uptimeMillis()
+                        root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, b.center.x, b.center.y, 0))
+                        withFrameNanos {}
+                        root.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, b.center.x, b.center.y, 0))
+                    }
+                    // app-suggerimento-scelta-24-12: Accetta senza opzione e il tocco sull'opzione, da soli, non mandano niente.
+                    tap("Accetta"); repeat(20) { withFrameNanos {} }; before += answered.size
+                    tap("Dopo 60 minuti"); repeat(20) { withFrameNanos {} }; before += answered.size
+                    tap("Accetta")
                     var t0 = -1L
                     repeat(150) {
                         val ms = withFrameNanos { n -> if (t0 < 0) t0 = n; (n - t0) / 1_000_000 }
@@ -89,7 +96,8 @@ class AvvisiSceltaFeedbackTest {
         }
         paparazzi.gif(view, end = 5_000, fps = 60)
 
-        assertEquals("il comando parte al tocco", listOf("sg-scelta choose Dopo 60 minuti"), answered)
+        assertEquals("senza opzione, o con la sola opzione, non parte niente", listOf(0, 0), before)
+        assertEquals("il comando parte al tocco di Accetta", listOf("sg-scelta choose Dopo 60 minuti"), answered)
         fun near(ms: Long) = seen.minByOrNull { kotlin.math.abs(it.first - ms) }!!.let { "${it.second}/${it.third.first}/${it.third.second}" }
         // A 100, 500 e 1000 ms la scheda c'è e il tasto scelto è confermato; a 1,6 s è uscita e l'idea è l'unica in cima.
         assertEquals(
