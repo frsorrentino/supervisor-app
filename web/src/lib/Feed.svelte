@@ -13,7 +13,8 @@
   import StepDiffRow from './StepDiffRow.svelte'
   import ImageViewer from './ImageViewer.svelte'
   import { sepMemory, sepReason, type Item } from './chatFeed'
-  import { liveDoing, ownText } from './sceltaTesto'
+  import { liveDoing, ownText, saysStep } from './sceltaTesto'
+  import { passoVisto } from './passoVisto'
   import { entryIds, failedCount, foldable, rowOf, shownWork, stepDetail, stepLine, toolCount, turns, type Request, type Row } from './chatTurns'
   import { copyText, rich, sections, stripTipo } from './answer'
   import { reducedMotion } from './motion'
@@ -231,6 +232,10 @@
   // app-passi-leggibili-22-12: la descrizione, anche quando lo stato non la porta: la dice l'ultimo passo della trascrizione.
   const lastTool = $derived.by(() => { for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.type === 'steps') return it.entries.at(-1); if (it.type === 'tool') return it.entry } return null })
   const doing = $derived(liveDoing(s, lastTool))
+  // app-riga-viva-ripetuta-24-12: se l'ultimo passo si vede nell'elenco e dice la stessa cosa, qui restano l'icona e il tempo.
+  let stepSeen = $state(false)
+  const watchStep = passoVisto((v) => (stepSeen = v))
+  const repeated = $derived(stepSeen && saysStep(doing, lastTool))
 </script>
 
 <!-- Il tasto che legge un testo: sotto le risposte e, dal 22/12, anche sotto i messaggi della persona (app-play-miei-messaggi-22-12). -->
@@ -441,7 +446,7 @@
   {@const can = !!(dt.note || dt.text || e.diff)}
   <div class="nd tool" class:bad={e.error} class:found={flash === e.id} data-entry={e.id}>
     <span class="ic"><Icon name={toolIcon(e)} size={17} color={e.error ? 'var(--gone)' : 'var(--good)'} label={e.tool ?? undefined} /></span>
-    <button class="tc" disabled={!can} aria-expanded={can ? !!open[e.id] : undefined} onclick={() => (open[e.id] = !open[e.id])}>
+    <button class="tc" use:watchStep={live && e.id === lastTool?.id} disabled={!can} aria-expanded={can ? !!open[e.id] : undefined} onclick={() => (open[e.id] = !open[e.id])}>
       {#if ln.prose}<span class="ta" class:whole={open[e.id]}>{ln.arg}</span>{:else}<span class="tn">{ln.name}</span><code>{ln.arg}</code>{/if}
       {#if e.error}<span class="pill bad">{t.stepFailed}</span>{:else if e.diff}<span class="pill"><span class="a">+{e.diff.added}</span> <span class="d">−{e.diff.removed}</span></span>{/if}
       {#if can}<svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d={open[e.id] ? 'M7 14l5-5 5 5' : 'M7 10l5 5 5-5'} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
@@ -531,11 +536,11 @@
 {/each}
 
 {#if live}
-  <div class="live">
+  <div class="live" data-testid="chat-riga-viva">
     <svg class="star" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
       {#each Array(8) as _, i}{@const a = (i * Math.PI) / 4}<line x1={9 + Math.cos(a) * 2.2} y1={9 + Math.sin(a) * 2.2} x2={9 + Math.cos(a) * 8.5} y2={9 + Math.sin(a) * 8.5} />{/each}
     </svg>
-    <span class="lt">{#if liveTime}<span class="ls">{`${liveTime} · `}</span>{/if}<span class:raw={doing?.raw}>{doing?.text ?? t.thinking}</span></span>
+    <span class="lt">{#if liveTime}<span class="ls">{repeated ? liveTime : `${liveTime} · `}</span>{/if}{#if !repeated}<span class:raw={doing?.raw}>{doing?.text ?? t.thinking}</span>{/if}</span>
   </div>
 {/if}
 

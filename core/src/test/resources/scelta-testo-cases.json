@@ -217,5 +217,102 @@
    "text": "> uno",
    "out": ""
   }
+ ],
+ "says": [
+  {
+   "name": "la descrizione dell'ultimo passo, come nella segnalazione del 23/12",
+   "tool": "Bash python3 elenco.py",
+   "tool_note": "Rifaccio l'elenco completo dei siti senza chiave propria",
+   "last": {
+    "tool": "Bash",
+    "text": "python3 elenco.py",
+    "note": "Rifaccio l'elenco completo dei siti senza chiave propria"
+   },
+   "out": true
+  },
+  {
+   "name": "presa dal passo quando lo stato non la porta",
+   "tool": "Bash python3 elenco.py",
+   "tool_note": null,
+   "last": {
+    "tool": "Bash",
+    "text": "python3 elenco.py --tutti",
+    "note": "Rifaccio l'elenco"
+   },
+   "out": true
+  },
+  {
+   "name": "accorciata dal relay",
+   "tool": "Bash python3 elenco.py",
+   "tool_note": "Rifaccio l'elenco completo dei…",
+   "last": {
+    "tool": "Bash",
+    "text": "python3 elenco.py",
+    "note": "Rifaccio l'elenco completo dei siti senza chiave propria"
+   },
+   "out": true
+  },
+  {
+   "name": "uno strumento senza descrizione, nome e argomento",
+   "tool": "Read /home/dev/atlas/src/cart.ts",
+   "tool_note": null,
+   "last": {
+    "tool": "Read",
+    "text": "/home/dev/atlas/src/cart.ts",
+    "note": null
+   },
+   "out": true
+  },
+  {
+   "name": "uno strumento MCP, solo il nome",
+   "tool": "mcp__chrome-bridge__execute_js",
+   "tool_note": null,
+   "last": {
+    "tool": "mcp__chrome-bridge__execute_js",
+    "text": "",
+    "note": null
+   },
+   "out": true
+  },
+  {
+   "name": "un comando nuovo non ancora nell'elenco",
+   "tool": "Bash npm test",
+   "tool_note": "Lancio i test",
+   "last": {
+    "tool": "Bash",
+    "text": "python3 elenco.py",
+    "note": "Rifaccio l'elenco"
+   },
+   "out": false
+  },
+  {
+   "name": "la descrizione che il passo non mostra",
+   "tool": "mcp__chrome-bridge__execute_js",
+   "tool_note": "Conto i siti nella pagina",
+   "last": {
+    "tool": "mcp__chrome-bridge__execute_js",
+    "text": "",
+    "note": null
+   },
+   "out": false
+  },
+  {
+   "name": "sta pensando: niente da ripetere",
+   "tool": null,
+   "tool_note": null,
+   "last": {
+    "tool": "Bash",
+    "text": "ls",
+    "note": "Elenca"
+   },
+   "out": false
+  },
+  {
+   "name": "nessun passo nell'elenco",
+   "tool": "Bash ls",
+   "tool_note": "Elenco i file",
+   "last": null,
+   "out": false
+  }
  ]
 }

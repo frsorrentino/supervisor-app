@@ -289,7 +289,7 @@ export function world(now: number): World {
     }),
     // Al lavoro adesso: nella fixture l'unica in turno è ferma su un login, e il tabellone direbbe 0.
     { id: 'a', name: 'admin-panel', account: 'personal', account_kind: 'personal', project: 'personal/admin-panel', state: 'busy', since: now - 1500, turn_started: now - 1500, context: 41, bg: true,
-      tool: 'Bash npm test', model: { id: 'claude-sonnet-5', label: 'Sonnet 5' }, handoffs_n: 3, goal: { text: en ? 'New users table with filters' : 'Nuova tabella utenti con i filtri', since: now - 1500 }, subagents: subagentsDemo(now - 60, false) },
+      tool: 'Bash npm test', tool_note: en ? 'Run the tests of the filters on the three browsers' : 'Lancio i test dei filtri sui tre browser', model: { id: 'claude-sonnet-5', label: 'Sonnet 5' }, handoffs_n: 3, goal: { text: en ? 'New users table with filters' : 'Nuova tabella utenti con i filtri', since: now - 1500 }, subagents: subagentsDemo(now - 60, false) },
   ]
   // Lavori: due aspettano te e tre lavorano. L'ok della fixture è della release di storefront e sta nella sua scheda; la pausa di blog
   // chiede un'altra cosa rispetto al suo «ok alla pubblicazione», così nessuna scheda chiede la stessa cosa due volte.
@@ -485,6 +485,13 @@ export function world(now: number): World {
       claude('demo-store-cart', `${cartChoice(now).msg!.text}
 
 https://supervisor.example.com/#/attesa/w00000000c3`, t0 + 175),
+    ],
+    // La sessione al lavoro coi suoi passi: l'ultimo si vede nell'elenco e la riga in fondo dice solo il tempo (app-riga-viva-ripetuta-24-12).
+    'admin-panel': [
+      said('demo-users-ask', en ? 'Add the filters to the users table, as in the mockup' : 'Aggiungi i filtri alla tabella utenti, come nel mockup', now - 1500, 'phone'),
+      tool('demo-users-1', 'Read', '/home/demo/workspaces/personal/admin-panel/src/users/table.ts', now - 1480),
+      tool('demo-users-2', 'Bash', 'npm run build', now - 900, { note: en ? 'Build the table with the new filters' : 'Compilo la tabella coi filtri nuovi' }),
+      tool('demo-users-3', 'Bash', 'npm test', now - 60, { note: en ? 'Run the tests of the filters on the three browsers' : 'Lancio i test dei filtri sui tre browser' }),
     ],
     blog: [
       tool('a0', 'Write', 'posts/edge-caching.md', t0 - 120, { files: [{ path: '/w/blog/posts/edge-caching.md', mime: 'text/markdown', size: 547 }, { path: '/w/blog/bench/bench-data.zip', mime: 'application/zip', size: 166 }, { path: '/w/blog/posts/edge-caching-preview.html', mime: 'text/html', size: 868 }] }),

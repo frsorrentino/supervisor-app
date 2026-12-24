@@ -338,6 +338,10 @@ fun SessionSheet(
     val groupedFeed = remember(feed) { feed?.let { f -> ChatFeed.group(f) } }
     // La scheda unica (app-chat-scheda-unica-13-11): le voci divise in turni, una riga della lista per turno.
     val turnRows = remember(groupedFeed) { groupedFeed?.let { g -> it.pixelbox.cmwatch.rules.ChatTurns.turns(g) } }
+    // L'ultimo passo del lavoro: la riga in fondo ne ripete la frase solo quando non si vede (app-riga-viva-ripetuta-24-12).
+    val lastTool = remember(groupedFeed) { groupedFeed?.asReversed()?.firstNotNullOfOrNull { i -> (i as? ChatFeed.Item.Steps)?.entries?.lastOrNull() ?: (i as? ChatFeed.Item.Tool)?.entry } }
+    val stepSeen = remember { mutableStateOf(false) }
+    val liveStep = remember(lastTool?.id) { LiveStep(lastTool?.id, stepSeen) }
     val steps = remember(groupedFeed) {
         groupedFeed?.let { g -> g.lastOrNull { x -> x !is ChatFeed.Item.Tool && x !is ChatFeed.Item.Steps } as? ChatFeed.Item.Claude }
             ?.let { c -> NextSteps.parse(c.entry.text.orEmpty()).steps }.orEmpty()
@@ -760,7 +764,7 @@ fun SessionSheet(
                         if (index == newsFrom) NewsDivider()
                         when (row) {
                             is it.pixelbox.cmwatch.rules.ChatTurns.Row.Sep -> Box(Modifier.flashed(flash != null && row.item.entry.id == flash)) { SeparatorBar(row.item, now) }
-                            is it.pixelbox.cmwatch.rules.ChatTurns.Row.Turn -> androidx.compose.runtime.CompositionLocalProvider(LocalStreamGate provides streamGate) { TurnRow(
+                            is it.pixelbox.cmwatch.rules.ChatTurns.Row.Turn -> androidx.compose.runtime.CompositionLocalProvider(LocalStreamGate provides streamGate, LocalLiveStep provides liveStep) { TurnRow(
                                 row, flash, focus, ttsMinChars, actions, reasonOf = { id -> reasons[id] }, onRetried = { r -> retried = r }, onEdit = { t -> draft = t },
                             ) }
                         }
@@ -805,7 +809,7 @@ fun SessionSheet(
                     }
                 }
                 // Che cosa sta facendo, come la riga dell'app nativa: asterisco, tempo del turno, strumento o pensiero.
-                if (s.state == SessionState.BUSY || s.state == SessionState.AWAITING) item(key = "live") { ActivityLine(s, now, groupedFeed) }
+                if (s.state == SessionState.BUSY || s.state == SessionState.AWAITING) item(key = "live") { androidx.compose.runtime.CompositionLocalProvider(LocalLiveStep provides liveStep) { ActivityLine(s, now, lastTool) } }
                 // La domanda dopo la chat, sopra la barra: il suo bottone pieno resta in vista (revisione 30/09).
                 s.question?.let { q ->
                     item(key = "q-" + q.id) {
@@ -3433,6 +3437,15 @@ private fun WorkZone(t: it.pixelbox.cmwatch.rules.ChatTurns.Row.Turn, flash: Str
     }
 }
 
+/**
+ * app-riga-viva-ripetuta-24-12 (Franz 23/12 16:07): l'ultimo passo del lavoro ([id]) e se si vede davvero nell'elenco ([seen]). Lo scrive
+ * il suo nodo, a ogni posizione nuova e quando esce; lo legge la riga in fondo, che allora non ne ripete la frase. Come passoVisto.ts.
+ */
+internal class LiveStep(val id: String?, val seen: androidx.compose.runtime.MutableState<Boolean>)
+private val LocalLiveStep = androidx.compose.runtime.compositionLocalOf<LiveStep?> { null }
+/** Quanta parte del passo deve stare sullo schermo perché conti come visto. */
+private const val STEP_SEEN_MIN = 0.6f
+
 /** L'ultimo nodo del lavoro: la linea va da un cerchio al prossimo e dopo di lui non sporge, anche se il suo testo va a capo. */
 private val LocalLastNode = androidx.compose.runtime.staticCompositionLocalOf { false }
 
@@ -3514,8 +3527,11 @@ private fun ToolNode(e: TranscriptEntry, flashed: Boolean) {
         Icon(if (error) Icons.Rounded.ErrorOutline else toolIcon(ToolText.kind(e.tool)), e.tool, tint = tone, modifier = Modifier.size(16.dp))
     }) {
         val shape = RoundedCornerShape(12.dp)
+        val seen = LocalLiveStep.current?.takeIf { x -> x.id == e.id }?.seen
+        if (seen != null) DisposableEffect(e.id) { onDispose { seen.value = false } }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 32.dp).clip(shape).background(F3.tile).border(1.dp, V3.Line, shape)
+            Modifier.fillMaxWidth().then(if (seen == null) Modifier else Modifier.onGloballyPositioned { c -> seen.value = c.size.height > 0 && c.boundsInWindow().height >= c.size.height * STEP_SEEN_MIN })
+                .heightIn(min = 32.dp).clip(shape).background(F3.tile).border(1.dp, V3.Line, shape)
                 .then(if (can) Modifier.handCursor().clickable { open = !open } else Modifier).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -4120,7 +4136,7 @@ val LocalBlocksOf = androidx.compose.runtime.staticCompositionLocalOf<(String) -
  * pensando»). Ferma con le animazioni spente.
  */
 @Composable
-private fun ActivityLine(s: Session, now: Long, feed: List<ChatFeed.Item>? = null) {
+private fun ActivityLine(s: Session, now: Long, last: TranscriptEntry? = null) {
     val off = animationsOff()
     // Il contatore e il lampeggio non sono movimento: vanno anche con le animazioni di sistema a zero, come il cursore
     // di testo (Franz, 01/10 15:57: sul suo telefono le scale sono a 0 e la riga restava ferma). Fermi solo negli
@@ -4145,9 +4161,10 @@ private fun ActivityLine(s: Session, now: Long, feed: List<ChatFeed.Item>? = nul
     val pulseState = motion?.animateFloat(0.7f, 1.15f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
     val secs = s.turnStarted?.let { (nowS - it).coerceAtLeast(0) }
     // app-passi-leggibili-22-12: la descrizione, anche quando lo stato non la porta: la dice l'ultimo passo della trascrizione.
-    val last = remember(feed) { feed?.asReversed()?.firstNotNullOfOrNull { i -> (i as? ChatFeed.Item.Steps)?.entries?.lastOrNull() ?: (i as? ChatFeed.Item.Tool)?.entry } }
     val doing = remember(s.tool, s.toolNote, last) { it.pixelbox.cmwatch.rules.SceltaTesto.doing(s.tool, s.toolNote, last) }
-    val what = doing?.text ?: stringResource(R.string.live_thinking)
+    // app-riga-viva-ripetuta-24-12: se l'ultimo passo si vede nell'elenco e dice la stessa cosa, qui restano l'icona e il tempo.
+    val repeated = LocalLiveStep.current?.seen?.value == true && remember(doing, last) { it.pixelbox.cmwatch.rules.SceltaTesto.saysStep(doing, last) }
+    val what = if (repeated) "" else doing?.text ?: stringResource(R.string.live_thinking)
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.foundation.Canvas(Modifier.size(18.dp).graphicsLayer { val spin = spinState?.value ?: 0f; val pulse = pulseState?.value ?: 1f; rotationZ = spin; scaleX = pulse; scaleY = pulse; alpha = if (motion == null) fade else 0.55f + 0.45f * ((pulse - 0.7f) / 0.45f) }) {
             val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
@@ -4159,8 +4176,8 @@ private fun ActivityLine(s: Session, now: Long, feed: List<ChatFeed.Item>? = nul
             }
         }
         Text(
-            androidx.compose.ui.text.buildAnnotatedString {
-                secs?.let { pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2)); append(elapsed(it) + " · "); pop() }
+            modifier = Modifier.testTag("chat-riga-viva"), text = androidx.compose.ui.text.buildAnnotatedString {
+                secs?.let { pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2)); append(elapsed(it) + if (repeated) "" else " · "); pop() }
                 if (doing?.raw == true) pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2, fontFamily = V3.Mono, fontSize = 13.sp))
                 append(what)
             },

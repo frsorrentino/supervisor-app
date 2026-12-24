@@ -48,5 +48,17 @@ export function liveDoing(s: { tool?: string | null; tool_note?: string | null }
   return { text: `${ln.name} ${ln.arg}`.trim(), raw: true }
 }
 
+/**
+ * app-riga-viva-ripetuta-24-12 (Franz 23/12 16:07): la riga di stato dice quello che l'ultimo passo mostra già nell'elenco. Conta quello
+ * che il passo mostra (la descrizione, o nome e argomento); il relay può accorciare la sua. Un comando non ancora nell'elenco non si ripete.
+ */
+export function saysStep(doing: { text: string } | null, last: { tool?: string | null; text?: string | null; note?: string | null } | null | undefined): boolean {
+  if (!doing || !last) return false
+  const one = (x: string) => x.split(/\s+/).filter(Boolean).join(' ')
+  const ln = stepLine({ id: '', role: 'tool', tool: last.tool, text: last.text, note: last.note })
+  const said = one(doing.text).replace(/\s*(…|\.{3})$/, '')
+  return !!said && one(ln.prose ? ln.arg : `${ln.name} ${ln.arg}`).startsWith(said)
+}
+
 /** app-play-miei-messaggi-22-12: di un messaggio della persona il testo scritto da lei, senza le citazioni della sessione. */
 export const ownText = (text: string): string => parts(text).filter(p => !p.quote).map(p => p.text).join('\n\n')

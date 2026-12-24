@@ -41,6 +41,19 @@ object SceltaTesto {
         return Doing("${ln.name} ${ln.arg}".trim(), true)
     }
 
+    /**
+     * app-riga-viva-ripetuta-24-12 (Franz 23/12 16:07): la riga di stato dice quello che l'ultimo passo mostra già nell'elenco. Conta
+     * quello che il passo mostra (la descrizione, o nome e argomento); il relay può accorciare la sua. Un comando non ancora nell'elenco
+     * non si ripete.
+     */
+    fun saysStep(doing: Doing?, last: TranscriptEntry?): Boolean {
+        if (doing == null || last == null) return false
+        fun one(x: String) = x.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        val ln = ChatTurns.stepLine(last)
+        val said = one(doing.text).replace(Regex("\\s*(…|\\.{3})$"), "")
+        return said.isNotEmpty() && one(if (ln.prose) ln.arg else "${ln.name} ${ln.arg}").startsWith(said)
+    }
+
     /** app-play-miei-messaggi-22-12: di un messaggio della persona il testo scritto da lei, senza le citazioni della sessione. */
     fun own(text: String): String = Citazione.parts(text).filter { !it.quote }.joinToString("\n\n") { it.text }
 }

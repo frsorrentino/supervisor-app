@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { contrast } from './statusBar'
-import { liveDoing, ownText, urlAt, urlOf } from './sceltaTesto'
+import { liveDoing, ownText, saysStep, urlAt, urlOf } from './sceltaTesto'
 
 // Gli stessi casi di SceltaTestoTest.kt.
 const c = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/scelta-testo-cases.json', import.meta.url), 'utf8'))
@@ -16,6 +16,9 @@ describe('Apri: l\'indirizzo toccato dalla selezione (app-apri-url-selezione-22-
 })
 describe('la riga di stato dice la descrizione (app-passi-leggibili-22-12)', () => {
   for (const x of c.doing) it(x.name, () => expect(liveDoing(x, x.last)).toEqual(x.out))
+})
+describe('la riga di stato non ripete il passo che si vede (app-riga-viva-ripetuta-24-12)', () => {
+  for (const x of c.says) it(x.name, () => expect(saysStep(liveDoing(x, x.last), x.last)).toBe(x.out))
 })
 describe('il play dei miei messaggi legge solo il testo mio (app-play-miei-messaggi-22-12)', () => {
   for (const x of c.mine) it(x.name, () => expect(ownText(x.text)).toBe(x.out))

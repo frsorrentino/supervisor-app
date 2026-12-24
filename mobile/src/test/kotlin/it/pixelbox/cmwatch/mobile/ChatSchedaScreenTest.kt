@@ -83,8 +83,8 @@ Esito: Messaggio generico pronto"""),
     @After fun night() { V3.day = false }
 
     @androidx.compose.runtime.Composable
-    private fun shot(entries: List<TranscriptEntry> = turn, day: Boolean = false) {
-        val s = st.sessions.first { it.question == null }
+    private fun shot(entries: List<TranscriptEntry> = turn, day: Boolean = false, note: String? = null) {
+        val s = st.sessions.first { it.question == null }.let { if (note == null) it else it.copy(toolNote = note) }
         CmPhoneTheme(still = true, day = day) { SessionSheet(s, st.ts, emptyList(), 120, none, feed = ChatFeed.merge(entries, emptyList())) }
     }
 
@@ -125,6 +125,9 @@ Esito: Messaggio generico pronto"""),
     )
     @Test fun passi() { phone(); paparazzi.snapshot { shot(steps) } }
     @Test fun passiDay() { phone(); paparazzi.snapshot { shot(steps, day = true) } }
+    // app-riga-viva-ripetuta-24-12: la riga in fondo dice lo stesso dell'ultimo passo, che si vede: restano l'icona e il tempo.
+    @Test fun passoVisto() { phone(); paparazzi.snapshot { shot(steps, note = "Prova su staging") } }
+    @Test fun passoVistoDay() { phone(); paparazzi.snapshot { shot(steps, day = true, note = "Prova su staging") } }
     @Test fun quote() = paparazzi.snapshot { shot(quoted) }
     @Test fun quoteDay() = paparazzi.snapshot { shot(quoted, day = true) }
     @Test fun turn320Font13() {

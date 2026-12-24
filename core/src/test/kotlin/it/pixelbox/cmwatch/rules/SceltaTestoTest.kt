@@ -35,5 +35,10 @@ class SceltaTestoTest {
         assertEquals(str(o, "name"), out, SceltaTesto.doing(str(o, "tool"), str(o, "tool_note"), last))
     }
 
+    @Test fun `la riga di stato ripete il passo quando dice la stessa cosa`() = each("says") { o ->
+        val last = (o["last"] as? JsonObject)?.let { TranscriptEntry(id = "x", role = "tool", tool = str(it, "tool"), text = str(it, "text"), note = str(it, "note")) }
+        assertEquals(str(o, "name"), o["out"]!!.jsonPrimitive.boolean, SceltaTesto.saysStep(SceltaTesto.doing(str(o, "tool"), str(o, "tool_note"), last), last))
+    }
+
     @Test fun `dei miei messaggi si legge solo il testo mio`() = each("mine") { o -> assertEquals(str(o, "name"), str(o, "out"), SceltaTesto.own(str(o, "text")!!)) }
 }
