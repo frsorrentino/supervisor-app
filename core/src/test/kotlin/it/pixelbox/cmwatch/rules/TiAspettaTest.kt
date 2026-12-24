@@ -78,6 +78,23 @@ class TiAspettaTest {
         assertEquals("turn_blocking", (next.last().cmd["kind"] as kotlinx.serialization.json.JsonPrimitive).content)
     }
 
+    /**
+     * app-scheda-compresi-24-12 (contratto 1.182; 23/12, un ok dato due volte): i compiti compresi nell'ok, come oggetti o come i soli id
+     * di prima; il comando li porta solo su `approve` e solo se chi manda li ha mostrati.
+     */
+    @Test fun theOtherTasksOfTheOk() {
+        fun item(also: String) = it.pixelbox.cmwatch.contract.ContractJson.json.decodeFromString(it.pixelbox.cmwatch.contract.WaitItem.serializer(), """{"id":"w1","kind":"ok","task":"atlas-keys","also":$also}""")
+        val w = item("""[{"task":"atlas-address","short":"Address","title":"The address is asked only when the pin opens"},{"task":"atlas-map","short":"Map","title":null},{"task":"atlas-x"}]""")
+        assertEquals(listOf("The address is asked only when the pin opens", "Map", "atlas-x"), TiAspetta.alsoLines(w))
+        assertEquals(listOf("atlas-address"), TiAspetta.alsoLines(item("""["atlas-address"]""")))
+        assertEquals(emptyList<String>(), TiAspetta.alsoLines(item("null")))
+        fun act(op: String) = it.pixelbox.cmwatch.contract.WaitAction("x", "primary", kotlinx.serialization.json.buildJsonObject { put("op", kotlinx.serialization.json.JsonPrimitive(op)); put("arg", kotlinx.serialization.json.JsonPrimitive("atlas-keys")) })
+        assertEquals("""["atlas-address","atlas-map","atlas-x"]""", TiAspetta.cmdOf(act("approve"), null, TiAspetta.alsoIds(w))["also"].toString())
+        assertEquals(null, TiAspetta.cmdOf(act("approve"), null)["also"])
+        assertEquals(null, TiAspetta.cmdOf(act("approve"), null, TiAspetta.alsoIds(item("null")))["also"])
+        assertEquals(null, TiAspetta.cmdOf(act("approval_close"), null, TiAspetta.alsoIds(w))["also"])
+    }
+
     @Test fun age() = file["age"]!!.jsonArray.forEach { c ->
         val o = c.jsonObject
         assertEquals(o["out"]!!.jsonPrimitive.content, TiAspetta.age(o["s"]!!.jsonPrimitive.long))

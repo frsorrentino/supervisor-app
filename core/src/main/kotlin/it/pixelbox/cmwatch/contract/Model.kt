@@ -515,7 +515,12 @@ enum class CmdOp {
     @SerialName("silence_ok") val silenceOk: Boolean? = null,
 )
 @Serializable data class ApprovalPrecedent(val task: String, val short: String? = null, val relation: String = "")
-@Serializable data class ApprovalAlso(val task: String, val short: String? = null)
+@Serializable data class ApprovalAlso(val task: String, val short: String? = null, val title: String? = null)
+/** Contratto 1.182: `also` di `attese` e `attesa` è una lista di oggetti; prima erano i soli id. */
+object AlsoSerializer : kotlinx.serialization.json.JsonTransformingSerializer<ApprovalAlso>(ApprovalAlso.serializer()) {
+    override fun transformDeserialize(element: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement =
+        if (element is kotlinx.serialization.json.JsonPrimitive) kotlinx.serialization.json.JsonObject(mapOf("task" to element)) else element
+}
 
 /** Contratto 1.99: le due righe della home; assenti quando tutto è a zero. */
 /** Contratto 1.102, `state.seguiti`: voci indietro, positivi senza compito, promemoria in attesa; assente quando sono tutti a zero. */
@@ -1510,6 +1515,8 @@ const val LEGACY_HANDOFF = "/fable-director:handoff --here"
     @SerialName("silence_ok") val silenceOk: Boolean? = null,
     /** Contratto 1.160 (app-per-te-ordine-23-11): la carta blocca un compito in corso; assente sulle altre voci. */
     val blocking: Boolean? = null,
+    /** Contratto 1.182: gli altri compiti compresi nell'ok della carta; null quando non ce ne sono. */
+    val also: List<@Serializable(with = AlsoSerializer::class) ApprovalAlso>? = null,
 )
 @Serializable data class WaitDecision(val key: String = "", val title: String? = null, val cause: String? = null, val where: String? = null, val weight: Double? = null, val unblocks: List<String>? = null, val note: String? = null, val since: Long? = null)
 @Serializable data class WaitTest(val id: Long = 0, val build: String = "", val dove: String? = null, val fai: String = "", val atteso: String = "", val state: String = "todo", val text: String? = null, val at: Long? = null)

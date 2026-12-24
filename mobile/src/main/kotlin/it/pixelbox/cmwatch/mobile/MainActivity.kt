@@ -2358,7 +2358,7 @@ class MainActivity : ComponentActivity() {
                 // app-riall-1-dati-16-11: la voce esce subito da ogni vista; se il PC rifiuta, torna.
                 item?.let { x -> perTeSent[x.id] = true }
                 scope.launch {
-                    val sentId = runCatching { app.repo.commandOf(a, written) }.getOrNull()
+                    val sentId = runCatching { app.repo.commandOf(a, written, item?.let(it.pixelbox.cmwatch.rules.TiAspetta::alsoIds).orEmpty()) }.getOrNull()
                     if (sentId == null) item?.let { x -> perTeSent.remove(x.id) }
                     if (sentId != null && item != null) {
                         val res = kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(sentId) }[sentId] }

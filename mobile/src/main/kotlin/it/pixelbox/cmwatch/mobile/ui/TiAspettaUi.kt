@@ -274,15 +274,10 @@ fun WaitCardBody(
         item.title?.takeIf { t -> t.isNotBlank() && t != item.text }?.let { t -> LongText(t, style = V3.Name.copy(fontSize = 18.sp)) }
         LongText(item.text, style = V3.Body.copy(color = V3.Tx))
         AdviceLine(item.advice, "ti-aspetta-consiglio")
-        item.card?.let { c ->
-            listOfNotNull(
-                c.what?.let { R.string.ti_aspetta_what to it }, c.where?.let { R.string.ti_aspetta_where to it },
-                c.untested?.let { R.string.ti_aspetta_untested to it }, (c.undoHow ?: c.undo)?.let { R.string.ti_aspetta_undo to it },
-            ).filter { (_, v) -> v.isNotBlank() && v != item.text }.forEach { (k, v) ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(k), style = V3.Small.copy(color = V3.Tx3), modifier = Modifier.width(96.dp))
-                    LongText(v, Modifier.weight(1f), style = V3.Small.copy(color = V3.Tx))
-                }
+        waitRows(item).forEach { (k, v) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(k), style = V3.Small.copy(color = V3.Tx3), modifier = Modifier.width(96.dp))
+                LongText(v, Modifier.weight(1f), style = V3.Small.copy(color = V3.Tx))
             }
         }
         // Contratto 1.137: i file della richiesta (le immagini di cosa guardare di una verifica, gli allegati di un ok).

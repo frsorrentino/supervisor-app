@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { adviceLine, adviceOf, age, backTo, cmdOf, lookOf, marks } from './tiAspetta'
+import { adviceLine, adviceOf, age, alsoIds, alsoLines, backTo, cmdOf, lookOf, marks } from './tiAspetta'
 import { decodeWaits } from './decideDecode'
 import { askedWait } from './sessionLinks'
 
@@ -52,6 +52,18 @@ describe('tiAspetta', () => {
     expect(cmdOf(choice.actions![3], ' superseded by the hotfix ').text).toBe('superseded by the hotfix')
     const next = all.find(w => w.kind === 'prossimi')!.actions!
     expect(cmdOf(next.find(a => a.text_field === 'arg')!, 'Commit now').arg).toBe('Commit now')
+  })
+  // app-scheda-compresi-24-12 (contratto 1.182; 23/12, un ok dato due volte). Come theOtherTasksOfTheOk in TiAspettaTest.kt.
+  it("the other tasks of the ok", () => {
+    const w = { also: [{ task: 'atlas-address', short: 'Address', title: 'The address is asked only when the pin opens' }, { task: 'atlas-map', short: 'Map', title: null }, { task: 'atlas-x' }] }
+    expect(alsoLines(w)).toEqual(['The address is asked only when the pin opens', 'Map', 'atlas-x'])
+    expect(alsoLines({ also: ['atlas-address'] })).toEqual(['atlas-address'])
+    expect(alsoLines({ also: null })).toEqual([])
+    const act = (op: string) => ({ cmd: { op, arg: 'atlas-keys' } as Record<string, unknown> })
+    expect(cmdOf(act('approve'), null, alsoIds(w)).also).toEqual(['atlas-address', 'atlas-map', 'atlas-x'])
+    expect(cmdOf(act('approve'), null)).not.toHaveProperty('also')
+    expect(cmdOf(act('approve'), null, alsoIds({}))).not.toHaveProperty('also')
+    expect(cmdOf(act('approval_close'), null, alsoIds(w))).not.toHaveProperty('also')
   })
   it('age', () => { for (const c of file.age) expect(age(c.s)).toBe(c.out) })
 })

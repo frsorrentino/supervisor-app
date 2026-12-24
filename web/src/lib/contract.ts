@@ -704,6 +704,8 @@ export type WaitItem = {
   silence_ok?: boolean | null
   /** Contratto 1.160 (app-per-te-ordine-23-11): la carta blocca un compito in corso; assente sulle altre voci. */
   blocking?: boolean | null
+  /** Contratto 1.182: gli altri compiti compresi nell'ok della carta; prima della 1.182 i soli id. */
+  also?: (string | { task: string; short?: string | null; title?: string | null })[] | null
   /** Contratto 1.149: il consiglio di chi chiede, su una carta ok o choice; null sulle carte nate prima e sulle altre voci. */
   advice?: WaitAdvice | null
 }

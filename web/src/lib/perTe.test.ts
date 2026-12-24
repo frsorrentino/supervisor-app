@@ -125,6 +125,16 @@ describe('Per te in ordine', () => {
 
 // Franz 16/12 pomeriggio (via master): una sessione sta solo in Sessioni. La sua domanda (reply) esce da «Per te» e va sotto la sua
 // riga; in «Per te» restano Decidi, Prova, Verifica e le reply senza sessione, che una riga non ce l'hanno.
+describe('un ok con altri compiti (app-scheda-compresi-24-12)', () => {
+  it('la riga non li mostra: il suo tasto apre la scheda che li elenca', () => {
+    const w = (also: { task: string }[] | null) => ({ id: 'w1', type: 'carta', kind: 'ok', label: 'decide', label_text: 'Decidi', task: 'a', text: 'Sì?', at: 1, also,
+      actions: [{ label: 'Approva', style: 'primary' as const, recommended: true, cmd: { op: 'approve', arg: 'a' } }] })
+    expect(voceOf(w(null)).main?.direct).toBe(true)
+    expect(voceOf(w([{ task: 'b' }])).main).toMatchObject({ direct: false })
+    expect(voceOf(w([{ task: 'b' }])).main?.tap).toBeFalsy()
+  })
+})
+
 describe('splitReplies', () => {
   const w = (id: string, session: string | null, at: number, label = 'decide'): WaitItem =>
     ({ id, type: 'carta', kind: 'ok', label, label_text: label, session, task: id, text: id, at, card: null, link: '', state: 'open' }) as WaitItem

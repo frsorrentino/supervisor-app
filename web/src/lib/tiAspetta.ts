@@ -28,9 +28,19 @@ export function lookOf(a: { style: string; recommended?: boolean }): Look {
 }
 
 /** Il comando del tasto con il testo scritto dalla persona nel campo `text_field` (text, reason o arg). */
-export function cmdOf<C extends Record<string, unknown>>(a: { cmd: C; text_field?: string | null }, written: string | null): C {
-  return a.text_field ? { ...a.cmd, [a.text_field]: (written ?? '').trim() } : a.cmd
+export function cmdOf<C extends Record<string, unknown>>(a: { cmd: C; text_field?: string | null }, written: string | null, also: string[] = []): C {
+  const c = a.text_field ? { ...a.cmd, [a.text_field]: (written ?? '').trim() } : a.cmd
+  return also.length && c.op === 'approve' ? { ...c, also } : c
 }
+
+/**
+ * Contratto 1.182 (app-scheda-compresi-24-12): gli altri compiti compresi nell'ok della carta (`wait-ok --also`), da mostrare; e i loro id,
+ * che vanno nel comando solo da dove l'elenco si vede. Senza, il relay dà l'ok al solo compito della carta (23/12: Franz ha dovuto
+ * approvare due volte). Prima della 1.182 il relay manda i soli id.
+ */
+type Also = { also?: (string | { task: string; short?: string | null; title?: string | null })[] | null }
+export const alsoIds = (w: Also): string[] => (w.also ?? []).map(x => (typeof x === 'string' ? x : x.task))
+export const alsoLines = (w: Also): string[] => (w.also ?? []).map(x => (typeof x === 'string' ? x : x.title?.trim() || x.short?.trim() || x.task))
 
 /**
  * La pagina a cui torna la scheda chiusa, con Indietro o dopo una risposta (Franz 08/11 21:38: «deve riportarmi alla schermata

@@ -111,7 +111,9 @@ object PerTe {
         // restano un tocco sulla riga ([Main.tap]), col finale del cerchio verde (correzione della master del 28/11).
         val m = mainOf(w.actions)
         val place = if (m != null) TieniPremuto.placeOf(w, m.index) else null
-        val main = if (m != null && place == TieniPremuto.Place.PUBBLICA) m.copy(direct = false)
+        // app-scheda-compresi-24-12: la riga non elenca gli altri compiti dell'ok, quindi apre la scheda che li mostra.
+        val more = m != null && !w.also.isNullOrEmpty() && (w.actions?.getOrNull(m.index)?.cmd?.get("op") as? kotlinx.serialization.json.JsonPrimitive)?.content == "approve"
+        val main = if (m != null && (place == TieniPremuto.Place.PUBBLICA || more)) m.copy(direct = false)
             else if (m != null && place != null) m.copy(tap = true)
             else m
         val picks = picksOf(w)

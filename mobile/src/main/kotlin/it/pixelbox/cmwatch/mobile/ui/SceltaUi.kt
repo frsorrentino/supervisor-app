@@ -740,12 +740,14 @@ internal fun WaitThumbs(w: WaitItem, modifier: Modifier = Modifier, chosen: Stri
 }
 
 /** I campi della carta di una richiesta (cosa, dove, non provato, annullare), senza quelli uguali al testo: come nella carta coi tasti. */
-internal fun waitRows(item: WaitItem): List<Pair<Int, String>> = item.card?.let { c ->
+internal fun waitRows(item: WaitItem): List<Pair<Int, String>> = (item.card?.let { c ->
     listOfNotNull(
         c.what?.let { R.string.ti_aspetta_what to it }, c.where?.let { R.string.ti_aspetta_where to it },
         c.untested?.let { R.string.ti_aspetta_untested to it }, (c.undoHow ?: c.undo)?.let { R.string.ti_aspetta_undo to it },
     ).filter { (_, v) -> v.isNotBlank() && v != item.text }
-}.orEmpty()
+}.orEmpty()) +
+    // app-scheda-compresi-24-12: gli altri compiti che questo ok approva, uno per riga; il comando li porta perché qui si vedono.
+    listOfNotNull(it.pixelbox.cmwatch.rules.TiAspetta.alsoLines(item).takeIf { it.isNotEmpty() }?.let { R.string.ok_also to it.joinToString("\n") })
 
 /**
  * Una scelta che aspetta sta con la sua scheda compatta in home, nella scheda della sessione e in Lavori, finché non rispondi

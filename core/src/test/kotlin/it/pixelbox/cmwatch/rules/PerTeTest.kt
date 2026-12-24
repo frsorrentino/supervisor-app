@@ -115,6 +115,15 @@ class PerTeTest {
     private fun w(id: String, session: String, at: Long, blocking: Boolean? = null) =
         WaitItem(id, type = "carta", kind = "ok", label = "decide", labelText = "Decidi", session = session, task = id, text = id, at = at, state = "open", blocking = blocking)
 
+    // app-scheda-compresi-24-12: la riga non mostra gli altri compiti dell'ok, quindi il suo tasto apre la scheda che li elenca.
+    @Test fun anOkWithOtherTasksOpensItsCard() {
+        fun w(also: List<it.pixelbox.cmwatch.contract.ApprovalAlso>?) = WaitItem(id = "w1", kind = "ok", label = "decide", task = "a", text = "Sì?", at = 1, also = also,
+            actions = listOf(WaitAction("Approva", "primary", JsonObject(mapOf("op" to JsonPrimitive("approve"), "arg" to JsonPrimitive("a"))), recommended = true)))
+        assertEquals(true, PerTe.voceOf(w(null)).main?.direct)
+        val m = PerTe.voceOf(w(listOf(it.pixelbox.cmwatch.contract.ApprovalAlso("b")))).main
+        assertEquals(false, m?.direct); assertEquals(false, m?.tap)
+    }
+
     @Test fun blockingOnTopOldestFirstWithTheirSession() {
         val o = PerTe.splitBlocking(PerTe.groupsOf(listOf(w("a1", "albo", 100), w("a2", "albo", 200), w("s1", "shop", 300, true), w("a3", "albo", 50, true))))
         assertEquals(listOf("a3" to "albo", "s1" to "shop"), o.top.map { it.voce.key to it.session })

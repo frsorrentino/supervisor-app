@@ -218,13 +218,14 @@ class Repo(
      * Contratto 1.131: il comando di un tasto della scheda «Ti aspetta», già pronto dal relay (op, session, arg e i campi dell'op);
      * qui si aggiungono id, issued, by e device. Null se l'op non è una di quelle che l'app conosce.
      */
-    suspend fun commandOf(a: it.pixelbox.cmwatch.contract.WaitAction, written: String?): String? {
-        val o = it.pixelbox.cmwatch.rules.TiAspetta.cmdOf(a, written)
+    suspend fun commandOf(a: it.pixelbox.cmwatch.contract.WaitAction, written: String?, also: List<String> = emptyList()): String? {
+        val o = it.pixelbox.cmwatch.rules.TiAspetta.cmdOf(a, written, also)
         fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
         val op = runCatching { kotlinx.serialization.json.Json.decodeFromJsonElement(CmdOp.serializer(), o["op"]!!) }.getOrNull() ?: return null
         // Contratto 1.163: `on` di «Stand by» è un booleano, non un testo.
         val on = (o["on"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull()
-        return command(op, str("session"), str("arg"), text = str("text"), action = str("action"), kind = str("kind"), choice = str("choice"), result = str("result"), reason = str("reason"), on = on)
+        return command(op, str("session"), str("arg"), text = str("text"), action = str("action"), kind = str("kind"), choice = str("choice"), result = str("result"), reason = str("reason"), on = on,
+            also = (o["also"] as? kotlinx.serialization.json.JsonArray)?.map { (it as kotlinx.serialization.json.JsonPrimitive).content })
     }
     /** Contratto 1.163 (app-standby-per-te-26-11): un compito messo da parte da «Per te» (`on` true) o ripreso da «In stand by» (false). */
     suspend fun standby(task: String, on: Boolean) = command(CmdOp.STANDBY, null, task, on = on)

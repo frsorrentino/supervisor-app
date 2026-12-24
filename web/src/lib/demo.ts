@@ -711,6 +711,8 @@ const deployCard = (now: number): WaitItem => ({
   title: en ? 'Publish the 2.8.0 deploy' : 'Pubblica il deploy 2.8.0',
   text: en ? 'Staging is green: do I deploy 2.8.0 to production now?' : 'Staging è verde: faccio il deploy della 2.8.0 in produzione adesso?',
   options: null, at: now - 300, card: { what: './deploy.sh --env production', where: en ? 'payments-api, production' : 'payments-api, produzione', deploy: true },
+  // Contratto 1.182 (app-scheda-compresi-24-12): lo stesso ok vale anche per le note di rilascio, e la scheda lo dice.
+  also: [{ task: 'demo-notes-2-8', short: en ? 'Release notes' : 'Note di rilascio', title: en ? 'Release notes of 2.8.0 for the clients' : 'Note di rilascio della 2.8.0 per i clienti' }],
   link: '#/attesa/w00000000e5', answer: { op: 'approve', arg: 'demo-deploy-2-8' },
   actions: [
     { label: en ? 'yes · Deploy 2.8.0 to production now' : 'sì · Deploy 2.8.0 in produzione adesso', style: 'option', recommended: true, cmd: { op: 'approve', session: null, arg: 'demo-deploy-2-8', text: 'ok', choice: en ? 'yes' : 'sì' } },

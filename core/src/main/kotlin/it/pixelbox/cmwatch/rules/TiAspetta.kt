@@ -67,10 +67,20 @@ object TiAspetta {
     }
 
     /** Il comando del tasto con il testo scritto dalla persona nel campo `textField` (text, reason o arg). */
-    fun cmdOf(a: it.pixelbox.cmwatch.contract.WaitAction, written: String?): kotlinx.serialization.json.JsonObject {
-        val f = a.textField ?: return a.cmd
-        return kotlinx.serialization.json.JsonObject(a.cmd + (f to kotlinx.serialization.json.JsonPrimitive(written.orEmpty().trim())))
+    fun cmdOf(a: it.pixelbox.cmwatch.contract.WaitAction, written: String?, also: List<String> = emptyList()): kotlinx.serialization.json.JsonObject {
+        val c = a.textField?.let { f -> kotlinx.serialization.json.JsonObject(a.cmd + (f to kotlinx.serialization.json.JsonPrimitive(written.orEmpty().trim()))) } ?: a.cmd
+        if (also.isEmpty() || (c["op"] as? kotlinx.serialization.json.JsonPrimitive)?.content != "approve") return c
+        return kotlinx.serialization.json.JsonObject(c + ("also" to kotlinx.serialization.json.JsonArray(also.map { kotlinx.serialization.json.JsonPrimitive(it) })))
     }
+
+    /**
+     * Contratto 1.182 (app-scheda-compresi-24-12): gli altri compiti compresi nell'ok della carta (`wait-ok --also`), da mostrare; e i loro
+     * id, che vanno nel comando solo da dove l'elenco si vede. Senza, il relay dà l'ok al solo compito della carta (23/12: Franz ha dovuto
+     * approvare due volte).
+     */
+    fun alsoIds(w: it.pixelbox.cmwatch.contract.WaitItem): List<String> = w.also.orEmpty().map { it.task }
+    fun alsoLines(w: it.pixelbox.cmwatch.contract.WaitItem): List<String> =
+        w.also.orEmpty().map { x -> x.title?.trim()?.takeIf { it.isNotEmpty() } ?: x.short?.trim()?.takeIf { it.isNotEmpty() } ?: x.task }
 
     private val LINK = Regex("#/attesa/(w[0-9a-f]{10})$")
 

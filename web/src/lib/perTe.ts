@@ -97,8 +97,10 @@ export function voceOf(w: WaitItem): Voce {
   // restano un tocco sulla riga (`tap`), col finale del cerchio verde (correzione della master del 28/11).
   const m = mainOf(w.actions)
   const place = m ? placeOf(w, m.index) : null
-  const main = m && place === 'pubblica' ? { ...m, direct: false } : m && place ? { ...m, tap: true } : m
   const picks = picksOf(w)
+  // app-scheda-compresi-24-12: la riga non elenca gli altri compiti dell'ok, quindi apre la scheda che li mostra.
+  const more = !!w.also?.length && !!m && w.actions?.[m.index]?.cmd.op === 'approve'
+  const main = m && (place === 'pubblica' || more) ? { ...m, direct: false } : m && place ? { ...m, tap: true } : m
   return { key: w.id, group: groupOf(w.label), title, context, since: w.at, wait: w, main, picks, advice: adviceOf(w, main, picks) }
 }
 

@@ -17,7 +17,7 @@
   import { lang, locale } from './lang'
   import { decodeWait, decodeWaits, readPage } from './decideDecode'
   import { newCmd } from './transport'
-  import { adviceLine, adviceOf, cmdOf, lookOf, sentWhat, waitLoad, waitShown, type Kind, type Page } from './tiAspetta'
+  import { adviceLine, adviceOf, alsoIds, alsoLines, cmdOf, lookOf, sentWhat, waitLoad, waitShown, type Kind, type Page } from './tiAspetta'
   import { markAnswered, waits } from './attese.svelte'
   import { SILENCE_DEFAULT, silenceOffer, silencePending, silenceWhenLong } from './silence'
   import { t } from './t'
@@ -108,7 +108,7 @@
       revoke(picked); picked = []
     }
     sent = i; writing = null
-    const c = cmdOf(a, a.text_field ? text : null)
+    const c = cmdOf(a, a.text_field ? text : null, alsoIds(w))
     // La voce esce subito da ogni vista (app-riall-1-dati-16-11); se il PC rifiuta, torna.
     markAnswered(w.id)
     void run({ ...newCmd(c.op as Parameters<typeof newCmd>[0], c.session ?? null, c.arg ?? null), ...c } as ReturnType<typeof newCmd>).then(r => { if (!r?.ok && !waitGone(r?.text)) markAnswered(w.id, false); onAnswered(w) })
@@ -147,7 +147,9 @@
       silenceSet = { id: w.id, until: on ? r.silence_until ?? now + 3 * 86400 : null }
     })
   }
-  const rows = (w: WaitItem) => [[t.tiAspettaWhat, w.card?.what], [t.tiAspettaWhere, w.card?.where], [t.tiAspettaUntested, w.card?.untested], [t.tiAspettaUndo, w.card?.undo_how || w.card?.undo]]
+  const rows = (w: WaitItem) => [[t.tiAspettaWhat, w.card?.what], [t.tiAspettaWhere, w.card?.where], [t.tiAspettaUntested, w.card?.untested], [t.tiAspettaUndo, w.card?.undo_how || w.card?.undo],
+    // app-scheda-compresi-24-12: gli altri compiti che questo ok approva, uno per riga; il comando li porta perché qui si vedono.
+    [t.okAlso, alsoLines(w).join('\n')]]
     .filter(([, v]) => !!v && v !== w.text) as [string, string][]
 </script>
 

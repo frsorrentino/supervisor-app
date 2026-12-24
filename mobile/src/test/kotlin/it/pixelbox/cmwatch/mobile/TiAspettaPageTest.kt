@@ -53,6 +53,21 @@ class TiAspettaPageTest {
         } }
     }
 
+    // Contratto 1.182 (app-scheda-compresi-24-12): la scheda di un ok con `--also` elenca gli altri compiti che approva.
+    private fun withAlso(day: Boolean) {
+        val rd = ContractJson.json.parseToJsonElement(File("../contract/attese-rd-sample.json").readText()) as kotlinx.serialization.json.JsonObject
+        val all = ContractJson.decodeWaits(rd["attese"].toString()).items
+        val ok = all.first { w -> w.kind == "ok" && w.also != null }.copy(also = listOf(
+            it.pixelbox.cmwatch.contract.ApprovalAlso("storefront-notes", "Note di rilascio", "Note di rilascio della 2.4 in italiano e in inglese"),
+            it.pixelbox.cmwatch.contract.ApprovalAlso("storefront-banner", "Banner della versione"),
+        ))
+        paparazzi.snapshot { CmPhoneTheme(still = true, day = day) {
+            TiAspettaPage(TiAspetta.pageOf(ok, all), ok.at + 300, wide = false, onBack = {}, onJump = {}, onOther = {}) { it.pixelbox.cmwatch.mobile.ui.WaitCardBody(ok) { _, _ -> } }
+        } }
+    }
+    @Test fun okAlsoNight() = withAlso(false)
+    @Test fun okAlsoDay() = withAlso(true)
+
     // app-ti-aspetta-lista-chiusa-08-11: «Ti aspettano anche 2» parte chiusa, la riga con la freccia e nessuna voce disegnata.
     @Test fun phone() {
         val rows = mutableListOf<String>()
