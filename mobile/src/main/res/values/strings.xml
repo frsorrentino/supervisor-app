@@ -545,6 +545,9 @@
     <string name="chat_uncertain_hint">il PC non ha ancora confermato; se nella chat non compare, riprova</string>
     <string name="stop_reading">Ferma la lettura</string>
     <string name="live_thinking">sta pensando</string>
+    <!-- La riga di chi pensa: il lettore di schermo, e in inglese anche il testo; in italiano si vede una parola di Pensiero.kt. -->
+    <string name="live_thinking_me">sto pensando</string>
+    <bool name="thinking_words">true</bool>
     <string name="live_s">%1$d s</string>
     <string name="live_ms">%1$d min %2$d s</string>
     <string name="live_hm">%1$d h %2$d min</string>

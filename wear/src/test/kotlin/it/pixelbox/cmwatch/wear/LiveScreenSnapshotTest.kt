@@ -64,6 +64,13 @@ class LiveScreenSnapshotTest {
         }
     }
 
+    // app-parole-pensiero-25-12: in italiano chi lavora senza un passo ha una parola, la stessa del telefono.
+    @Test fun liveIdlePensa() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.WEAR_OS_SMALL_ROUND.copy(screenWidth = 456, screenHeight = 456, density = Density.XHIGH, screenRound = ScreenRound.ROUND, locale = "it"))
+        fun row(name: String, ago: Int) = LivePanel.Row(name, LivePanel.Kind.WORKING, null, ago / 60, null, now / 1000 - ago)
+        paparazzi.snapshot { CmTheme { LiveScreen(LiveCard(1, LiveCard.Kind.IDLE, rows = listOf(row("blog", 163), row("atlas-shop", 403))), now, {}, {}) } }
+    }
+
     // In alto l'ora, chi aspetta e il pallino rosso «LIVE», come nella pillola del telefono (Franz, 10/10 11:27).
     @Test fun liveTopBadge() = paparazzi.snapshot {
         val fixed = object : TimeSource {

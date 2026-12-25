@@ -7,13 +7,14 @@
   import CopyButton from './CopyButton.svelte'
   import { parts as citeParts } from './citazione'
   import QuoteBlock from './QuoteBlock.svelte'
-  import { locale } from './lang'
+  import { lang, locale } from './lang'
   import type { Session, StepDiff, TranscriptEntry, TranscriptFile } from './contract'
   import type { Load } from './diff'
   import StepDiffRow from './StepDiffRow.svelte'
   import ImageViewer from './ImageViewer.svelte'
   import { sepMemory, sepReason, type Item } from './chatFeed'
   import { liveDoing, ownText, saysStep } from './sceltaTesto'
+  import { pensiero } from './pensiero'
   import { passoVisto } from './passoVisto'
   import { entryIds, failedCount, foldable, rowOf, shownWork, stepDetail, stepLine, toolCount, turns, type Request, type Row } from './chatTurns'
   import { copyText, rich, sections, stripTipo } from './answer'
@@ -236,6 +237,8 @@
   let stepSeen = $state(false)
   const watchStep = passoVisto((v) => (stepSeen = v))
   const repeated = $derived(stepSeen && saysStep(doing, lastTool))
+  // app-parole-pensiero-25-12: la parola del momento, dall'orologio vero e non da `now`, così è la stessa di telefono e orologio. In inglese resta «thinking».
+  const word = $derived.by(() => { void tick; return lang === 'it' ? pensiero(s.name, s.turn_started ?? s.since, Math.floor(Date.now() / 1000)) : null })
 </script>
 
 <!-- Il tasto che legge un testo: sotto le risposte e, dal 22/12, anche sotto i messaggi della persona (app-play-miei-messaggi-22-12). -->
@@ -540,7 +543,7 @@
     <span class="star" aria-hidden="true"><span><svg viewBox="0 0 18 18" width="18" height="18">
       {#each Array(8) as _, i}{@const a = (i * Math.PI) / 4}<line x1={9 + Math.cos(a) * 2.2} y1={9 + Math.sin(a) * 2.2} x2={9 + Math.cos(a) * 8.5} y2={9 + Math.sin(a) * 8.5} />{/each}
     </svg></span></span>
-    <span class="lt">{#if liveTime}<span class="ls">{repeated ? liveTime : `${liveTime} · `}</span>{/if}{#if !repeated}<span class:raw={doing?.raw}>{doing?.text ?? t.thinking}</span>{/if}</span>
+    <span class="lt">{#if liveTime}<span class="ls">{repeated ? liveTime : `${liveTime} · `}</span>{/if}{#if !repeated}{#if doing || !word}<span class:raw={doing?.raw}>{doing?.text ?? t.thinking}</span>{:else}<span class="sr">{t.thinking}</span>{#key word}<span class="word" aria-hidden="true">{word}</span>{/key}{/if}{/if}</span>
   </div>
 {/if}
 
@@ -661,16 +664,20 @@
   .sfail { color: var(--b-alert, var(--gone)); font-weight: 600; }
   .live { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; font-size: 15px; line-height: 21px; color: var(--text); }
   .live .star { flex: none; margin-top: 1.5px; }
-  .live .lt { max-height: 63px; overflow: hidden; overflow-wrap: anywhere; }
+  .live .lt { position: relative; max-height: 63px; overflow: hidden; overflow-wrap: anywhere; }
   .live .ls { white-space: pre; color: var(--text2); font-variant-numeric: tabular-nums; }
   .live .raw { font: 13px/21px var(--mono); color: var(--text2); }
+  .live .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* La parola nuova entra in dissolvenza, senza spostarsi: la riga si legge mentre cambia. */
+  .live .word { animation: word-in 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+  @keyframes word-in { from { opacity: 0; } }
   /* app-web-animazioni-cpu-26-12: due scatole attorno al disegno, una respira e l'altra gira. Animato sull'svg il giro lo ridipingeva la pagina. */
   .star, .star span, .star svg { display: block; width: 18px; height: 18px; }
   .star { stroke: var(--opus); stroke-width: 2; stroke-linecap: round; animation: stella-respiro 1.4s ease-in-out infinite alternate; }
   .star span { animation: stella-giro 2.4s linear infinite; }
   @keyframes stella-giro { to { transform: rotate(360deg); } }
   @keyframes stella-respiro { from { transform: scale(.75); opacity: .6; } to { transform: scale(1.1); opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .star { animation: stella-respiro 1.2s ease-in-out infinite alternate; } .star span { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .star { animation: stella-respiro 1.2s ease-in-out infinite alternate; } .star span { animation: none; } .live .word { animation: none; } }
   .fyou { background: var(--s2); border-radius: 14px; padding: 12px; margin: 2px 0; }
   .fyh { display: flex; align-items: center; gap: 8px; color: var(--wait); font-weight: 600; margin-bottom: 8px; }
   .funt { display: flex; gap: 8px; color: var(--tx2); }

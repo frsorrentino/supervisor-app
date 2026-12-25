@@ -2,6 +2,9 @@
 
 package it.pixelbox.cmwatch.mobile.ui
 
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import it.pixelbox.cmwatch.rules.ChatFollow
 import androidx.compose.ui.unit.toSize
 import kotlin.math.roundToInt
@@ -4132,8 +4135,8 @@ val LocalBlocksOf = androidx.compose.runtime.staticCompositionLocalOf<(String) -
 
 /**
  * La riga dal vivo in fondo alla chat, come nell'app nativa (Franz, 30/09 23:06): asterisco che gira nel corallo di
- * Claude, tempo del turno al secondo, e che cosa sta facendo (la descrizione dello strumento, o lo strumento, o «sta
- * pensando»). Ferma con le animazioni spente.
+ * Claude, tempo del turno al secondo, e che cosa sta facendo (la descrizione dello strumento, o lo strumento, o una parola
+ * di [it.pixelbox.cmwatch.rules.Pensiero]). Ferma con le animazioni spente.
  */
 @Composable
 private fun ActivityLine(s: Session, now: Long, last: TranscriptEntry? = null) {
@@ -4164,7 +4167,11 @@ private fun ActivityLine(s: Session, now: Long, last: TranscriptEntry? = null) {
     val doing = remember(s.tool, s.toolNote, last) { it.pixelbox.cmwatch.rules.SceltaTesto.doing(s.tool, s.toolNote, last) }
     // app-riga-viva-ripetuta-24-12: se l'ultimo passo si vede nell'elenco e dice la stessa cosa, qui restano l'icona e il tempo.
     val repeated = LocalLiveStep.current?.seen?.value == true && remember(doing, last) { it.pixelbox.cmwatch.rules.SceltaTesto.saysStep(doing, last) }
-    val what = if (repeated) "" else doing?.text ?: stringResource(R.string.live_thinking)
+    // app-parole-pensiero-25-12: senza un passo, la parola del momento; il lettore di schermo sente sempre «sto pensando».
+    val word = if (repeated || doing != null) null else thinkingWord(s.name, s.turnStarted ?: s.since, nowS)
+    val wordAlpha = wordFade(word)
+    val what = if (repeated) "" else doing?.text ?: word.orEmpty()
+    val spoken = if (word == null) null else listOfNotNull(secs?.let { elapsed(it) }, stringResource(R.string.live_thinking_me)).joinToString(" · ")
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.foundation.Canvas(Modifier.size(18.dp).graphicsLayer { val spin = spinState?.value ?: 0f; val pulse = pulseState?.value ?: 1f; rotationZ = spin; scaleX = pulse; scaleY = pulse; alpha = if (motion == null) fade else 0.55f + 0.45f * ((pulse - 0.7f) / 0.45f) }) {
             val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
@@ -4176,9 +4183,10 @@ private fun ActivityLine(s: Session, now: Long, last: TranscriptEntry? = null) {
             }
         }
         Text(
-            modifier = Modifier.testTag("chat-riga-viva"), text = androidx.compose.ui.text.buildAnnotatedString {
+            modifier = Modifier.testTag("chat-riga-viva").then(if (spoken == null) Modifier else Modifier.clearAndSetSemantics { testTag = "chat-riga-viva"; text = AnnotatedString(spoken) }), text = androidx.compose.ui.text.buildAnnotatedString {
                 secs?.let { pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2)); append(elapsed(it) + if (repeated) "" else " · "); pop() }
                 if (doing?.raw == true) pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2, fontFamily = V3.Mono, fontSize = 13.sp))
+                if (word != null) pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text.copy(alpha = Cm.text.alpha * wordAlpha.value)))
                 append(what)
             },
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp), color = Cm.text, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,

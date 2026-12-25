@@ -1,5 +1,17 @@
 package it.pixelbox.cmwatch.wear.ui.screens
 
+import it.pixelbox.cmwatch.wear.ui.ambient.animationsOff
+import it.pixelbox.cmwatch.rules.Pensiero
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -42,6 +54,7 @@ import it.pixelbox.cmwatch.rules.LiveTap
 import it.pixelbox.cmwatch.rules.LiveTap.Action
 import it.pixelbox.cmwatch.ui.tokens.CmColors
 import it.pixelbox.cmwatch.wear.ui.components.CmEdgeButton
+import it.pixelbox.cmwatch.wear.ui.components.FitName
 import it.pixelbox.cmwatch.wear.ui.components.WideButton
 import it.pixelbox.cmwatch.wear.ui.theme.morph
 
@@ -88,7 +101,7 @@ fun LiveScreen(card: LiveCard?, now: Long, onTap: (LiveTap) -> Unit, onTalk: () 
                 item { Text(stringResource(R.string.live_idle), style = MaterialTheme.typography.bodyLarge, color = CmColors.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().morph(this, spec)) }
                 // Le sessioni come nella pillola aperta del telefono (Franz, 10/10 10:50): chi chiede, chi lavora, chi è ferma.
                 // Il tocco su una riga fa leggere alla live lo stato di quella sessione (Franz, 10/10 17:31).
-                card.rows.forEach { r -> item { LiveRow(r, Modifier.morph(this, spec)) { onTap(LiveTap(LiveTap.Action.STATUS, text = r.name)) } } }
+                card.rows.forEach { r -> item { LiveRow(r, now / 1000, Modifier.morph(this, spec)) { onTap(LiveTap(LiveTap.Action.STATUS, text = r.name)) } } }
             } else if (!body.isNullOrBlank()) {
                 item { Text(body, style = MaterialTheme.typography.bodyLarge, color = CmColors.text, modifier = Modifier.fillMaxWidth().morph(this, spec)) }
             }
@@ -137,7 +150,7 @@ fun LiveScreen(card: LiveCard?, now: Long, onTap: (LiveTap) -> Unit, onTalk: () 
  * chiede, blu chi lavora, grigio chi è ferma), il nome, da quanto o a che ora, e sotto cosa fa o cosa ha fatto.
  */
 @Composable
-private fun LiveRow(r: it.pixelbox.cmwatch.rules.LivePanel.Row, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+private fun LiveRow(r: it.pixelbox.cmwatch.rules.LivePanel.Row, now: Long, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     val tone = when (r.kind) {
         it.pixelbox.cmwatch.rules.LivePanel.Kind.ASKING -> CmColors.advice
         it.pixelbox.cmwatch.rules.LivePanel.Kind.WORKING -> CmColors.busy
@@ -153,11 +166,32 @@ private fun LiveRow(r: it.pixelbox.cmwatch.rules.LivePanel.Row, modifier: Modifi
             Text(r.name, style = MaterialTheme.typography.titleSmall, color = CmColors.text, maxLines = 1, modifier = Modifier.weight(1f))
             time?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = CmColors.text2, modifier = Modifier.padding(start = 6.dp)) }
         }
-        Text(
-            r.what ?: stringResource(if (r.kind == it.pixelbox.cmwatch.rules.LivePanel.Kind.WORKING) R.string.live_row_thinking else R.string.live_row_still),
-            style = MaterialTheme.typography.bodySmall, color = CmColors.text2, maxLines = 2,
-        )
+        // app-parole-pensiero-25-12: senza un passo, la parola del momento, in italiano; il lettore di schermo sente «sto pensando».
+        val thinking = stringResource(R.string.live_row_thinking)
+        val word = r.turn?.takeIf { r.what == null && booleanResource(R.bool.thinking_words) }?.let { Pensiero.parola(r.name, it, now) }
+        val wordAlpha = wordFade(word)
+        val small = MaterialTheme.typography.bodySmall
+        val silent = Modifier.graphicsLayer { alpha = wordAlpha.value }.clearAndSetSemantics { text = AnnotatedString(thinking) }
+        when {
+            word == null -> Text(
+                r.what ?: if (r.kind == it.pixelbox.cmwatch.rules.LivePanel.Kind.WORKING) thinking else stringResource(R.string.live_row_still),
+                style = small, color = CmColors.text2, maxLines = 2,
+            )
+            // Una parola sola si stringe quanto basta: «scombussolandomi» lasciava i puntini da soli nella riga dopo.
+            ' ' in word -> Text(word, style = small, color = CmColors.text2, maxLines = 2, modifier = silent)
+            else -> FitName(word, small, CmColors.text2, silent, maxLines = 1)
+        }
     }
+}
+
+/** La parola nuova entra in dissolvenza in 200 ms, senza spostarsi, come su telefono e web; la prima, e con le animazioni spente tutte, c'è subito. */
+@Composable
+private fun wordFade(word: String?): State<Float> {
+    val off = animationsOff()
+    val shown = remember { arrayOf<String?>(null) }
+    val alpha = remember(word) { Animatable(if (off || word == null || shown[0] == null) 1f else 0f) }
+    LaunchedEffect(alpha) { shown[0] = word; alpha.animateTo(1f, tween(200, easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f))) }
+    return alpha.asState()
 }
 
 /** Il secondo tasto della doppia conferma: conta la pressione, non il tocco; il telefono misura i 2 secondi. */

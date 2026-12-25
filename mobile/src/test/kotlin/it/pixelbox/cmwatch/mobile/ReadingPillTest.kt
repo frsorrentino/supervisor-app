@@ -112,4 +112,16 @@ class ReadingPillTest {
             }
         }
     }
+
+    // app-parole-pensiero-25-12: chi lavora senza un passo ha una parola; le più lunghe stanno intere nella riga.
+    @Test fun liveOpenPensa() = paparazzi.snapshot {
+        val now = 1_789_220_000L
+        fun row(name: String, ago: Int) = it.pixelbox.cmwatch.rules.LivePanel.Row(name, it.pixelbox.cmwatch.rules.LivePanel.Kind.WORKING, null, ago / 60, null, now - ago)
+        CmPhoneTheme(still = true) {
+            Box(Modifier.background(it.pixelbox.cmwatch.mobile.ui.V3.Bg).padding(12.dp)) {
+                it.pixelbox.cmwatch.mobile.ui.LivePill("blog al lavoro", speaking = true, paused = false, noHeadset = false, onlyBlocking = false, onPause = {}, onFilter = {}, onStop = {},
+                    rows = listOf(row("blog", 163), row("atlas-shop", 403), row("payments-api", 736), row("storefront", 75)), startOpen = true, now = now)
+            }
+        }
+    }
 }

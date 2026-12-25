@@ -1,0 +1,16 @@
+{
+  "words": ["rimuginando", "almanaccando", "arzigogolando", "lambiccandomi", "cogitando", "ruminando", "ponderando", "elucubrando", "filosofeggiando", "scervellandomi", "escogitando", "divagando", "scombussolandomi", "raccapezzandomi", "ricomponendomi", "cincischiando", "tergiversando", "ciondolando", "farfugliando", "gingillandomi", "traccheggiando", "impastando", "lievitando", "sobbollendo", "infornando", "soffriggendo", "montando a neve", "fermentando", "mantecando", "tagliando alla julienne", "filtrando il caffè", "sfogliando la cipolla", "girando il ragù", "gironzolando", "bighellonando", "zampettando", "andando a zigzag", "caracollando", "sgusciando", "camminando sulla luna", "volteggiando", "levitando", "girovagando", "armeggiando", "smanettando", "cesellando", "sbrogliando la matassa", "rammendando", "mettendo insieme i pezzi", "germogliando", "cristallizzando", "covando l'idea", "facendo fotosintesi", "orbitando", "sublimando", "trasmutando", "impollinando", "ondeggiando", "gesticolando", "strimpellando", "strombazzando", "ancheggiando", "saltellando", "piroettando", "facendo baccano", "improvvisando in jazz", "pontificando"],
+  "cases": [
+    {"name": "appena partito", "session": "tema-plasma", "turn": 1798157000, "now": 1798157000, "out": "levitando…"},
+    {"name": "36 secondi", "session": "tema-plasma", "turn": 1798157000, "now": 1798157036, "out": "elucubrando…"},
+    {"name": "fine della finestra", "session": "tema-plasma", "turn": 1798157000, "now": 1798157019, "out": "levitando…"},
+    {"name": "finestra dopo", "session": "tema-plasma", "turn": 1798157000, "now": 1798157020, "out": "elucubrando…"},
+    {"name": "un'altra sessione, stesso inizio", "session": "storefront", "turn": 1798157000, "now": 1798157036, "out": "gesticolando…"},
+    {"name": "stessa sessione, un altro turno", "session": "tema-plasma", "turn": 1798157001, "now": 1798157037, "out": "covando l'idea…"},
+    {"name": "nome con accento", "session": "caffè-più", "turn": 1798157000, "now": 1798157100, "out": "camminando sulla luna…"},
+    {"name": "nome con emoji", "session": "🚀 lancio", "turn": 1798157000, "now": 1798157100, "out": "filtrando il caffè…"},
+    {"name": "dopo il giro intero", "session": "tema-plasma", "turn": 1798157000, "now": 1798158376, "out": "elucubrando…"},
+    {"name": "un turno di due giorni", "session": "admin-panel", "turn": 1798157000, "now": 1798329800, "out": "elucubrando…"},
+    {"name": "orologio indietro rispetto al PC", "session": "tema-plasma", "turn": 1798157000, "now": 1798156995, "out": "levitando…"}
+  ]
+}

@@ -171,7 +171,7 @@ const it = {
   nightTitle: 'Aggiungi alla notte', nightProject: 'Progetto', nightPrompt: 'Cosa deve fare stanotte', nightAdd: 'Aggiungi', fyMore: (n: number) => `+${n} altre`,
   quota: (a: string, h5: number, w7: number) => `${a} ${h5}% · sett. ${w7}%`, quotaOld: (a: string) => `${a} · non aggiornata`,
   copy: 'Copia', copiedWord: 'Copiato', quoteMore: 'altro', proofRunning: (x: string) => `${x} in corso`, proofFailed: (x: string) => `${x} non è passata`, proofTodo: (x: string) => `${x} da fare`, proofAllDone: 'Tutte le tappe passate', typedRefusal: (x: string) => `Non mandato: sul PC, nella casella di ${x}, c'è del testo scritto a mano e lo avrei cancellato. Mandalo o cancellalo sul PC, poi riprova.`, slashGone: (x: string) => `${x} non è più aperta: il comando non parte`, undo: 'Annulla', undoLater: (x: string) => `Messo da parte: ${x}`, undoNever: (x: string) => `Mai più: ${x}`, undoSeen: (x: string) => `Visto: ${x}`, undoClose: (x: string) => `Chiudo ${x} senza salvare`, readAloud: 'Leggi ad alta voce', stopReading: 'Ferma la lettura', outcomeLabel: 'Esito', textCut: 'testo accorciato dal PC',
-  turnTokens: (n: number) => `${n} token scritti`, thinking: 'sta pensando',
+  turnTokens: (n: number) => `${n} token scritti`, thinking: 'sto pensando',
   stepsCount: (n: number) => (n === 1 ? '1 passaggio' : `${n} passaggi`), stepsFailed: (n: number) => (n === 1 ? '1 fallito' : `${n} falliti`),
   origin: { pc: 'dal PC', watch: "dall'orologio", phone: 'dal telefono', web: 'dalla web app' } as Record<string, string>,
   chatStatus: {

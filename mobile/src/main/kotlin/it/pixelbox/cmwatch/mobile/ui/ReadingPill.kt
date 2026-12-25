@@ -678,11 +678,13 @@ fun LivePill(
      * e le risposte come tasti; `onOption` riceve il numero, da 1.
      */
     card: it.pixelbox.cmwatch.rules.LiveCard? = null, onOption: (Int) -> Unit = {},
+    /** L'ora per la parola di chi pensa, in secondi: quella del momento in cui la riga si disegna, senza un timer suo. */
+    now: Long = System.currentTimeMillis() / 1000,
 ) {
     var expanded by remember { mutableStateOf(startOpen) }
     // app-player-sopra-campo-30-11: nel foglio della master, chiusa, gli angoli del lettore (LocalReadingCorner), concentrici al foglio.
     Surface(modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(if (expanded) 24.dp else LocalReadingCorner.current ?: 28.dp), color = Cm.surfaceHigh, shadowElevation = 6.dp) {
-        if (expanded) LiveOpen(rows, speaking, paused, noHeadset, onlyBlocking, onPause, onFilter, onStop, onRecap, onActions, onRepeat, onSkip, onStatus) { expanded = false }
+        if (expanded) LiveOpen(rows, now, speaking, paused, noHeadset, onlyBlocking, onPause, onFilter, onStop, onRecap, onActions, onRepeat, onSkip, onStatus) { expanded = false }
         else Column {
             card?.takeIf { c -> c.options.isNotEmpty() && (c.kind == it.pixelbox.cmwatch.rules.LiveCard.Kind.QUESTION || c.kind == it.pixelbox.cmwatch.rules.LiveCard.Kind.OUTCOME) }
                 ?.let { c -> LiveChoice(c, onOption) }
@@ -770,7 +772,7 @@ private fun LiveChoice(card: it.pixelbox.cmwatch.rules.LiveCard, onOption: (Int)
 /** La pillola della live aperta (B2): il tocco sulla riga in alto la richiude. */
 @Composable
 private fun LiveOpen(
-    rows: List<it.pixelbox.cmwatch.rules.LivePanel.Row>, speaking: Boolean, paused: Boolean, noHeadset: Boolean, onlyBlocking: Boolean,
+    rows: List<it.pixelbox.cmwatch.rules.LivePanel.Row>, now: Long, speaking: Boolean, paused: Boolean, noHeadset: Boolean, onlyBlocking: Boolean,
     onPause: () -> Unit, onFilter: () -> Unit, onStop: () -> Unit, onRecap: () -> Unit, onActions: () -> Unit, onRepeat: () -> Unit,
     onSkip: () -> Unit, onStatus: (String) -> Unit, onClose: () -> Unit,
 ) {
@@ -799,8 +801,10 @@ private fun LiveOpen(
                     }
                     Box(Modifier.size(12.dp).clip(CircleShape).background(tone))
                     Text(r.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Cm.text, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.width(118.dp))
-                    Text(
-                        r.what ?: stringResource(if (r.kind == it.pixelbox.cmwatch.rules.LivePanel.Kind.WORKING) R.string.live_thinking else R.string.state_idle),
+                    val word = r.turn?.takeIf { r.what == null }?.let { thinkingWord(r.name, it, now) }
+                    if (word != null) ThinkingWord(word, MaterialTheme.typography.bodyMedium.copy(color = Cm.text2), Modifier.weight(1f))
+                    else Text(
+                        r.what ?: stringResource(if (r.kind == it.pixelbox.cmwatch.rules.LivePanel.Kind.WORKING) R.string.live_thinking_me else R.string.state_idle),
                         style = MaterialTheme.typography.bodyMedium, color = Cm.text2, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f),
                     )
                     Text(

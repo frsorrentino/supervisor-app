@@ -128,6 +128,14 @@ Esito: Messaggio generico pronto"""),
     // app-riga-viva-ripetuta-24-12: la riga in fondo dice lo stesso dell'ultimo passo, che si vede: restano l'icona e il tempo.
     @Test fun passoVisto() { phone(); paparazzi.snapshot { shot(steps, note = "Prova su staging") } }
     @Test fun passoVistoDay() { phone(); paparazzi.snapshot { shot(steps, day = true, note = "Prova su staging") } }
+    // app-parole-pensiero-25-12: senza un passo la riga dice una parola scherzosa, minuscola e coi puntini.
+    @androidx.compose.runtime.Composable
+    private fun thinking(day: Boolean = false) {
+        val s = st.sessions.first { it.question == null }.copy(tool = null, toolNote = null, turnStarted = st.ts - 81)
+        CmPhoneTheme(still = true, day = day) { SessionSheet(s, st.ts, emptyList(), 120, none, feed = ChatFeed.merge(steps, emptyList())) }
+    }
+    @Test fun pensa() { phone(); paparazzi.snapshot { thinking() } }
+    @Test fun pensaDay() { phone(); paparazzi.snapshot { thinking(day = true) } }
     @Test fun quote() = paparazzi.snapshot { shot(quoted) }
     @Test fun quoteDay() = paparazzi.snapshot { shot(quoted, day = true) }
     @Test fun turn320Font13() {

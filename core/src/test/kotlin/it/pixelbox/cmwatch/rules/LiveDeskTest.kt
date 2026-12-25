@@ -343,6 +343,16 @@ class LiveDeskTest {
         assertEquals(6, r.tick(t0 + 60_000).card().rows.single().minutes)
     }
 
+    // app-parole-pensiero-25-12: la parola di chi pensa cambia ogni 20 secondi sull'orologio, senza che il telefono rimandi la scheda.
+    @Test fun theThinkingWordDoesNotResendTheCard() {
+        val busy = idle.sessions.single().copy(state = it.pixelbox.cmwatch.contract.SessionState.BUSY, outcome = null, toolNote = null, turnStarted = 1_789_219_700L)
+        val st = idle.copy(sessions = listOf(busy))
+        val r = Run(state = st).state(st, t0)
+        assertEquals(1_789_219_700L, r.card().rows.single().turn)
+        assertTrue(r.tick(t0 + 20_000).fx.filterIsInstance<Show>().isEmpty())
+        assertTrue(r.tick(t0 + 40_000).fx.filterIsInstance<Show>().isEmpty())
+    }
+
     @Test fun aServiceNoticeIsSaidAndShown() {
         val r = started()
         r.go(LiveDesk.notice(r.desk, "Batteria al 20 per cento.", t0 + 1_000, lang))

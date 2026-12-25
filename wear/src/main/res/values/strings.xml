@@ -249,7 +249,9 @@
     <string name="live_off">Live spenta: accendila dal telefono, dal menu.</string>
     <string name="live_idle">Nessuna notizia: tutto tranquillo.</string>
     <string name="live_row_min">%1$d min</string>
-    <string name="live_row_thinking">sta pensando</string>
+    <!-- Per il lettore di schermo: in italiano si vede una parola di Pensiero.kt. -->
+    <string name="live_row_thinking">sto pensando</string>
+    <bool name="thinking_words">true</bool>
     <string name="live_row_still">ferma</string>
     <string name="live_repeat">Ripeti</string>
     <string name="live_later">Dopo</string>
