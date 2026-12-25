@@ -80,8 +80,8 @@ class GuestContractTest {
     @Test fun conversationsGivesThePast() {
         val c = Shares.conversations(text(null, "results", 1)).single()
         assertEquals("9a1f0c2e-0000-4000-8000-000000000009", c.id)
-        assertEquals("perizia-variante", c.folder)
-        assertEquals("Perizia di variante: relazione del RUP", c.title)
+        assertEquals("collaudo-fontana", c.folder)
+        assertEquals("Collaudo della fontana: relazione finale", c.title)
     }
 
     // Le impostazioni partono intere: il relay non indovina nessun campo.

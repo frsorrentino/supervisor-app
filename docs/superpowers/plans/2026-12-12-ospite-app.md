@@ -72,7 +72,7 @@
 - `GuestHome.block(guest): Block?` — `EXPIRED`, `AT_CAP` (solo con `usage.at_cap`), null.
 - `GuestHome.revoked(stateMissing, httpStatus)`: vero su stato assente dopo l'abbinamento o 401/403.
 
-- [ ] Test: dalla fixture una pratica ASKING con la domanda e una CLOSED; ordine; filtro «PERIZIA» trova `perizia-variante`; `block` con `expired` e con `at_cap`.
+- [ ] Test: dalla fixture una pratica ASKING con la domanda e una CLOSED; ordine; filtro «COLLAUDO» trova `collaudo-fontana`; `block` con `expired` e con `at_cap`.
 - [ ] Codice; verdi; commit `feat(rules): …`.
 
 ### Task 4: lato di Franz sul telefono

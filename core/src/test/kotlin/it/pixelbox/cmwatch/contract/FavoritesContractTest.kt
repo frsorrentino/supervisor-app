@@ -35,7 +35,7 @@ class FavoritesContractTest {
         val favs = json.decodeFromJsonElement(ListSerializer(Favorite.serializer()), f.getValue("favorites"))
         assertEquals(listOf("sito-esempio", "pratiche-comune", "vecchio-progetto"), favs.map { it.name })
         assertTrue(favs[1].group)
-        assertEquals(listOf("esproprio-via-roma", "variante-lotto-2", "accordo-bonario-07-26"), favs[1].children!!.map { it.name })
+        assertEquals(listOf("esproprio-via-roma", "variante-lotto-2", "recinzione-parco-07-26"), favs[1].children!!.map { it.name })
         assertEquals("esproprio-via-roma", favs[1].children!![0].session)
         assertEquals(true, favs[2].missing)
         assertEquals(emptyList<FavoriteChild>(), favs[0].children)

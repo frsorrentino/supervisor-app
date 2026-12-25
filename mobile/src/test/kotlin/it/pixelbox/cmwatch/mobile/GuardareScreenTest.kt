@@ -44,7 +44,7 @@ class GuardareScreenTest {
     }
     private val pdf = ResultItem("p", "preventivi", "Preventivo PREV-2026-034", "document", "application/pdf", "/home/demo/ws/preventivi/PREV-2026-034.pdf", 90000, v3.at - 600)
     private val md = ResultItem("t", "sito", "Verbale della riunione", "document", "text/markdown", "/home/demo/ws/francescosorrentino-com/verbale.md", 2000, v3.at - 900)
-    private val pages = ResultItem("n", "energy-manager", "Determina", "document", "application/vnd.apple.pages", "/home/demo/ws/energy-manager/Determina.pages", 40000, v3.at - 1200)
+    private val pages = ResultItem("n", "progetto-mulino", "Determina", "document", "application/vnd.apple.pages", "/home/demo/ws/progetto-mulino/Determina.pages", 40000, v3.at - 1200)
     private val withPreviews = GuardareActions(preview = { r, ready -> ready(samples.firstOrNull { p -> p.path == r.path }) })
     @Test fun anteprime_documenti412() = shot { Column(Modifier.background(Cm.bg).padding(12.dp)) { GuardareBody(listOf(pdf, md, pages), withPreviews) {} } }
     @Test fun anteprime_documenti320_grande() = shot(320, 1.3f) { Column(Modifier.background(Cm.bg).padding(12.dp)) { GuardareBody(listOf(pdf, md, pages), withPreviews) {} } }

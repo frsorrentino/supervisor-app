@@ -36,7 +36,7 @@ class GuestGoldenTest {
 
     @Test fun theHomeExpiredWithSearch() = paparazzi.snapshot {
         val g = st.guest!!.copy(expired = true)
-        CmPhoneTheme(still = true) { GuestHomeScreen(st.copy(guest = g), g, now, null, acts, startQuery = "peri") }
+        CmPhoneTheme(still = true) { GuestHomeScreen(st.copy(guest = g), g, now, null, acts, startQuery = "coll") }
     }
 
     @Test fun theMinimalSettings() = paparazzi.snapshot {

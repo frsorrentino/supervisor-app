@@ -16,7 +16,7 @@ describe('contratto 1.176: favorites', () => {
   })
   it('il gruppo coi figli dal più recente, la sparita, l\'aperta', () => {
     const [open, group, gone] = favoritesOf(st)
-    expect(group.children?.map(c => c.name)).toEqual(['esproprio-via-roma', 'variante-lotto-2', 'accordo-bonario-07-26'])
+    expect(group.children?.map(c => c.name)).toEqual(['esproprio-via-roma', 'variante-lotto-2', 'recinzione-parco-07-26'])
     expect(tapOf(st, group)).toEqual({ kind: 'group' })
     expect(tapOf(st, gone)).toEqual({ kind: 'missing' })
     expect(tapOf(st, open)).toEqual({ kind: 'open', session: 'sito-esempio' })

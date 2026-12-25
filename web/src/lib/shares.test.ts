@@ -45,8 +45,8 @@ describe('contratto 1.177, accesso limitato', () => {
   it('conversations dà le conversazioni passate', () => {
     const [c] = pastConversations(fixture.results[1].text)
     expect(c.id).toBe('9a1f0c2e-0000-4000-8000-000000000009')
-    expect(c.folder).toBe('perizia-variante')
-    expect(c.title).toBe('Perizia di variante: relazione del RUP')
+    expect(c.folder).toBe('collaudo-fontana')
+    expect(c.title).toBe('Collaudo della fontana: relazione finale')
   })
 
   it('il tempo che resta al QR', () => {
