@@ -31,8 +31,8 @@ class FeedCacheTest {
 
     @Test fun aSessionNameWithOddCharactersIsAFileAnyway() {
         val dir = tmp.newFolder()
-        FeedCache(dir).save(mapOf("rino/fiscale: 2026" to entries(1)))
-        assertEquals(entries(1), FeedCache(dir).all()["rino/fiscale: 2026"])
+        FeedCache(dir).save(mapOf("giardino/spese: 2026" to entries(1)))
+        assertEquals(entries(1), FeedCache(dir).all()["giardino/spese: 2026"])
     }
 
     /**
@@ -43,9 +43,9 @@ class FeedCacheTest {
         val dir = tmp.newFolder()
         val old = TranscriptEntry("a1", "assistant", text = "x".repeat(4000), at = 1, cut = true)
         val new = TranscriptEntry("a2", "assistant", text = "y".repeat(19_990), at = 2, cut = true)
-        FeedCache(dir).save(mapOf("rino" to entries(2) + old, "atlas" to entries(2) + new, "master" to entries(3)))
+        FeedCache(dir).save(mapOf("giardino" to entries(2) + old, "atlas" to entries(2) + new, "master" to entries(3)))
         val again = FeedCache(dir).all()
-        assertTrue("rino" !in again)
+        assertTrue("giardino" !in again)
         assertEquals(entries(2) + new, again["atlas"]); assertEquals(entries(3), again["master"])
     }
 

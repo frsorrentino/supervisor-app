@@ -20,7 +20,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** «sta lavorando», «ha finito il compito alle 10:48», «stessa conversazione di rino»: la sessione è aperta. */
+/** «sta lavorando», «ha finito il compito alle 10:48», «stessa conversazione di giardino»: la sessione è aperta. */
 @Composable
 internal fun closeStateLine(s: Session): String {
     val c = MasterService.closeState(s)

@@ -2,11 +2,11 @@
   "_note": "Dati di prova delle regole dei preferiti (app-preferiti-12-12), con la forma del contratto 1.176; la fixture del relay è contract/favorites-sample.json.",
   "favorites": [
     { "path": "/home/franz/Desktop/workspaces/personali/supervisor-app", "name": "supervisor-app", "group": false, "open": true, "session": "supervisor-app" },
-    { "path": "/home/franz/Desktop/workspaces/personali/antonietta", "name": "antonietta", "group": true, "open": false, "session": null,
+    { "path": "/home/franz/Desktop/workspaces/personali/pratiche-demo", "name": "pratiche-demo", "group": true, "open": false, "session": null,
       "children": [
-        { "path": "/home/franz/Desktop/workspaces/personali/antonietta/accordo-bonario-02-07-26", "name": "accordo-bonario-02-07-26", "open": true, "session": "accordo-bonario-02-07-26" },
-        { "path": "/home/franz/Desktop/workspaces/personali/antonietta/energy-manager", "name": "energy-manager", "open": false, "session": null },
-        { "path": "/home/franz/Desktop/workspaces/personali/antonietta/canile", "name": "canile", "open": false, "session": null }
+        { "path": "/home/franz/Desktop/workspaces/personali/pratiche-demo/accordo-lotto-7", "name": "accordo-lotto-7", "open": true, "session": "accordo-lotto-7" },
+        { "path": "/home/franz/Desktop/workspaces/personali/pratiche-demo/piano-luci", "name": "piano-luci", "open": false, "session": null },
+        { "path": "/home/franz/Desktop/workspaces/personali/pratiche-demo/vivaio", "name": "vivaio", "open": false, "session": null }
       ] },
     { "path": "/home/franz/Desktop/workspaces/personali/tema-plasma", "name": "tema-plasma", "group": false, "open": false, "session": null },
     { "path": "/home/franz/Desktop/workspaces/personali/vecchio", "name": "vecchio", "group": false, "open": false, "session": null, "missing": true }

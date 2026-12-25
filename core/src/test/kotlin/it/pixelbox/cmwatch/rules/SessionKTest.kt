@@ -12,16 +12,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** La scheda K della sessione (app-scheda-sessione-semplice-19-11), coi turni veri di joyconceptstore del 19/11. */
+/** La scheda K della sessione (app-scheda-sessione-semplice-19-11), coi turni veri di una sessione del 19/11. */
 class SessionKTest {
     private fun t(h: Int, m: Int, min: Int, outcome: String = "ok", text: String? = null): KpiTurn {
         val s = (h * 3600 + m * 60).toLong()
         return KpiTurn(s, s + min * 60, outcome, text = text)
     }
-    private val joy = listOf(t(16, 40, 25, text = "categorie di 252 prodotti corrette"), t(9, 4, 14), t(9, 28, 1), t(9, 35, 6), t(9, 49, 9), t(16, 34, 2, "fail"))
+    private val fiori = listOf(t(16, 40, 25, text = "categorie di 252 prodotti corrette"), t(9, 4, 14), t(9, 28, 1), t(9, 35, 6), t(9, 49, 9), t(16, 34, 2, "fail"))
 
     @Test fun beforeShowsTheLastThreeOldestFirst() {
-        val b = SessionK.before(joy)!!
+        val b = SessionK.before(fiori)!!
         assertEquals(listOf(9 * 3600 + 49 * 60L, 16 * 3600 + 34 * 60L, 16 * 3600 + 40 * 60L), b.turns.map { it.start })
         assertEquals(3, b.hidden); assertEquals(6, b.total); assertEquals(57, b.minutes); assertEquals(1, b.failed)
         assertEquals(listOf(true, false, true), b.turns.map { it.ok })
@@ -30,7 +30,7 @@ class SessionKTest {
     }
 
     @Test fun allShowsEveryTurnAndAShortTurnIsOneMinute() {
-        val b = SessionK.before(joy, all = true)!!
+        val b = SessionK.before(fiori, all = true)!!
         assertEquals(6, b.turns.size); assertEquals(0, b.hidden)
         assertEquals(1, SessionK.before(listOf(KpiTurn(0, 10, "ok")))!!.turns[0].minutes)
         assertNull(SessionK.before(emptyList())); assertNull(SessionK.before(null))
@@ -38,13 +38,13 @@ class SessionKTest {
 
     @Test fun theTaskIsTheFreshestOpenOneOfTheSession() {
         val c = listOf(
-            Commitment("joy-capi-19-11", "CAPI", session = "joy", idleS = 60, next = "controllare su Meta gli eventi server"),
-            Commitment("joy-old", "vecchio", session = "joy", idleS = 9000),
+            Commitment("fiori-capi-19-11", "CAPI", session = "fiori", idleS = 60, next = "controllare su Meta gli eventi server"),
+            Commitment("fiori-old", "vecchio", session = "fiori", idleS = 9000),
             Commitment("other", "altro", session = "kb", idleS = 1),
         )
-        assertEquals("joy-capi-19-11", SessionK.task(c, "joy")?.task)
+        assertEquals("fiori-capi-19-11", SessionK.task(c, "fiori")?.task)
         assertNull(SessionK.task(c, "nessuna"))
-        assertEquals("controllare su Meta gli eventi server", SessionK.nextStep(SessionK.task(c, "joy"), listOf("altro")))
+        assertEquals("controllare su Meta gli eventi server", SessionK.nextStep(SessionK.task(c, "fiori"), listOf("altro")))
         assertEquals("rileggi il log", SessionK.nextStep(null, listOf(" rileggi il log ")))
         assertNull(SessionK.nextStep(null, emptyList()))
     }
@@ -56,8 +56,8 @@ class SessionKTest {
             TimelineSession("supervisor", true, events = listOf(ev(150), ev(400))),
             TimelineSession("app", true, events = listOf(ev(300))),
         ))
-        val data = KpiData(0, turnsToday = listOf(KpiSessionTurns("joyconceptstore", joy)))
-        assertEquals(listOf("joyconceptstore", "supervisor", "app"), SessionK.todaySessions(page, data, 100))
+        val data = KpiData(0, turnsToday = listOf(KpiSessionTurns("fioreria", fiori)))
+        assertEquals(listOf("fioreria", "supervisor", "app"), SessionK.todaySessions(page, data, 100))
         assertEquals(emptyList<String>(), SessionK.todaySessions(null, null, 100))
     }
 

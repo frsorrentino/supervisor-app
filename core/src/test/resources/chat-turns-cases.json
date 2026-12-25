@@ -240,7 +240,7 @@
     {
      "id": "a2",
      "role": "assistant",
-     "text": "Ho visto l'avviso di joy: il backup è finito.\nEsito: backup verificato",
+     "text": "Ho visto l'avviso di fiori: il backup è finito.\nEsito: backup verificato",
      "at": 500,
      "turn": {
       "started": 495,

@@ -3,7 +3,7 @@
 
 export type SessionState = 'waiting' | 'busy' | 'idle' | 'awaiting' | 'gone'
 /**
- * La regola unica di «al lavoro» (app-awaiting-uniforme-15-11, seguito della segnalazione di Franz del 15/11 07:58 su joy): il relay dà
+ * La regola unica di «al lavoro» (app-awaiting-uniforme-15-11, seguito della segnalazione di Franz del 15/11 07:58 su una sessione): il relay dà
  * `awaiting` prima di `busy` quando Franz ha scritto alla sessione, e da lì il turno è suo. Chi lavora e intanto aspetta Franz (domanda,
  * needs_you) è ferma: lo decide chi chiama, con `waitingSince`. Lo stesso in Model.kt (`SessionState.atWork`).
  */

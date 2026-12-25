@@ -28,11 +28,11 @@ class FavoritesGoldenTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "it"), theme = "android:Theme.Material.NoActionBar")
 
     private val w = "/home/franz/Desktop/workspaces/personali"
-    private val kids = listOf("accordo-bonario-02-07-26", "energy-manager", "canile", "parere-cct", "derattizzazione", "regione-perizia-2-19-11-26")
-        .map { n -> FavoriteChild("$w/antonietta/$n", n, open = n == "accordo-bonario-02-07-26", session = if (n == "accordo-bonario-02-07-26") n else null) }
+    private val kids = listOf("accordo-lotto-7", "piano-luci", "vivaio", "parere-tetto", "manutenzione-verde", "sopralluogo-ponte-nord-2")
+        .map { n -> FavoriteChild("$w/pratiche-demo/$n", n, open = n == "accordo-lotto-7", session = if (n == "accordo-lotto-7") n else null) }
     private val favs = listOf(
         Favorite("$w/supervisor-app", "supervisor-app", open = true, session = "supervisor-app"),
-        Favorite("$w/antonietta", "antonietta", group = true, children = kids),
+        Favorite("$w/pratiche-demo", "pratiche-demo", group = true, children = kids),
         Favorite("$w/tema-plasma", "tema-plasma"),
         Favorite("$w/vecchio", "vecchio", missing = true),
     )
@@ -40,7 +40,7 @@ class FavoritesGoldenTest {
         v = 1, ts = 0, host = "yoga", ops = listOf("launch", "reopen", "fav_add", "fav_remove", "project_new"), favorites = favs,
         sessions = listOf(
             Session(id = "a", name = "supervisor-app", account = "personale", project = "personali/supervisor-app", state = SessionState.BUSY, since = 0),
-            Session(id = "b", name = "accordo-bonario-02-07-26", account = "personale", project = "personali/antonietta/accordo-bonario-02-07-26", state = SessionState.IDLE, since = 0),
+            Session(id = "b", name = "accordo-lotto-7", account = "personale", project = "personali/pratiche-demo/accordo-lotto-7", state = SessionState.IDLE, since = 0),
         ),
     )
 

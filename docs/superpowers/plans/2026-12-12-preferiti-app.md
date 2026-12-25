@@ -9,8 +9,8 @@
 **Tech Stack:** Svelte 5 e vitest (web, vitest solo su win); Kotlin, kotlinx.serialization e Compose (core, mobile); test unitari JVM in `core`; Paparazzi in CI.
 
 **Spec:**
-- `/home/franz/Desktop/workspaces/.claude/proposte/2026-12-11-app-antonietta-design.md` (§1, «Ordine» passo 1);
-- `/home/franz/Desktop/workspaces/.claude/proposte/2026-12-11-app-antonietta-piano.md` (compito 2);
+- `/home/franz/Desktop/workspaces/.claude/proposte/2026-12-11-app-pratiche-design.md` (§1, «Ordine» passo 1);
+- `/home/franz/Desktop/workspaces/.claude/proposte/2026-12-11-app-pratiche-piano.md` (compito 2);
 - bozze in `docs/mockup/2026-12-11-preferiti/`: `gruppo-b-foglio.png`, `aggiungi.png`, `togli.png`.
 
 ## Global Constraints
@@ -36,7 +36,7 @@
 
 1. **Preferito sparito (`missing: true`).** Atteso: riga attenuata con «cartella non trovata». Il tocco non lancia; si può solo togliere. Test `missingNotLaunchable` in Task 2.
 2. **Sessione chiusa con lo stesso nome ma un'altra cartella.** Atteso: `reopen` solo se la cartella della sessione è proprio quella del preferito. Il confronto è `path.endsWith('/' + project)` su un confine di cartella (`/a/b-c` non combacia con `b`). Test `reopenOnlySameFolder` in Task 2.
-3. **Ricerca nel gruppo con maiuscole e trattini.** Atteso: «Accordo» trova `accordo-bonario-02-07-26`, e l'ordine resta quello del relay. Test `childrenFilterKeepsOrder` in Task 2.
+3. **Ricerca nel gruppo con maiuscole e trattini.** Atteso: «Accordo» trova `accordo-lotto-7`, e l'ordine resta quello del relay. Test `childrenFilterKeepsOrder` in Task 2.
 4. **Cartella madre già radice.** Atteso: niente «Aggiungi <madre>» se la madre è in `state.project_parents` o è la radice del workspace (es. `personali`). Test `parentOfferSkipsRoots` in Task 2.
 5. **Relay vecchio.** Atteso: senza `fav_add` in `ops` né sezione né voci; con `fav_add` e senza `favorites` la sezione non compare, mentre le voci di menu sì. Test `absentFieldMeansEmpty` in Task 1.
 
@@ -94,8 +94,8 @@
   - `tapLaunchWithoutReopenOp`;
   - `groupAlwaysGroup`;
   - `missingNotLaunchable`;
-  - `childrenFilterKeepsOrder`: «ACC» su `[canile, accordo-bonario-02-07-26, parere-acc]` dà `[accordo-bonario-02-07-26, parere-acc]`;
-  - `parentOfferSkipsRoots`: madre `/w/personali` con `project_parents = ['/w/personali/']` dà null, `/w/personali/antonietta` dà il percorso;
+  - `childrenFilterKeepsOrder`: «ACC» su `[vivaio, accordo-lotto-7, parere-acc]` dà `[accordo-lotto-7, parere-acc]`;
+  - `parentOfferSkipsRoots`: madre `/w/personali` con `project_parents = ['/w/personali/']` dà null, `/w/personali/pratiche-demo` dà il percorso;
   - `parentOfferNullWhenAlreadyGroup`;
   - `absentFieldMeansEmpty`.
 - [ ] Step 2: i test falliscono. Web su win (`npx vitest run src/lib/favorites.test.ts`), Kotlin su win (`gradlew :core:test --tests '*FavoritesTest*'`).
@@ -126,7 +126,7 @@
 - [ ] Step 1: test `sessionMenu`: `fav` dopo `follow` con `canFav`; nessuna voce senza `fav_add` in `ops`; `fav_parent` solo con `parentOffer`.
 - [ ] Step 2: rosso, poi il codice di `sessionMenu`, poi verde.
 - [ ] Step 3: la sezione in `Home.svelte`, la stellina con `scrollIntoView({block:'start', behavior: reducedMotion() ? 'auto' : 'smooth'})` sul blocco `data-testid="home-preferiti"` (aprendo prima Sessioni se è chiusa), `FavRows`, `FavGroupSheet`, la stella in `Launch`. L'aggiunta passa da `tr.send(newCmd('fav_add', null, path, undefined, undefined, { group }))`, con avviso `favAdded` e Annulla che manda `fav_remove`. Su ko, il testo del relay.
-- [ ] Step 4: demo. In `demoTransport.ts` `fav_add` e `fav_remove` cambiano `favorites` dello stato demo, e lo stato demo ha due preferiti e il gruppo `antonietta` con 7 figli (i nomi delle bozze).
+- [ ] Step 4: demo. In `demoTransport.ts` `fav_add` e `fav_remove` cambiano `favorites` dello stato demo, e lo stato demo ha due preferiti e il gruppo `pratiche-demo` con 7 figli (i nomi delle bozze).
 - [ ] Step 5: a larghezza di telefono (412) sulla build demo, in headless su win o in CI, mai sul Chromebook. Guardo la sezione, la stellina, il foglio e la ricerca, e la stella in Lancia: PNG confrontati con le bozze.
 - [ ] Step 6: `npx vitest run` e `npm run check` su win, verdi. Commit `feat(web): Preferiti at the end of Sessioni … (app-preferiti-12-12)`.
 
@@ -152,6 +152,6 @@
 - [ ] Step 3: `supervisor task wait-ok` di prova, a larghezza di telefono. Franz:
   - aggiunge una voce con la stella in Lancia e la vede in «Preferiti»;
   - tocca la stellina di Sessioni e arriva alla sezione;
-  - apre il gruppo antonietta e cerca;
+  - apre il gruppo pratiche-demo e cerca;
   - toglie una voce tenendola premuta.
 - [ ] Step 4: con l'ok di Franz, `supervisor task done app-preferiti-12-12`.

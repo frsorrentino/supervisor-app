@@ -9,11 +9,11 @@ describe('file sparito dal PC', () => {
     expect(fileGone(null)).toBe(false)
   })
   it("il nome è l'ultima parte del percorso", () =>
-    expect(fileName('rino/legale/reinvio-Provincia-2026-11/Verbale-prescrizione-06-2025_pag1_scanner.pdf')).toBe('Verbale-prescrizione-06-2025_pag1_scanner.pdf'))
+    expect(fileName('giardino/carte/secondo-Invio-2031-04/Catalogo-primavera-06-2030_pag1_scanner.pdf')).toBe('Catalogo-primavera-06-2030_pag1_scanner.pdf'))
   it('resta segnato per sessione e percorso', () => {
     const g = new GoneFiles()
-    g.add('legale', 'a/b.pdf')
-    expect(g.has('legale', 'a/b.pdf')).toBe(true)
+    g.add('carte', 'a/b.pdf')
+    expect(g.has('carte', 'a/b.pdf')).toBe(true)
     expect(g.has('altro', 'a/b.pdf')).toBe(false)
   })
 })

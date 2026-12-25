@@ -336,7 +336,7 @@ export function world(now: number): World {
     favorites: [
       { path: '/home/demo/workspaces/work/storefront', name: 'storefront', group: false, open: true, session: 'storefront' },
       { path: '/home/demo/workspaces/personal/pratiche', name: 'pratiche', group: true, open: false, session: null,
-        children: ['accordo-bonario-02-07-26', 'energy-manager', 'canile', 'parere-cct', 'derattizzazione', 'regione-perizia-2-19-11-26', 'verifica-impianti']
+        children: ['accordo-lotto-7', 'piano-luci', 'vivaio', 'parere-tetto', 'manutenzione-verde', 'sopralluogo-ponte-nord-2', 'verifica-impianti']
           .map(n => ({ path: `/home/demo/workspaces/personal/pratiche/${n}`, name: n, open: false, session: null })) },
       { path: '/home/demo/workspaces/personal/docs-site', name: 'docs-site', group: false, open: false, session: null },
     ],
@@ -541,7 +541,7 @@ https://supervisor.example.com/#/attesa/w00000000c3`, t0 + 175),
     { state: 'sospeso', scope: 'agenzia', blocks: 'terzi', title: en ? 'Staging of storefront not reachable from the CLI' : 'Lo staging di storefront non si raggiunge dalla CLI', ref: '', until: isoDay(now + 5 * 86400), key: 'd5' },
     { state: 'aperto', scope: 'agenzia', blocks: 'terzi', title: en ? 'Client answer on the domain' : 'Risposta del cliente sul dominio', ref: '', key: 'd6' },
     // Un titolo lungo con un progetto lungo: il progetto cede il posto al titolo (web-plancia-j2-ripasso-06-11).
-    { state: 'aperto', scope: 'joyconceptstore-com', blocks: 'claude', title: en ? 'Joy: October SEO batch, skipped, and its report' : 'Joy: lotto SEO di ottobre, saltato, e il suo report', ref: '', key: 'd8' },
+    { state: 'aperto', scope: 'fioreria-di-esempio', blocks: 'claude', title: en ? 'Flowers: October SEO batch, skipped, and its report' : 'Fiori: lotto SEO di ottobre, saltato, e il suo report', ref: '', key: 'd8' },
     { state: 'fatto', scope: 'postazione', blocks: 'nessuno', title: en ? 'Backups of the workstation every night' : 'Backup della postazione ogni notte', ref: 'crontab', key: 'd7' },
   ] }
 

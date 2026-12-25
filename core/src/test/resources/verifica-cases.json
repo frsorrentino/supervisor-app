@@ -16,7 +16,7 @@
   "ko": [], "red": []
  },
  "cases": [
-  {"name": "la sessione è aperta: le prove nella sua scheda, in Verifica la riga che porta lì", "live": ["win:supervisor-app", "rendicontazione-ak"], "outside": [], "rows": [["win:supervisor-app", 5]], "outsideEmpty": true},
-  {"name": "la sessione è chiusa: le prove in Verifica, per versione", "live": ["rendicontazione-ak"], "outside": [1290, 1291, 1292, 1293, 1260], "rows": [], "outsideEmpty": false}
+  {"name": "la sessione è aperta: le prove nella sua scheda, in Verifica la riga che porta lì", "live": ["win:supervisor-app", "inventario-serra"], "outside": [], "rows": [["win:supervisor-app", 5]], "outsideEmpty": true},
+  {"name": "la sessione è chiusa: le prove in Verifica, per versione", "live": ["inventario-serra"], "outside": [1290, 1291, 1292, 1293, 1260], "rows": [], "outsideEmpty": false}
  ]
 }

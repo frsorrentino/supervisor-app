@@ -14,7 +14,7 @@ class DomandaChiusaTest {
     }
 
     @Test fun ilTestoItalianoDelRelayAncheVaInSilenzio() {
-        // Il banner di Franz alle 16:55, sul link vecchio di una carta di wesud sostituita alle 16:05.
+        // Il banner di Franz alle 16:55, sul link vecchio di una carta di un'altra sessione sostituita alle 16:05.
         assertTrue(WaitGone.gone("waf1a079167: questa domanda non aspetta più (chiusa o già risposta)"))
     }
 

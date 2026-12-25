@@ -19,7 +19,7 @@ import org.junit.Test
 
 /**
  * app-per-te-ordine-23-11 (Franz 23/11 19:00 e 19:01; contratto 1.160), sulla segnalazione delle 19:01: in alto, aperte, le carte che
- * bloccano un lavoro, ognuna con la sua sessione; sotto albo-crotone con le cinque pause di Albo Chiaro, chiuso, col numero e da
+ * bloccano un lavoro, ognuna con la sua sessione; sotto orto-sociale con le cinque pause di Orto Sociale, chiuso, col numero e da
  * quanto, e la freccia. A 360 dp col testo normale e grande.
  */
 abstract class PerTeOrderShots(scale: Float) {
@@ -33,8 +33,8 @@ abstract class PerTeOrderShots(scale: Float) {
     private val waits = listOf(
         w("s1", "storefront", "Carrello sul telefono", "Dove stanno il totale e il tasto Paga", now - 540, "choice", "choose", "Scegli", true),
         w("s2", "atlas-shop", "Totali del carrello", "Apri gli esiti di oggi", now - 3600, "prova", "verify", "Va", true),
-    ) + listOf("Albo Chiaro fase 3", "Albo Chiaro fase 2", "Albo Chiaro, Regione", "Albo Chiaro fase 1", "Albo Chiaro, Provincia").mapIndexed { i, t ->
-        w("a$i", "albo-crotone", t, "Albo Chiaro sospeso dal 18/10", now - 36 * day + i, "pausa", "decide", "Rispondi")
+    ) + listOf("Orto Sociale fase 3", "Orto Sociale fase 2", "Orto Sociale, Semina", "Orto Sociale fase 1", "Orto Sociale, Raccolto").mapIndexed { i, t ->
+        w("a$i", "orto-sociale", t, "Orto Sociale sospeso dal 18/10", now - 36 * day + i, "pausa", "decide", "Rispondi")
     }
 
     @Test fun ordered() = paparazzi.snapshot {

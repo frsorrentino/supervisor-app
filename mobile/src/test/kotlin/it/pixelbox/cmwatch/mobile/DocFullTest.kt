@@ -48,7 +48,7 @@ class DocFullTest {
     """.trimIndent()
 
     @Test fun markdownIsRenderedWhole() = paparazzi.snapshot {
-        CmPhoneTheme(still = true) { DocFullBody(plan, "2026-12-11-app-antonietta-piano.md", MediaPreview.TextView.MARKDOWN) {} }
+        CmPhoneTheme(still = true) { DocFullBody(plan, "2026-12-11-app-pratiche-piano.md", MediaPreview.TextView.MARKDOWN) {} }
     }
 
     @Test fun plainTextStaysMonospaced() = paparazzi.snapshot {
@@ -58,7 +58,7 @@ class DocFullTest {
     // app-documenti-play-12-12 (Franz 12/12 09:31: «espandi ok ma serve tasto play»): con la voce, il ▶ in testata accanto alla ×.
     @Test fun playBesideTheClose() = paparazzi.snapshot {
         CmPhoneTheme(still = true) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalSpeakText provides {}) { DocFullBody(plan, "2026-12-11-app-antonietta-piano.md", MediaPreview.TextView.MARKDOWN) {} }
+            androidx.compose.runtime.CompositionLocalProvider(LocalSpeakText provides {}) { DocFullBody(plan, "2026-12-11-app-pratiche-piano.md", MediaPreview.TextView.MARKDOWN) {} }
         }
     }
 
@@ -68,7 +68,7 @@ class DocFullTest {
             val blocks = { t: String -> it.pixelbox.cmwatch.rules.AnswerText.blocks(it.pixelbox.cmwatch.rules.MarkdownTable.spoken(t)) }
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalSpeakText provides {}, LocalSpeaking provides plan, LocalBlocksOf provides blocks, LocalSpeakingBlock provides 2, LocalSpeakFrom provides { _, _ -> },
-            ) { DocFullBody(plan, "2026-12-11-app-antonietta-piano.md", MediaPreview.TextView.MARKDOWN) {} }
+            ) { DocFullBody(plan, "2026-12-11-app-pratiche-piano.md", MediaPreview.TextView.MARKDOWN) {} }
         }
     }
 }

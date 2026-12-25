@@ -1,4 +1,4 @@
-/* Le parti comuni alle bozze D-G: la testa della carta col turno più nuovo di joyconceptstore (19/11, 16:40, 25 min). */
+/* Le parti comuni alle bozze D-G: la testa della carta col turno più nuovo di fioreria (19/11, 16:40, 25 min). */
 .turns{display:flex;flex-direction:column}
 .turn{display:grid;grid-template-columns:44px 16px 52px 1fr 10px;align-items:center;gap:6px;min-height:44px}
 .turn .t{font:500 14px/1 var(--mono);color:var(--tx2)}

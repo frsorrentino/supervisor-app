@@ -99,7 +99,7 @@ describe('un testo lungo si legge intero', () => {
     expect(lines.split('\n')).toHaveLength(12)
     expect(more).toBe(true)
     expect(textView('text/markdown', 'piano.md')).toBe('markdown')
-    expect(textView(null, '/x/2026-12-11-app-antonietta-piano.md')).toBe('markdown')
+    expect(textView(null, '/x/2026-12-11-app-pratiche-piano.md')).toBe('markdown')
     expect(textView('application/octet-stream', 'NOTE.MARKDOWN')).toBe('markdown')
   })
   it('gli altri testi a caratteri fissi; pagine e binari no', () => {

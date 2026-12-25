@@ -8,7 +8,7 @@
 
 **Tecnologie:** Kotlin core + Compose (telefono), Svelte 5 (web), `io.nayuki:qrcodegen` già nel telefono, `qrcode-generator` (MIT, senza dipendenze) nella web.
 
-**Spec:** `/home/franz/Desktop/workspaces/.claude/proposte/2026-12-11-app-antonietta-design.md` (§1, §5, §6) e `…-piano.md` (compito 5); contratto in `../supervisor/details/relay.md`, «Contract 1.177»; bozze in `docs/mockup/2026-12-11-ospite-home/` (`home-a-elenco`, `franz-condividi`, `franz-qr`, `franz-accessi`, `ospite-impostazioni`).
+**Spec:** `/home/franz/Desktop/workspaces/.claude/proposte/2026-12-11-app-pratiche-design.md` (§1, §5, §6) e `…-piano.md` (compito 5); contratto in `../supervisor/details/relay.md`, «Contract 1.177»; bozze in `docs/mockup/2026-12-11-ospite-home/` (`home-a-elenco`, `franz-condividi`, `franz-qr`, `franz-accessi`, `ospite-impostazioni`).
 
 ## Vincoli globali
 

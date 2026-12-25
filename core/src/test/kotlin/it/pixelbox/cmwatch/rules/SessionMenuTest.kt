@@ -107,30 +107,30 @@ class SessionMenuTest {
 
     // app-preferiti-12-12: gli stessi casi di sessionMenu.test.ts.
     private val w = "/home/franz/Desktop/workspaces"
-    private fun favSt(vararg ss: Session, ops: List<String> = listOf("fav_add", "fav_remove"), projects: List<it.pixelbox.cmwatch.contract.Project> = listOf(it.pixelbox.cmwatch.contract.Project("$w/personali/antonietta/canile", "canile", "personale")), favorites: List<it.pixelbox.cmwatch.contract.Favorite>? = null) =
+    private fun favSt(vararg ss: Session, ops: List<String> = listOf("fav_add", "fav_remove"), projects: List<it.pixelbox.cmwatch.contract.Project> = listOf(it.pixelbox.cmwatch.contract.Project("$w/personali/pratiche-demo/vivaio", "vivaio", "personale")), favorites: List<it.pixelbox.cmwatch.contract.Favorite>? = null) =
         State(v = 1, ts = 0, host = "pc", sessions = ss.toList(), ops = ops, projects = projects, favorites = favorites, projectParents = listOf("$w/personali/"))
-    private fun canile() = Session(id = "canile", name = "canile", account = "personale", project = "personali/antonietta/canile", state = SessionState.IDLE, since = 0)
+    private fun vivaio() = Session(id = "vivaio", name = "vivaio", account = "personale", project = "personali/pratiche-demo/vivaio", state = SessionState.IDLE, since = 0)
 
     @Test fun favouritesAfterFollowWithTheParentAsAGroup() {
-        val c = canile()
+        val c = vivaio()
         val m = SessionMenu.entries(c, favSt(c))
         assertEquals(listOf(Kind.FOLLOW, Kind.FAV, Kind.FAV_PARENT), kinds(m))
-        assertEquals("$w/personali/antonietta/canile", m[1].path)
+        assertEquals("$w/personali/pratiche-demo/vivaio", m[1].path)
         assertEquals(false, m[1].on)
-        assertEquals("$w/personali/antonietta", m[2].path)
+        assertEquals("$w/personali/pratiche-demo", m[2].path)
     }
 
     @Test fun noFavouritesWithoutTheOpOrThePath() {
-        val c = canile()
+        val c = vivaio()
         assertEquals(listOf(Kind.FOLLOW), kinds(SessionMenu.entries(c, favSt(c, ops = listOf("launch")))))
         assertEquals(listOf(Kind.FOLLOW), kinds(SessionMenu.entries(c, favSt(c, projects = emptyList()))))
     }
 
     @Test fun alreadyAFavouriteAndTheParentAlreadyAGroup() {
-        val c = canile()
+        val c = vivaio()
         val favs = listOf(
-            it.pixelbox.cmwatch.contract.Favorite("$w/personali/antonietta", "antonietta", group = true),
-            it.pixelbox.cmwatch.contract.Favorite("$w/personali/antonietta/canile", "canile"),
+            it.pixelbox.cmwatch.contract.Favorite("$w/personali/pratiche-demo", "pratiche-demo", group = true),
+            it.pixelbox.cmwatch.contract.Favorite("$w/personali/pratiche-demo/vivaio", "vivaio"),
         )
         val m = SessionMenu.entries(c, favSt(c, favorites = favs))
         assertEquals(listOf(Kind.FOLLOW, Kind.FAV), kinds(m))

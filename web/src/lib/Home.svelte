@@ -931,7 +931,7 @@
   const tcu = $derived(toccaCounts(st, unified ? openWaits() : null))
   const hasProve = $derived(unified ? tcu.prove > 0 : !!st.prove && st.prove.n + st.prove.ko + st.prove.red > 0)
   // Il progetto accanto al titolo di un compito cede il posto al titolo: se il titolo non ci sta intero, il progetto non si
-  // vede (web-plancia-j2-ripasso-06-11: «Joy: lotto SE» sotto «joyconceptstore-com»; ctxRoom della scheda del tablet).
+  // vede (web-plancia-j2-ripasso-06-11: «Fiori: lotto SE» sotto «fioreria-di-esempio»; ctxRoom della scheda del tablet).
   function metaRoom(el: HTMLElement) {
     const name = el.parentElement?.querySelector<HTMLElement>('.name')
     if (!name || typeof ResizeObserver !== 'function') return

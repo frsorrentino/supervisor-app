@@ -83,7 +83,7 @@ class MediaPreviewTest {
         assertEquals(12, lines.split('\n').size)
         assertTrue("l'anteprima è tagliata", more)
         assertEquals(MediaPreview.TextView.MARKDOWN, MediaPreview.textView("text/markdown", "piano.md"))
-        assertEquals(MediaPreview.TextView.MARKDOWN, MediaPreview.textView(null, "/x/2026-12-11-app-antonietta-piano.md"))
+        assertEquals(MediaPreview.TextView.MARKDOWN, MediaPreview.textView(null, "/x/2026-12-11-app-pratiche-piano.md"))
         assertEquals(MediaPreview.TextView.MARKDOWN, MediaPreview.textView("application/octet-stream", "NOTE.MARKDOWN"))
     }
 

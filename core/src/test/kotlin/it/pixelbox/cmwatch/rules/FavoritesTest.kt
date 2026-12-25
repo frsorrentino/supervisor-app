@@ -17,13 +17,13 @@ import org.junit.Test
 class FavoritesTest {
     private val w = "/home/franz/Desktop/workspaces"
     private val kids = listOf(
-        FavoriteChild("$w/personali/antonietta/accordo-bonario-02-07-26", "accordo-bonario-02-07-26", open = true, session = "accordo-bonario-02-07-26"),
-        FavoriteChild("$w/personali/antonietta/energy-manager", "energy-manager"),
-        FavoriteChild("$w/personali/antonietta/canile", "canile"),
+        FavoriteChild("$w/personali/pratiche-demo/accordo-lotto-7", "accordo-lotto-7", open = true, session = "accordo-lotto-7"),
+        FavoriteChild("$w/personali/pratiche-demo/piano-luci", "piano-luci"),
+        FavoriteChild("$w/personali/pratiche-demo/vivaio", "vivaio"),
     )
     private val favs = listOf(
         Favorite("$w/personali/supervisor-app", "supervisor-app", open = true, session = "supervisor-app"),
-        Favorite("$w/personali/antonietta", "antonietta", group = true, children = kids),
+        Favorite("$w/personali/pratiche-demo", "pratiche-demo", group = true, children = kids),
         Favorite("$w/personali/tema-plasma", "tema-plasma"),
         Favorite("$w/personali/vecchio", "vecchio", missing = true),
     )
@@ -36,7 +36,7 @@ class FavoritesTest {
         assertEquals(emptyList<Favorite>(), Favorites.favoritesOf(st(ops = listOf("launch"))))
         assertTrue(Favorites.canFav(st(favorites = null)))
         assertEquals(emptyList<Favorite>(), Favorites.favoritesOf(st(favorites = null)))
-        assertEquals(listOf("supervisor-app", "antonietta", "tema-plasma", "vecchio"), Favorites.favoritesOf(st()).map { it.name })
+        assertEquals(listOf("supervisor-app", "pratiche-demo", "tema-plasma", "vecchio"), Favorites.favoritesOf(st()).map { it.name })
         assertTrue(Favorites.isFav(st(), "$w/personali/tema-plasma"))
         assertFalse(Favorites.isFav(st(), "$w/personali/altro"))
     }
@@ -62,35 +62,35 @@ class FavoritesTest {
 
     @Test fun groupAlwaysGroup() {
         assertEquals(Tap.Group, Favorites.tapOf(st(), favs[1]))
-        assertEquals(Tap.Group, Favorites.tapOf(st(), favs[1].copy(open = true, session = "antonietta")))
+        assertEquals(Tap.Group, Favorites.tapOf(st(), favs[1].copy(open = true, session = "pratiche-demo")))
     }
 
     @Test fun missingNotLaunchable() = assertEquals(Tap.Missing, Favorites.tapOf(st(), favs[3]))
 
     @Test fun aChildBehavesLikeAnEntry() {
-        assertEquals(Tap.Open("accordo-bonario-02-07-26"), Favorites.tapOf(st(), kids[0]))
-        assertEquals(Tap.Launch("$w/personali/antonietta/canile", "canile"), Favorites.tapOf(st(), kids[2]))
+        assertEquals(Tap.Open("accordo-lotto-7"), Favorites.tapOf(st(), kids[0]))
+        assertEquals(Tap.Launch("$w/personali/pratiche-demo/vivaio", "vivaio"), Favorites.tapOf(st(), kids[2]))
     }
 
     @Test fun childrenFilterKeepsOrder() {
-        val k = listOf("canile", "accordo-bonario-02-07-26", "parere-acc").map { FavoriteChild("/x/$it", it) }
-        assertEquals(listOf("accordo-bonario-02-07-26", "parere-acc"), Favorites.filterChildren(k, "ACC").map { it.name })
+        val k = listOf("vivaio", "accordo-lotto-7", "parere-acc").map { FavoriteChild("/x/$it", it) }
+        assertEquals(listOf("accordo-lotto-7", "parere-acc"), Favorites.filterChildren(k, "ACC").map { it.name })
         assertEquals(k, Favorites.filterChildren(k, "  "))
     }
 
     @Test fun parentOfferSkipsRoots() {
         val s = st(favorites = emptyList())
         assertNull(Favorites.parentOffer(s, "$w/personali/tema-plasma"))
-        assertEquals("$w/personali/antonietta", Favorites.parentOffer(s, "$w/personali/antonietta/canile"))
+        assertEquals("$w/personali/pratiche-demo", Favorites.parentOffer(s, "$w/personali/pratiche-demo/vivaio"))
         assertNull(Favorites.parentOffer(s, "$w/personali"))
     }
 
-    @Test fun parentOfferNullWhenAlreadyGroup() = assertNull(Favorites.parentOffer(st(), "$w/personali/antonietta/canile"))
+    @Test fun parentOfferNullWhenAlreadyGroup() = assertNull(Favorites.parentOffer(st(), "$w/personali/pratiche-demo/vivaio"))
 
     @Test fun sessionPathFromProjectsOrFavorites() {
         val s = st(projects = listOf(Project("$w/personali/tema-plasma", "tema-plasma", "personale")))
         assertEquals("$w/personali/tema-plasma", Favorites.sessionPath(s, sess("tema-plasma", "personali/tema-plasma", SessionState.IDLE)))
-        assertEquals("$w/personali/antonietta/canile", Favorites.sessionPath(s, sess("canile", "personali/antonietta/canile", SessionState.IDLE)))
+        assertEquals("$w/personali/pratiche-demo/vivaio", Favorites.sessionPath(s, sess("vivaio", "personali/pratiche-demo/vivaio", SessionState.IDLE)))
         assertNull(Favorites.sessionPath(s, sess("x", "personali/sconosciuta", SessionState.IDLE)))
     }
 }

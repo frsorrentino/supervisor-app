@@ -20,8 +20,8 @@ describe('Oggi · quota per sessione (contratto 1.84, B5)', () => {
   })
   it('la stessa sessione su due account: chiavi distinte (each_key_duplicate in home, 17/12)', () => {
     const r = usageRows([
-      { session: 'bisceglie1896.it', account: 'personale', tokens: 65, share: 0.38 },
-      { session: 'bisceglie1896.it', account: 'professionale', tokens: 65, share: 0.786 },
+      { session: 'bottega.example', account: 'personale', tokens: 65, share: 0.38 },
+      { session: 'bottega.example', account: 'professionale', tokens: 65, share: 0.786 },
       { session: 'master', account: 'personale', tokens: 35, share: 0.208 },
     ])!
     const keys = r.rows.map(u => u.key)

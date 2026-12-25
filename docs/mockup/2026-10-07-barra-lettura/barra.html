@@ -58,15 +58,15 @@ const playIc = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v
 const stopIc = '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="6" width="12" height="12" rx="2" fill="#A8C7FA"/></svg>'
 const voiceIc = '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="9" cy="8" r="3.5" fill="#F2F4F7"/><path d="M2.5 19c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5z" fill="#F2F4F7"/><path d="M17 6.5a5 5 0 0 1 0 7M19.5 4a8.5 8.5 0 0 1 0 12" stroke="#F2F4F7" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'
 const chat = `
-  <div class="top"><span style="font-size:22px">←</span><span class="dot"></span><b>rino</b></div>
+  <div class="top"><span style="font-size:22px">←</span><span class="dot"></span><b>giardino</b></div>
   <div class="meta"><span>Fable 5.1 · max ▾</span><span>5h 8%</span><span>ctx 27%</span></div>
   <div class="chat">
-    <div class="me">Riassumi il verbale del 03/03</div>
-    <p>Il verbale del 03/03/2025 descrive il sopralluogo sul tratto della condotta vicino alla rete fognaria cittadina.</p>
-    <p class="reading">La relazione del CNR ricorda che la condotta di scarico era già segnalata nel 2019 e che il tratto finale non è mai stato collaudato.</p>
-    <p>Restano da recuperare due allegati: l'avviso 692191_107 e il verbale di identificazione.</p>
+    <div class="me">Riassumi la relazione di marzo</div>
+    <p>La relazione di marzo descrive il giro sul tratto della pista ciclabile vicino al parco della città.</p>
+    <p class="reading">La guida del parco ricorda che la fontana di pietra era già segnata nel 2019 e che il sentiero finale non è mai stato completato.</p>
+    <p>Restano da recuperare due allegati: la mappa dei sentieri e l'elenco delle piante.</p>
   </div>
-  <div class="composer"><span class="plus">+</span>Scrivi a rino</div>`
+  <div class="composer"><span class="plus">+</span>Scrivi a giardino</div>`
 function slider(val) {
   // 0,5× .. 2×: posizione in percentuale della corsa
   const p = (x) => ((x - 0.5) / 1.5) * 100
@@ -82,12 +82,12 @@ function slider(val) {
 let html = ''
 if (v === 'lettura') html = chat + `<div class="bar">
     <div class="bars"><i></i><i></i><i></i></div>
-    <div class="txt"><div class="src">rino</div><div class="exc">La relazione del CNR ricorda</div></div>
+    <div class="txt"><div class="src">giardino</div><div class="exc">La guida del parco ricorda</div></div>
     <div class="pill">1,5×</div><div class="pill">${voiceIc}</div>
     <div class="ib tonal" title="Pausa">${pauseIc}</div><div class="ib">${stopIc}</div></div>`
 if (v === 'pausa') html = chat + `<div class="bar paused">
     <div class="bars"><i></i><i></i><i></i></div>
-    <div class="txt"><div class="src">in pausa</div><div class="exc">La relazione del CNR ricorda</div></div>
+    <div class="txt"><div class="src">in pausa</div><div class="exc">La guida del parco ricorda</div></div>
     <div class="pill">1,5×</div><div class="pill">${voiceIc}</div>
     <div class="ib play" title="Riprendi">${playIc}</div><div class="ib">${stopIc}</div></div>`
 if (v === 'velocita') html = chat + `<div class="bar">

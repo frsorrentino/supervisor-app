@@ -117,12 +117,12 @@ describe('E. pulizia', () => {
 })
 
 describe('closeStateOf', () => {
-  const base = { name: 'rino', state: 'idle', finished: false, duplicate_of: null } as unknown as Session
+  const base = { name: 'giardino', state: 'idle', finished: false, duplicate_of: null } as unknown as Session
   it('dice che chi ha finito è ancora aperta, con l\'ora del compito', () => {
     expect(closeStateOf({ ...base, finished: true, outcome: { at: 1000 } } as Session)).toEqual({ kind: 'finished', of: null, at: 1000 })
   })
   it('il doppione nomina la sessione originale', () => {
-    expect(closeStateOf({ ...base, duplicate_of: 'rino-1' })).toEqual({ kind: 'duplicate', of: 'rino-1', at: null })
+    expect(closeStateOf({ ...base, duplicate_of: 'giardino-1' })).toEqual({ kind: 'duplicate', of: 'giardino-1', at: null })
   })
   it('chi lavora o aspetta è al lavoro, prima di doppione e finita', () => {
     expect(closeStateOf({ ...base, state: 'busy', finished: true }).kind).toBe('working')

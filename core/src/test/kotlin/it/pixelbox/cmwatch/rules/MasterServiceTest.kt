@@ -119,7 +119,7 @@ class MasterServiceTest {
         val idle = field.copy(state = SessionState.IDLE, finished = false, duplicateOf = null)
         assertEquals(MasterService.CloseState.Kind.STILL, MasterService.closeState(idle).kind)
         assertEquals(MasterService.CloseState(MasterService.CloseState.Kind.FINISHED, at = 1000), MasterService.closeState(idle.copy(finished = true, outcome = Outcome("x", "x", 1000))))
-        assertEquals(MasterService.CloseState(MasterService.CloseState.Kind.DUPLICATE, of = "rino"), MasterService.closeState(idle.copy(duplicateOf = "rino")))
+        assertEquals(MasterService.CloseState(MasterService.CloseState.Kind.DUPLICATE, of = "giardino"), MasterService.closeState(idle.copy(duplicateOf = "giardino")))
         assertEquals(MasterService.CloseState.Kind.WORKING, MasterService.closeState(idle.copy(state = SessionState.BUSY, finished = true)).kind)
     }
 }

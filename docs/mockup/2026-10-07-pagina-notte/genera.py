@@ -114,7 +114,7 @@ TOP = f'''<div class="r1"><span class="back">{ic('back')}</span><span class="nam
 {ic('refresh')}</div><div class="sub">Dalle 00:33, ultimo tuo messaggio, alle 02:36 · 2 ore e 3 minuti</div>'''
 
 NEED = f'''<div class="grp">SERVE A TE</div>
-<div class="need"><span class="circ">{ic('ask', 22)}</span><span class="tx"><div class="t">fiscale</div>
+<div class="need"><span class="circ">{ic('ask', 22)}</span><span class="tx"><div class="t">giardino</div>
 <div class="s">Ferma: chiede «/clear» per ripartire</div></span><span class="fill">Manda /clear</span></div>'''
 
 CARDS_CLOSED = [
@@ -133,8 +133,8 @@ PROJ = '''<div class="grp">PROGETTI</div>
 <div class="pbar">''' + '<i style="background:#65C581"></i>' * 11 + '<i style="background:#8BB4F7"></i>' * 2 + '''</div>
 <div class="s">In corso: close sulle sessioni attaccate; rinomino in team-supervisor</div>
 <div class="s">Prossimo: release 0.6.10 pubblicata, permessi win aggiornati</div></div>
-<div class="proj"><div class="row1"><span class="t">fiscale</span><span class="when">nessuna parte</span></div>
-<div class="s" style="margin-top:6px">Aspetta: /clear · Prossimo: riscontro AdER sul fermo targa</div></div>'''
+<div class="proj"><div class="row1"><span class="t">giardino</span><span class="when">nessuna parte</span></div>
+<div class="s" style="margin-top:6px">Aspetta: /clear · Prossimo: scelta delle piante da ordinare</div></div>'''
 
 OPEN_JOB = f'''<div class="card open"><div class="head"><span class="circ">{ic('stop', 22)}</span><span class="tx">
  <div class="t">Nucleo live, prima esecuzione{kind(True)}</div>

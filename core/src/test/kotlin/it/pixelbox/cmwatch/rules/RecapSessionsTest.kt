@@ -17,7 +17,7 @@ class RecapSessionsTest {
 
         APERTE
 
-        ⚪ master (https://claude.ai/code/session_01B): La sessione rino è avviata, nuova.
+        ⚪ master (https://claude.ai/code/session_01B): La sessione giardino è avviata, nuova.
              ↳ prossimo: prova la casa dal vivo
 
         🟢 claude-master (https://claude.ai/code/session_01C): Contratto 1.26 fatto.
@@ -39,7 +39,7 @@ class RecapSessionsTest {
         assertEquals("ledger-api", waiting.name); assertEquals("🟧", waiting.icon); assertEquals("AskUserQuestion", waiting.tool)
         assertEquals("https://claude.ai/code/session_01A", waiting.url); assertEquals("Deploy ready, waiting for the client's ok.", waiting.detail)
         val master = v.sections[1].entries[0]
-        assertEquals("master", master.name); assertEquals("La sessione rino è avviata, nuova.", master.text); assertEquals("prova la casa dal vivo", master.next)
+        assertEquals("master", master.name); assertEquals("La sessione giardino è avviata, nuova.", master.text); assertEquals("prova la casa dal vivo", master.next)
         assertEquals(listOf("master", "claude-master"), v.sections[1].entries.map { e -> e.name })
         val closed = v.sections[2]
         assertEquals("sito.com", closed.entries.single().name); assertEquals("Pagina dei prezzi rifatta.", closed.entries.single().text)

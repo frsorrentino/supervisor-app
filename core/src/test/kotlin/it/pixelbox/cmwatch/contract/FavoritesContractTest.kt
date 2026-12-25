@@ -22,9 +22,9 @@ class FavoritesContractTest {
         {"v": 1, "ts": 0, "host": "yoga", "ops": ["launch", "reopen", "fav_add", "fav_remove", "close_duplicate"],
          "favorites": [
            {"path": "$w/personali/supervisor-app", "name": "supervisor-app", "group": false, "open": true, "session": "supervisor-app", "missing": null, "children": null},
-           {"path": "$w/personali/antonietta", "name": "antonietta", "group": true, "open": false, "session": null, "children": [
-             {"path": "$w/personali/antonietta/accordo-bonario-02-07-26", "name": "accordo-bonario-02-07-26", "open": true, "session": "accordo-bonario-02-07-26"},
-             {"path": "$w/personali/antonietta/canile", "name": "canile", "open": false, "session": null}]},
+           {"path": "$w/personali/pratiche-demo", "name": "pratiche-demo", "group": true, "open": false, "session": null, "children": [
+             {"path": "$w/personali/pratiche-demo/accordo-lotto-7", "name": "accordo-lotto-7", "open": true, "session": "accordo-lotto-7"},
+             {"path": "$w/personali/pratiche-demo/vivaio", "name": "vivaio", "open": false, "session": null}]},
            {"path": "$w/personali/vecchio", "name": "vecchio", "group": false, "open": false, "missing": true}
          ]}
     """.trimIndent()
@@ -44,8 +44,8 @@ class FavoritesContractTest {
     @Test fun favoritesParse() {
         val st = json.decodeFromString<State>(state)
         val f = st.favorites!!
-        assertEquals(listOf("supervisor-app", "antonietta", "vecchio"), f.map { it.name })
-        assertEquals(listOf("accordo-bonario-02-07-26", "canile"), f[1].children!!.map { it.name })
+        assertEquals(listOf("supervisor-app", "pratiche-demo", "vecchio"), f.map { it.name })
+        assertEquals(listOf("accordo-lotto-7", "vivaio"), f[1].children!!.map { it.name })
         assertTrue(f[1].group)
         assertNull("i null del relay non fanno cadere la lettura", f[0].children)
         assertEquals(true, f[2].missing)
@@ -58,9 +58,9 @@ class FavoritesContractTest {
     }
 
     @Test fun favAddEncodesGroup() {
-        val c = json.encodeToString(Cmd.serializer(), Cmd(id = "1", op = CmdOp.FAV_ADD, arg = "$w/personali/antonietta", issued = 0, by = "phone", group = true))
+        val c = json.encodeToString(Cmd.serializer(), Cmd(id = "1", op = CmdOp.FAV_ADD, arg = "$w/personali/pratiche-demo", issued = 0, by = "phone", group = true))
         assertTrue(c, "\"op\":\"fav_add\"" in c && "\"group\":true" in c)
-        val r = json.encodeToString(Cmd.serializer(), Cmd(id = "2", op = CmdOp.FAV_REMOVE, arg = "$w/personali/antonietta", issued = 0, by = "phone"))
+        val r = json.encodeToString(Cmd.serializer(), Cmd(id = "2", op = CmdOp.FAV_REMOVE, arg = "$w/personali/pratiche-demo", issued = 0, by = "phone"))
         assertTrue(r, "\"op\":\"fav_remove\"" in r && "group" !in r)
     }
 }

@@ -1,5 +1,5 @@
 // Le quattro fasi della chiusura con lo stesso testo; ogni bozza dà solo il contenitore e i tasti.
-const N = 'joyconceptstore-com'
+const N = 'fioreria-di-esempio'
 const I = {
   pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>',

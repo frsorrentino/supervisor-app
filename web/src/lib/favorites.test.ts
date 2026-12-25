@@ -18,7 +18,7 @@ describe('quali preferiti ci sono', () => {
     expect(favoritesOf(st({ ops: ['launch'] }))).toEqual([])
     expect(canFav(st({ favorites: undefined }))).toBe(true)
     expect(favoritesOf(st({ favorites: undefined }))).toEqual([])
-    expect(favoritesOf(st()).map(f => f.name)).toEqual(['supervisor-app', 'antonietta', 'tema-plasma', 'vecchio'])
+    expect(favoritesOf(st()).map(f => f.name)).toEqual(['supervisor-app', 'pratiche-demo', 'tema-plasma', 'vecchio'])
   })
   it('isFav guarda il percorso', () => {
     expect(isFav(st(), `${W}/personali/tema-plasma`)).toBe(true)
@@ -47,22 +47,22 @@ describe('cosa fa il tocco', () => {
   })
   it('un gruppo apre sempre il foglio, anche aperto (groupAlwaysGroup)', () => {
     expect(tapOf(st(), favs[1])).toEqual({ kind: 'group' })
-    expect(tapOf(st(), { ...favs[1], open: true, session: 'antonietta' })).toEqual({ kind: 'group' })
+    expect(tapOf(st(), { ...favs[1], open: true, session: 'pratiche-demo' })).toEqual({ kind: 'group' })
   })
   it('una cartella sparita non si lancia (missingNotLaunchable)', () => {
     expect(tapOf(st(), favs[3])).toEqual({ kind: 'missing' })
   })
   it('un figlio del gruppo si comporta come una voce', () => {
     const kids = favs[1].children!
-    expect(tapOf(st(), kids[0])).toEqual({ kind: 'open', session: 'accordo-bonario-02-07-26' })
-    expect(tapOf(st(), kids[2])).toEqual({ kind: 'launch', path: `${W}/personali/antonietta/canile`, name: 'canile' })
+    expect(tapOf(st(), kids[0])).toEqual({ kind: 'open', session: 'accordo-lotto-7' })
+    expect(tapOf(st(), kids[2])).toEqual({ kind: 'launch', path: `${W}/personali/pratiche-demo/vivaio`, name: 'vivaio' })
   })
 })
 
 describe('il foglio del gruppo', () => {
   it('la ricerca non guarda le maiuscole e tiene l\'ordine (childrenFilterKeepsOrder)', () => {
-    const kids = [{ name: 'canile' }, { name: 'accordo-bonario-02-07-26' }, { name: 'parere-acc' }].map(k => ({ ...k, path: `/x/${k.name}`, open: false }))
-    expect(filterChildren(kids, 'ACC').map(k => k.name)).toEqual(['accordo-bonario-02-07-26', 'parere-acc'])
+    const kids = [{ name: 'vivaio' }, { name: 'accordo-lotto-7' }, { name: 'parere-acc' }].map(k => ({ ...k, path: `/x/${k.name}`, open: false }))
+    expect(filterChildren(kids, 'ACC').map(k => k.name)).toEqual(['accordo-lotto-7', 'parere-acc'])
     expect(filterChildren(kids, '  ')).toEqual(kids)
   })
 })
@@ -71,16 +71,16 @@ describe('il menu della sessione', () => {
   it('la cartella madre come gruppo, non le radici (parentOfferSkipsRoots)', () => {
     const s = st({ favorites: [] })
     expect(parentOffer(s, `${W}/personali/tema-plasma`)).toBeNull()
-    expect(parentOffer(s, `${W}/personali/antonietta/canile`)).toBe(`${W}/personali/antonietta`)
+    expect(parentOffer(s, `${W}/personali/pratiche-demo/vivaio`)).toBe(`${W}/personali/pratiche-demo`)
     expect(parentOffer(s, `${W}/personali`)).toBeNull()
   })
   it('niente madre se è già un gruppo preferito (parentOfferNullWhenAlreadyGroup)', () => {
-    expect(parentOffer(st(), `${W}/personali/antonietta/canile`)).toBeNull()
+    expect(parentOffer(st(), `${W}/personali/pratiche-demo/vivaio`)).toBeNull()
   })
   it('il percorso di una sessione viene dai progetti o dai preferiti', () => {
     const s = st({ projects: [{ path: `${W}/personali/tema-plasma`, name: 'tema-plasma', account: 'personale' }] })
     expect(sessionPath(s, sess('tema-plasma', 'personali/tema-plasma', 'idle'))).toBe(`${W}/personali/tema-plasma`)
-    expect(sessionPath(s, sess('canile', 'personali/antonietta/canile', 'idle'))).toBe(`${W}/personali/antonietta/canile`)
+    expect(sessionPath(s, sess('vivaio', 'personali/pratiche-demo/vivaio', 'idle'))).toBe(`${W}/personali/pratiche-demo/vivaio`)
     expect(sessionPath(s, sess('x', 'personali/sconosciuta', 'idle'))).toBeNull()
   })
 })
