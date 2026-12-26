@@ -869,6 +869,15 @@
   let at = $state({ x: 0, y: 0 })
   // app-tieni-premuto-28-11: col tasto da tenere premuto in fondo il menu è più alto.
   const MENU_W = 360, MENU_H = 440
+  // app-web-animazioni-cpu-26-12: di quanto cresce l'anello del primo «Serve te», 5 px per lato, come scala sulla sua misura.
+  function orlo(node: HTMLElement) {
+    const ro = new ResizeObserver(() => {
+      const w = node.offsetWidth, h = node.offsetHeight
+      if (w && h) { node.style.setProperty('--ox', String(1 + 10 / w)); node.style.setProperty('--oy', String(1 + 10 / h)) }
+    })
+    ro.observe(node, { box: 'border-box' })
+    return { destroy() { ro.disconnect() } }
+  }
   function portal(node: HTMLElement) { document.body.appendChild(node); return { destroy() { node.remove() } } }
   function openCtx(name: string, x: number, y: number) {
     at = { x: Math.max(8, Math.min(x, innerWidth - Math.min(MENU_W, innerWidth - 24) - 8)), y: Math.max(8, Math.min(y, innerHeight - MENU_H - 8)) }
@@ -1481,7 +1490,7 @@
       <!-- app-home-affectui-15-12 (Agent Fleet): la barra del ramo, la quota della settimana usata dalla sessione e dai suoi sottoagenti
            (contratto 1.178) sulla settimana dell'account, si riempie una volta; a destra i punti. -->
       <!-- «Serve te» (Franz 16/12): il segno «Needs you» apre la riga della barra, così il nome in testa resta intero anche sul telefono. -->
-      {#if shareLabel(s.w7_share) || need}<span class="shrow">{#if need}<span class="dup need" class:first={need === 'first'} data-testid="scheda-needs-you">{t.blockedNeedsYou.toUpperCase()}</span>{/if}{#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span>{/if}</span>{/if}
+      {#if shareLabel(s.w7_share) || need}<span class="shrow">{#if need}<span class="dup need" class:first={need === 'first'} use:orlo data-testid="scheda-needs-you">{t.blockedNeedsYou.toUpperCase()}</span>{/if}{#if shareLabel(s.w7_share)}{@const f = shareFill(s.w7_share, st.quota[s.account]?.w7) * 100}<span class="shbar" aria-hidden="true"><i use:riempi={f} style="width:{f}%"></i></span><span class="share mono" data-testid="flotta-quota">{shareLabel(s.w7_share)}</span>{/if}</span>{/if}
       <!-- Le tappe della prova stanno nella scheda aperta, sotto il compito che verificano (app-scheda-sessione-a-26-11). -->
       <!-- app-scheda-sessione-semplice-19-11: i blocchi della scheda, gli stessi chiusa e aperta; aperta li mette nell'ordine della K. -->
       {#snippet okDoneB()}
@@ -2311,13 +2320,20 @@
   /* Franz 16/12: Budget dentro Utilizzo, una carta sotto le barre. */
   .budin { margin-top: 8px; padding: 0; overflow: hidden; }
   .dup.need { color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); }
-  .dup.need.first { color: var(--bg); background: var(--wait); animation: needs-pulse 2s ease-in-out infinite; }
+  .dup.need.first { color: var(--bg); background: var(--wait); }
+  /* app-web-animazioni-cpu-26-12: gli anelli su uno strato a parte, dipinto una volta; animato, box-shadow ridipingeva la scheda a ogni
+     fotogramma. Il primo cresce di 5 px per lato sotto il testo mentre svanisce (--ox e --oy, misurati da orlo); il respiro somma al 18 %
+     fisso un secondo anello che arriva al 45 %: insieme fanno il 55 % di prima. */
+  .dup.need { position: relative; isolation: isolate; }
+  .dup.need::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+  .dup.need.first::after { background: var(--wait); opacity: .45; animation: needs-pulse 2s ease-in-out infinite; }
   .shrow .dup.need { padding: 1px 8px; font-size: 10px; line-height: 12px; }
-  @keyframes needs-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--wait) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+  @keyframes needs-pulse { 0%, 100% { transform: scale(1); opacity: .45; } 50% { transform: scale(var(--ox, 1.1), var(--oy, 1.7)); opacity: 0; } }
   /* Il respiro discreto delle altre: l'anello ambra si accende e si spegne piano. */
-  .dup.need:not(.first) { animation: needs-breathe 3.2s ease-in-out infinite; }
-  @keyframes needs-breathe { 0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 18%, transparent); } 50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 55%, transparent); } }
-  @media (prefers-reduced-motion: reduce) { .dup.need.first, .dup.need { animation: none; } }
+  .dup.need:not(.first) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 18%, transparent); }
+  .dup.need:not(.first)::after { box-shadow: inset 0 0 0 1px var(--wait); opacity: 0; animation: needs-breathe 3.2s ease-in-out infinite; }
+  @keyframes needs-breathe { 0%, 100% { opacity: 0; } 50% { opacity: .451; } }
+  @media (prefers-reduced-motion: reduce) { .dup.need::after { display: none; } .dup.need:not(.first) { box-shadow: none; } }
   /* app-home-affectui-15-12: con la barra del ramo (Agent Fleet) la scheda chiusa cresce della sua riga, così la riga di stato resta intera. */
   .card.r.shut.shr { height: 104px; }
   .card.r.shut.shr.armed { height: auto; min-height: 104px; }

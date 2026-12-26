@@ -267,7 +267,8 @@ describe('il foglio a ogni fotogramma', () => {
   })
 
   it('mentre il foglio si muove il raggio del bordo si ferma', () => {
-    expect(src).toMatch(/\.msheet\.moving \.bordo i \{ animation-play-state: paused; \}/)
+    // app-web-animazioni-cpu-26-12: la fermata è di giroLuce.luce, provata in giroLuce.test.ts; qui che il foglio le dica quando si muove.
+    expect(src).toContain('use:luce={moving}')
   })
 })
 

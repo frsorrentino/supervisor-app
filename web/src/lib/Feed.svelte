@@ -537,9 +537,9 @@
 
 {#if live}
   <div class="live" data-testid="chat-riga-viva">
-    <svg class="star" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+    <span class="star" aria-hidden="true"><span><svg viewBox="0 0 18 18" width="18" height="18">
       {#each Array(8) as _, i}{@const a = (i * Math.PI) / 4}<line x1={9 + Math.cos(a) * 2.2} y1={9 + Math.sin(a) * 2.2} x2={9 + Math.cos(a) * 8.5} y2={9 + Math.sin(a) * 8.5} />{/each}
-    </svg>
+    </svg></span></span>
     <span class="lt">{#if liveTime}<span class="ls">{repeated ? liveTime : `${liveTime} · `}</span>{/if}{#if !repeated}<span class:raw={doing?.raw}>{doing?.text ?? t.thinking}</span>{/if}</span>
   </div>
 {/if}
@@ -664,10 +664,13 @@
   .live .lt { max-height: 63px; overflow: hidden; overflow-wrap: anywhere; }
   .live .ls { white-space: pre; color: var(--text2); font-variant-numeric: tabular-nums; }
   .live .raw { font: 13px/21px var(--mono); color: var(--text2); }
-  .star { stroke: var(--opus); stroke-width: 2; stroke-linecap: round; animation: spin 2.4s linear infinite, pulse 1.4s ease-in-out infinite alternate; }
-  @keyframes spin { to { rotate: 360deg; } }
-  @keyframes pulse { from { scale: .75; opacity: .6; } to { scale: 1.1; opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .star { animation: pulse 1.2s ease-in-out infinite alternate; } }
+  /* app-web-animazioni-cpu-26-12: due scatole attorno al disegno, una respira e l'altra gira. Animato sull'svg il giro lo ridipingeva la pagina. */
+  .star, .star span, .star svg { display: block; width: 18px; height: 18px; }
+  .star { stroke: var(--opus); stroke-width: 2; stroke-linecap: round; animation: stella-respiro 1.4s ease-in-out infinite alternate; }
+  .star span { animation: stella-giro 2.4s linear infinite; }
+  @keyframes stella-giro { to { transform: rotate(360deg); } }
+  @keyframes stella-respiro { from { transform: scale(.75); opacity: .6; } to { transform: scale(1.1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .star { animation: stella-respiro 1.2s ease-in-out infinite alternate; } .star span { animation: none; } }
   .fyou { background: var(--s2); border-radius: 14px; padding: 12px; margin: 2px 0; }
   .fyh { display: flex; align-items: center; gap: 8px; color: var(--wait); font-weight: 600; margin-bottom: 8px; }
   .funt { display: flex; gap: 8px; color: var(--tx2); }

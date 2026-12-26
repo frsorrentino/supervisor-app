@@ -13,7 +13,8 @@
   import StateGlyph from './StateGlyph.svelte'
   import { glyphOf } from './rail'
   import { prefersReducedMotion } from 'svelte/motion'
-  import { anello, gira, GIRO_MS, posizione, SFUMA_MS } from './bordoMaster'
+  import { anello, gira, SFUMA_MS } from './bordoMaster'
+  import { luce } from './giroLuce'
   import { reflowAt } from './director'
   import { personal } from './badge'
   import { speech } from './speech.svelte'
@@ -101,10 +102,9 @@
   // app-bordo-foglio-28-11 (Franz, variante B): l'anello e il raggio della master attorno a tutto il foglio, alla riga, a metà e intero, con
   // gli angoli tondi del foglio (app-anello-angoli-28-11: tutti e quattro, a ogni misura, e il campo dentro). Le regole in bordoMaster.ts: anello di 1,5 px al 12 %; mentre la
   // master lavora (il suo glifo «al lavoro») un raggio di 320 px fa il giro in 15 s verso antiorario, partendo dal punto che dice l'orologio
-  // (il ritardo negativo è la parte di giro già fatta), e si accende e si spegne in 240 ms; con «riduci movimento» niente giro, anello al 35 %.
+  // (giroLuce.ts), e si accende e si spegne in 240 ms; con «riduci movimento» niente giro, anello al 35 %.
   const lavora = $derived(glyphOf(master) === 'busy')
   const fermo = $derived(prefersReducedMotion.current)
-  const giroDa = () => -Math.round((1 - posizione(Date.now())) * GIRO_MS)
   const sfuma = (_: Element) => ({ duration: SFUMA_MS, easing: reflowAt, css: (k: number) => `opacity: ${k}` })
 
   // Prova 1447: la conversazione appesa sotto la riga, alta `conv` (quanto se ne vede, o ferma durante il movimento), sotto la barra di stato,
@@ -422,7 +422,7 @@
   </div>
   <div class="sbody" bind:this={body}>{@render chat()}</div>
   <span class="bordo" style:--anello="{Math.round(anello(lavora, fermo) * 100)}%" aria-hidden="true" data-testid="bordo-master">
-    {#if gira(lavora, fermo)}<i style:animation-delay="{giroDa()}ms" transition:sfuma></i>{/if}
+    {#if gira(lavora, fermo)}<i use:luce={moving} transition:sfuma></i>{/if}
   </span>
   <!-- app-home-affectui-15-12: l'alone caldo attorno al foglio mentre la master lavora (bordoMaster.ALONE), insieme al raggio. -->
   {#if gira(lavora, fermo)}<span class="alone" aria-hidden="true" data-testid="alone-master" transition:sfuma></span>{/if}
@@ -438,34 +438,30 @@
      di arrotondamento anche agli angoli sopra»): gli angoli sono concentrici alla pillola del campo, che sta a 12 px dal bordo su tre lati
      (Composer `.bar`): dal 03/12 il raggio unico, 14 (masterSheet.CORNER, app-angoli-uniformi-03-12), tutti e quattro; l'intestazione sta dentro la curva. */
   .msheet { position: absolute; left: var(--inset, 8px); right: var(--inset, 8px); bottom: var(--inset, 8px); z-index: 6; display: flex;
-    flex-direction: column; min-height: 0; height: 170px; background: var(--s1); border-radius: var(--corner, var(--angolo));
-    --giro: var(--corner, var(--angolo)); }
-  .msheet.flush { border-radius: var(--corner, var(--angolo)) var(--corner, var(--angolo)) 0 0; --giro: var(--corner, var(--angolo)) var(--corner, var(--angolo)) 0 0; }
+    flex-direction: column; min-height: 0; height: 170px; background: var(--s1); border-radius: var(--corner, var(--angolo)); }
+  .msheet.flush { border-radius: var(--corner, var(--angolo)) var(--corner, var(--angolo)) 0 0; }
   /* app-master-colonna-plancia-30-11 (Franz 30/11 15:15, «Quinta colonna»): in colonna riempie il suo posto della plancia; in alto gli angoli
      delle colonne accanto (COLUMN_TOP), in basso concentrici al campo come altrove (CORNER); il raggio della master gira su quegli angoli. Niente
      ombra sopra (non sta sopra niente) e la riga non si trascina. */
-  .msheet.column { border-radius: var(--col-top, var(--angolo)) var(--col-top, var(--angolo)) var(--corner, var(--angolo)) var(--corner, var(--angolo));
-    --giro: var(--col-top, var(--angolo)) var(--col-top, var(--angolo)) var(--corner, var(--angolo)) var(--corner, var(--angolo)); }
+  .msheet.column { border-radius: var(--col-top, var(--angolo)) var(--col-top, var(--angolo)) var(--corner, var(--angolo)) var(--corner, var(--angolo)); }
   .msheet.column .ombra { display: none; }
   .msheet.column .grab { cursor: default; touch-action: auto; }
   /* app-bordo-foglio-28-11, il bordo della master attorno al foglio (bordo-foglio-28-11.html, variante B; i valori in bordoMaster.ts), al posto
      della riga sottile in cima. L'anello di 1,5 px, sempre acceso e fermo, è l'identità della master: --anello è la sua opacità (30 %, 50 %
-     mentre lavora con «riduci movimento»). Il raggio, come Border Beam di Magic UI: una luce di 320 × 24 px che corre su offset-path rect()
-     verso antiorario («reverse»), un giro in 15 s, coi raggi degli angoli del foglio, e il mascheramento la lascia vedere solo sull'anello;
+     mentre lavora con «riduci movimento»). Il raggio, come Border Beam di Magic UI: una luce di 320 × 24 px che corre sul bordo
+     (giroLuce.ts) verso antiorario («reverse»), un giro in 15 s, coi raggi degli angoli del foglio, e il mascheramento la lascia vedere solo sull'anello;
      da 0 sale al 50 % in un terzo della lunghezza e torna a 0 negli altri due. Sopra tutto il contenuto, senza prendere tocchi. */
   .bordo { position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 1.5px; pointer-events: none;
     background: color-mix(in srgb, #93A696 var(--anello, 30%), transparent); transition: background-color 240ms cubic-bezier(.23, 1, .32, 1);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor; mask-composite: exclude; }
-  .bordo i { position: absolute; width: 320px; height: 24px; offset-path: rect(0 auto auto 0 round var(--giro, var(--angolo))); offset-anchor: 35% 50%;
+  .bordo i { position: absolute; left: 0; top: 0; width: 320px; height: 24px; transform-origin: 35% 50%;
     /* app-home-affectui-15-12 (decisioni del 15/12, bordoMaster.RAGGIO_COLORI): la stessa luce, rosa → bianco → ambra al posto del salvia. */
     background: linear-gradient(to right, transparent, color-mix(in srgb, #fb7185 45%, transparent) 18%, color-mix(in srgb, #ffffff 70%, transparent) 35%,
-      color-mix(in srgb, #FFB23F 55%, transparent) 62%, transparent);
-    animation: bordo-giro 15s linear infinite reverse; }
-  @keyframes bordo-giro { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+      color-mix(in srgb, #FFB23F 55%, transparent) 62%, transparent); }
   /* app-master-scorrimento-scatti-01-12: mentre il foglio si muove il raggio si ferma dov'è e riparte da lì all'arrivo. Il bordo mascherato è
-     grande quanto il foglio: col raggio che corre andava ridisegnato a ogni fotogramma, e col foglio che cambia misura anche ricalcolato. */
-  .msheet.moving .bordo i { animation-play-state: paused; }
+     grande quanto il foglio: col raggio che corre andava ridisegnato a ogni fotogramma, e col foglio che cambia misura anche ricalcolato.
+     app-web-animazioni-cpu-26-12: la fermata la fa giroLuce.luce. */
   /* app-home-affectui-15-12 (stile tab-overload): l'alone caldo fuori dal bordo, sotto il foglio, fisso; c'è solo mentre il raggio gira. */
   .alone { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
     box-shadow: 0 0 24px 2px color-mix(in srgb, #FFB23F 35%, transparent), 0 0 2px 0 color-mix(in srgb, #FFB23F 30%, transparent); }
