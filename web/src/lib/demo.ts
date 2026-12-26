@@ -252,8 +252,8 @@ export function fdRunsDemo(now: number): FdRuns {
 // La demo specchio dell'app (Franz 16/12 via master): i modelli di oggi al posto di quelli della fixture del contratto (Opus 5, Sonnet 5,
 // Haiku 4.5, Fable 5.1), così il Model Picker mostra colori e barre (modelBars.ts) come col relay vero. La fixture resta com'è.
 const NOW_MODEL: Record<string, { id: string; label: string }> = {
-  'claude-opus-5[1m]': { id: 'claude-opus-5-5[1m]', label: 'Opus 5.5' }, 'claude-opus-5': { id: 'claude-opus-5-5', label: 'Opus 5.5' },
-  'claude-sonnet-5': { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, 'claude-haiku-4-5': { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+  'claude-opus-5[1m]': { id: 'claude-opus-5-6[1m]', label: 'Opus 5.6' }, 'claude-opus-5': { id: 'claude-opus-5-6', label: 'Opus 5.6' },
+  'claude-sonnet-5': { id: 'claude-sonnet-5-6', label: 'Sonnet 5.6' }, 'claude-haiku-4-5': { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
   'claude-fable-5-1': { id: 'claude-fable-5-2', label: 'Fable 5.2' },
 }
 const nowModel = <M extends { id: string; label?: string | null }>(m: M | null | undefined): M | null | undefined => (m && NOW_MODEL[m.id] ? { ...m, ...NOW_MODEL[m.id] } : m)

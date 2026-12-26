@@ -6,6 +6,8 @@
 export type Bars = { speed: number; quality: number; cost: number; source: string }
 
 export const MODEL_BARS: Record<string, Bars> = {
+  'claude-opus-5-6': { speed: 3, quality: 5, cost: 4, source: 'listino $4/MTok in; velocità un filo sopra 5.5, qualità come 5.5: giudizio' },
+  'claude-sonnet-5-6': { speed: 4, quality: 4, cost: 2, source: 'listino $2/MTok in; velocità e qualità: giudizio' },
   'claude-opus-5-5': { speed: 2, quality: 5, cost: 4, source: 'listino $4/MTok in; velocità e qualità: giudizio' },
   'claude-sonnet-5-5': { speed: 4, quality: 4, cost: 2, source: 'listino $2/MTok in; velocità e qualità: giudizio' },
   'claude-haiku-5-5': { speed: 5, quality: 3, cost: 1, source: 'il più economico e veloce; giudizio' },
