@@ -1,19 +1,21 @@
 package it.pixelbox.cmwatch.rules
 
-import it.pixelbox.cmwatch.contract.ResultGroup
 import it.pixelbox.cmwatch.contract.WaitAction
 import it.pixelbox.cmwatch.contract.WaitItem
 
 /**
  * Il formato unico (app-formato-unico-12-11, variante A scelta da Franz il 12/11 alle 07:29; mockup in
  * docs/mockup/2026-11-12-formato-unico): tutto ciò che aspetta la persona in una sessione è una voce della stessa forma, nell'ordine
- * Ti aspetta, Decidi, Prova, Verifica. Ogni voce ha titolo, una riga di contesto, da quanto aspetta e il suo tasto principale; il
- * tocco apre la scheda. Le domande, le decisioni e le prove vengono da `attese` (contratti 1.130-1.137), le verifiche dai risultati
- * non visti (1.106). La stessa regola di web/src/lib/perTe.ts, coi casi di core/src/test/resources/per-te-cases.json.
+ * Ti aspetta, Decidi, Prova. Ogni voce ha titolo, una riga di contesto, da quanto aspetta e il suo tasto principale; il tocco apre la
+ * scheda. Le domande, le decisioni e le prove vengono da `attese` (contratti 1.130-1.137). La stessa regola di web/src/lib/perTe.ts, coi
+ * casi di core/src/test/resources/per-te-cases.json.
+ * app-per-te-solo-scelte-26-12 (Franz 26/12 10:35: «in entrambe c'è il tasto visto, mentre avrebbe senso solo in risultati, mentre in per
+ * te dovrebbero esserci i tasti della scelta da effettuare»): i risultati non visti non sono più voci, stanno solo in «Risultati»; una
+ * scelta ha un tasto per ogni opzione ([Pick]).
  */
 object PerTe {
     /** Nell'ordine in cui stanno nell'elenco. */
-    enum class Group { ASPETTA, DECIDI, PROVA, VERIFICA }
+    enum class Group { ASPETTA, DECIDI, PROVA }
 
     /** Il gruppo di una richiesta dalla sua etichetta: reply, verify, e ogni altra (decide, choose) è una decisione. */
     fun groupOf(label: String): Group = when (label) { "reply" -> Group.ASPETTA; "verify" -> Group.PROVA; else -> Group.DECIDI }
@@ -28,12 +30,12 @@ object PerTe {
     /** Il tasto sta sulla voce accanto al titolo: al massimo questi caratteri, tagliato a una parola intera; l'etichetta intera è nella scheda. */
     const val MAIN_MAX = 16
 
-    private fun short(label: String): String {
+    private fun short(label: String, max: Int = MAIN_MAX): String {
         val l = label.replace(Regex("\\s+"), " ").trim()
-        if (l.length <= MAIN_MAX) return l
-        val cut = l.take(MAIN_MAX + 1)
+        if (l.length <= max) return l
+        val cut = l.take(max + 1)
         val at = cut.lastIndexOf(' ')
-        return (if (at >= MAIN_MAX / 2) cut.take(at) else l.take(MAIN_MAX)).replace(Regex("[\\s·,;:]+$"), "")
+        return (if (at >= max / 2) cut.take(at) else l.take(max)).replace(Regex("[\\s·,;:]+$"), "")
     }
 
     /**
@@ -56,28 +58,50 @@ object PerTe {
      * o no su un ok; su una scelta l'opzione consigliata, col suo numero come sul tasto quando il tasto è lei. Senza consiglio, niente.
      */
     data class Advice(val approve: Boolean?, val option: String?)
-    fun adviceOf(w: WaitItem, main: Main?): Advice? {
+    fun adviceOf(w: WaitItem, main: Main?, picks: List<Pick> = emptyList()): Advice? {
         val a = w.advice ?: return null
         a.approve?.let { x -> return Advice(x, null) }
+        // Coi tasti delle opzioni il consiglio porta la lettera del suo tasto.
+        picks.firstOrNull { it.recommended }?.let { p -> return Advice(null, p.label) }
         if (main?.recommended == true) return Advice(null, main.label)
         val o = one(a.option)
         return if (o.isEmpty()) null else Advice(null, short(o))
     }
 
-    /** Il risultato da guardare di una verifica, col tipo e la versione per la riga di contesto. */
-    data class Result(val id: String, val kind: Guardare.Kind, val version: Int?)
+    /**
+     * app-per-te-solo-scelte-26-12: i tasti di una scelta sulla riga, uno per opzione con la lettera e il nome della sua scheda («B · barra
+     * in fondo»), con o senza immagini. [direct] false = la riga apre la scheda (l'opzione chiede un testo, o pubblica e lì si tiene
+     * premuta); [tap]: col finale del cerchio verde. Meno di due opzioni col loro tasto: nessuno, resta il tasto principale.
+     */
+    data class Pick(val index: Int, val letter: String, val label: String, val direct: Boolean, val recommended: Boolean, val tap: Boolean) {
+        /** Il tasto come [Main], per chi risponde. */
+        val main: Main get() = Main(index, label, direct, recommended, tap)
+    }
 
-    /** `wait`: la richiesta (con `main` il suo tasto); `result`: il risultato da segnare visto. */
+    /** Il nome di un'opzione sul suo tasto: sta su una riga sua, quindi più lungo di [MAIN_MAX]. */
+    const val PICK_MAX = 24
+    fun picksOf(w: WaitItem): List<Pick> {
+        if (!Scelta.isChoice(w)) return emptyList()
+        return Scelta.choiceOf(w).options.mapNotNull { o ->
+            val i = o.action ?: return@mapNotNull null
+            val a = w.actions!![i]
+            val place = TieniPremuto.placeOf(w, i)
+            val name = short(o.name, PICK_MAX)
+            val here = a.textField == null && place != TieniPremuto.Place.PUBBLICA
+            Pick(i, o.letter, if (name.isEmpty()) o.letter else "${o.letter} · $name", here, o.recommended || a.recommended, here && place != null)
+        }.takeIf { it.size >= 2 }.orEmpty()
+    }
+
+    /** La richiesta, con [main] il suo tasto e [picks] i tasti delle opzioni di una scelta (al posto di [main] sulla riga). */
     data class Voce(
         val key: String, val group: Group, val title: String, val context: String?, val since: Long,
-        val wait: WaitItem? = null, val main: Main? = null, val result: Result? = null, val advice: Advice? = null,
+        val wait: WaitItem, val main: Main? = null, val picks: List<Pick> = emptyList(), val advice: Advice? = null,
     )
 
     private fun one(s: String?): String = s.orEmpty().replace(Regex("\\s+"), " ").trim()
 
-    /** Le voci della sessione: le richieste ancora aperte e i lavori con l'ultima versione non vista. */
-    /** app-riquadri-chiusi-16-11: le voci che aspettano la persona (non i risultati da guardare); «Per te» si apre da solo per queste. */
-    fun waitingKeys(items: List<Voce>): List<String> = items.filter { it.group != Group.VERIFICA }.map { it.key }
+    /** app-riquadri-chiusi-16-11: le voci che aspettano la persona; «Per te» si apre da solo per queste. */
+    fun waitingKeys(items: List<Voce>): List<String> = items.map { it.key }
 
     /** La voce di una richiesta: titolo, contesto, gruppo e tasto principale. La stessa in «Per te» e in Dalla master (app-riall-1-dati-16-11). */
     fun voceOf(w: WaitItem): Voce {
@@ -90,20 +114,16 @@ object PerTe {
         val main = if (m != null && place == TieniPremuto.Place.PUBBLICA) m.copy(direct = false)
             else if (m != null && place != null) m.copy(tap = true)
             else m
-        return Voce(w.id, groupOf(w.label), title, context, w.at, wait = w, main = main, advice = adviceOf(w, main))
+        val picks = picksOf(w)
+        return Voce(w.id, groupOf(w.label), title, context, w.at, wait = w, main = main, picks = picks, advice = adviceOf(w, main, picks))
     }
 
-    fun voci(waits: List<WaitItem>, results: List<ResultGroup>, session: String): List<Voce> {
+    /** Le voci della sessione: le richieste ancora aperte. */
+    fun voci(waits: List<WaitItem>, session: String): List<Voce> {
         val out = mutableListOf<Voce>()
         for (w in waits) {
             if (w.session != session || (w.state ?: "open") != "open") continue
             out += voceOf(w)
-        }
-        for (g in results) {
-            val top = g.items.firstOrNull() ?: continue
-            if (g.session != session || !g.unseen) continue
-            val l = Guardare.line(top)
-            out += Voce(top.id, Group.VERIFICA, l.title, null, top.at, result = Result(top.id, Guardare.kind(top.kind), l.version))
         }
         return out.sortedWith(byOrder)
     }
@@ -116,13 +136,13 @@ object PerTe {
     /**
      * Per te in ordine (app-per-te-ordine-23-11, Franz 23/11 19:00 e 19:01; contratto 1.160): in alto, aperte, le carte che bloccano
      * un compito in corso (`blocking`), dalla più vecchia, ognuna con la sua sessione; sotto i gruppi per sessione col resto (pause,
-     * domande, verifiche), chiusi di base. Un gruppo che resta senza voci non c'è. La stessa regola di splitBlocking in perTe.ts.
+     * domande), chiusi di base. Un gruppo che resta senza voci non c'è. La stessa regola di splitBlocking in perTe.ts.
      */
     data class Bloccante(val session: String?, val voce: Voce)
     data class Ordine(val top: List<Bloccante>, val groups: List<Gruppo>)
     fun splitBlocking(groups: List<Gruppo>): Ordine {
-        val top = groups.flatMap { g -> g.voci.filter { v -> v.wait?.blocking == true }.map { v -> Bloccante(g.session, v) } }.sortedBy { it.voce.since }
-        val rest = groups.mapNotNull { g -> g.voci.filter { v -> v.wait?.blocking != true }.takeIf { it.isNotEmpty() }?.let { Gruppo(g.session, it) } }
+        val top = groups.flatMap { g -> g.voci.filter { v -> v.wait.blocking == true }.map { v -> Bloccante(g.session, v) } }.sortedBy { it.voce.since }
+        val rest = groups.mapNotNull { g -> g.voci.filter { v -> v.wait.blocking != true }.takeIf { it.isNotEmpty() }?.let { Gruppo(g.session, it) } }
         return Ordine(top, rest)
     }
 
@@ -131,12 +151,11 @@ object PerTe {
      * sessione per gruppo; prima quella che aspetta da più tempo, in fondo le voci senza sessione (la prima raccolta). Le voci già
      * risposte ([answered]) restano fuori, e un gruppo senza voci non c'è. La stessa regola di groupsOf in perTe.ts.
      */
-    fun groupsOf(waits: List<WaitItem>, results: List<ResultGroup>, answered: Set<String> = emptySet()): List<Gruppo> {
+    fun groupsOf(waits: List<WaitItem>, answered: Set<String> = emptySet()): List<Gruppo> {
         fun open(w: WaitItem) = (w.state ?: "open") == "open"
         val names = LinkedHashSet<String>()
         waits.forEach { w -> w.session?.takeIf { s -> s.isNotEmpty() && open(w) }?.let { s -> names += s } }
-        results.forEach { g -> g.session?.takeIf { s -> s.isNotEmpty() && g.unseen && g.items.isNotEmpty() }?.let { s -> names += s } }
-        val out = names.map { s -> Gruppo(s, voci(waits, results, s).filter { v -> v.key !in answered }) }.filter { g -> g.voci.isNotEmpty() }
+        val out = names.map { s -> Gruppo(s, voci(waits, s).filter { v -> v.key !in answered }) }.filter { g -> g.voci.isNotEmpty() }
             .sortedWith(compareBy<Gruppo> { g -> g.voci.minOf { v -> v.since } }.thenBy { g -> g.session.orEmpty() })
         val loose = waits.filter { w -> w.session.isNullOrEmpty() && open(w) }.map(::voceOf).filter { v -> v.key !in answered }.sortedWith(byOrder)
         return if (loose.isEmpty()) out else out + Gruppo(null, loose)

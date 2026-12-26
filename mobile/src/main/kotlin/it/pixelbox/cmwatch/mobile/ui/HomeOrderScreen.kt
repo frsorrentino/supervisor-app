@@ -76,11 +76,12 @@ internal val perTeSecIcon: ImageVector get() = Icons.Outlined.PanTool
 
 /** Le voci della home sulla schermata: icona e nome, come le testate delle sezioni. */
 @Composable
-private fun sectionOf(key: String): Pair<ImageVector, String> = when (key) {
+private fun sectionOf(key: String, unified: Boolean): Pair<ImageVector, String> = when (key) {
     // La categoria presa nella home (app-categorie-trascina-02-11).
     "cat:you", "cat:work", "cat:out", "cat:tools" -> catIcon(key.removePrefix("cat:")) to catName(key.removePrefix("cat:"))
     "seguiti" -> Icons.Outlined.Update to stringResource(R.string.home_sec_follow)
-    "prove" -> Icons.Outlined.Science to stringResource(R.string.home_sec_verify)
+    // app-per-te-solo-scelte-26-12: con la lista unica le prove stanno in «Per te» e la voce tiene solo i lavori da guardare.
+    "prove" -> if (unified) Icons.Outlined.Visibility to stringResource(R.string.watch_results) else Icons.Outlined.Science to stringResource(R.string.home_sec_verify)
     // app-per-te-trascina-nome-26-11 (Franz 26/11 22:12): la sezione è «Per te», con la mano, anche nell'anteprima che segue il dito e
     // in Riordina; prima qui restava il nome vecchio «Decidi».
     "decisioni" -> perTeSecIcon to stringResource(R.string.fy_title)
@@ -102,8 +103,8 @@ private fun sectionOf(key: String): Pair<ImageVector, String> = when (key) {
 
 /** La voce presa nella home: la testata che segue il dito, sopra la lista che resta com'è (Franz 31/10 14:27). */
 @Composable
-internal fun HomeDragGhost(key: String, modifier: Modifier = Modifier) {
-    val (icon, name) = sectionOf(key)
+internal fun HomeDragGhost(key: String, modifier: Modifier = Modifier, unified: Boolean = false) {
+    val (icon, name) = sectionOf(key, unified)
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp).graphicsLayer { shadowElevation = 16f; shape = V3.Shape; clip = true }.testTag("home-sezione-trascina")) {
         V3Row(true, null, { Icon(icon, null, tint = V3.Tx2, modifier = Modifier.size(22.dp)) }, fill = V3.S3) { Text(name, style = V3.Name) }
     }
@@ -116,7 +117,7 @@ internal fun HomeDragGhost(key: String, modifier: Modifier = Modifier) {
  * riga. «Salva» è l'unico tasto pieno; ordine e categorie valgono anche per le colonne della PWA.
  */
 @Composable
-fun HomeOrderScreen(saved: List<String>?, onBack: () -> Unit, onSave: (List<String>) -> Unit) {
+fun HomeOrderScreen(saved: List<String>?, onBack: () -> Unit, onSave: (List<String>) -> Unit, unified: Boolean = false) {
     var cats by remember(saved) { mutableStateOf(HomeCats.decode(saved)) }
     // Lo spazio in cima (app-home-in-cima-02-11): la prima card, con «Togli dalla cima»; ogni sezione ha «Metti in cima».
     var top by remember(saved) { mutableStateOf(HomeCats.top(saved)) }
@@ -135,7 +136,7 @@ fun HomeOrderScreen(saved: List<String>?, onBack: () -> Unit, onSave: (List<Stri
                 if (top.isEmpty()) Text(stringResource(R.string.reorder_top_empty), style = V3.Small, modifier = Modifier.padding(start = 16.dp, end = 12.dp, bottom = 14.dp))
                 top.forEachIndexed { ti, key ->
                     androidx.compose.runtime.key("top-$key") {
-                        val (icon, label) = sectionOf(key)
+                        val (icon, label) = sectionOf(key, unified)
                         Column(drag.item("top-$key").background(V3.S1)) {
                             androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = 1.dp, color = V3.Line)
                             Row(Modifier.fillMaxWidth().moveActions(label, ti, top.size) { to -> top = HomeOrder.move(top, ti, to) }.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +163,7 @@ fun HomeOrderScreen(saved: List<String>?, onBack: () -> Unit, onSave: (List<Stri
                         }
                         c.sections.forEachIndexed { si, key ->
                             androidx.compose.runtime.key(key) {
-                                val (icon, label) = sectionOf(key)
+                                val (icon, label) = sectionOf(key, unified)
                                 Column(drag.item(key).background(V3.S1)) {
                                     androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = 1.dp, color = V3.Line)
                                     Row(Modifier.fillMaxWidth().moveActions(label, si, c.sections.size) { to -> cats = HomeCats.moveSection(cats, c.id, si, to) }.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

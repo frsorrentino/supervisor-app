@@ -89,6 +89,8 @@ fun SettingsScreen(
     onRevoke: ((String) -> Unit)? = null,
     /** «Riordina la home» (app-riordino-sezioni-30-10): l'ordine salvato e il salvataggio; null = relay senza `home_order`, niente voce. */
     homeOrder: List<String>? = null, onHomeOrder: ((List<String>) -> Unit)? = null,
+    /** Contratto 1.151, la lista unica delle richieste: la voce «Verifica» della home è «Risultati» (app-per-te-solo-scelte-26-12). */
+    unified: Boolean = false,
     /** Il commit accanto alla versione in Informazioni; nei provini vuoto. */
     commit: String = "",
     /**
@@ -100,7 +102,7 @@ fun SettingsScreen(
     var reorder by rememberSaveable { mutableStateOf(false) }
     if (reorder && onHomeOrder != null) {
         androidx.activity.compose.BackHandler { reorder = false }
-        HomeOrderScreen(homeOrder, onBack = { reorder = false }) { o -> onHomeOrder(o); reorder = false }
+        HomeOrderScreen(homeOrder, onBack = { reorder = false }, onSave = { o -> onHomeOrder(o); reorder = false }, unified = unified)
         return
     }
     var choosing by remember { mutableStateOf(false) }

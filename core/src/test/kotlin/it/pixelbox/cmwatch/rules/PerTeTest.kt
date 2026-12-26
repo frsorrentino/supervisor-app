@@ -1,7 +1,6 @@
 package it.pixelbox.cmwatch.rules
 
-import it.pixelbox.cmwatch.contract.ResultGroup
-import it.pixelbox.cmwatch.contract.ResultItem
+import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.WaitAction
 import it.pixelbox.cmwatch.contract.WaitItem
 import kotlinx.serialization.json.Json
@@ -42,24 +41,30 @@ class PerTeTest {
             WaitItem(id = str(w, "id")!!, label = str(w, "label")!!, session = str(w, "session"), title = str(w, "title"), text = str(w, "text").orEmpty(),
                 description = str(w, "description"), at = w["at"]!!.jsonPrimitive.long, state = str(w, "state"))
         }
-        val results = o["results"]!!.jsonArray.map { it.jsonObject }.map { r ->
-            val at = r["at"]!!.jsonPrimitive.long
-            val unseen = r["unseen"]!!.jsonPrimitive.boolean
-            ResultGroup(title = str(r, "title")!!, session = str(r, "session"), kind = "document", at = at, unseen = unseen,
-                items = listOf(ResultItem(id = str(r, "id")!!, session = str(r, "session"), title = str(r, "title")!!, kind = "document", path = "out/x.md", at = at, seenAt = if (unseen) null else at)))
-        }
-        val got = PerTe.voci(waits, results, str(o, "session")!!).map { v -> listOf(v.key, v.group.name.lowercase(), v.title, v.context) }
+        val got = PerTe.voci(waits, str(o, "session")!!).map { v -> listOf(v.key, v.group.name.lowercase(), v.title, v.context) }
         val want = o["out"]!!.jsonArray.map { it.jsonObject }.map { w -> listOf(str(w, "key"), str(w, "group"), str(w, "title"), if (w["context"] is JsonNull) null else str(w, "context")) }
         assertEquals(str(o, "name"), want, got)
     }
 
-    @Test fun waitAndResult() {
+    @Test fun aVoiceCarriesItsRequest() {
         val w = WaitItem(id = "w1", label = "reply", session = "a", text = "Sì?", at = 1, actions = listOf(WaitAction("sì", "option", JsonObject(emptyMap()))))
-        val g = ResultGroup(title = "Rapporto", session = "a", kind = "document", at = 2, unseen = true, items = listOf(ResultItem(id = "r1", session = "a", title = "Rapporto", kind = "document", path = "r.md", at = 2)))
-        val got = PerTe.voci(listOf(w), listOf(g), "a")
-        assertEquals(PerTe.Main(0, "1 · sì", true), got[0].main)
-        assertEquals("w1", got[0].wait?.id)
-        assertEquals(PerTe.Result("r1", Guardare.Kind.DOCUMENT, null), got[1].result)
+        val got = PerTe.voci(listOf(w), "a").single()
+        assertEquals(PerTe.Main(0, "1 · sì", true), got.main)
+        assertEquals("w1", got.wait.id)
+        assertEquals(emptyList<PerTe.Pick>(), got.picks)
+    }
+
+    /** app-per-te-solo-scelte-26-12 (Franz 26/12 10:35): un tasto per ogni opzione di una scelta, gli stessi casi di perTe.test.ts. */
+    @Test fun picks() = cases["picks"]!!.jsonArray.forEach { c ->
+        val o = c.jsonObject
+        val w = ContractJson.decodeWaits("""{"at": 1, "items": [${o["wait"]}]}""").items.single()
+        val want = o["out"]!!.jsonArray.map { it.jsonObject }.map { p ->
+            fun flag(k: String) = p[k]!!.jsonPrimitive.boolean
+            PerTe.Pick(p["index"]!!.jsonPrimitive.int, str(p, "letter")!!, str(p, "label")!!, flag("direct"), flag("recommended"), flag("tap"))
+        }
+        assertEquals(str(o, "name"), want, PerTe.picksOf(w))
+        assertEquals(str(o, "name"), want, PerTe.voceOf(w).picks)
+        assertEquals(str(o, "name"), str(o, "advice"), PerTe.voceOf(w).advice?.option)
     }
 
     @Test fun labels() = assertEquals(
@@ -72,7 +77,7 @@ class PerTeTest {
     private val rdItems = it.pixelbox.cmwatch.contract.ContractJson.decodeWaits(rd["attese"].toString()).items
 
     @Test fun groupsBySessionOldestFirstLooseLast() {
-        val g = PerTe.groupsOf(rdItems, emptyList())
+        val g = PerTe.groupsOf(rdItems)
         assertEquals(listOf("win:alfa", "delta", null), g.map { x -> x.session })
         assertEquals(rdItems.size, g.sumOf { x -> x.voci.size })
         rd["state"]!!.jsonObject["sessions"]!!.jsonArray.forEach { e ->
@@ -81,15 +86,12 @@ class PerTeTest {
             val name = o["name"]!!.jsonPrimitive.content
             assertEquals(name, t["prove"]!!.jsonPrimitive.int + t["decidi"]!!.jsonPrimitive.int + t["rispondi"]!!.jsonPrimitive.int, g.first { x -> x.session == name }.voci.size)
         }
-        assertEquals(PerTe.voci(rdItems, emptyList(), "win:alfa"), g[0].voci)
+        assertEquals(PerTe.voci(rdItems, "win:alfa"), g[0].voci)
     }
 
-    @Test fun resultsJoinTheirSessionAndAnsweredLeave() {
-        val res = listOf(group("zeta", true, "r1", "Rapporto", 1), group("delta", false, "r2", "Visto", 1))
-        val g = PerTe.groupsOf(rdItems, res, setOf("w17f9a258a0", "wdd48019c59"))
-        assertEquals(listOf("zeta", "delta", null), g.map { x -> x.session })
-        assertEquals(listOf("r1" to PerTe.Group.VERIFICA), g[0].voci.map { v -> v.key to v.group })
-        assertEquals(emptyList<PerTe.Gruppo>(), PerTe.groupsOf(emptyList(), emptyList()))
+    @Test fun answeredLeaveAndAnEmptyGroupWithThem() {
+        assertEquals(listOf("delta", null), PerTe.groupsOf(rdItems, setOf("w17f9a258a0", "wdd48019c59")).map { x -> x.session })
+        assertEquals(emptyList<PerTe.Gruppo>(), PerTe.groupsOf(emptyList()))
     }
 
     @Test fun theAdviceOnTheRow() {
@@ -114,16 +116,13 @@ class PerTeTest {
         WaitItem(id, type = "carta", kind = "ok", label = "decide", labelText = "Decidi", session = session, task = id, text = id, at = at, state = "open", blocking = blocking)
 
     @Test fun blockingOnTopOldestFirstWithTheirSession() {
-        val o = PerTe.splitBlocking(PerTe.groupsOf(listOf(w("a1", "albo", 100), w("a2", "albo", 200), w("s1", "shop", 300, true), w("a3", "albo", 50, true)), emptyList()))
+        val o = PerTe.splitBlocking(PerTe.groupsOf(listOf(w("a1", "albo", 100), w("a2", "albo", 200), w("s1", "shop", 300, true), w("a3", "albo", 50, true))))
         assertEquals(listOf("a3" to "albo", "s1" to "shop"), o.top.map { it.voce.key to it.session })
         assertEquals(listOf("albo" to listOf("a1", "a2")), o.groups.map { g -> g.session to g.voci.map { it.key } })
     }
 
     @Test fun beforeTheContractAllInGroups() {
-        val groups = PerTe.groupsOf(listOf(w("a1", "albo", 100), w("s1", "shop", 300)), emptyList())
+        val groups = PerTe.groupsOf(listOf(w("a1", "albo", 100), w("s1", "shop", 300)))
         assertEquals(PerTe.Ordine(emptyList(), groups), PerTe.splitBlocking(groups))
     }
-
-    private fun group(session: String, unseen: Boolean, id: String, title: String, at: Long) = ResultGroup(title = title, session = session, kind = "document", at = at, unseen = unseen,
-        items = listOf(ResultItem(id = id, session = session, title = title, kind = "document", path = "out/x.md", at = at, seenAt = if (unseen) null else at)))
 }

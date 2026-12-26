@@ -1,13 +1,28 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { ResultGroup, ResultItem, ResultsPage, State } from './contract'
-import { lastKey, line, note, ofSession, older, pos, seenByPath, shown, splitSeen, thumb } from './guardare'
+import { lastKey, line, note, ofSession, older, pos, seenByPath, shown, splitSeen, thumb, withUnseen } from './guardare'
 
 // Gemello di GuardareTest.kt (contratto 1.106, app-da-guardare-02-11), con le fixture vere.
 const fixture = (n: string) => JSON.parse(readFileSync(new URL(`../../../contract/${n}`, import.meta.url), 'utf8'))
 const state = fixture('state-3-stale.json') as State
 const page = JSON.parse(fixture('cmd-result-sample.json').result.find((r: { id: string }) => r.id.includes('0919')).text) as ResultsPage
 const item = (x: Partial<ResultItem>): ResultItem => ({ id: 'x', title: '', kind: 'other', path: '', at: 0, version: 1, versions: 1, ...x })
+
+// app-per-te-solo-scelte-26-12: la pagina del relay ha un tetto di byte e lascia fuori i lavori più vecchi, anche non visti; il riassunto
+// dello stato li ha. Gli stessi casi di GuardareTest.kt.
+describe('nessun non visto sparisce', () => {
+  type G = { title: string; session: string; items: { id: string; at: number; seen?: boolean }[] }
+  const cases = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/risultati-cases.json', import.meta.url), 'utf8')) as { unseen: { name: string; groups: G[]; summary: ResultItem[]; out: unknown[] }[] }
+  for (const c of cases.unseen) it(c.name, () => {
+    const groups = c.groups.map((g): ResultGroup => ({ title: g.title, session: g.session, kind: 'document', at: g.items[0].at, versions: 1, unseen: !g.items[0].seen, items: g.items.map(i => item({ id: i.id, title: g.title, session: g.session, at: i.at, seen_at: i.seen ? i.at : null })) }))
+    const got = withUnseen(groups, c.summary.map(i => item(i)))
+    expect(got.map(g => [g.title, g.items[0].id, g.unseen])).toEqual(c.out)
+  })
+  it('la pagina e la riga della sessione li aggiungono', () => {
+    for (const f of ['./Guardare.svelte', './ResultsRow.svelte']) expect(readFileSync(new URL(f, import.meta.url), 'utf8'), f).toMatch(/withUnseen\(page\?\.groups \?\? \[\], summary\?\.items\)/)
+  })
+})
 
 describe('guardare', () => {
   it('lo stato porta i risultati non visti', () => {

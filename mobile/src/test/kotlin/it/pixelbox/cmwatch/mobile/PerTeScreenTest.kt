@@ -28,7 +28,7 @@ import org.junit.Test
 
 /**
  * Il formato unico (app-formato-unico-12-11, Franz 12/11 07:29: formato A e blocchi B): «Per te» in cima alla chat con le voci della
- * sessione del mockup (una domanda, una decisione, una prova, un risultato da guardare), aperto e ridotto, accanto a «Risultati» e
+ * sessione del mockup (una domanda, una decisione, una prova), aperto e ridotto, accanto a «Risultati» col lavoro da guardare e
  * «Azioni» ridotti; telefono e colonna del tablet, giorno e notte, schermo stretto coi caratteri grandi. Golden da CI.
  */
 class PerTeScreenTest {
@@ -47,7 +47,7 @@ class PerTeScreenTest {
         title = "Rapporto dei test dei pagamenti", session = "storefront", kind = "document", at = now - 3600, versions = 2, unseen = true,
         items = listOf(ResultItem(id = "r1", session = "storefront", title = "Rapporto dei test dei pagamenti", kind = "document", path = "out/report.md", at = now - 3600, version = 2, versions = 2)),
     ))
-    private val items = PerTe.voci(waits, results, "storefront")
+    private val items = PerTe.voci(waits, "storefront")
 
     @After fun night() { V3.day = false }
 
@@ -56,7 +56,7 @@ class PerTeScreenTest {
     @Composable private fun blocks(open: Boolean) {
         Column(Modifier.fillMaxSize().background(V3.Bg).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             RiquadriRow {
-                PerTeBlock(items, now, open, {}, {}, {})
+                PerTeBlock(items, now, open, {}, {}, { _, _ -> })
                 ChatBlock(BlockIcon.WARN, "Avvisi", 1, null, false, {}, amber = true, pill = true) {}
                 ChatBlock(BlockIcon.HAND, "Altre sessioni", 2, null, false, {}, amber = true, pill = true) {}
                 ResultsChatRow(Guardare.SessionLine(results, results[0].items[0]), onClose = {}, open = open) {}
@@ -96,11 +96,11 @@ class PerTeScreenTest {
         {"id": "w5", "label": "decide", "title": "Login di work scade fra 2 giorni", "text": "rifallo dalla master", "at": ${now - 9000},
          "actions": [{"label": "Apri", "style": "primary", "cmd": {"op": "login"}}]}
     ]}""").items
-    private val groups = PerTe.groupsOf(waits + more, results)
+    private val groups = PerTe.groupsOf(waits + more)
 
     @Composable private fun groupsView(current: Set<String> = emptySet(), width: Int? = null) {
         Column(Modifier.fillMaxSize().background(V3.Bg).padding(12.dp)) {
-            Column(if (width != null) Modifier.width(width.dp) else Modifier) { it.pixelbox.cmwatch.mobile.ui.PerTeGroupsBody(groups, now, current, null, {}, {}, {}) }
+            Column(if (width != null) Modifier.width(width.dp) else Modifier) { it.pixelbox.cmwatch.mobile.ui.PerTeGroupsBody(groups, now, current, null, {}, {}, { _, _ -> }) }
         }
     }
     @Test fun gruppi() = paparazzi.snapshot { CmPhoneTheme(still = true) { groupsView() } }
@@ -111,7 +111,7 @@ class PerTeScreenTest {
     }
     @Test fun apertoConRimando() = paparazzi.snapshot {
         CmPhoneTheme(still = true) {
-            Column(Modifier.fillMaxSize().background(V3.Bg).padding(vertical = 12.dp)) { RiquadriRow { PerTeBlock(items, now, true, {}, {}, {}, onMaster = {}) } }
+            Column(Modifier.fillMaxSize().background(V3.Bg).padding(vertical = 12.dp)) { RiquadriRow { PerTeBlock(items, now, true, {}, {}, { _, _ -> }, onMaster = {}) } }
         }
     }
 }

@@ -17,6 +17,33 @@ class GuardareTest {
         },
     )
 
+    /**
+     * app-per-te-solo-scelte-26-12: la pagina del relay ha un tetto di byte e lascia fuori i lavori più vecchi, anche non visti; il riassunto
+     * dello stato li ha. Gli stessi casi di guardare.test.ts.
+     */
+    @Test fun noUnseenResultGetsLost() {
+        val cases = ContractJson.json.parseToJsonElement(javaClass.getResource("/risultati-cases.json")!!.readText()) as kotlinx.serialization.json.JsonObject
+        (cases["unseen"] as kotlinx.serialization.json.JsonArray).forEach { c ->
+            val o = c as kotlinx.serialization.json.JsonObject
+            fun text(e: kotlinx.serialization.json.JsonElement?) = (e as kotlinx.serialization.json.JsonPrimitive).content
+            val groups = (o["groups"] as kotlinx.serialization.json.JsonArray).map { g ->
+                g as kotlinx.serialization.json.JsonObject
+                val items = (g["items"] as kotlinx.serialization.json.JsonArray).map { i ->
+                    i as kotlinx.serialization.json.JsonObject
+                    val at = text(i["at"]).toLong()
+                    ResultItem(text(i["id"]), text(g["session"]), text(g["title"]), at = at, seenAt = at.takeIf { "seen" in i })
+                }
+                ResultGroup(title = text(g["title"]), session = text(g["session"]), at = items[0].at, unseen = items[0].seenAt == null, items = items)
+            }
+            val summary = (o["summary"] as kotlinx.serialization.json.JsonArray).map { i ->
+                i as kotlinx.serialization.json.JsonObject
+                ResultItem(text(i["id"]), text(i["session"]), text(i["title"]), at = text(i["at"]).toLong())
+            }
+            val want = (o["out"] as kotlinx.serialization.json.JsonArray).map { x -> (x as kotlinx.serialization.json.JsonArray).map(::text) }
+            assertEquals(text(o["name"]), want, Guardare.withUnseen(groups, summary).map { g -> listOf(g.title, g.items[0].id, g.unseen.toString()) })
+        }
+    }
+
     @Test fun theStateCarriesTheUnseenResults() {
         val r = state.results!!
         assertEquals(1, r.nUnseen)

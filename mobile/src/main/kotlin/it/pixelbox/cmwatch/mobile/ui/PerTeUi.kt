@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Visibility
@@ -60,7 +59,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.pixelbox.cmwatch.mobile.R
-import it.pixelbox.cmwatch.rules.Guardare
 import it.pixelbox.cmwatch.rules.PerTe
 import it.pixelbox.cmwatch.rules.TiAspetta
 
@@ -192,12 +190,12 @@ private fun BlockPill(icon: BlockIcon, title: String, count: String, amber: Bool
 
 /** Il tasto principale di una voce: tonale, in ambra sulla voce che aspetta una risposta. */
 @Composable
-fun VoceButton(label: String, hot: Boolean, tag: String? = null, onClick: () -> Unit) {
+fun VoceButton(label: String, hot: Boolean, tag: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
     Text(
         label, style = V3.Name.copy(fontSize = 15.sp, color = if (hot) V3.Wait else V3.Tx), maxLines = 1, softWrap = false,
-        modifier = Modifier.clip(CircleShape).background(if (hot) veil(0.12f, V3.S1) else V3.S3)
+        modifier = Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }.clip(CircleShape).background(if (hot) veil(0.12f, V3.S1) else V3.S3)
             .then(if (hot) Modifier.border(1.dp, V3.Wait.copy(alpha = 0.45f), CircleShape) else Modifier)
-            .handCursor().clickable(role = Role.Button, onClick = onClick).then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .handCursor().clickable(enabled = enabled, role = Role.Button, onClick = onClick).then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
@@ -206,12 +204,13 @@ private fun groupIcon(g: PerTe.Group): ImageVector? = when (g) {
     PerTe.Group.ASPETTA -> null
     PerTe.Group.DECIDI -> Icons.Outlined.Gavel
     PerTe.Group.PROVA -> Icons.Outlined.Science
-    PerTe.Group.VERIFICA -> Icons.Outlined.Checklist
 }
 
 /**
  * Una voce. `main`: l'etichetta del tasto, null = la freccia; `tone`: il colore del contesto per l'esito di una prova già chiusa;
  * `card`: da sola in una chat, col suo bordo.
+ * app-per-te-solo-scelte-26-12 (Franz 26/12 10:35): [wait], la richiesta le cui immagini stanno sotto la riga, come nella sua scheda chiusa
+ * in chat; [picks], un tasto per ogni opzione di una scelta ([onPick]), al posto del tasto principale.
  */
 @Composable
 fun VoceRow(
@@ -223,16 +222,17 @@ fun VoceRow(
     silence: String? = null,
     /** app-tieni-premuto-28-11 (correzione della master del 28/11): il tasto è un ok o un Va a un tocco, col finale del cerchio verde. */
     tap: Boolean = false,
+    wait: it.pixelbox.cmwatch.contract.WaitItem? = null, picks: List<PerTe.Pick> = emptyList(), onPick: (PerTe.Pick) -> Unit = {},
 ) {
     val hot = group == PerTe.Group.ASPETTA
     val shape = RoundedCornerShape(14.dp)
-    Row(
+    Column(
         modifier.fillMaxWidth()
             .then(if (card) Modifier.clip(shape).background(V3.S1).border(1.dp, V3.Line, shape) else if (hot) Modifier.background(V3.Wait.copy(alpha = 0.08f)) else Modifier)
             .heightIn(min = 52.dp).handCursor().clickable(role = Role.Button, onClick = onOpen).then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
             Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(if (hot) veil(0.14f, V3.S1) else V3.S3)
                 .then(if (hot) Modifier.border(1.dp, V3.Wait.copy(alpha = 0.4f), RoundedCornerShape(10.dp)) else Modifier),
@@ -258,21 +258,44 @@ fun VoceRow(
             main, onDone = onMain, mode = it.pixelbox.cmwatch.rules.TieniPremuto.Mode.TAP, tone = if (hot || rec) HoldTone.AMBER else HoldTone.GREY,
             form = HoldForm.MINI, said = stringResource(R.string.hold_said_ok), tag = tag?.let { t -> "$t-tasto" } ?: "voce-tasto",
         )
-        else if (main != null) VoceButton(main, hot || rec, tag?.let { "$it-tasto" }, onMain)
+        else if (main != null) VoceButton(main, hot || rec, tag?.let { "$it-tasto" }, onClick = onMain)
         else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx3, modifier = Modifier.size(20.dp))
+        }
+        // Sotto il testo, allineate a lui: le immagini e i tasti delle opzioni.
+        wait?.let { w -> WaitThumbs(w, Modifier.padding(start = 42.dp, top = 8.dp), half = true) }
+        if (picks.isNotEmpty()) PickButtons(picks, tag, onPick)
+    }
+}
+
+/** I tasti delle opzioni su una riga loro; oltre la larghezza vanno a capo interi. Scelta una, le altre aspettano che la riga esca. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PickButtons(picks: List<PerTe.Pick>, tag: String?, onPick: (PerTe.Pick) -> Unit) {
+    val sent = androidx.compose.runtime.remember { mutableStateOf<Int?>(null) }
+    // Se il PC rifiuta la riga resta: i tasti tornano quando il cerchio verde torna pillola.
+    androidx.compose.runtime.LaunchedEffect(sent.value) {
+        if (sent.value != null) { kotlinx.coroutines.delay(it.pixelbox.cmwatch.rules.TieniPremuto.DONE_MS); sent.value = null }
+    }
+    val pick: (PerTe.Pick) -> Unit = { p -> if (p.direct) sent.value = p.index; onPick(p) }
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(start = 42.dp, top = 8.dp, bottom = 4.dp).then(if (tag != null) Modifier.testTag("$tag-opzioni") else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        picks.forEach { p -> androidx.compose.runtime.key(p.index) {
+            val t = tag?.let { x -> "$x-${p.letter}" } ?: "voce-opzione"
+            if (p.tap) HoldButton(
+                p.label, onDone = { pick(p) }, mode = it.pixelbox.cmwatch.rules.TieniPremuto.Mode.TAP, tone = if (p.recommended) HoldTone.AMBER else HoldTone.GREY,
+                form = HoldForm.MINI, a11y = stringResource(R.string.scelta_pick_desc, p.letter, p.label.removePrefix("${p.letter} · ")),
+                said = stringResource(R.string.hold_said_ok), enabled = sent.value == null || sent.value == p.index, tag = t,
+            ) else VoceButton(p.label, p.recommended, t, enabled = sent.value == null) { pick(p) }
+        } }
     }
 }
 
 @Composable
-private fun kindWord(k: Guardare.Kind) = stringResource(when (k) {
-    Guardare.Kind.VIDEO -> R.string.watch_kind_video; Guardare.Kind.MOCKUP -> R.string.watch_kind_mockup
-    Guardare.Kind.IMAGE -> R.string.watch_kind_image; Guardare.Kind.DOCUMENT -> R.string.watch_kind_document; Guardare.Kind.OTHER -> R.string.watch_kind_other
-})
-
-@Composable
 private fun groupWord(g: PerTe.Group) = stringResource(when (g) {
     PerTe.Group.ASPETTA -> R.string.per_te_aspetta; PerTe.Group.DECIDI -> R.string.per_te_decidi
-    PerTe.Group.PROVA -> R.string.per_te_prova; PerTe.Group.VERIFICA -> R.string.per_te_verifica
+    PerTe.Group.PROVA -> R.string.per_te_prova
 })
 
 /**
@@ -291,9 +314,9 @@ fun VoceListBody(items: List<it.pixelbox.cmwatch.contract.WaitItem>, now: Long, 
             val sub = listOfNotNull(w.session, groupWord(v.group), v.context).joinToString(" · ")
             val age = TiAspetta.age(now - v.since)
             VoceRow(
-                v.group, v.title, sub, if (v.group == PerTe.Group.ASPETTA) stringResource(R.string.ti_aspetta_since, age) else age, v.main?.label,
+                v.group, v.title, sub, if (v.group == PerTe.Group.ASPETTA) stringResource(R.string.ti_aspetta_since, age) else age, v.main?.label.takeIf { v.picks.isEmpty() },
                 { onOpen(v.key) }, { val m = v.main; if (m == null || !m.direct) onOpen(v.key) else onMain(w, m.index) }, tag = "voce-${v.key}",
-                tap = v.main?.tap == true,
+                tap = v.main?.tap == true, wait = w, picks = v.picks, onPick = { p -> if (p.direct) onMain(w, p.index) else onOpen(v.key) },
             )
         }
     }
@@ -301,11 +324,12 @@ fun VoceListBody(items: List<it.pixelbox.cmwatch.contract.WaitItem>, now: Long, 
 
 /**
  * «Per te» in cima alla chat: chiuso, una pillola col numero (app-riquadri-chiusi-16-11); aperto, l'elenco. `onMain` è il tasto di una
- * voce (chi lo riceve manda il comando, segna visto o apre la scheda se il tasto chiede un testo), `onOpen` il tocco sulla voce.
+ * voce, il principale o quello di un'opzione (chi lo riceve manda il comando, o apre la scheda se il tasto chiede un testo), `onOpen` il
+ * tocco sulla voce.
  */
 @Composable
 fun PerTeBlock(
-    items: List<PerTe.Voce>, now: Long, open: Boolean, onToggle: () -> Unit, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce) -> Unit,
+    items: List<PerTe.Voce>, now: Long, open: Boolean, onToggle: () -> Unit, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce, PerTe.Main?) -> Unit,
     modifier: Modifier = Modifier,
     /**
      * app-riall-2-viste-16-11 (direzione A): [onMaster] è il rimando «anche in Dalla master ›» in testa alla lista; con [numberOnly] (il
@@ -344,7 +368,7 @@ fun PerTeBlock(
  * una scheda, ognuna una riga della tendina che compare al suo turno ([tendinaRow]); in testa il rimando «anche in Bacheca ›» ([onMaster]).
  */
 @Composable
-fun PerTeRows(items: List<PerTe.Voce>, now: Long, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce) -> Unit, onMaster: (() -> Unit)? = null) {
+fun PerTeRows(items: List<PerTe.Voce>, now: Long, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce, PerTe.Main?) -> Unit, onMaster: (() -> Unit)? = null) {
     if (items.isEmpty()) return
     val shape = RoundedCornerShape(14.dp)
     val first = if (onMaster != null) 1 else 0
@@ -397,19 +421,21 @@ fun adviceText(a: PerTe.Advice?): String? {
 
 /** Una voce di «Per te», la stessa nella sessione e in Dalla master: contesto, da quanto aspetta, il consiglio e il tasto. */
 @Composable
-fun VoceItem(v: PerTe.Voce, now: Long, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce) -> Unit, session: String? = null) {
+fun VoceItem(v: PerTe.Voce, now: Long, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce, PerTe.Main?) -> Unit, session: String? = null) {
     // [session]: una carta che blocca un lavoro, fuori dal gruppo della sua sessione, la dice in testa (app-per-te-ordine-23-11).
     val sub = listOfNotNull(
         session,
         groupWord(v.group),
-        v.result?.let { r -> listOfNotNull(kindWord(r.kind), r.version?.let { n -> stringResource(R.string.per_te_version, n) }).joinToString(", ") } ?: v.context,
+        v.context,
     ).joinToString(" · ")
     val age = TiAspetta.age(now - v.since)
     VoceRow(
         v.group, v.title, sub, if (v.group == PerTe.Group.ASPETTA) stringResource(R.string.ti_aspetta_since, age) else age,
-        if (v.result != null) stringResource(R.string.watch_seen) else v.main?.label, { onOpen(v) }, { onMain(v) }, tag = "voce-${v.key}",
-        advice = adviceText(v.advice), rec = v.main?.recommended == true, tap = v.main?.tap == true && v.result == null,
-        silence = v.wait?.silenceUntil?.takeIf { u -> it.pixelbox.cmwatch.rules.Silence.pending(u, now) }?.let { u ->
+        // Coi tasti delle opzioni il tasto principale non c'è: sarebbe la stessa scelta due volte.
+        v.main?.label.takeIf { v.picks.isEmpty() }, { onOpen(v) }, { onMain(v, v.main) }, tag = "voce-${v.key}",
+        advice = adviceText(v.advice), rec = v.main?.recommended == true, tap = v.main?.tap == true,
+        wait = v.wait, picks = v.picks, onPick = { p -> onMain(v, p.main) },
+        silence = v.wait.silenceUntil?.takeIf { u -> it.pixelbox.cmwatch.rules.Silence.pending(u, now) }?.let { u ->
             stringResource(R.string.silence_row, it.pixelbox.cmwatch.rules.Silence.whenShort(u, java.time.ZoneId.systemDefault(), it.pixelbox.cmwatch.rules.Silence.localeOf(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])))
         },
     )
@@ -426,7 +452,7 @@ fun VoceItem(v: PerTe.Voce, now: Long, onOpen: (PerTe.Voce) -> Unit, onMain: (Pe
 @Composable
 fun PerTeGroupsBody(
     groups: List<PerTe.Gruppo>, now: Long, current: Set<String>, focus: HomeFolds.PerTeFocus?,
-    onSession: (String) -> Unit, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce) -> Unit,
+    onSession: (String) -> Unit, onOpen: (PerTe.Voce) -> Unit, onMain: (PerTe.Voce, PerTe.Main?) -> Unit,
     /**
      * app-standby-per-te-26-11 (Franz 26/11 20:26; contratto 1.163): in fondo «In stand by», chiuso di base come i gruppi delle sessioni, coi
      * compiti messi da parte col tasto «Stand by» della loro carta; ognuno ha «Riprendi» ([onResume], solo con [canResume]), che lo rimette
@@ -485,7 +511,7 @@ fun PerTeGroupsBody(
                         .testTag(if (name != null) "gruppo-$name" else "gruppo-senza-sessione").padding(start = 16.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (g.voci.any { v -> v.group != PerTe.Group.VERIFICA }) V3.Wait else V3.Tx3))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(V3.Wait))
                     Text(name ?: stringResource(R.string.per_te_no_session), style = V3.Name.copy(fontSize = 16.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                     Text(
                         pluralStringResource(R.plurals.per_te_group_n, g.voci.size, g.voci.size) + " · " +

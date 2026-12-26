@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { perTeSec } from './homeSec'
+  import { perTeSec, proveSec } from './homeSec'
   import { BOARD_MAX, DEFAULT_CATS, decode, encode, fromTop, moveCat, moveSection, toTop, toggle, top as topOf, type Cat, type CatId, type HomeKey } from './homeCats'
   import { move, pinned, type HomeSection } from './homeOrder'
   import { t } from './t'
@@ -8,19 +8,19 @@
   // home-categorie-telefono.png, riquadro 4): si trascinano le categorie e, dentro ognuna, le sue sezioni, dalla maniglia; con la
   // tastiera la maniglia sposta con le frecce. L'interruttore decide se in home la categoria è in vista o chiusa. Una sezione resta
   // sempre nella sua categoria. «Salva» è l'unico tasto pieno.
-  let { saved, onSave }: { saved?: string[]; onSave: (arg: string | null) => void } = $props()
+  let { saved, unified = false, onSave }: { saved?: string[]; unified?: boolean; onSave: (arg: string | null) => void } = $props()
   let cats = $state<Cat[]>(decode(saved))
   // Lo spazio in cima (app-home-in-cima-02-11): la prima card, con «Togli dalla cima»; ogni sezione ha «Metti in cima».
   let top = $state<HomeKey[]>(topOf(saved))
   const putTop = (k: HomeKey) => { const r = toTop(cats, top, k); top = r.top; cats = r.cats }
   const dropTop = (k: HomeKey) => { const r = fromTop(cats, top, k); top = r.top; cats = r.cats }
-  const SEC: Record<string, { icon: string; name: string }> = {
-    seguiti: { icon: 'event_list', name: t.homeSecFollow }, prove: { icon: 'checklist', name: t.homeSecVerify }, decisioni: perTeSec(),
+  const SEC = $derived<Record<string, { icon: string; name: string }>>({
+    seguiti: { icon: 'event_list', name: t.homeSecFollow }, prove: proveSec(unified), decisioni: perTeSec(),
     sessions: { icon: 'play_circle', name: t.homeSessions }, suggestions: { icon: 'auto_awesome', name: t.sugTitle },
     notte: { icon: 'bedtime', name: t.homeNight }, lavori: { icon: 'checklist', name: t.lavoriProgress }, esiti: { icon: 'sports_score', name: t.homeOutcomes }, usage: { icon: 'data_usage', name: t.homeUsage }, system: { icon: 'memory', name: t.homeSystem },
     // Le tre sezioni nuove (app-da-guardare-02-11, app-rendiconti-2-02-11): hanno già il loro posto; icone disegnate, non sono nel font.
     da_guardare: { icon: 'svg:eye', name: t.homeSecWatch }, monitors: { icon: 'svg:chart', name: t.monitorsTitle }, rendiconti: { icon: 'svg:doc', name: t.homeSecReports }, pagella: { icon: 'svg:medal', name: t.homeSecScorecard },
-  }
+  })
 
   // Il trascinamento dalla maniglia: la voce segue il puntatore e scavalca la vicina quando ne passa la metà, come nella home.
   let held = $state<string | null>(null)

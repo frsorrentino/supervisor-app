@@ -67,6 +67,21 @@ export function splitSeen(groups: ResultGroup[], local: Set<string>): { fresh: R
   return { fresh: groups.filter(isFresh), seen: groups.filter(g => !isFresh(g)) }
 }
 
+/**
+ * app-per-te-solo-scelte-26-12: i non visti del riassunto dello stato che la pagina non ha (il relay la taglia a un tetto di byte, dai più
+ * vecchi) tornano in fondo, dal più recente, così ognuno resta raggiungibile da «Risultati». Una versione più nuova di quella in pagina va
+ * in testa al suo lavoro; una più vecchia è superata. Come Guardare.withUnseen.
+ */
+export function withUnseen(groups: ResultGroup[], unseen: readonly ResultItem[] | null | undefined): ResultGroup[] {
+  const out = [...groups], have = new Set(groups.flatMap(g => g.items.map(i => i.id)))
+  for (const i of [...(unseen ?? [])].filter(x => !have.has(x.id)).sort((a, b) => b.at - a.at)) {
+    const at = out.findIndex(g => g.title === i.title && (g.session ?? null) === (i.session ?? null))
+    if (at < 0) out.push({ title: i.title, session: i.session, kind: i.kind, at: i.at, versions: i.versions, unseen: true, items: [i] })
+    else if (i.at > (out[at].items[0]?.at ?? 0)) out[at] = { ...out[at], at: i.at, unseen: true, items: [i, ...out[at].items] }
+  }
+  return out
+}
+
 /** Un file aperto altrove nell'app (la chat): i risultati non visti che lo consegnano, da segnare visti. */
 export const seenByPath = (items: ResultItem[], path: string): string[] =>
   items.filter(i => i.seen_at == null && (i.path === path || (i.files ?? []).some(f => f.path === path))).map(i => i.id)

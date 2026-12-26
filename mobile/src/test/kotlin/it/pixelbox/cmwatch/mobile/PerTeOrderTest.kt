@@ -40,7 +40,7 @@ abstract class PerTeOrderShots(scale: Float) {
     @Test fun ordered() = paparazzi.snapshot {
         CmPhoneTheme(still = true) {
             Box(Modifier.fillMaxSize().background(Cm.bg).padding(12.dp)) {
-                PerTeGroupsBody(PerTe.groupsOf(waits, emptyList()), now, emptySet(), null, onSession = {}, onOpen = {}, onMain = {})
+                PerTeGroupsBody(PerTe.groupsOf(waits), now, emptySet(), null, onSession = {}, onOpen = {}, onMain = { _, _ -> })
             }
         }
     }

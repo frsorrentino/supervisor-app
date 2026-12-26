@@ -2234,7 +2234,6 @@ It starts at your last message to the master.</string>
     <string name="per_te_aspetta">Waiting for you</string>
     <string name="per_te_decidi">Decide</string>
     <string name="per_te_prova">Test</string>
-    <string name="per_te_verifica">Check</string>
     <string name="per_te_hint">tap an item for the details</string>
     <string name="per_te_advice_approve">recommended: approve</string>
     <string name="per_te_advice_reject">recommended: don\'t approve</string>
@@ -2256,7 +2255,6 @@ It starts at your last message to the master.</string>
     <string name="per_te_standby_resume">Resume</string>
     <string name="lavori_to_voce">waits for your ok ›</string>
     <string name="cat_sig_for_you">For you %1$d</string>
-    <string name="per_te_version">version %1$d</string>
     <string name="conti_loading">The reports are coming from the PC</string>
     <string name="conti_failed">I can\'t read the reports from the PC.</string>
     <string name="conti_none">No client work in %1$s.</string>

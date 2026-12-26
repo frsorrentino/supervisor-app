@@ -667,7 +667,9 @@ class MainActivity : ComponentActivity() {
         // Contratto 1.106 (app-da-guardare-02-11): la pagina di Da guardare (tutta, o di una sessione) e il risultato aperto.
         var watchOpen by rememberSaveable { mutableStateOf(false) }
         var watchSession by rememberSaveable { mutableStateOf<String?>(null) }
-        var resultsPage by remember { mutableStateOf<it.pixelbox.cmwatch.contract.ResultsPage?>(null) }
+        var resultsRead by remember { mutableStateOf<it.pixelbox.cmwatch.contract.ResultsPage?>(null) }
+        // app-per-te-solo-scelte-26-12: la pagina ha un tetto di byte e può lasciare fuori un non visto di giorni prima; il riassunto lo ha.
+        val resultsPage = remember(resultsRead, snap.state?.results) { resultsRead?.let { p -> p.copy(groups = it.pixelbox.cmwatch.rules.Guardare.withUnseen(p.groups, snap.state?.results?.items)) } }
         var resultsFailed by remember { mutableStateOf(false) }
         var resultOpen by remember { mutableStateOf<it.pixelbox.cmwatch.contract.ResultItem?>(null) }
         var decisionsOpen by rememberSaveable { mutableStateOf(false) }
@@ -1246,7 +1248,7 @@ class MainActivity : ComponentActivity() {
                 devices = it.pixelbox.cmwatch.rules.SettingsDevices.build(
                     host, state, snap.freshness, now, app.phoneName, version, notificationsOn, r?.watchName, r?.watchPending == true, watchNear,
                 ),
-                homeOrder = state?.homeOrder,
+                homeOrder = state?.homeOrder, unified = state?.attese != null,
                 onHomeOrder = if (state?.ops?.contains("home_order") == true) ({ o -> scope.launch { runCatching { app.repo.command(CmdOp.HOME_ORDER, null, it.pixelbox.cmwatch.rules.HomeOrder.arg(o)) } } }) else null,
                 onBack = { settingsOpen = false },
                 // Contratto 1.145: «Sessioni al massimo»; il numero confermato dal PC vale subito, un rifiuto si legge in un avviso.
@@ -1888,7 +1890,7 @@ class MainActivity : ComponentActivity() {
             val r = id?.let { x -> kotlinx.coroutines.withTimeoutOrNull(PhoneTerminal.LOST_MS) { app.repo.resultsById.first { m -> m.containsKey(x) }[x] } }
             id?.let { x -> app.repo.forget(x) }
             resultsFailed = r?.ok != true
-            r?.takeIf { x -> x.ok }?.let { x -> runCatching { ContractJson.decodeResults(x.text) }.onSuccess { p -> resultsPage = p } }
+            r?.takeIf { x -> x.ok }?.let { x -> runCatching { ContractJson.decodeResults(x.text) }.onSuccess { p -> resultsRead = p } }
         }
         val wantResults = watchOpen || resultOpen != null || open != null || "da_guardare" in inlineOpen || (state?.results?.nUnseen ?: 0) > 0
         LaunchedEffect(wantResults, open, state?.results) { if (wantResults && state?.ops?.contains("results") == true) readResults() }
@@ -2204,38 +2206,37 @@ class MainActivity : ComponentActivity() {
         // La testata di «Dalla master»: quello che Franz ha da fare fuori dalle sessioni aperte; i suggerimenti sono contesto.
         // La riga di una voce di «Per te», uguale nella sessione e in Dalla master (app-riall-2-viste-16-11): il tocco e il tasto principale.
         val perTeOpenVoce: (it.pixelbox.cmwatch.rules.PerTe.Voce) -> Unit = { v ->
-            val r = v.result?.let { x -> resultsPage?.groups?.flatMap { g -> g.items }?.firstOrNull { i -> i.id == x.id } }
-            if (r != null) resultOpen = r else if (v.wait != null) waitOpen = v.key
+            waitOpen = v.key
         }
-        val perTeMain: (it.pixelbox.cmwatch.rules.PerTe.Voce) -> Unit = { v ->
-            val r = v.result?.let { x -> resultsPage?.groups?.flatMap { g -> g.items }?.firstOrNull { i -> i.id == x.id } }
-            val a = v.main?.takeIf { m -> m.direct }?.let { m -> v.wait?.actions?.getOrNull(m.index) }
+        // Il tasto toccato: il principale, o quello di un'opzione (app-per-te-solo-scelte-26-12).
+        val perTeMain: (it.pixelbox.cmwatch.rules.PerTe.Voce, it.pixelbox.cmwatch.rules.PerTe.Main?) -> Unit = { v, m ->
+            val w = v.wait
+            val a = m?.takeIf { x -> x.direct }?.let { x -> w.actions?.getOrNull(x.index) }
             when {
-                r != null -> { perTeSent[v.key] = true; guardare.seen(r); scope.launch { kotlinx.coroutines.delay(60_000); perTeSent.remove(v.key) } }
                 a != null -> {
                     // app-tieni-premuto-28-11: dopo un ok o un Va a un tocco la riga esce a spunta disegnata (LEAVE_MS), non subito; se il PC ha
                     // già detto di no, non esce.
                     var settled = false
                     val t0 = System.currentTimeMillis()
-                    if (v.main?.tap == true) v.wait?.let { w -> waitLeaving[w.id] = t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS }
-                    if (v.main?.tap == true) scope.launch { kotlinx.coroutines.delay(it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS); if (!settled) perTeSent[v.key] = true } else perTeSent[v.key] = true
+                    if (m.tap) waitLeaving[w.id] = t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS
+                    if (m.tap) scope.launch { kotlinx.coroutines.delay(it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS); if (!settled) perTeSent[v.key] = true } else perTeSent[v.key] = true
                     scope.launch {
                     // Dopo l'esito del PC le attese si rileggono; un rifiuto, o nessuna risposta, rimette la voce.
                     val sentId = runCatching { app.repo.commandOf(a, null) }.getOrNull()
                     val x = sentId?.let { i -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
                     if (x?.ok == true) {
                         // app-va-dopo-animazione-28-11: la rilettura a spunta finita, non a metà animazione.
-                        if (v.main?.tap == true) kotlinx.coroutines.delay((t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS - System.currentTimeMillis()).coerceAtLeast(0L))
-                        readWaits(); v.wait?.let { w -> waitRefresh { o -> o.id == w.id || (w.cardId != null && o.cardId == w.cardId) } }
+                        if (m.tap) kotlinx.coroutines.delay((t0 + it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS - System.currentTimeMillis()).coerceAtLeast(0L))
+                        readWaits(); waitRefresh { o -> o.id == w.id || (w.cardId != null && o.cardId == w.cardId) }
                         // app-va-riga-riappare-28-11 (Franz 28/11 14:14: dopo un «Va» la riga spariva, tornava e spariva di nuovo): la
                         // voce resta nascosta finché le attese non la tolgono, come sulla web (attese.svelte.ts), così una push o una
                         // rilettura col vecchio stato non la rimette; al massimo PER_TE_HOLD_MS.
-                        v.wait?.let { w -> kotlinx.coroutines.withTimeoutOrNull(PER_TE_HOLD_MS) { androidx.compose.runtime.snapshotFlow { waitOthers.any { o -> o.id == w.id } }.first { here -> !here } } }
+                        kotlinx.coroutines.withTimeoutOrNull(PER_TE_HOLD_MS) { androidx.compose.runtime.snapshotFlow { waitOthers.any { o -> o.id == w.id } }.first { here -> !here } }
                     } else toast(x?.text)
                     settled = true
                     perTeSent.remove(v.key)
                 } }
-                v.wait != null -> waitOpen = v.key
+                else -> waitOpen = v.key
             }
         }
         // app-standby-per-te-26-11 (contratto 1.163): i compiti messi da parte col tasto «Stand by» della loro carta, in fondo a «Per te».
@@ -2257,7 +2258,7 @@ class MainActivity : ComponentActivity() {
         }
         // Dalla master per sessione (direzione A): le stesse righe di «Per te», e il numero della sezione sono queste righe. Aperta da sola
         // quando una voce aspetta la persona, chiusa a mano finché non ne arriva una nuova, come «Per te» nella sessione (Riquadri).
-        val perTeGroups = if (uItems != null) it.pixelbox.cmwatch.rules.PerTe.groupsOf(waitOthers, resultsPage?.groups.orEmpty(), perTeSent.keys) else emptyList()
+        val perTeGroups = if (uItems != null) it.pixelbox.cmwatch.rules.PerTe.groupsOf(waitOthers, perTeSent.keys) else emptyList()
         val perTeRows = perTeGroups.sumOf { g -> g.voci.size }
         val perTeWaitingNow by androidx.compose.runtime.rememberUpdatedState(perTeGroups.flatMap { g -> it.pixelbox.cmwatch.rules.PerTe.waitingKeys(g.voci) })
         val perTeOpenState = remember(sessionBoxes) {
@@ -2280,9 +2281,8 @@ class MainActivity : ComponentActivity() {
             "seguiti" to { Inline("seguiti") { it.pixelbox.cmwatch.mobile.ui.SeguitiBody(seguitiPage, seguitiFailed, act, { open = null; tab = StartRoute.Tab.LAVORI }, { open = null; masterChat = true }) } },
             // Contratto 1.107: sopra il banco, le prove che aspettano Franz fuse nella pre-release più nuova (app-sezioni-accorpate-03-11).
             "prove" to { Inline("prove") { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                // app-riall-1-dati-16-11: con la lista unica Verifica elenca le voci verify di tutte le sessioni, per intero; poi i lavori da guardare.
-                if (uItems != null) it.pixelbox.cmwatch.mobile.ui.VoceListBody(uItems.filter(it.pixelbox.cmwatch.rules.Attese::isVerify), now, "verifica-voci", { id -> waitOpen = id }, answerWait)
-                else {
+                // app-per-te-solo-scelte-26-12: con la lista unica le prove stanno in «Per te»; qui, «Risultati», solo i lavori non visti.
+                if (uItems == null) {
                 decisionsPage?.let { p -> it.pixelbox.cmwatch.mobile.ui.ProveFuseBody(it.pixelbox.cmwatch.rules.ProveFuse.cards(p), { keys -> keys.map { k -> decideRun(CmdOp.DECISIONE, k, "provato", null, null, null) }.all { ok -> ok } }, { k, why -> decideRun(CmdOp.DECISIONE, k, "non_va", null, why, null) }) }
                 // app-verifica-vuota-16-11: le prove delle sessioni aperte stanno nelle loro schede; qui una riga per sessione che porta lì, come
                 // il web dal 12/11 (app-verifica-conto-elenco-12-11). «Niente da provare» solo se nemmeno le sessioni ne hanno.
@@ -2727,7 +2727,7 @@ class MainActivity : ComponentActivity() {
                         val tabsOn = home == null && session.master != true && session.name != it.pixelbox.cmwatch.rules.ContextActions.MASTER
                         // app-barra-stato-28-11: anche il foglio aperto della master ha la barra di stato e le tendine, coi suoi numeri.
                         val barOn = tabsOn || home != null
-                        val perTeItems = if (attese) it.pixelbox.cmwatch.rules.PerTe.voci(waitOthers, resultsPage?.groups.orEmpty(), session.name).filterNot { v -> perTeSent[v.key] == true } else emptyList()
+                        val perTeItems = if (attese) it.pixelbox.cmwatch.rules.PerTe.voci(waitOthers, session.name).filterNot { v -> perTeSent[v.key] == true } else emptyList()
                         val resultsLine = it.pixelbox.cmwatch.rules.Guardare.ofSession(resultsPage, session.name)
                         val openResult: (String?) -> Unit = { id -> val r = id?.let { x -> resultsLine.groups.flatMap { g -> g.items }.firstOrNull { i -> i.id == x } }; if (r != null) resultOpen = r else { watchSession = session.name; watchOpen = true } }
                         CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalSeenPath provides seenPath, it.pixelbox.cmwatch.mobile.ui.LocalWaitFiles provides waitFiles(), LocalFileOpener provides FileOpener({ k, f -> seenPath(f.path); openFile(session.name, k, f) }, fileLoading.toSet(), fileLocal.toMap(), { k, f, a -> fileAct(session.name, k, f, a) }, { k, f -> withFile(session.name, k, f, true) { _, _ -> } }, unmetered, actAll = { all, a -> fileActAll(session.name, all, a) }, gone = fileGone.toSet(), progress = fileProgress.toMap(), pending = filePending.toMap()), LocalDiffOpener provides readDiff(session.name).copy(got = remember(session.name) { mutableMapOf() })) {
@@ -2900,7 +2900,7 @@ class MainActivity : ComponentActivity() {
                             perTe = if (barOn) perTeItems.takeIf { l -> l.isNotEmpty() }?.let { items -> {
                                 it.pixelbox.cmwatch.mobile.ui.PerTeRows(items, now, onOpen = perTeOpenVoce, onMain = perTeMain, onMaster = if (uItems != null) ({ toMaster(session.name) }) else null)
                             } }
-                            else it.pixelbox.cmwatch.rules.PerTe.voci(waitOthers, resultsPage?.groups.orEmpty(), session.name).filterNot { v -> perTeSent[v.key] == true }.takeIf { l -> l.isNotEmpty() && attese }?.let { items -> {
+                            else it.pixelbox.cmwatch.rules.PerTe.voci(waitOthers, session.name).filterNot { v -> perTeSent[v.key] == true }.takeIf { l -> l.isNotEmpty() && attese }?.let { items -> {
                                 it.pixelbox.cmwatch.mobile.ui.PerTeBlock(
                                     items, now, sessionBoxes.isOpen(session.name, it.pixelbox.cmwatch.rules.Riquadri.Kind.PERTE, it.pixelbox.cmwatch.rules.PerTe.waitingKeys(items)),
                                     { sessionBoxes.toggle(session.name, it.pixelbox.cmwatch.rules.Riquadri.Kind.PERTE, it.pixelbox.cmwatch.rules.PerTe.waitingKeys(items)) },

@@ -1,0 +1,36 @@
+{
+ "unseen": [
+  {
+   "name": "un non visto che la pagina non ha più torna in fondo, coi dati del riassunto",
+   "groups": [
+    { "title": "Copertina", "session": "blog", "items": [ { "id": "r9", "at": 900 } ] },
+    { "title": "Rapporto", "session": "storefront", "items": [ { "id": "r8", "at": 800, "seen": true } ] }
+   ],
+   "summary": [
+    { "id": "r9", "title": "Copertina", "session": "blog", "at": 900 },
+    { "id": "r1", "title": "Mockup del menu", "session": "docs", "at": 100 },
+    { "id": "r2", "title": "Video della demo", "session": "docs", "at": 200 }
+   ],
+   "out": [ ["Copertina", "r9", true], ["Rapporto", "r8", false], ["Video della demo", "r2", true], ["Mockup del menu", "r1", true] ]
+  },
+  {
+   "name": "la pagina ha la risposta più fresca: un lavoro già visto lì non torna non visto",
+   "groups": [ { "title": "Rapporto", "session": "storefront", "items": [ { "id": "r8", "at": 800, "seen": true } ] } ],
+   "summary": [ { "id": "r8", "title": "Rapporto", "session": "storefront", "at": 800 } ],
+   "out": [ ["Rapporto", "r8", false] ]
+  },
+  {
+   "name": "una versione più nuova va in testa al suo lavoro, senza un doppione",
+   "groups": [ { "title": "Rapporto", "session": "storefront", "items": [ { "id": "r8", "at": 800, "seen": true } ] } ],
+   "summary": [ { "id": "r10", "title": "Rapporto", "session": "storefront", "at": 1000 } ],
+   "out": [ ["Rapporto", "r10", true] ]
+  },
+  {
+   "name": "una versione più vecchia di quella in pagina è superata e resta fuori",
+   "groups": [ { "title": "Rapporto", "session": "storefront", "items": [ { "id": "r8", "at": 800, "seen": true } ] } ],
+   "summary": [ { "id": "r3", "title": "Rapporto", "session": "storefront", "at": 300 } ],
+   "out": [ ["Rapporto", "r8", false] ]
+  },
+  { "name": "senza riassunto resta la pagina", "groups": [], "summary": [], "out": [] }
+ ]
+}

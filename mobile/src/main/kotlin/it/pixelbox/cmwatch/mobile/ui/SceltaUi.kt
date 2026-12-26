@@ -703,28 +703,39 @@ private fun CompactCard(id: String, w: WaitItem?, flat: Boolean, onOpen: () -> U
         listOfNotNull(w.text, w.description).firstOrNull { it.isNotBlank() && it != head }?.let {
             Text(it, style = V3.Body.copy(fontSize = 14.5.sp, color = V3.Tx2), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         }
-        val strip = remember(w) { Scelta.thumbStrip(w) }
-        val thumbs = strip.thumbs
-        if (thumbs.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-            thumbs.forEach { t ->
-                val picked = o.state == Scelta.State.CHOSEN && o.letter != null && t.letter == o.letter
-                val dim = o.state == Scelta.State.CHOSEN && o.letter != null && t.letter != null && t.letter != o.letter
-                WaitImage(
-                    t.file, Modifier.weight(1f).alpha(if (dim) 0.5f else 1f), letter = t.letter, name = t.name, small = true, strip = true, picked = picked,
-                    ratio = { r -> Scelta.stripRatio(r) },
-                )
-            }
-            // app-carta-immagini-26-11 (Franz 26/11 11:43: «vedo solo il primo»): le immagini oltre la fila si contano in una casella
-            // della stessa forma, non spariscono.
-            if (strip.more > 0) {
-                val more = pluralStringResource(R.plurals.scelta_more_images, strip.more, strip.more)
-                Box(
-                    Modifier.weight(1f).aspectRatio(Scelta.stripRatio(null)).clip(RoundedCornerShape(8.dp)).background(Mat)
-                        .semantics { contentDescription = more }.testTag("scelta-altre"),
-                    contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.scelta_more_short, strip.more), style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = V3.Tx2)) }
-            }
+        WaitThumbs(w, Modifier.padding(top = 6.dp), o.letter.takeIf { o.state == Scelta.State.CHOSEN })
+    }
+}
+
+/**
+ * La fila di miniature di una richiesta, fino a quattro, con la lettera e il nome dell'opzione: nella scheda chiusa in chat e sotto la riga
+ * di «Per te» (app-per-te-solo-scelte-26-12). [chosen]: la lettera scelta, le altre spente; [half]: un'immagine
+ * da sola prende metà riga, come sul web. Senza immagini niente.
+ */
+@Composable
+internal fun WaitThumbs(w: WaitItem, modifier: Modifier = Modifier, chosen: String? = null, half: Boolean = false) {
+    val strip = remember(w) { Scelta.thumbStrip(w) }
+    if (strip.thumbs.isEmpty()) return
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+        strip.thumbs.forEach { t ->
+            val picked = chosen != null && t.letter == chosen
+            val dim = chosen != null && t.letter != null && t.letter != chosen
+            WaitImage(
+                t.file, Modifier.weight(1f).alpha(if (dim) 0.5f else 1f), letter = t.letter, name = t.name, small = true, strip = true, picked = picked,
+                ratio = { r -> Scelta.stripRatio(r) },
+            )
         }
+        // app-carta-immagini-26-11 (Franz 26/11 11:43: «vedo solo il primo»): le immagini oltre la fila si contano in una casella
+        // della stessa forma, non spariscono.
+        if (strip.more > 0) {
+            val more = pluralStringResource(R.plurals.scelta_more_images, strip.more, strip.more)
+            Box(
+                Modifier.weight(1f).aspectRatio(Scelta.stripRatio(null)).clip(RoundedCornerShape(8.dp)).background(Mat)
+                    .semantics { contentDescription = more }.testTag("scelta-altre"),
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(R.string.scelta_more_short, strip.more), style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = V3.Tx2)) }
+        }
+        if (half && strip.thumbs.size == 1) Spacer(Modifier.weight(1f))
     }
 }
 

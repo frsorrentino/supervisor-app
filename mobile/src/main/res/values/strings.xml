@@ -2293,7 +2293,6 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="per_te_aspetta">Ti aspetta</string>
     <string name="per_te_decidi">Decidi</string>
     <string name="per_te_prova">Prova</string>
-    <string name="per_te_verifica">Verifica</string>
     <string name="per_te_hint">tocca una voce per i dettagli</string>
     <!-- app-riall-2-viste-16-11: il consiglio sulla riga, il rimando a Dalla master e i gruppi per sessione. -->
     <string name="per_te_advice_approve">consigliata: approvare</string>
@@ -2318,7 +2317,6 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="per_te_standby_resume">Riprendi</string>
     <string name="lavori_to_voce">aspetta il tuo ok ›</string>
     <string name="cat_sig_for_you">Per te %1$d</string>
-    <string name="per_te_version">versione %1$d</string>
     <!-- app-rendiconti-2-02-11 (contratto 1.103): Rendiconti e Pagella. -->
     <string name="conti_loading">I rendiconti stanno arrivando dal PC</string>
     <string name="conti_failed">Non riesco a leggere i rendiconti dal PC.</string>

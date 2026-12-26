@@ -120,7 +120,7 @@ describe('slot_rilascio', () => {
     for (const k of NUOVE.filter(x => x !== 'prima_raccolta')) {
       expect(home, k).toContain(`sec('${k}'`)
       // app-per-te-trascina-nome-26-11: `decisioni` prende nome e icona da perTeSec, la stessa fonte della sua testata.
-      const look = k === 'decisioni' ? `${k}: perTeSec()` : `${k}: { icon:`
+      const look = k === 'decisioni' ? `${k}: perTeSec()` : k === 'prove' ? `${k}: proveSec(unified)` : `${k}: { icon:`
       expect(home, k).toContain(look)
       expect(order, k).toContain(look)
     }

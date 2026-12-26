@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import type { CmdResult, ResultsPage, ResultsSummary } from './contract'
   import { newResults } from './sessionTabs'
-  import { lastKey, line, ofSession, shown } from './guardare'
+  import { lastKey, line, ofSession, shown, withUnseen } from './guardare'
   import { boxOpen, boxToggle } from './riquadri.svelte'
   import { newCmd } from './transport'
   import { t } from './t'
@@ -22,7 +22,7 @@
   // partono insieme e diventano una lettura sola (LightTransport).
   const sig = $derived(JSON.stringify(summary ?? null))
   $effect(() => { void session; void sig; void run(newCmd('results', null)).then(r => { if (r?.ok) try { page = JSON.parse(r.text) as ResultsPage } catch { /* resta com'era */ } }) })
-  const mine = $derived(ofSession(page, session))
+  const mine = $derived(ofSession({ groups: withUnseen(page?.groups ?? [], summary?.items) }, session))
   $effect(() => { const fresh = newResults(mine.groups), all = mine.groups.length; untrack(() => onCount?.(fresh, all)) })
   $effect(() => () => untrack(() => onCount?.(0, 0)))
   // La X la chiude fino al risultato successivo (Guardare.lastKey, app-risultati-x-05-11), ricordata in questo browser.

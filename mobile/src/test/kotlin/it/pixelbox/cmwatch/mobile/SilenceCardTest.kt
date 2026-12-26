@@ -49,8 +49,8 @@ abstract class SilenceCardShots(scale: Float) {
         CmPhoneTheme(still = true) {
             Column(Modifier.fillMaxSize().background(Cm.bg).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 WaitCardBody(item("prova").copy(silenceUntil = until, silenceOk = true), ops, now, { null }) { _, _ -> }
-                VoceItem(PerTe.voceOf(item("prova").copy(silenceUntil = until)), now, {}, {})
-                VoceItem(PerTe.voceOf(item("ok").copy(silenceUntil = until)), now, {}, {})
+                VoceItem(PerTe.voceOf(item("prova").copy(silenceUntil = until)), now, {}, { _, _ -> })
+                VoceItem(PerTe.voceOf(item("ok").copy(silenceUntil = until)), now, {}, { _, _ -> })
             }
         }
     }

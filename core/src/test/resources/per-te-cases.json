@@ -64,7 +64,7 @@
  ],
  "voci": [
   {
-   "name": "l'ordine è Ti aspetta, Decidi, Prova, Verifica; dentro un gruppo la più vecchia prima",
+   "name": "l'ordine è Ti aspetta, Decidi, Prova; dentro un gruppo la più vecchia prima",
    "session": "storefront",
    "waits": [
     { "id": "w3", "label": "verify", "session": "storefront", "title": "Prova #569", "text": "Tocca «prova #550» in un messaggio", "at": 300 },
@@ -73,17 +73,11 @@
     { "id": "w1", "label": "reply", "session": "storefront", "title": "Pubblico la 2.4?", "text": "Pubblico la 2.4?", "at": 400 },
     { "id": "w9", "label": "reply", "session": "blog", "title": "Altra sessione", "text": "Altra sessione", "at": 50 }
    ],
-   "results": [
-    { "session": "storefront", "unseen": true, "id": "r1", "title": "Rapporto dei test", "at": 350 },
-    { "session": "storefront", "unseen": false, "id": "r2", "title": "Già visto", "at": 360 },
-    { "session": "blog", "unseen": true, "id": "r3", "title": "Di un'altra", "at": 370 }
-   ],
    "out": [
     { "key": "w1", "group": "aspetta", "title": "Pubblico la 2.4?", "context": null },
     { "key": "w5", "group": "decidi", "title": "Nome del branch", "context": null },
     { "key": "w2", "group": "decidi", "title": "Logo ambra", "context": "Procedo quando Google approva" },
-    { "key": "w3", "group": "prova", "title": "Prova #569", "context": "Tocca «prova #550» in un messaggio" },
-    { "key": "r1", "group": "verifica", "title": "Rapporto dei test", "context": null }
+    { "key": "w3", "group": "prova", "title": "Prova #569", "context": "Tocca «prova #550» in un messaggio" }
    ]
   },
   {
@@ -92,7 +86,6 @@
    "waits": [
     { "id": "w1", "label": "decide", "session": "blog", "title": null, "text": "Mandami l'immagine\n  di copertina", "description": "Serve per la newsletter.\nSeconda riga", "at": 10 }
    ],
-   "results": [],
    "out": [
     { "key": "w1", "group": "decidi", "title": "Mandami l'immagine di copertina", "context": "Serve per la newsletter. Seconda riga" }
    ]
@@ -104,8 +97,88 @@
     { "id": "w1", "label": "choose", "session": "blog", "title": "Scelta fatta", "text": "Scelta fatta", "at": 10, "state": "chosen" },
     { "id": "w2", "label": "choose", "session": "blog", "title": "Aperta", "text": "Aperta", "at": 20, "state": "open" }
    ],
-   "results": [],
    "out": [ { "key": "w2", "group": "decidi", "title": "Aperta", "context": null } ]
+  }
+ ],
+ "picks": [
+  {
+   "name": "una scelta con immagini ha un tasto per opzione, la consigliata segnata",
+   "wait": {
+    "id": "w1", "kind": "choice", "label": "choose", "session": "storefront", "title": "Carrello sul telefono", "text": "Dove sta il totale", "at": 10,
+    "advice": { "text": "resta sotto il pollice", "option": "B barra in fondo" },
+    "options": [
+     { "n": 1, "label": "A riepilogo in alto", "value": "alto", "files": [ { "path": "a.png", "name": "a.png", "mime": "image/png", "size": 10, "kind": "image" } ] },
+     { "n": 2, "label": "B barra in fondo", "value": "fondo", "recommended": true, "files": [ { "path": "b.png", "name": "b.png", "mime": "image/png", "size": 11, "kind": "image" } ] }
+    ],
+    "actions": [
+     { "label": "A riepilogo in alto", "style": "option", "cmd": { "op": "approve", "arg": "t", "choice": "alto" } },
+     { "label": "B barra in fondo", "style": "primary", "recommended": true, "cmd": { "op": "approve", "arg": "t", "choice": "fondo" } },
+     { "label": "Nessuna, rifare", "style": "secondary", "text_field": "text", "cmd": { "op": "approval_redo", "arg": "t" } },
+     { "label": "Non ora", "style": "secondary", "cmd": { "op": "decisione", "arg": "t" } }
+    ]
+   },
+   "out": [
+    { "index": 0, "letter": "A", "label": "A · riepilogo in alto", "direct": true, "recommended": false, "tap": true },
+    { "index": 1, "letter": "B", "label": "B · barra in fondo", "direct": true, "recommended": true, "tap": true }
+   ],
+   "advice": "B · barra in fondo"
+  },
+  {
+   "name": "una scelta senza immagini ha gli stessi tasti; un nome lungo si ferma a una parola intera entro 24 caratteri",
+   "wait": {
+    "id": "w2", "kind": "choice", "label": "choose", "session": "storefront", "title": "Quando", "text": "Quando", "at": 10,
+    "options": [ { "n": 1, "label": "Stasera", "value": "s" }, { "n": 2, "label": "Domani mattina prima di colazione", "value": "d" } ],
+    "actions": [
+     { "label": "Stasera", "style": "option", "cmd": { "op": "approve", "arg": "t", "choice": "s" } },
+     { "label": "Domani mattina prima di colazione", "style": "option", "cmd": { "op": "approve", "arg": "t", "choice": "d" } }
+    ]
+   },
+   "out": [
+    { "index": 0, "letter": "A", "label": "A · Stasera", "direct": true, "recommended": false, "tap": true },
+    { "index": 1, "letter": "B", "label": "B · Domani mattina prima di", "direct": true, "recommended": false, "tap": true }
+   ],
+   "advice": null
+  },
+  {
+   "name": "l'opzione che pubblica si tiene premuta nella scheda, quindi il suo tasto la apre; quella che chiede un testo anche",
+   "wait": {
+    "id": "w3", "kind": "choice", "label": "choose", "session": "payments-api", "title": "Pubblicare la 2.8.0", "text": "Pubblicare la 2.8.0", "at": 10,
+    "options": [ { "n": 1, "label": "Pubblica adesso", "value": "ora", "recommended": true }, { "n": 2, "label": "Più tardi", "value": "poi" }, { "n": 3, "label": "Altro", "value": "altro" } ],
+    "actions": [
+     { "label": "Pubblica adesso", "style": "primary", "recommended": true, "cmd": { "op": "approve", "arg": "t", "choice": "ora" } },
+     { "label": "Più tardi", "style": "option", "cmd": { "op": "approve", "arg": "t", "choice": "poi" } },
+     { "label": "Altro", "style": "option", "text_field": "text", "cmd": { "op": "approve", "arg": "t", "choice": "altro" } }
+    ]
+   },
+   "out": [
+    { "index": 0, "letter": "A", "label": "A · Pubblica adesso", "direct": false, "recommended": true, "tap": false },
+    { "index": 1, "letter": "B", "label": "B · Più tardi", "direct": true, "recommended": false, "tap": true },
+    { "index": 2, "letter": "C", "label": "C · Altro", "direct": false, "recommended": false, "tap": false }
+   ],
+   "advice": null
+  },
+  {
+   "name": "un ok con immagini tiene il suo tasto: nessun tasto di opzione",
+   "wait": {
+    "id": "w4", "kind": "ok", "label": "decide", "session": "blog", "title": "Copertina", "text": "Copertina", "at": 10,
+    "files": [ { "path": "c.png", "name": "c.png", "mime": "image/png", "size": 12, "kind": "image" } ],
+    "actions": [ { "label": "Approva", "style": "primary", "cmd": { "op": "approve", "arg": "t" } } ]
+   },
+   "out": [],
+   "advice": null
+  },
+  {
+   "name": "le risposte pronte di una domanda, senza file, restano col tasto principale",
+   "wait": {
+    "id": "w5", "kind": "prossimi", "label": "reply", "session": "blog", "title": "Vado?", "text": "Vado?", "at": 10,
+    "options": [ { "n": 1, "label": "sì", "value": "sì" }, { "n": 2, "label": "no", "value": "no" } ],
+    "actions": [
+     { "label": "sì", "style": "option", "cmd": { "op": "prompt", "arg": "sì" } },
+     { "label": "no", "style": "option", "cmd": { "op": "prompt", "arg": "no" } }
+    ]
+   },
+   "out": [],
+   "advice": null
   }
  ]
 }

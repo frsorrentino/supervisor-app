@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CmdResult, ResultItem, ResultsPage, ResultsSummary, TranscriptFile } from './contract'
-  import { line, note as cleanNote, NOTE_MAX, older, others, pos, splitSeen, thumb, type Line } from './guardare'
+  import { line, note as cleanNote, NOTE_MAX, older, others, pos, splitSeen, thumb, withUnseen, type Line } from './guardare'
   import { newCmd } from './transport'
   import { t } from './t'
   import LongText from './LongText.svelte'
@@ -34,8 +34,10 @@
   // Si rilegge quando cambiano i non visti o l'ultimo risultato, non a ogni stato (app-letture-leggere-11-11).
   const sumSig = $derived(`${summary?.n_unseen ?? ''}|${summary?.items?.[0]?.id ?? ''}`)
   $effect(() => { void sumSig; void load() })
+  // app-per-te-solo-scelte-26-12: anche i non visti che la pagina del relay lascia fuori (guardare.withUnseen).
+  const all = $derived(withUnseen(page?.groups ?? [], summary?.items))
   const full = (r: ResultItem) => page?.groups.flatMap(g => g.items).find(x => x.id === r.id) ?? r
-  const groups = $derived((page?.groups ?? []).filter(g => !session || g.session === session))
+  const groups = $derived(all.filter(g => !session || g.session === session))
   const current = $derived(opened ? page?.groups.flatMap(g => g.items).find(x => x.id === opened) ?? summary?.items.find(x => x.id === opened) ?? null : null)
   let seenIds = $state(new Set<string>())
   // Voce 4 di app-animazioni-seconde-26-11: Visto parte dopo 5 s, con «Annulla» che lo rimette tra i non visti.

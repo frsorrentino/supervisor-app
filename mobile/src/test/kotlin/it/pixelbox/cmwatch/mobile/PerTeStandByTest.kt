@@ -43,7 +43,7 @@ abstract class PerTeStandByShots(scale: Float) {
         CmPhoneTheme(still = true) {
             Box(Modifier.fillMaxSize().background(Cm.bg).padding(12.dp)) {
                 PerTeGroupsBody(
-                    if (groups) PerTe.groupsOf(waits, emptyList()) else emptyList(), now, emptySet(), null, onSession = {}, onOpen = {}, onMain = {},
+                    if (groups) PerTe.groupsOf(waits) else emptyList(), now, emptySet(), null, onSession = {}, onOpen = {}, onMain = { _, _ -> },
                     standby = standby, canResume = true, onResume = {}, standbyOpen = open,
                 )
             }

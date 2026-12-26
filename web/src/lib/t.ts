@@ -649,7 +649,7 @@ const it = {
   animPlay: (what: string) => (what ? `Guarda l'animazione: ${what}` : "Guarda l'animazione"), animDraft: (what: string) => (what ? `Apri la bozza dal vivo: ${what}` : 'Apri la bozza dal vivo'),
   lavoriToVoce: 'aspetta il tuo ok ›', perTeAdviceApprove: 'consigliata: approvare', perTeAdviceReject: 'consigliata: non approvare', perTeAdviceOption: (o: string) => `consigliata: ${o}`, perTeAlsoMaster: 'anche in Bacheca', perTeNoSession: 'Senza sessione',
   // app-standby-per-te-26-11 (contratto 1.163): i compiti messi da parte da «Per te», in fondo alla sezione, chiusi di base.
-  standbyTitle: 'In stand by', standbyN: (n: number) => (n === 1 ? '1 compito' : `${n} compiti`), standbyResume: 'Riprendi', standbyRight: (n: number) => `${n} in stand by`, perTeGroupOpen: 'apri', perTeGroupThis: 'questa', perTeBlocking: 'Bloccano un lavoro', perTeGroupN: (n: number) => (n === 1 ? '1 voce' : `${n} voci`), perTeGroup: { aspetta: 'Ti aspetta', decidi: 'Decidi', prova: 'Prova', verifica: 'Verifica' }, perTeHint: 'tocca una voce per i dettagli', perTeVersion: (n: number) => `versione ${n}`,
+  standbyTitle: 'In stand by', standbyN: (n: number) => (n === 1 ? '1 compito' : `${n} compiti`), standbyResume: 'Riprendi', standbyRight: (n: number) => `${n} in stand by`, perTeGroupOpen: 'apri', perTeGroupThis: 'questa', perTeBlocking: 'Bloccano un lavoro', perTeGroupN: (n: number) => (n === 1 ? '1 voce' : `${n} voci`), perTeGroup: { aspetta: 'Ti aspetta', decidi: 'Decidi', prova: 'Prova' }, perTeHint: 'tocca una voce per i dettagli', 
 }
 
 // Le durate della pagina Notte in inglese: «2 hours and 3 minutes», «1 h 4 min».
@@ -1247,7 +1247,7 @@ const en: typeof it = {
   viewerAt: (i: number, n: number) => `${i} of ${n}`, viewerPrev: 'Previous image', viewerNext: 'Next image',
   animPlay: (what: string) => (what ? `Play the animation: ${what}` : 'Play the animation'), animDraft: (what: string) => (what ? `Open the live draft: ${what}` : 'Open the live draft'),
   lavoriToVoce: 'waits for your ok ›', perTeAdviceApprove: 'recommended: approve', perTeAdviceReject: "recommended: don't approve", perTeAdviceOption: (o: string) => `recommended: ${o}`, perTeAlsoMaster: 'also on the Board', perTeNoSession: 'No session',
-  standbyTitle: 'On standby', standbyN: (n: number) => (n === 1 ? '1 task' : `${n} tasks`), standbyResume: 'Resume', standbyRight: (n: number) => `${n} on standby`, perTeGroupOpen: 'open', perTeGroupThis: 'this one', perTeBlocking: 'Holding up work', perTeGroupN: (n: number) => (n === 1 ? '1 item' : `${n} items`), perTeGroup: { aspetta: 'Waiting for you', decidi: 'Decide', prova: 'Test', verifica: 'Check' }, perTeHint: 'tap an item for the details', perTeVersion: (n: number) => `version ${n}`,
+  standbyTitle: 'On standby', standbyN: (n: number) => (n === 1 ? '1 task' : `${n} tasks`), standbyResume: 'Resume', standbyRight: (n: number) => `${n} on standby`, perTeGroupOpen: 'open', perTeGroupThis: 'this one', perTeBlocking: 'Holding up work', perTeGroupN: (n: number) => (n === 1 ? '1 item' : `${n} items`), perTeGroup: { aspetta: 'Waiting for you', decidi: 'Decide', prova: 'Test' }, perTeHint: 'tap an item for the details', 
 }
 
 export const t = lang === 'en' ? en : it

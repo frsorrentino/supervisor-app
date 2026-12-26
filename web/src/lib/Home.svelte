@@ -1,6 +1,6 @@
 <script lang="ts">
   import { riempi } from './riempimento'
-  import { perTeSec } from './homeSec'
+  import { perTeSec, proveSec } from './homeSec'
   import { inStandBy } from './standby'
   import StepBar from './StepBar.svelte'
   import { dtf } from './dtf'
@@ -291,7 +291,9 @@
   // Una voce riordinabile si trascina sul posto (Franz 31/10 14:27, supera la regola delle 01:01): col mouse subito, al tocco dopo
   // la pressione lunga, senza menu né selezione. Niente si chiude: la sezione resta dov'è, attenuata, e una copia del titolo segue
   // il dito. I movimenti si ascoltano sulla finestra, perché spostare una voce nel DOM le toglie il puntatore.
-  const DRAG_SEC = $derived<Record<string, { icon: string; name: string }>>({ seguiti: { icon: 'event_list', name: t.homeSecFollow }, prove: { icon: 'checklist', name: t.homeSecVerify }, decisioni: perTeSec(), sessions: { icon: 'play_circle', name: t.homeSessions }, suggestions: { icon: 'auto_awesome', name: t.sugTitle }, lavori: { icon: 'checklist', name: t.lavoriTitle }, esiti: { icon: 'sports_score', name: t.homeOutcomes }, usage: { icon: 'data_usage', name: t.homeUsage }, system: { icon: 'memory', name: t.homeSystem }, plugins: { icon: 'extension', name: t.homePlugins }, closed: { icon: 'inventory_2', name: t.catClosed }, da_guardare: { icon: 'svg:eye', name: t.homeSecWatch }, monitors: { icon: 'svg:chart', name: t.monitorsTitle } })
+  // Contratto 1.151: il relay dà la lista unica delle richieste.
+  const unified = $derived(!!st.attese)
+  const DRAG_SEC = $derived<Record<string, { icon: string; name: string }>>({ seguiti: { icon: 'event_list', name: t.homeSecFollow }, prove: proveSec(unified), decisioni: perTeSec(), sessions: { icon: 'play_circle', name: t.homeSessions }, suggestions: { icon: 'auto_awesome', name: t.sugTitle }, lavori: { icon: 'checklist', name: t.lavoriTitle }, esiti: { icon: 'sports_score', name: t.homeOutcomes }, usage: { icon: 'data_usage', name: t.homeUsage }, system: { icon: 'memory', name: t.homeSystem }, plugins: { icon: 'extension', name: t.homePlugins }, closed: { icon: 'inventory_2', name: t.catClosed }, da_guardare: { icon: 'svg:eye', name: t.homeSecWatch }, monitors: { icon: 'svg:chart', name: t.monitorsTitle } })
   let dragOrder = $state<HomeSection[] | null>(null)
   let dragKey = $state<HomeSection | null>(null)
   let dragY = $state(0)
@@ -467,12 +469,14 @@
       const s = 0
       // Prima raccolta che aspetta te accende la riga anche lei (app-bug-notte-03-11).
       // Con la lista unica la prima raccolta è una voce senza sessione di «Per te» (contratto 1.151): niente pezzo a parte.
+      // app-per-te-solo-scelte-26-12: i risultati da guardare stanno solo in «Risultati»; la riga chiusa dice quanti, in grigio (non chiedono niente).
+      const look = unified && !up.includes('prove') ? st.results?.n_unseen ?? 0 : 0
       const pr = !unified && !up.includes('decisioni') && primaAsking(st.prima_raccolta)
       // I Monitoraggi solo quando uno è da guardare, in ambra; altrimenti non contano (app-monitoraggi-09-11).
       const mo = up.includes('monitors') || (!monitors && !monitorsSum) ? 0 : monitorsLooking(monitorsSum, monitors)
       // Le parti per importanza (Franz 03/11 08:07, variante 1): prima quel che ti chiede qualcosa adesso; Suggerimenti in grigio e per
       // ultimo, cade per primo quando non c'è posto (app-riassunti-una-riga-03-11).
-      const bits: { text: string; mute?: boolean }[] = [...(f ? [{ text: t.catSigForYou(f) }] : []), ...(d ? [{ text: t.catSigDecide(d) }] : []), ...(p ? [{ text: t.catSigTest(p) }] : []), ...(pr ? [{ text: `${t.primaTitle} ${t.homePrima.ask}` }] : []), ...(mo ? [{ text: t.catSigMonitors(mo) }] : []), ...(s ? [{ text: t.catSigSuggestions(s), mute: true }] : [])]
+      const bits: { text: string; mute?: boolean }[] = [...(f ? [{ text: t.catSigForYou(f) }] : []), ...(d ? [{ text: t.catSigDecide(d) }] : []), ...(p ? [{ text: t.catSigTest(p) }] : []), ...(pr ? [{ text: `${t.primaTitle} ${t.homePrima.ask}` }] : []), ...(mo ? [{ text: t.catSigMonitors(mo) }] : []), ...(look ? [{ text: t.homeVerifyLook(look), mute: true }] : []), ...(s ? [{ text: t.catSigSuggestions(s), mute: true }] : [])]
       return { bits: bits.length ? bits : none, amber: f + d + p + s + mo > 0 || pr }
     }
     // Lavori chiusa (app-home-sessioni-a-se-08-11, tavola A): «N in corso · N esiti» nell'ordine della lista aperta; un rosso fra gli
@@ -653,7 +657,6 @@
     hide: (ids: string[], v: boolean) => { const n = { ...wGone }; for (const i of ids) { if (v) n[i] = true; else delete n[i] } wGone = n },
   }
   const wAct = (s: Session, choice: string, send: () => void | Promise<boolean>) => void leave([wKey(s)], choice, () => Promise.resolve(send()).then(x => x !== false), wHooks)
-  const unified = $derived(!!st.attese)
   const waitRows = $derived((groups.find(([g]) => g === 'waiting')?.[1] ?? []).filter(r => !wGone[wKey(r.session)]))
   const restGroups = $derived(groups.filter(([g]) => g !== 'waiting'))
   // Una sola chiave per voce: quando una riga cambia gruppo scivola al posto nuovo invece di sparire e ricomparire.
@@ -932,11 +935,11 @@
     if (k === 'prima_raccolta') return st.prima_raccolta ? t.homePrima[primaHome(st.prima_raccolta)] ?? null : null
     if (k === 'seguiti') return st.seguiti ? say(seguitiBits(st.seguiti)) : null
     // Verifica (app-tocca-sezioni-06-11): le prove, poi quanti lavori consegnati aspettano di essere guardati.
-    if (k === 'prove') return [st.prove ? say(proveBits(st.prove)) : null, st.results?.n_unseen ? t.homeVerifyLook(st.results.n_unseen) : null].filter(Boolean).join(' · ') || null
+    if (k === 'prove' && !unified) return [st.prove ? say(proveBits(st.prove)) : null, st.results?.n_unseen ? t.homeVerifyLook(st.results.n_unseen) : null].filter(Boolean).join(' · ') || null
     // Prima raccolta sta dentro Decidi (app-sezioni-accorpate-03-11): finché non è fatta, il suo stato apre il riassunto.
     if (k === 'decisioni') { const p = st.prima_raccolta && st.prima_raccolta.status !== 'done' ? `${t.primaTitle} ${t.homePrima[primaHome(st.prima_raccolta)] ?? ''}`.trim() : null; return [p, st.decisions ? say(decBits(st.decisions)) : null].filter(Boolean).join(' · ') || null }
     // Da guardare, chiusa: l'ultimo consegnato.
-    if (k === 'da_guardare') { const r = st.results?.items[0]; if (!r) return null; const l = watchLine(r); return l.version != null ? t.watchTitleVersion(l.title, l.version) : l.title }
+    if (k === 'da_guardare' || (k === 'prove' && unified)) { const r = st.results?.items[0]; if (!r) return null; const l = watchLine(r); return l.version != null ? t.watchTitleVersion(l.title, l.version) : l.title }
     return null
   }
 </script>
@@ -1260,6 +1263,8 @@
     {#if k === 'seguiti' && seguitiN > 0}{@render sec('seguiti', t.homeSecFollow, 'event_list', String(seguitiN), 'home-seguiti', !open['seguiti'] ? rightOf('seguiti') : null)}{@render nuovaBody(k)}
     <!-- Verifica: le prove e i lavori da guardare in una voce sola (app-tocca-sezioni-06-11). -->
     {:else if k === 'prove' && !unified && (hasProve || st.results?.n_unseen)}{@render sec('prove', t.homeSecVerify, 'checklist', String(tcu.prove + (st.results?.n_unseen ?? 0)), 'home-da-provare', !open['prove'] ? rightOf('prove') : null, { hot: tcu.prove > 0 })}{@render nuovaBody(k)}
+    <!-- app-per-te-solo-scelte-26-12: con la lista unica le prove stanno in «Per te», e qui restano i risultati non visti, l'unico posto col tasto Visto. -->
+    {:else if k === 'prove' && unified && st.results?.n_unseen}{@render sec('prove', proveSec(true).name, proveSec(true).icon, String(st.results.n_unseen), 'home-risultati', !open['prove'] ? rightOf('prove') : null)}{@render nuovaBody(k)}
     <!-- Con la lista unica (app-riall-2-viste-16-11) Decidi è «Per te», Dalla master per sessione: tutte le voci, il numero sono le righe. -->
     <!-- app-standby-per-te-26-11: c'è anche con i soli compiti in stand by, senza numero (non aspettano Franz), così si possono riprendere. -->
     {:else if k === 'decisioni' && unified && (perTeN > 0 || standbyN > 0)}{@render sec('decisioni', perTeSec().name, perTeSec().icon, perTeN > 0 ? String(perTeN) : null, 'home-per-te', perTeOpen ? null : perTeN > 0 ? perTeFirst : t.standbyRight(standbyN), { hot: perTeN > 0, isOpen: perTeOpen, onclick: onPerTeToggle })}{@render nuovaBody(k)}

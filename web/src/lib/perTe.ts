@@ -1,15 +1,18 @@
 // Il formato unico (app-formato-unico-12-11, variante A scelta da Franz il 12/11 alle 07:29; mockup in
 // docs/mockup/2026-11-12-formato-unico): tutto ciò che aspetta la persona in una sessione è una voce della stessa forma, nell'ordine
-// Ti aspetta, Decidi, Prova, Verifica. Ogni voce ha titolo, una riga di contesto, da quanto aspetta e il suo tasto principale; il
-// tocco apre la scheda. Le domande, le decisioni e le prove vengono da `attese` (contratti 1.130-1.137), le verifiche dai risultati
-// non visti (1.106). La stessa regola di PerTe.kt, coi casi di core/src/test/resources/per-te-cases.json.
-import type { ResultGroup, WaitAction, WaitItem } from './contract'
-import { kindOf, line, type Kind } from './guardare'
+// Ti aspetta, Decidi, Prova. Ogni voce ha titolo, una riga di contesto, da quanto aspetta e il suo tasto principale; il tocco apre la
+// scheda. Le domande, le decisioni e le prove vengono da `attese` (contratti 1.130-1.137). La stessa regola di PerTe.kt, coi casi di
+// core/src/test/resources/per-te-cases.json.
+// app-per-te-solo-scelte-26-12 (Franz 26/12 10:35: «in entrambe c'è il tasto visto, mentre avrebbe senso solo in risultati, mentre in per
+// te dovrebbero esserci i tasti della scelta da effettuare»): i risultati non visti non sono più voci, stanno solo in «Risultati»; una
+// scelta ha un tasto per ogni opzione (`picks`).
+import type { WaitAction, WaitItem } from './contract'
+import { choiceOf, isChoice } from './scelta'
 import { lookOf } from './tiAspetta'
 import { placeOf } from './tieniPremuto'
 
-export type Group = 'aspetta' | 'decidi' | 'prova' | 'verifica'
-export const ORDER: readonly Group[] = ['aspetta', 'decidi', 'prova', 'verifica']
+export type Group = 'aspetta' | 'decidi' | 'prova'
+export const ORDER: readonly Group[] = ['aspetta', 'decidi', 'prova']
 /** Il gruppo di una richiesta dalla sua etichetta: reply, verify, e ogni altra (decide, choose) è una decisione. */
 export const groupOf = (label: string): Group => (label === 'reply' ? 'aspetta' : label === 'verify' ? 'prova' : 'decidi')
 
@@ -39,10 +42,13 @@ export function mainOf(actions: readonly Act[] | null | undefined): Main | null 
  * o no su un ok; su una scelta l'opzione consigliata, col suo numero come sul tasto quando il tasto è lei. Senza consiglio, niente.
  */
 export type Advice = { approve: boolean; option: null } | { approve: null; option: string }
-export function adviceOf(w: Pick<WaitItem, 'advice'>, main: Main | null): Advice | null {
+export function adviceOf(w: Pick<WaitItem, 'advice'>, main: Main | null, picks: readonly Scelta[] = []): Advice | null {
   const a = w.advice
   if (!a) return null
   if (a.approve === true || a.approve === false) return { approve: a.approve, option: null }
+  // Coi tasti delle opzioni il consiglio porta la lettera del suo tasto.
+  const pick = picks.find(p => p.recommended)
+  if (pick) return { approve: null, option: pick.label }
   if (main?.recommended) return { approve: null, option: main.label }
   const o = (a.option ?? '').replace(/\s+/g, ' ').trim()
   return o ? { approve: null, option: short(o) } : null
@@ -50,18 +56,35 @@ export function adviceOf(w: Pick<WaitItem, 'advice'>, main: Main | null): Advice
 
 /** Il tasto sta sulla voce accanto al titolo: al massimo `MAIN_MAX` caratteri, tagliato a una parola intera; l'etichetta intera è nella scheda. */
 export const MAIN_MAX = 16
-function short(label: string): string {
+function short(label: string, max = MAIN_MAX): string {
   const l = label.replace(/\s+/g, ' ').trim()
-  if (l.length <= MAIN_MAX) return l
-  const cut = l.slice(0, MAIN_MAX + 1), at = cut.lastIndexOf(' ')
-  return (at >= MAIN_MAX / 2 ? cut.slice(0, at) : l.slice(0, MAIN_MAX)).replace(/[\s·,;:]+$/, '')
+  if (l.length <= max) return l
+  const cut = l.slice(0, max + 1), at = cut.lastIndexOf(' ')
+  return (at >= max / 2 ? cut.slice(0, at) : l.slice(0, max)).replace(/[\s·,;:]+$/, '')
 }
 
-/** `wait`: la richiesta (con `main` il suo tasto); `result`: il risultato da guardare, col tipo e la versione per la riga di contesto. */
+/**
+ * app-per-te-solo-scelte-26-12: i tasti di una scelta sulla riga, uno per opzione con la lettera e il nome della sua scheda («B · barra in
+ * fondo»), con o senza immagini. `direct` false = la riga apre la scheda (l'opzione chiede un testo, o pubblica e lì si tiene premuta);
+ * `tap`: col finale del cerchio verde. Meno di due opzioni col loro tasto: nessuno, resta il tasto principale.
+ */
+export type Scelta = { index: number; letter: string; label: string; direct: boolean; recommended: boolean; tap: boolean }
+/** Il nome di un'opzione sul suo tasto: sta su una riga sua, quindi più lungo di `MAIN_MAX`. */
+export const PICK_MAX = 24
+export function picksOf(w: WaitItem): Scelta[] {
+  if (!isChoice(w)) return []
+  const out = choiceOf(w).options.flatMap((o): Scelta[] => {
+    if (o.action == null) return []
+    const a = w.actions![o.action], place = placeOf(w, o.action), name = short(o.name, PICK_MAX)
+    return [{ index: o.action, letter: o.letter, label: name ? `${o.letter} · ${name}` : o.letter, direct: !a.text_field && place !== 'pubblica', recommended: o.recommended || !!a.recommended, tap: !a.text_field && place != null && place !== 'pubblica' }]
+  })
+  return out.length >= 2 ? out : []
+}
+
+/** La richiesta, con `main` il suo tasto e `picks` i tasti delle opzioni di una scelta (al posto di `main` sulla riga). */
 export type Voce = {
   key: string; group: Group; title: string; context: string | null; since: number
-  wait: WaitItem | null; main: Main | null; advice: Advice | null
-  result: { id: string; kind: Kind; version: number | null } | null
+  wait: WaitItem; main: Main | null; picks: Scelta[]; advice: Advice | null
 }
 
 const one = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -75,21 +98,16 @@ export function voceOf(w: WaitItem): Voce {
   const m = mainOf(w.actions)
   const place = m ? placeOf(w, m.index) : null
   const main = m && place === 'pubblica' ? { ...m, direct: false } : m && place ? { ...m, tap: true } : m
-  return { key: w.id, group: groupOf(w.label), title, context, since: w.at, wait: w, main, advice: adviceOf(w, main), result: null }
+  const picks = picksOf(w)
+  return { key: w.id, group: groupOf(w.label), title, context, since: w.at, wait: w, main, picks, advice: adviceOf(w, main, picks) }
 }
 
-/** Le voci della sessione: le richieste ancora aperte e i lavori con l'ultima versione non vista. */
-export function voci(waits: readonly WaitItem[], results: readonly ResultGroup[], session: string): Voce[] {
+/** Le voci della sessione: le richieste ancora aperte. */
+export function voci(waits: readonly WaitItem[], session: string): Voce[] {
   const out: Voce[] = []
   for (const w of waits) {
     if (w.session !== session || (w.state ?? 'open') !== 'open') continue
     out.push(voceOf(w))
-  }
-  for (const g of results) {
-    const top = g.items[0]
-    if (g.session !== session || !g.unseen || !top) continue
-    const l = line(top)
-    out.push({ key: top.id, group: 'verifica', title: l.title, context: null, since: top.at, wait: null, main: null, advice: null, result: { id: top.id, kind: kindOf(top.kind), version: l.version } })
   }
   return out.sort(byOrder)
 }
@@ -102,13 +120,12 @@ export type Gruppo = { session: string | null; voci: Voce[] }
  * sessione per gruppo; prima quella che aspetta da più tempo, in fondo le voci senza sessione (la prima raccolta). Le voci già
  * risposte (`answered`) restano fuori, e un gruppo senza voci non c'è. La stessa regola di PerTe.groupsOf.
  */
-export function groupsOf(waits: readonly WaitItem[], results: readonly ResultGroup[], answered: ReadonlySet<string> = new Set()): Gruppo[] {
+export function groupsOf(waits: readonly WaitItem[], answered: ReadonlySet<string> = new Set()): Gruppo[] {
   const open = (w: WaitItem) => (w.state ?? 'open') === 'open'
   const names = new Set<string>()
   for (const w of waits) if (w.session && open(w)) names.add(w.session)
-  for (const g of results) if (g.session && g.unseen && g.items.length) names.add(g.session)
   const oldest = (g: Gruppo) => Math.min(...g.voci.map(v => v.since))
-  const out = [...names].map((s): Gruppo => ({ session: s, voci: voci(waits, results, s).filter(v => !answered.has(v.key)) }))
+  const out = [...names].map((s): Gruppo => ({ session: s, voci: voci(waits, s).filter(v => !answered.has(v.key)) }))
     .filter(g => g.voci.length).sort((a, b) => oldest(a) - oldest(b) || (a.session ?? '').localeCompare(b.session ?? ''))
   const loose = waits.filter(w => !w.session && open(w)).map(voceOf).filter(v => !answered.has(v.key)).sort(byOrder)
   return loose.length ? [...out, { session: null, voci: loose }] : out
@@ -117,16 +134,16 @@ export function groupsOf(waits: readonly WaitItem[], results: readonly ResultGro
 /**
  * Per te in ordine (app-per-te-ordine-23-11, Franz 23/11 19:00 e 19:01; contratto 1.160): in alto, aperte, le carte che bloccano un
  * compito in corso (`blocking`), dalla più vecchia, ognuna con la sua sessione; sotto i gruppi per sessione con il resto (pause,
- * domande, verifiche), chiusi di base. Un gruppo che resta senza voci non c'è. La stessa regola di PerTe.splitBlocking.
+ * domande), chiusi di base. Un gruppo che resta senza voci non c'è. La stessa regola di PerTe.splitBlocking.
  */
 export type Bloccante = Voce & { session: string | null }
 export function splitBlocking(groups: readonly Gruppo[]): { top: Bloccante[]; groups: Gruppo[] } {
   const top: Bloccante[] = []
   const rest: Gruppo[] = []
   for (const g of groups) {
-    const mine = g.voci.filter(v => v.wait?.blocking === true)
+    const mine = g.voci.filter(v => v.wait.blocking === true)
     top.push(...mine.map(v => ({ ...v, session: g.session })))
-    const left = g.voci.filter(v => v.wait?.blocking !== true)
+    const left = g.voci.filter(v => v.wait.blocking !== true)
     if (left.length) rest.push({ session: g.session, voci: left })
   }
   return { top: top.sort((a, b) => a.since - b.since), groups: rest }
@@ -134,7 +151,7 @@ export function splitBlocking(groups: readonly Gruppo[]): { top: Bloccante[]; gr
 
 /**
  * Una sessione sta solo in Sessioni (Franz 16/12 pomeriggio, via master): le sue reply, la domanda con cui si ferma su Franz, escono da
- * «Per te» e vanno sotto la sua riga, la più vecchia prima. In «Per te» restano Decidi, Prova, Verifica e le reply senza sessione, che
+ * «Per te» e vanno sotto la sua riga, la più vecchia prima. In «Per te» restano Decidi, Prova e le reply senza sessione, che
  * una riga non ce l'hanno; un gruppo rimasto senza voci sparisce.
  */
 export function splitReplies(groups: readonly Gruppo[]): { groups: Gruppo[]; replies: Record<string, Voce[]> } {

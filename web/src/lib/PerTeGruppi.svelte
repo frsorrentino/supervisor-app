@@ -2,7 +2,7 @@
   import type { CmdResult, WaitItem } from './contract'
   import { newCmd } from './transport'
   import type { InStandBy } from './standby'
-  import { splitBlocking, type Gruppo, type Voce as Item } from './perTe'
+  import { splitBlocking, type Gruppo, type Scelta, type Voce as Item } from './perTe'
   import { perTeOpen, togglePerTe } from './perTeOpen.svelte'
   import { fold as foldIn } from './motion'
   import { actVoce, adviceText, agoOf, mainLabelOf, silenceOf, subOf } from './voceRow'
@@ -17,15 +17,17 @@
   // ognuna con la sua sessione; sotto i gruppi per sessione col resto, chiusi di base, col nome, quante voci e da quanto, e la stessa
   // freccia delle altre sezioni; «apri» porta alla sessione. Il rimando da una sessione apre il suo gruppo. Una risposta toglie la voce
   // subito qui (attese.svelte.ts) e sugli altri dispositivi al primo stato.
+  // app-per-te-solo-scelte-26-12: niente risultati non visti (stanno solo in «Risultati»); sotto una riga le immagini della sua richiesta e,
+  // per una scelta, un tasto per ogni opzione.
   // app-standby-per-te-26-11 (Franz 26/11 20:26; contratto 1.163): in fondo «In stand by», chiuso di base come i gruppi delle sessioni, coi
   // compiti messi da parte col tasto «Stand by» della loro carta; ognuno ha «Riprendi», che lo rimette in «Per te». C'è anche senza voci.
-  let { run, groups, now, current = [], focus = null, onSession, onOpenWait, onOpenResult, reread, onAnswered = () => {}, standby = [], canResume = false }: {
+  let { run, groups, now, current = [], focus = null, onSession, onOpenWait, reread, onAnswered = () => {}, standby = [], canResume = false }: {
     run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; groups: Gruppo[]; now: number
     /** Le sessioni aperte nelle colonne accanto. */
     current?: string[]
     /** Il rimando «anche in Dalla master» da una sessione: il suo gruppo si vede e si illumina una volta. */
     focus?: { session: string; n: number; at: number } | null
-    onSession: (name: string) => void; onOpenWait: (id: string) => void; onOpenResult: (id: string, session: string | null) => void
+    onSession: (name: string) => void; onOpenWait: (id: string) => void
     reread: () => void; onAnswered?: (w: WaitItem) => void
     /** I compiti in stand by (standby.inStandBy), il più recente in cima; `canResume`: il relay conosce l'op `standby`. */
     standby?: InStandBy[]; canResume?: boolean
@@ -44,8 +46,8 @@
     gone = new Set([...gone].filter(k => k !== task))
   }
   const keyOf = (g: Gruppo) => g.session ?? ''
-  const open = (v: Item, s: string | null) => (v.result ? onOpenResult(v.result.id, s) : onOpenWait(v.key))
-  const waiting = (g: Gruppo) => g.voci.some(v => v.group !== 'verifica')
+  const open = (v: Item) => onOpenWait(v.key)
+  const act = (v: Item, p?: Scelta) => void actVoce(run, v, { open, reread, onAnswered }, p)
   const oldest = (g: Gruppo) => Math.min(...g.voci.map(v => v.since))
 
   let box = $state<HTMLElement | null>(null)
@@ -69,8 +71,8 @@
 </script>
 
 {#snippet row(v: Item, session: string | null, withSession: boolean)}
-  <Voce group={v.group} title={v.title} sub={withSession && session ? `${session} · ${subOf(v)}` : subOf(v)} ago={agoOf(v, now)} silence={silenceOf(v, now)} advice={adviceText(v.advice)} main={mainLabelOf(v)} rec={!!v.main?.recommended} tap={!!v.main?.tap && !v.result}
-    testid="voce-{v.key}" onOpen={() => open(v, session)} onMain={() => void actVoce(run, v, { open: (x) => open(x, session), reread, onAnswered })} />
+  <Voce group={v.group} title={v.title} sub={withSession && session ? `${session} · ${subOf(v)}` : subOf(v)} ago={agoOf(v, now)} silence={silenceOf(v, now)} advice={adviceText(v.advice)} main={mainLabelOf(v)} rec={!!v.main?.recommended} tap={!!v.main?.tap} wait={v.wait} picks={v.picks}
+    testid="voce-{v.key}" onOpen={() => open(v)} onMain={() => act(v)} onPick={(p) => act(v, p)} />
 {/snippet}
 
 {#if groups.length || shown.length}
@@ -87,7 +89,7 @@
       <div class="grp" class:here class:lit={!!g.session && lit === g.session} data-group={keyOf(g)}>
         <div class="gh">
           <button class="tg" aria-expanded={on} data-testid="gruppo-{g.session ?? 'senza-sessione'}" onclick={() => togglePerTe(keyOf(g))}>
-            <span class="dot" class:wait={waiting(g)}></span><b>{g.session ?? t.perTeNoSession}</b>
+            <span class="dot wait"></span><b>{g.session ?? t.perTeNoSession}</b>
             <span class="st">{t.perTeGroupN(g.voci.length)} · {here ? t.perTeGroupThis : age(now - oldest(g))}</span>
             <svg class="turn" class:up={on} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>

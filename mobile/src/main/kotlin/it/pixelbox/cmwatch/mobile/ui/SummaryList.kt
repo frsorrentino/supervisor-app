@@ -422,12 +422,12 @@ fun SummaryList(
             "prima_raccolta" -> st.primaRaccolta?.let { p -> NewRow(R.string.prima_title, icons.Checklist, "${p.done}/${p.total}", "home-prima-raccolta", open, it.pixelbox.cmwatch.rules.PrimaRaccolta.asking(p)) }
             "seguiti" -> it.pixelbox.cmwatch.rules.Seguiti.total(st.seguiti).takeIf { n -> n > 0 }?.let { n -> NewRow(R.string.home_sec_follow, icons.Update, n.toString(), "home-seguiti", open) }
             // Verifica (app-tocca-sezioni-06-11): le prove e i lavori consegnati da guardare in una voce sola.
-            // Con la lista unica le prove e i risultati da guardare stanno in «Per te» (app-riall-2-viste-16-11).
-            "prove" -> if (st.attese != null) null else {
+            // Con la lista unica le prove stanno in «Per te» (app-riall-2-viste-16-11) e qui restano i lavori non visti, «Risultati»: grigia,
+            // perché guardarli non ferma nessuno (app-per-te-solo-scelte-26-12).
+            "prove" -> if (st.attese != null) st.results?.nUnseen?.takeIf { n -> n > 0 }?.let { n -> NewRow(R.string.watch_results, icons.Visibility, n.toString(), "home-risultati", open) } else {
                 val n = it.pixelbox.cmwatch.rules.ToccaRules.counts(st).prove
                 val look = st.results?.nUnseen ?: 0
-                // Con la lista unica (contratto 1.151) Verifica c'è quando ha voci, come le conta (app-riall-1-dati-16-11).
-                if ((if (st.attese != null) n > 0 else st.prove?.let { p -> p.n + p.ko + p.red > 0 } == true) || look > 0) NewRow(R.string.home_sec_verify, icons.Science, (n + look).toString(), "home-da-provare", open, n > 0) else null
+                if (st.prove?.let { p -> p.n + p.ko + p.red > 0 } == true || look > 0) NewRow(R.string.home_sec_verify, icons.Science, (n + look).toString(), "home-da-provare", open, n > 0) else null
             }
             // Prima raccolta sta dentro Decidi finché c'è (app-sezioni-accorpate-03-11, scelta A).
             // Con la lista unica Decidi è «Per te», Dalla master per sessione: tutte le voci, il numero sono le righe (app-riall-2-viste-16-11).
@@ -523,6 +523,7 @@ fun SummaryList(
                 val fy = if (!uni || "decisioni" in up) 0 else perTeRows
                 val d = if (uni || "decisioni" in up) 0 else tc?.decidi ?: 0
                 val p = if (uni || "prove" in up) 0 else tc?.prove ?: 0
+                val look = if (!uni || "prove" in up) 0 else kpiState?.results?.nUnseen ?: 0
                 // I suggerimenti non stanno più in Bacheca (app-avvisi-posizione-02-12): non contano nella sua riga.
                 val s = 0
                 // Prima raccolta che aspetta te accende la riga anche lei (app-bug-notte-03-11).
@@ -537,6 +538,8 @@ fun SummaryList(
                     p.takeIf { n -> n > 0 }?.let { n -> CatBit(stringResource(R.string.cat_sig_test, n)) },
                     pr?.let { CatBit("${stringResource(R.string.prima_title)} ${stringResource(R.string.home_prima_ask)}") },
                     mo.takeIf { n -> n > 0 }?.let { n -> CatBit(pluralStringResource(R.plurals.cat_sig_monitors, n, n)) },
+                    // I risultati non visti si dicono, in grigio, senza accendere la riga (app-per-te-solo-scelte-26-12).
+                    look.takeIf { n -> n > 0 }?.let { n -> CatBit(stringResource(R.string.home_verify_look, n), V3.Tx2) },
                     s.takeIf { n -> n > 0 }?.let { n -> CatBit(pluralStringResource(R.plurals.cat_sig_suggestions, n, n), V3.Tx2) },
                 ).ifEmpty { none } to (fy + d + p + s + mo > 0 || pr != null)
             }
@@ -1342,8 +1345,8 @@ fun SummaryList(
     }
     }
     if (dragKey != null && dragKey in up) OffTopDrop(offEdge, dragY > offEdge)
-    dragKey?.let { k -> HomeDragGhost(k, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, (dragY + dragGhostShift).toInt()) }) }
-    if (dragKey == null) ghostFly?.let { k -> HomeDragGhost(k, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, ghostY.value.toInt()) }) }
+    dragKey?.let { k -> HomeDragGhost(k, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, (dragY + dragGhostShift).toInt()) }, unified = kpiState?.attese != null) }
+    if (dragKey == null) ghostFly?.let { k -> HomeDragGhost(k, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, ghostY.value.toInt()) }, unified = kpiState?.attese != null) }
     }
 }
 
@@ -2436,7 +2439,9 @@ private fun newRight(key: String, st: it.pixelbox.cmwatch.contract.State?): Stri
     st ?: return null
     val bits = when (key) {
         // Verifica: le prove, poi quanti lavori consegnati aspettano di essere guardati (app-tocca-sezioni-06-11).
+        // Con la lista unica, «Risultati»: l'ultimo non visto (app-per-te-solo-scelte-26-12).
         "prove" -> {
+            if (st.attese != null) return newRight("da_guardare", st)
             val p = if (st.prove != null) newRight("prove_only", st) else null
             val l = st.results?.nUnseen?.takeIf { n -> n > 0 }?.let { n -> stringResource(R.string.home_verify_look, n) }
             return listOfNotNull(p, l).joinToString(" · ").ifEmpty { null }

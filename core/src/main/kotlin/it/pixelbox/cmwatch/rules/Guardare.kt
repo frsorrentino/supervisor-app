@@ -74,6 +74,22 @@ object Guardare {
     fun splitSeen(groups: List<ResultGroup>, local: Set<String>): Split =
         groups.partition { g -> g.items.firstOrNull()?.let { it.seenAt == null && it.id !in local } == true }.let { (a, b) -> Split(a, b) }
 
+    /**
+     * app-per-te-solo-scelte-26-12: i non visti del riassunto dello stato che la pagina non ha (il relay la taglia a un tetto di byte, dai
+     * più vecchi) tornano in fondo, dal più recente, così ognuno resta raggiungibile da «Risultati». Una versione più nuova di quella in
+     * pagina va in testa al suo lavoro; una più vecchia è superata. Come withUnseen in guardare.ts.
+     */
+    fun withUnseen(groups: List<ResultGroup>, unseen: List<ResultItem>?): List<ResultGroup> {
+        val out = groups.toMutableList()
+        val have = groups.flatMap { g -> g.items.map { it.id } }.toSet()
+        unseen.orEmpty().filter { it.id !in have }.sortedByDescending { it.at }.forEach { i ->
+            val at = out.indexOfFirst { g -> g.title == i.title && g.session == i.session }
+            if (at < 0) out += ResultGroup(title = i.title, session = i.session, kind = i.kind, at = i.at, versions = i.versions, unseen = true, items = listOf(i))
+            else if (i.at > (out[at].items.firstOrNull()?.at ?: 0L)) out[at] = out[at].let { g -> g.copy(at = i.at, unseen = true, items = listOf(i) + g.items) }
+        }
+        return out
+    }
+
     /** Un file aperto altrove nell'app (la chat): i risultati non visti che lo consegnano, da segnare visti. */
     fun seenByPath(items: List<ResultItem>, path: String): List<String> =
         items.filter { i -> i.seenAt == null && (i.path == path || i.files.orEmpty().any { f -> f.path == path }) }.map { it.id }

@@ -98,15 +98,14 @@
   import Guardare from './lib/Guardare.svelte'
   import ResultsRow from './lib/ResultsRow.svelte'
   import PerTe from './lib/PerTe.svelte'
-  import VoceList from './lib/VoceList.svelte'
   import PerTeGruppi from './lib/PerTeGruppi.svelte'
   import { canResume, inStandBy } from './lib/standby'
   import { filePending, fileProgress } from './lib/fileProgress.svelte'
   import { boxOpen, boxToggle } from './lib/riquadri.svelte'
-  import { applyClosed, openWaits, perTeGroups, readResults, readWaits } from './lib/attese.svelte'
+  import { applyClosed, openWaits, perTeGroups, readWaits } from './lib/attese.svelte'
   import { splitReplies } from './lib/perTe'
   import { boardFilter } from './lib/boardFilter.svelte'
-  import { closedIds, isDecide, isVerify, perSession } from './lib/attese'
+  import { closedIds, isDecide, perSession } from './lib/attese'
   import AppBar, { type Page as PageName } from './lib/AppBar.svelte'
   import RootSheet from './lib/RootSheet.svelte'
   import RootSetup from './lib/RootSetup.svelte'
@@ -1040,14 +1039,11 @@
   let askedRev: string | null = null
   $effect(() => { const rev = st.attese?.rev ?? null; if (!rev || rev === askedRev || !tr) return; askedRev = rev; untrack(() => void readWaits(run)) })
   $effect(() => { const ids = closedIds(st); if (ids.length) untrack(() => applyClosed(ids)) })
-  // app-riall-2-viste-16-11 (direzione A, Franz 16/11): i risultati da guardare letti una volta per tutte le viste quando lo stato dice
-  // che sono cambiati; Dalla master per sessione con le stesse righe di «Per te» nella sessione, e il numero sono quelle righe. Aperta
-  // da sola quando una voce aspetta la persona, chiusa a mano finché non ne arriva una nuova, come «Per te» nella sessione.
-  const resSig = $derived(`${st.results?.n_unseen ?? 0}|${(st.results?.items ?? []).map(r => r.id).join(',')}`)
-  let askedRes: string | null = null
-  $effect(() => { const sig = resSig; if (!unified || !st.ops?.includes('results') || !tr || sig === askedRes) return; askedRes = sig; untrack(() => void readResults(run)) })
+  // app-riall-2-viste-16-11 (direzione A, Franz 16/11): Dalla master per sessione con le stesse righe di «Per te» nella sessione, e il numero
+  // sono quelle righe. Aperta da sola quando una voce aspetta la persona, chiusa a mano finché non ne arriva una nuova, come «Per te»
+  // nella sessione. app-per-te-solo-scelte-26-12: i risultati non visti non ci stanno più, sono solo in «Risultati».
   // Franz 16/12 pomeriggio (via master): una sessione sta solo in Sessioni. Le sue reply escono da «Per te» e vanno sotto la sua riga
-  // (perTe.splitReplies); in «Per te» restano Decidi, Prova, Verifica e le reply senza sessione.
+  // (perTe.splitReplies); in «Per te» restano Decidi, Prova e le reply senza sessione.
   const perTeSplit = $derived(unified ? splitReplies(perTeGroups()) : { groups: [], replies: {} })
   const perTeG = $derived(perTeSplit.groups)
   const perTeRows = $derived(perTeG.reduce((n, g) => n + g.voci.length, 0))
@@ -1058,7 +1054,7 @@
   // app-standby-per-te-26-11 (contratto 1.163): i compiti messi da parte col tasto «Stand by», in fondo a «Per te»; «Riprendi» col relay che lo sa fare.
   const standbyList = $derived(inStandBy(st.commitments))
   const standbyOk = $derived(canResume(st.ops))
-  const perTeWaiting = $derived(perTeG.flatMap(g => g.voci.filter(v => v.group !== 'verifica').map(v => v.key)))
+  const perTeWaiting = $derived(perTeG.flatMap(g => g.voci.map(v => v.key)))
   const PER_TE_HOME = '·dalla-master'
   const perTeOpen = $derived(boxOpen(PER_TE_HOME, 'perte', perTeWaiting))
   const perTeToggle = () => boxToggle(PER_TE_HOME, 'perte', perTeWaiting)
@@ -1851,7 +1847,7 @@
   function mineGo(name: string, kind: MenuKind) {
     // Con la lista unica (app-riall-3-doppioni-16-11) prove e decisioni della sessione stanno nel suo «Per te»: la sessione si apre con lui.
     if (unified && (kind === 'prove' || kind === 'decidi')) {
-      const w = perTeG.find(g => g.session === name)?.voci.filter(v => v.group !== 'verifica').map(v => v.key) ?? []
+      const w = perTeG.find(g => g.session === name)?.voci.map(v => v.key) ?? []
       if (!boxOpen(name, 'perte', w)) boxToggle(name, 'perte', w)
       openPage(null); pick(name); return
     }
@@ -2128,9 +2124,9 @@
   {@const s = st.sessions.find(x => x.name === name) ?? ghost(name)}
   <!-- app-posizioni-sistema-27-11 gruppo 2: nella sessione «Risultati» e «Per te» stanno nella tendina (`bare`) e dicono i loro numeri alla riga di icone. -->
   {#snippet resultsRow(bare: boolean, onCount: ((fresh: number, all: number) => void) | null)}{#if st.ops?.includes('results')}<ResultsRow {run} session={name} summary={st.results} {bare} {onCount} onOpen={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} />{/if}{/snippet}
-  <!-- «Per te» (app-formato-unico-12-11): le richieste e i risultati che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
-  {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={`${openWids}|${st.results?.n_unseen ?? 0}|${(st.results?.items ?? []).map(r => r.id).join(',')}`} now={st.ts} results={!!st.ops?.includes('results')}
-    onOpenWait={openWait} onOpenResult={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
+  <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
+  {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
+    onOpenWait={openWait} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
   <Chat {sheet} {resultsRow} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? (x, at) => sendAtTo(name, x, at) : null}
@@ -2178,11 +2174,11 @@
   {#if k === 'seguiti'}<Seguiti {run} summary={st.seguiti} onLavori={() => openPage('lavori')} onMaster={() => { openPage(null); pick(MASTER) }} />
   {:else if k === 'prima_raccolta'}<PrimaRaccolta {run} summary={st.prima_raccolta} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFeatures={() => openPage('features')} />
   <!-- Verifica (app-tocca-sezioni-06-11): le prove, poi i lavori consegnati da guardare. -->
-  <!-- app-riall-1-dati-16-11: con la lista unica Verifica elenca le voci verify di tutte le sessioni, per intero. -->
-  {:else if k === 'prove'}{#if uItems}<VoceList {run} items={uItems.filter(isVerify)} now={st.ts} testid="verifica-voci" onOpenWait={openWait} />{:else if st.prove && st.prove.n + st.prove.ko + st.prove.red > 0}<DaProvare {run} onWait={openWait} only={(p) => { const s = provaSession(p); return !(s && liveSet.has(s)) }} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFiles={cardFilesFn} share={st.share} />{/if}{#if st.results?.n_unseen}{@render guardare('body')}{/if}
+  <!-- app-per-te-solo-scelte-26-12: con la lista unica le prove stanno in «Per te», qui solo i lavori da guardare («Risultati»). -->
+  {:else if k === 'prove'}{#if !unified && st.prove && st.prove.n + st.prove.ko + st.prove.red > 0}<DaProvare {run} onWait={openWait} only={(p) => { const s = provaSession(p); return !(s && liveSet.has(s)) }} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFiles={cardFilesFn} share={st.share} />{/if}{#if st.results?.n_unseen}{@render guardare('body')}{/if}
   <!-- Prima raccolta sta dentro Decidi finché c'è (app-sezioni-accorpate-03-11, scelta A). -->
   {:else if k === 'decisioni'}{#if uItems}<PerTeGruppi {run} groups={perTeG} now={st.ts} current={wide ? (cols.length === 1 ? cols : perTeFocus && cols.includes(perTeFocus.session) ? [perTeFocus.session] : []) : []} focus={perTeFocus} onSession={(n) => { openPage(null); pick(n) }} onOpenWait={openWait}
-    onOpenResult={(id, s) => { watchSession = s; watchOpenId = id; openPage('guardare') }} reread={() => void readResults(run)} onAnswered={(w) => waitCardsRefresh(w)} standby={standbyList} canResume={standbyOk} />{:else}{#if st.prima_raccolta}<PrimaRaccolta {run} summary={st.prima_raccolta} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFeatures={() => openPage('features')} />{/if}{#if st.decisions?.n}{@render decisionsBody(true)}{/if}{/if}
+    reread={() => void readWaits(run)} onAnswered={(w) => waitCardsRefresh(w)} standby={standbyList} canResume={standbyOk} />{:else}{#if st.prima_raccolta}<PrimaRaccolta {run} summary={st.prima_raccolta} onScreen={(s) => openPage(s === 'home' ? null : s === 'usage' ? 'overview' : s as PageName)} onFeatures={() => openPage('features')} />{/if}{#if st.decisions?.n}{@render decisionsBody(true)}{/if}{/if}
   {:else if k === 'da_guardare'}{@render guardare('body')}
   {:else if k === 'rendiconti'}<Rendiconti page={contiPage} failed={contiFailed} onLoad={(m, p) => void loadConti(m, p)} onAsk={askDraft} />
   {:else if k === 'pagella' && contiPage?.pagella}<Pagella pagella={contiPage.pagella} />{/if}
@@ -2246,7 +2242,7 @@
     {:else if p === 'decisions'}
       <!-- Con la lista unica la pagina è «Per te» con le sole decisioni, con le stesse righe (app-riall-3-doppioni-16-11). -->
       {#if unified}<PerTeGruppi {run} groups={perTeG.map(g => ({ ...g, voci: g.voci.filter(v => v.group === 'decidi') })).filter(g => g.voci.length)} now={st.ts}
-        onSession={(n) => { openPage(null); pick(n) }} onOpenWait={openWait} onOpenResult={(id, s) => { watchSession = s; watchOpenId = id; openPage('guardare') }} reread={() => void readResults(run)} onAnswered={(w) => waitCardsRefresh(w)} />
+        onSession={(n) => { openPage(null); pick(n) }} onOpenWait={openWait} reread={() => void readWaits(run)} onAnswered={(w) => waitCardsRefresh(w)} />
       {:else}{@render decisionsBody()}{/if}
     {:else if p === 'root'}
       <RootSetup crea={rootCrea} onInfo={() => run(newCmd('root_reg_info', null, null), false, () => true)} onStato={(id) => run(newCmd('root_reg_stato', null, id), false, () => true)}
@@ -2254,7 +2250,7 @@
     {:else if p === 'features'}
       <Features onRoute={(r) => openPage(r === 'usage' ? 'overview' : r as PageName)} />
     {:else if p === 'homeorder'}
-      <HomeOrder saved={st.home_order} onSave={saveHomeOrder} />
+      <HomeOrder saved={st.home_order} {unified} onSave={saveHomeOrder} />
     {:else if p === 'settings'}
       <Settings m={devicesOf(st.host, st, freshness(st, now), now, '', __APP_VERSION__, true, null, false, null)}
         devices={linkedDevices(st, remote?.uid ?? null, now) ?? []} now={now} channel={access ? t.channelLocal : remote ? t.channelFirebase : t.channelDemo} onRate={setRate} onVoice={setVoice}
