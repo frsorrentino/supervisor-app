@@ -2,11 +2,13 @@ package it.pixelbox.cmwatch.rules
 
 import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.Work
+import it.pixelbox.cmwatch.contract.WorkFile
 import it.pixelbox.cmwatch.contract.WorksPage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -58,6 +60,15 @@ class LavoriAreeTest {
     }
 
     @Test fun `l'icona del file`() = tuples("icon").forEach { assertEquals(it.str(1), it.str(2)?.uppercase(), LavoriAree.fileIcon(work(it.str(0)!!, it.str(1)!!))?.name) }
+
+    /** app-lavori-immagini-27-12 (Franz 27/12 20:09): dentro un lavoro le immagini si vedono, non sono tasti. */
+    @Test fun `i file di un lavoro aperto`() = objects("files").forEach { c ->
+        val w = Work(id = "w", short = "w", state = "done", files = c.getValue("files").jsonArray.map { x -> WorkFile(id = x.jsonArray.str(0)!!, kind = x.jsonArray.str(1)!!) })
+        val r = LavoriAree.filesOf(w, c.getValue("all").jsonPrimitive.boolean)
+        assertEquals(c.str("name"), listOf(c.ids("pics"), c.ids("docs"), c.getValue("more").jsonPrimitive.int), listOf(r.pics.map { it.id }, r.docs.map { it.id }, r.more))
+    }
+
+    @Test fun `la durata nell'angolo`() = tuples("clip").forEach { assertEquals(it.toString(), it.str(2), LavoriAree.clip(WorkFile(id = "x", kind = it.str(0)!!, durationS = it[1].jsonPrimitive.doubleOrNull))) }
 
     @Test fun `l'area aperta all'inizio`() = tuples("first").forEach { assertEquals(it.toString(), it.str(2), LavoriAree.firstOpen(page(it.str(0)!!), it.str(1))) }
 

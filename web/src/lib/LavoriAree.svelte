@@ -1,20 +1,24 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import type { Work, WorksPage } from './contract'
+  import type { CmdResult, Work, WorkFile, WorksPage } from './contract'
   import { kindOf } from './guardare'
   import { midnight } from './kpi'
-  import { fileIcon, firstOpen, head, mine, mode, rows, tally, unseenArea, unseenWork, when, type Tally } from './lavoriAree'
+  import { fileIcon, filesOf, firstOpen, head, mine, mode, rows, tally, unseenArea, unseenWork, when, type Tally } from './lavoriAree'
   import { t } from './t'
   import LavoriBarra from './LavoriBarra.svelte'
   import LavoriSegno from './LavoriSegno.svelte'
+  import Miniatura from './Miniatura.svelte'
+  import type { newCmd } from './transport'
   import { daQuando, giorno as dm, ora as hm, quanti } from './lavoriTesti'
   // app-lavori-per-aree-27-12 (Franz 27/12 17:08, «Unire tutto»; disegni 1 e 2 di 2026-12-27-lavori-per-aree): i lavori della sessione al
   // posto dei Risultati. In alto Ora e Poi, una riga per area con la barra, l'area aperta in ordine di tempo, in fondo Tutti i file. Le
   // regole in lavoriAree.ts, uguali sul telefono (LavoriAree.kt). Colori solo per lo stato; niente testi tagliati.
-  let { page, now, asked = null, onFile, onAll, onChat }: {
+  let { page, now, asked = null, run = null, openWork = null, onFile, onAll, onChat }: {
     page: WorksPage; now: number
     /** L'area toccata nella scheda della lista: si apre quella. */
     asked?: string | null
+    /** Per le miniature di un lavoro aperto (op `thumb`); `openWork`, solo per le prove: il lavoro già aperto. */
+    run?: ((c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>) | null; openWork?: string | null
     onFile: (id: string) => void; onAll: () => void
     /** «Apri in chat»: il momento della chat a cui andare; null = la sessione non sa ancora saltarci. */
     onChat: ((at: number) => void) | null
@@ -26,9 +30,8 @@
   let open = $state<string | null>(untrack(() => firstOpen(page, asked)))
   $effect(() => { const a = asked; if (a) untrack(() => { open = firstOpen(page, a) }) })
   let all = $state<Record<string, boolean>>({})
-  let work = $state<string | null>(null)
+  let work = $state<string | null>(untrack(() => openWork))
   let files = $state<Record<string, boolean>>({})
-  const FILES = 4
   function left(w: Work): string {
     const x = when(w, day)
     return x.kind === 'time' ? hm(x.value) : x.kind === 'day' ? dm(x.value) : x.kind === 'place' ? t.worksPlace(x.value) : ''
@@ -39,10 +42,7 @@
   /** Quello che aspetta te porta le istruzioni della prova, anche 200 caratteri: stanno nel dettaglio, la riga resta una riga. */
   const why = (w: Work) => (mine(w) ? null : waitsFor(w))
   const more = (w: Work) => !!(w.text?.trim() || (mine(w) && waitsFor(w)) || w.files?.length || (w.chat_at && onChat))
-  const fileName = (f: { kind: string; duration_s?: number | null }) => {
-    const k = kindOf(f.kind), s = k === 'video' && f.duration_s && f.duration_s > 0 ? Math.max(1, Math.round(f.duration_s)) : null
-    return s ? `${t.worksKind[k]}, ${t.watchSeconds(s)}` : t.worksKind[k]
-  }
+  const fileName = (f: WorkFile) => t.worksKind[kindOf(f.kind)]
 </script>
 
 {#snippet tot(x: Tally)}<span class="q">{#each quanti(x) as p, i (i)}{#if i}{' · '}{/if}<span class="qp">{p}</span>{/each}</span>{/snippet}
@@ -64,15 +64,15 @@
       {#if f}{@render icon(f)}{/if}
     </button>
     {#if on}
-      {@const l = w.files ?? []}
-      <!-- L'ultimo consegnato per primo: di solito è quello da guardare. -->
-      {@const shown = [...l].reverse().slice(0, files[w.id] ? l.length : FILES)}
+      <!-- L'ultimo consegnato per primo: di solito è quello da guardare. Le immagini si vedono, i documenti restano tasti. -->
+      {@const l = filesOf(w, files[w.id])}
       <div class="d" data-testid="lavoro-dettaglio">
         {#if mine(w) && waitsFor(w)}<p class="ask" data-testid="lavoro-attesa">{waitsFor(w)}</p>{/if}
         {#if w.text?.trim()}<p>{w.text}</p>{/if}
+        {#if l.pics.length}<div class="m">{#each l.pics as x (x.id)}<Miniatura file={x} {run} onOpen={() => onFile(x.id)} />{/each}</div>{/if}
         <div class="k">
-          {#each shown as x (x.id)}<button class="pill" type="button" data-testid="lavoro-file-{x.id}" onclick={() => onFile(x.id)}>{@render icon(kindOf(x.kind))}{fileName(x)}{#if x.seen === false}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</button>{/each}
-          {#if l.length > shown.length}<button class="pill" type="button" onclick={() => (files = { ...files, [w.id]: true })}>{t.worksMoreFiles(l.length - shown.length)}</button>{/if}
+          {#each l.docs as x (x.id)}<button class="pill" type="button" data-testid="lavoro-file-{x.id}" onclick={() => onFile(x.id)}>{@render icon(kindOf(x.kind))}{fileName(x)}{#if x.seen === false}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</button>{/each}
+          {#if l.more}<button class="pill" type="button" onclick={() => (files = { ...files, [w.id]: true })}>{t.worksMoreFiles(l.more)}</button>{/if}
           {#if w.chat_at && onChat}<button class="pill" type="button" data-testid="lavoro-chat" onclick={() => onChat?.(w.chat_at!)}><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z" /></svg>{t.worksChat}</button>{/if}
         </div>
       </div>
@@ -165,7 +165,10 @@
   .d { margin: 0 0 6px 80px; }
   .d p { margin: 0 0 8px; font-size: 14.5px; line-height: 20px; color: var(--tx2); overflow-wrap: anywhere; }
   .d .ask { color: var(--tx); }
+  /* Due per riga anche a 320 px, quante ne entrano sul largo. */
+  .m { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(118px, calc(50% - 4px)), 1fr)); gap: 8px; margin: 0 0 8px; }
   .k { display: flex; flex-wrap: wrap; gap: 8px; }
+  .k:empty { display: none; }
   .pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 12px; border-radius: 22px; background: var(--s3); color: var(--tx); font-size: 14px; cursor: pointer; }
   .tutti { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 14px 0; cursor: pointer; }
   .tutti b { flex: 1; font: 600 15px/20px var(--display); color: var(--tx); }

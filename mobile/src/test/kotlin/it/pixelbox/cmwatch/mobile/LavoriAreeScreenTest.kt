@@ -21,6 +21,10 @@ import it.pixelbox.cmwatch.transport.DemoText
 import it.pixelbox.cmwatch.transport.DemoWorks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -74,6 +78,20 @@ class LavoriAreeScreenTest {
     @Test fun lavori_aree412() = shot { view("storefront") }
     @Test fun lavori_area_chiesta() = shot { view("storefront", LavoriAree.OTHER) }
     @Test fun lavori_lavoro_aperto() = shot { view("storefront", "Checkout", page("storefront").works.first { it.area == "Checkout" && it.files.isNotEmpty() && it.at == page("storefront").works.filter { x -> x.area == "Checkout" && x.files.isNotEmpty() }.maxOf { x -> x.at ?: 0 } }.id) }
+    /** app-lavori-immagini-27-12: le caselle di un lavoro aperto; «sei» senza miniatura, un filmato non visto, un documento, altri dietro il tasto. */
+    private val sample = (ContractJson.json.parseToJsonElement(File("../contract/cmd-result-sample.json").readText()) as JsonObject).getValue("result").jsonArray.map { it.jsonObject }
+        .single { it.getValue("id").jsonPrimitive.content.endsWith("1360") }.getValue("text").jsonPrimitive.content
+    private val pictures = listOf("uno" to "image", "due" to "image", "tre" to "mockup", "doc" to "document", "quattro" to "video", "cinque" to "image", "sei" to "video")
+        .map { (id, kind) -> WorkFile(id, kind, durationS = if (kind == "video") 64.8 else null, seen = id != "sei") }
+    @Composable private fun opened(files: List<WorkFile>) {
+        val h = remember { host().apply { readThumb = { if (it == "sei") null else sample }; files.forEach { loadThumb(it.id) } } }
+        val w = Work("w", short = "Copertina della vetrina", text = "La copertina nuova, con le foto dei prodotti in tre misure.", state = "done", at = st.ts - 3600, files = files, chatAt = st.ts - 3600)
+        Column(Modifier.padding(12.dp)) { LavoriAreeView(WorksPage(st.ts, "blog", WorkCounts(done = 1), works = listOf(w), filesTotal = files.size), st.ts, onChat = {}, openWork = "w", thumbs = h) }
+    }
+    @Test fun lavori_immagini412() = shot { opened(pictures) }
+    @Test fun lavori_immagini320_grande() = shot(320, 1.3f) { opened(pictures) }
+    @Test fun lavori_immagini_giorno_largo() = shot(720, light = true) { opened(pictures) }
+    @Test fun lavori_immagine_sola() = shot { opened(pictures.take(1)) }
     @Test fun lavori_attesa_aperta320() = shot(320) { view("storefront", "Carrello", page("storefront").works.first { it.waits?.on == "person" && it.area == "Carrello" }.id) }
     @Test fun lavori_aree320_grande() = shot(320, 1.3f) { view("storefront") }
     @Test fun lavori_aree_giorno() = shot(light = true) { view("storefront") }

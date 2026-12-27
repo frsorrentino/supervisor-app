@@ -34,12 +34,22 @@ const cache = new Map<string, ThumbPreview | null>()
 const flying = new Map<string, Promise<ThumbPreview | null>>()
 
 /** Una lettura per versione, anche se più caselle la chiedono insieme; null senza risposta (si potrà richiedere più tardi). */
-export function loadPreview(i: ResultItem, run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>): Promise<ThumbPreview | null> {
-  const k = previewKey(i)
+export const loadPreview = (i: ResultItem, run: Run): Promise<ThumbPreview | null> => load(i.id, previewKey(i), run)
+/**
+ * La miniatura di un file dentro un lavoro (app-lavori-immagini-27-12): anche immagini e filmati, che nei Risultati arrivano interi. Chi non
+ * ne ha ancora una si richiede alla prossima apertura: il PC può averla preparata nel frattempo.
+ */
+export const loadWorkThumb = (id: string, run: Run): Promise<ThumbPreview | null> => {
+  const k = `work:${id}`
+  return load(id, k, run).then(p => { if (!p || p.kind === 'none') cache.delete(k); return p })
+}
+
+type Run = (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>
+function load(id: string, k: string, run: Run): Promise<ThumbPreview | null> {
   if (cache.has(k)) return Promise.resolve(cache.get(k) ?? null)
   const f = flying.get(k)
   if (f) return f
-  const p = run(newCmd('thumb', null, i.id)).then(r => {
+  const p = run(newCmd('thumb', null, id)).then(r => {
     if (!r) return null
     const x = readThumb(r.ok, r.text)
     cache.set(k, x)

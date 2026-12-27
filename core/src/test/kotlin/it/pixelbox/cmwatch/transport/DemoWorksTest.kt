@@ -4,6 +4,7 @@ import it.pixelbox.cmwatch.Fixtures
 import it.pixelbox.cmwatch.contract.*
 import it.pixelbox.cmwatch.rules.ChatFeed
 import it.pixelbox.cmwatch.rules.LavoriAree
+import it.pixelbox.cmwatch.rules.Thumbs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -39,6 +40,13 @@ class DemoWorksTest {
             assertEquals(f.id, ContractJson.decodeResults(ask(CmdOp.RESULTS, "id=${f.id}").text).groups.single().items.single().id)
         }
         assertFalse(ask(CmdOp.RESULTS, "id=nope").ok)
+    }
+
+    /** app-lavori-immagini-27-12: nella demo le caselle dei lavori hanno la loro miniatura. */
+    @Test fun `ogni immagine di un lavoro ha la miniatura`() = runTest {
+        val pics = works("storefront").works.flatMap { LavoriAree.filesOf(it, all = true).pics }
+        assertTrue(pics.isNotEmpty())
+        pics.forEach { f -> assertTrue(f.id, ask(CmdOp.THUMB, f.id).let { r -> Thumbs.shown(Thumbs.read(r.ok, r.text)) } is Thumbs.Shown.Image) }
     }
 
     @Test fun `visto toglie il puntino e cambia works_rev`() = runTest {

@@ -19,6 +19,7 @@ import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.ContextActions
 import it.pixelbox.cmwatch.rules.Guardare
 import it.pixelbox.cmwatch.rules.PatientRead
+import it.pixelbox.cmwatch.rules.Thumbs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,6 +38,7 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
 
     var readWorks: suspend (session: String) -> String? = { null }
     var readFiles: suspend (arg: String) -> String? = { null }
+    var readThumb: suspend (id: String) -> String? = { null }
     /** Dove porta un tocco: un file, tutti i file di una sessione, un momento della sua chat, la sessione. */
     sealed interface Go {
         data class File(val item: ResultItem) : Go
@@ -48,13 +50,14 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
     /** Un avviso breve, dal suo testo in strings.xml. */
     var say: (Int) -> Unit = {}
 
-    /** Le letture dal PC, con le op `works` e `results` (contratto 1.184). */
+    /** Le letture dal PC, con le op `works` e `results` (contratto 1.184) e `thumb` (1.136). */
     fun read(repo: Repo) {
         suspend fun ask(op: CmdOp, arg: String): String? = PatientRead.result(
             send = { repo.command(op, null, arg) }, results = repo.resultsById, forget = { i -> repo.forget(i) }, giveUpOnRefusal = true,
         )?.takeIf { r -> r.ok }?.text
         readWorks = { ask(CmdOp.WORKS, it) }
         readFiles = { ask(CmdOp.RESULTS, it) }
+        readThumb = { ask(CmdOp.THUMB, it) }
     }
     /** A ogni stato: da quale PC, e se quel PC ha l'op. */
     fun sync(demo: Boolean, who: String?, ops: List<String>?) {
@@ -128,6 +131,23 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
         }
     }
 
+    private val thumbs = mutableStateMapOf<String, Thumbs.Shown>()
+
+    /**
+     * La miniatura di un file dentro un lavoro (app-lavori-immagini-27-12): dall'op `thumb`, al massimo 30 KB, mai dal file intero. La chiede la
+     * casella quando nasce, cioè a lavoro aperto, e resta finché vive l'app. Chi non ne ha ancora una si richiede alla prossima apertura.
+     */
+    fun thumb(id: String): Thumbs.Shown = thumbs[id] ?: Thumbs.Shown.Icon
+    fun loadThumb(id: String) {
+        if (id in thumbs || !flying.add("thumb:$id")) return
+        scope.launch {
+            try {
+                val p = withTimeoutOrNull(WAIT_MS) { readThumb(id) }?.let { Thumbs.read(true, it) }
+                Thumbs.shown(p).takeIf { it is Thumbs.Shown.Image }?.let { thumbs[id] = it }
+            } finally { flying.remove("thumb:$id") }
+        }
+    }
+
     /** La demo e il PC vero, o due PC, non si mescolano: al passaggio si riparte da capo. La demo non salva niente. */
     fun source(demo: Boolean, who: String?) {
         val next = if (demo) "demo" else who.orEmpty()
@@ -136,7 +156,7 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
         if (source != null && source != "demo" && !demo) prefs?.edit()?.clear()?.apply()
         source = next
         keep = !demo
-        pages.clear(); failed.clear(); files.clear(); filesFailed.clear(); have.clear(); wanted.clear(); saved.clear(); area.clear()
+        pages.clear(); failed.clear(); files.clear(); filesFailed.clear(); thumbs.clear(); have.clear(); wanted.clear(); saved.clear(); area.clear()
     }
 
     /** Il file di un lavoro può essere più vecchio di ogni pagina letta: allora si chiede lui solo. */

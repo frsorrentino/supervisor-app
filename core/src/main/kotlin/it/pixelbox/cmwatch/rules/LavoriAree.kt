@@ -1,6 +1,7 @@
 package it.pixelbox.cmwatch.rules
 
 import it.pixelbox.cmwatch.contract.Work
+import it.pixelbox.cmwatch.contract.WorkFile
 import it.pixelbox.cmwatch.contract.WorksPage
 
 /**
@@ -83,6 +84,24 @@ object LavoriAree {
         val k = w.files.map { Guardare.kind(it.kind) }
         return listOf(Guardare.Kind.VIDEO, Guardare.Kind.MOCKUP, Guardare.Kind.IMAGE, Guardare.Kind.DOCUMENT, Guardare.Kind.OTHER).firstOrNull { it in k }
     }
+
+    /** Quanti file di ogni specie restano in vista in un lavoro aperto; gli altri dietro «Altri N file». */
+    private const val FILES = 4
+    private val SEEN = setOf(Guardare.Kind.VIDEO, Guardare.Kind.MOCKUP, Guardare.Kind.IMAGE)
+
+    /**
+     * I file di un lavoro aperto (app-lavori-immagini-27-12), l'ultimo consegnato per primo: [pics] immagini, mockup e filmati, che si vedono
+     * in miniatura; [docs] il resto, un tasto col tipo; [more] quanti restano chiusi.
+     */
+    data class Files(val pics: List<WorkFile>, val docs: List<WorkFile>, val more: Int)
+    fun filesOf(w: Work, all: Boolean = false): Files {
+        val (pics, docs) = w.files.asReversed().partition { Guardare.kind(it.kind) in SEEN }
+        fun cut(l: List<WorkFile>) = if (all) l else l.take(FILES)
+        return Files(cut(pics), cut(docs), w.files.size - cut(pics).size - cut(docs).size)
+    }
+
+    /** La durata nell'angolo di un filmato: «15 s», «1:05». */
+    fun clip(f: WorkFile): String? = f.durationS?.takeIf { Guardare.kind(f.kind) == Guardare.Kind.VIDEO && it > 0 }?.let { Guardare.pos(maxOf(1.0, Math.round(it).toDouble())) }
 
     /** L'area aperta all'inizio: quella chiesta (un'area toccata nella lista), altrimenti quella del lavoro in corso, altrimenti nessuna. */
     fun firstOpen(p: WorksPage, asked: String? = null): String? {

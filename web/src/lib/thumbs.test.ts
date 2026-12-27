@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { clearPreviews, loadPreview, previewKey, readThumb, shownOf, wantsPreview } from './thumbs'
+import { clearPreviews, loadPreview, loadWorkThumb, previewKey, readThumb, shownOf, wantsPreview } from './thumbs'
 import type { Cmd, CmdResult, ResultItem } from './contract'
 
 // Le anteprime dei documenti (app-anteprime-verifica-11-11, contratto 1.136), dagli esempi del relay …1360-1363.
@@ -36,5 +36,15 @@ describe('anteprime', () => {
     expect(n).toBe(1)
     await loadPreview(item({ id: '9f2c1a7b3e4d5c61', version: 2 }), run)
     expect(n).toBe(2)
+  })
+  // app-lavori-immagini-27-12: la miniatura di un file dentro un lavoro.
+  it('una miniatura arrivata non si richiede; una che il PC non ha ancora si richiede alla prossima apertura', async () => {
+    clearPreviews()
+    const asked: string[] = []
+    const run = (end: string) => async (c: Cmd) => { asked.push(`${c.op} ${c.arg}`); return { id: c.id, ok: true, text: sample(end).text, at: 1 } as CmdResult }
+    expect(shownOf(await loadWorkThumb('v1', run('1362')))).toBeNull()
+    expect(shownOf(await loadWorkThumb('v1', run('1360')))).toMatchObject({ kind: 'image' })
+    await loadWorkThumb('v1', run('1360'))
+    expect(asked).toEqual(['thumb v1', 'thumb v1'])
   })
 })

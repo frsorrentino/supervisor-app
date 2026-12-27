@@ -91,3 +91,26 @@ describe('app-lavori-per-aree-27-12: i lavori della sessione', () => {
     for (const s of ['storefront', 'blog', 'payments-api', 'admin-panel']) expect(html(await works(d, s))).not.toContain('…')
   })
 })
+
+describe('app-lavori-immagini-27-12: le immagini dentro un lavoro', () => {
+  const file = (id: string, kind: string, more: object = {}) => ({ id, kind, ...more })
+  const page = (files: object[]): WorksPage => ({ at: 0, session: 'blog', counts: { done: 1, now: 0, queued: 0, waiting: 0, failed: 0 }, works: [{ id: 'w1', short: 'Copertina', text: 'La copertina nuova.', state: 'done', at: 1_798_370_000, files: files as never }] })
+  const open = (files: object[]) => html(page(files), { run: async () => null, openWork: 'w1' })
+  it('immagini, mockup e filmati sono caselle, i documenti tasti; la più recente per prima', () => {
+    const b = open([file('a', 'image'), file('d', 'document'), file('v', 'video', { duration_s: 64.8 }), file('m', 'mockup')])
+    expect(ids(b, 'lavoro-miniatura-')).toEqual(['m', 'v', 'a'])
+    expect(ids(b, 'lavoro-file-')).toEqual(['d'])
+    expect(b).toContain('1:05')
+  })
+  it('la casella ha il nome del tipo per chi non la vede, e il puntino se il file non è visto', () => {
+    const b = open([file('a', 'image', { seen: true }), file('v', 'video', { duration_s: 12, seen: false })])
+    expect(b).toMatch(new RegExp(`aria-label="${t.worksKind.video}, ${t.watchSeconds(12)}, ${t.worksNew}"`))
+    expect(b).toMatch(new RegExp(`aria-label="${t.worksKind.image}"`))
+    expect(b.match(/class="dot[^"]*"/g)?.length).toBe(2) // la riga e la casella
+  })
+  it('a lavoro chiuso non chiede niente al PC', () => {
+    let asked = 0
+    const b = html(page([file('a', 'image')]), { run: async () => { asked++; return null } })
+    expect(ids(b, 'lavoro-miniatura-')).toEqual([]); expect(asked).toBe(0)
+  })
+})

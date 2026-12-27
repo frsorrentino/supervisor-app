@@ -3,6 +3,7 @@ package it.pixelbox.cmwatch.mobile
 import androidx.compose.runtime.snapshots.Snapshot
 import it.pixelbox.cmwatch.contract.*
 import it.pixelbox.cmwatch.mobile.ui.LavoriHost
+import it.pixelbox.cmwatch.rules.Thumbs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,31 @@ class LavoriHostTest {
         assertEquals(listOf("a", "b", "c"), host.files("s")?.groups?.map { it.title })
         assertEquals(listOf("z", "c"), opened)
         assertEquals(false, host.files("s")?.more)
+    }
+
+    private fun thumb(kind: String) = ContractJson.json.encodeToString(ThumbPreview.serializer(), ThumbPreview("f", kind = kind, data = if (kind == "image") "/9j/" else null))
+
+    /** app-lavori-immagini-27-12: due caselle dello stesso file fanno una lettura sola; una miniatura arrivata resta. */
+    @Test fun `una miniatura si chiede una volta e resta`() = isolated {
+        val first = CompletableDeferred<String?>()
+        val asked = mutableListOf<String>()
+        host.readThumb = { asked += it; first.await() }
+        host.loadThumb("f"); host.loadThumb("f")
+        assertEquals(Thumbs.Shown.Icon, host.thumb("f"))
+        first.complete(thumb("image"))
+        host.loadThumb("f")
+        assertEquals(listOf("f"), asked)
+        assertTrue(host.thumb("f") is Thumbs.Shown.Image)
+    }
+
+    @Test fun `una miniatura che il PC non ha ancora si richiede alla prossima apertura`() = isolated {
+        val answers = ArrayDeque(listOf(null, thumb("none"), thumb("image")))
+        host.readThumb = { answers.removeFirst() }
+        repeat(2) { host.loadThumb("f"); assertEquals(Thumbs.Shown.Icon, host.thumb("f")) }
+        host.loadThumb("f")
+        assertTrue(host.thumb("f") is Thumbs.Shown.Image)
+        host.source(true, null)
+        assertEquals("un altro PC", Thumbs.Shown.Icon, host.thumb("f"))
     }
 
     @Test fun `la demo e il PC vero non si mescolano`() = isolated {

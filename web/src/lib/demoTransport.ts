@@ -332,8 +332,11 @@ export class DemoTransport implements Transport {
           if (['md', 'txt', 'csv', 'json', 'log', 'yaml'].includes(ext)) return ok(JSON.stringify({ id: it.id, path: it.path, at: it.at, kind: 'text', text: `# ${it.title}
 
 ${it.caption ?? ''}`.trim() }))
-          if (it.kind !== 'document') return ok(JSON.stringify({ id: it.id, path: it.path, at: it.at, kind: 'none', why: 'type' }))
           const lines = Array.from({ length: 9 }, (_, k) => `<rect x="18" y="${58 + k * 14}" width="${k % 3 === 2 ? 120 : 204}" height="6" rx="3" fill="#d6d6d6"/>`).join('')
+          if (it.kind === 'other') return ok(JSON.stringify({ id: it.id, path: it.path, at: it.at, kind: 'none', why: 'type' }))
+          // Immagini, mockup e filmati: una schermata disegnata.
+          const screen = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150"><rect width="240" height="150" fill="#1d3442"/><rect width="240" height="24" fill="#27485a"/><rect x="12" y="8" width="52" height="8" rx="4" fill="#8fb6c6"/>${[12, 88, 164].map((x, k) => `<rect x="${x}" y="38" width="64" height="58" rx="6" fill="${['#d98e54', '#6fa58c', '#c9b458'][k]}"/><rect x="${x}" y="104" width="${[50, 58, 42][k]}" height="6" rx="3" fill="#8fb6c6"/>`).join('')}</svg>`
+          if (it.kind !== 'document') return ok(JSON.stringify({ id: it.id, path: it.path, at: it.at, kind: 'image', mime: 'image/svg+xml', data: btoa(screen), width: 240, height: 150 }))
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320"><rect width="240" height="320" fill="#fff"/><rect x="18" y="22" width="140" height="14" rx="4" fill="#9a9a9a"/>${lines}</svg>`
           return ok(JSON.stringify({ id: it.id, path: it.path, at: it.at, kind: 'image', mime: 'image/svg+xml', data: btoa(svg), width: 240, height: 320 }))
         }

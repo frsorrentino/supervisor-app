@@ -23,7 +23,7 @@
 
 {#if page && mode(page) === 'files'}
   <div class="files" data-rows><ResultsRow {run} {session} {summary} bare own onOpen={onFile} /></div>
-{:else if page}<LavoriAree {page} {now} {asked} {onFile} {onAll} {onChat} />
+{:else if page}<LavoriAree {page} {now} {asked} {run} {onFile} {onAll} {onChat} />
 {:else if worksFailed(session)}<p class="none">{t.worksFailedRead} <button type="button" onclick={() => tries++}>{t.watchRetry}</button></p>
 {:else}<p class="none" role="status">{t.worksReading}</p>{/if}
 

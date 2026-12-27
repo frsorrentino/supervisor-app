@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { WorksPage } from './contract'
-import { fileIcon, firstOpen, head, mode, recent, rows, tally, unseenArea, unseenWork, when } from './lavoriAree'
+import type { Work, WorksPage } from './contract'
+import { clip, fileIcon, filesOf, firstOpen, head, mode, recent, rows, tally, unseenArea, unseenWork, when } from './lavoriAree'
 
 // app-lavori-per-aree-27-12: gli stessi casi di LavoriAreeTest.kt.
 const f = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/lavori-aree-cases.json', import.meta.url), 'utf8')) as Record<string, never> & {
@@ -10,6 +10,7 @@ const f = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/lavo
   rows: { name: string; page: string; area: string | null; all: boolean; older: number; from: number | null; fold: boolean; ids: string[] }[]
   when: [string, string, string, number][]; unseen: { page: string; works: string[]; areas: string[] }
   icon: [string, string, string | null][]; first: [string, string | null, string | null][]; recent: [string, string[]][]
+  files: { name: string; files: [string, string][]; all: boolean; pics: string[]; docs: string[]; more: number }[]; clip: [string, number | null, string | null][]
 }
 const work = (p: string, id: string) => f.pages[p].works.find(w => w.id === id)!
 
@@ -33,6 +34,13 @@ describe('lavori per aree (app-lavori-per-aree-27-12)', () => {
     expect(p.areas!.filter(a => unseenArea(p, a.name)).map(a => a.name)).toEqual(f.unseen.areas)
   })
   it.each(f.icon)('icona del file: %s %s', (p, id, k) => expect(fileIcon(work(p, id))).toBe(k))
+  // app-lavori-immagini-27-12 (Franz 27/12 20:09): dentro un lavoro le immagini si vedono, non sono tasti.
+  it.each(f.files)('i file di un lavoro aperto: $name', (c) => {
+    const w: Work = { id: 'w', short: 'w', state: 'done', files: c.files.map(([id, kind]) => ({ id, kind })) }
+    const r = filesOf(w, c.all)
+    expect([r.pics.map(x => x.id), r.docs.map(x => x.id), r.more]).toEqual([c.pics, c.docs, c.more])
+  })
+  it.each(f.clip)('la durata nell’angolo: %s %s', (kind, duration_s, out) => expect(clip({ id: 'x', kind, duration_s })).toBe(out))
   it.each(f.first)('area aperta all’inizio: %s, chiesta %s', (p, asked, out) => expect(firstOpen(f.pages[p], asked)).toBe(out))
   it.each(f.recent)('i tre più recenti: %s', (p, ids) => expect(recent(f.pages[p]).map(w => w.id)).toEqual(ids))
 })

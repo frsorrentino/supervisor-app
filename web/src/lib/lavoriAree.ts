@@ -1,5 +1,5 @@
-import type { Work, WorksPage } from './contract'
-import { kindOf, type Kind } from './guardare'
+import type { Work, WorkFile, WorksPage } from './contract'
+import { kindOf, pos, type Kind } from './guardare'
 
 // Porta di LavoriAree.kt (app-lavori-per-aree-27-12, scelta di Franz del 27/12 17:08, «Unire tutto»): i lavori di una sessione divisi per
 // aree, nella tendina «Lavori» e in breve nella scheda della lista. Gli stati vengono dal registro dei compiti; qui si decide solo che
@@ -71,6 +71,20 @@ export function fileIcon(w: Work): Kind | null {
   const k = (w.files ?? []).map(f => kindOf(f.kind))
   return (['video', 'mockup', 'image', 'document', 'other'] as const).find(x => k.includes(x)) ?? null
 }
+
+/** Quanti file di ogni specie restano in vista in un lavoro aperto; gli altri dietro «Altri N file». */
+const FILES = 4
+/**
+ * I file di un lavoro aperto (app-lavori-immagini-27-12), l'ultimo consegnato per primo: `pics` immagini, mockup e filmati, che si vedono in
+ * miniatura; `docs` il resto, un tasto col tipo; `more` quanti restano chiusi.
+ */
+export function filesOf(w: Work, all = false): { pics: WorkFile[]; docs: WorkFile[]; more: number } {
+  const l = [...(w.files ?? [])].reverse(), seen = (f: WorkFile) => ['video', 'mockup', 'image'].includes(kindOf(f.kind))
+  const pics = l.filter(seen), docs = l.filter(f => !seen(f)), cut = (x: WorkFile[]) => (all ? x : x.slice(0, FILES))
+  return { pics: cut(pics), docs: cut(docs), more: l.length - cut(pics).length - cut(docs).length }
+}
+/** La durata nell'angolo di un filmato: «15 s», «1:05». */
+export const clip = (f: WorkFile): string | null => (kindOf(f.kind) === 'video' && f.duration_s && f.duration_s > 0 ? pos(Math.max(1, Math.round(f.duration_s))) : null)
 
 /** L'area aperta all'inizio: quella chiesta (un'area toccata nella lista), altrimenti quella del lavoro in corso, altrimenti nessuna. */
 export function firstOpen(p: WorksPage, asked: string | null = null): string | null {

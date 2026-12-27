@@ -1,16 +1,20 @@
 package it.pixelbox.cmwatch.mobile.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,6 +31,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -42,18 +47,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -65,6 +76,7 @@ import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.Guardare
 import it.pixelbox.cmwatch.rules.Kpi
 import it.pixelbox.cmwatch.rules.LavoriAree
+import it.pixelbox.cmwatch.rules.Thumbs
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -185,7 +197,7 @@ private fun NameAndCounts(name: String, x: LavoriAree.Tally, modifier: Modifier 
 
 /** La vista intera, dentro la tendina della sessione. [asked]: l'area toccata nella scheda della lista. [onChat] null = niente «Apri in chat». */
 @Composable
-fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (String) -> Unit = {}, onAll: () -> Unit = {}, onChat: ((Long) -> Unit)? = null, /** Solo per le immagini di prova: il lavoro già aperto. */ openWork: String? = null) {
+fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (String) -> Unit = {}, onAll: () -> Unit = {}, onChat: ((Long) -> Unit)? = null, /** Solo per le immagini di prova: il lavoro già aperto. */ openWork: String? = null, /** Le miniature dei lavori aperti; null = l'icona del tipo. */ thumbs: LavoriHost? = null) {
     val day = dayOf(now)
     val kind = LavoriAree.mode(page)
     val top = remember(page) { LavoriAree.head(page) }
@@ -214,7 +226,7 @@ fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (S
                 stringResource(R.string.works_all), LavoriAree.tally(page, null),
                 Modifier.fillMaxWidth().tendinaRow(1).padding(start = 14.dp, end = 14.dp, top = if (top.now != null || top.next.isNotEmpty()) 14.dp else 4.dp, bottom = 8.dp).testTag("lavori-totale"), big = false,
             )
-            val row: @Composable (Work) -> Unit = { w -> WorkRow(w, day, work == w.id, { work = if (work == w.id) null else w.id }, onFile, onChat) }
+            val row: @Composable (Work) -> Unit = { w -> WorkRow(w, day, work == w.id, { work = if (work == w.id) null else w.id }, onFile, onChat, thumbs) }
             val list: @Composable (String?) -> Unit = { area ->
                 val r = LavoriAree.rows(page, area, area.orEmpty() in all)
                 // `fold` falso: i più vecchi non sono nella risposta del PC, la riga dice solo quanti sono.
@@ -274,12 +286,9 @@ internal fun WorksThen(next: List<Work>, modifier: Modifier = Modifier) {
     )
 }
 
-/** Quanti file di un lavoro restano in vista; gli altri dietro «Altri N file». */
-private const val FILES = 4
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkRow(w: Work, day: Long, on: Boolean, onToggle: () -> Unit, onFile: (String) -> Unit, onChat: ((Long) -> Unit)?) {
+private fun WorkRow(w: Work, day: Long, on: Boolean, onToggle: () -> Unit, onFile: (String) -> Unit, onChat: ((Long) -> Unit)?, thumbs: LavoriHost?) {
     val mine = LavoriAree.mine(w)
     // Quello che aspetta te porta le istruzioni della prova, anche 200 caratteri: stanno nel dettaglio, la riga resta una riga.
     val waitsFor = w.waits?.text?.trim()?.takeIf { w.state == "waiting" && it.isNotEmpty() }
@@ -312,14 +321,60 @@ private fun WorkRow(w: Work, day: Long, on: Boolean, onToggle: () -> Unit, onFil
             ask?.let { LongText(it, Modifier.testTag("lavoro-attesa"), style = V3.Small.copy(color = V3.Tx)) }
             w.text?.trim()?.takeIf { it.isNotEmpty() }?.let { LongText(it, style = V3.Small) }
             var full by rememberSaveable(w.id) { mutableStateOf(false) }
-            // L'ultimo consegnato per primo: di solito è quello da guardare.
-            val shown = w.files.asReversed().take(if (full) w.files.size else FILES)
-            if (shown.isNotEmpty() || chat != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                shown.forEach { f -> WorkPill(fileName(f), fileIcon(Guardare.kind(f.kind)), "lavoro-file-${f.id}", dot = f.seen == false) { onFile(f.id) } }
-                if (w.files.size > shown.size) (w.files.size - shown.size).let { n -> WorkPill(pluralStringResource(R.plurals.works_more_files, n, n), null, "lavoro-altri-file") { full = true } }
+            // L'ultimo consegnato per primo: di solito è quello da guardare. Le immagini si vedono, i documenti restano tasti.
+            val l = LavoriAree.filesOf(w, full)
+            if (l.pics.isNotEmpty()) ThumbGrid { l.pics.forEach { f -> WorkThumb(f, thumbs) { onFile(f.id) } } }
+            if (l.docs.isNotEmpty() || l.more > 0 || chat != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                l.docs.forEach { f -> WorkPill(fileName(f), fileIcon(Guardare.kind(f.kind)), "lavoro-file-${f.id}", dot = f.seen == false) { onFile(f.id) } }
+                if (l.more > 0) l.more.let { n -> WorkPill(pluralStringResource(R.plurals.works_more_files, n, n), null, "lavoro-altri-file") { full = true } }
                 if (chat != null) WorkPill(stringResource(R.string.works_chat), Icons.Outlined.ChatBubbleOutline, "lavoro-chat") { onChat?.invoke(chat) }
             }
         }
+    }
+}
+
+/** Caselle uguali, 118:74: due per riga anche sugli schermi stretti, quante ne entrano sul largo. */
+@Composable
+private fun ThumbGrid(content: @Composable () -> Unit) = Layout(content, Modifier.fillMaxWidth().testTag("lavoro-miniature")) { boxes, c ->
+    val gap = 8.dp.roundToPx()
+    val cols = maxOf(2, (c.maxWidth + gap) / (118.dp.roundToPx() + gap))
+    val w = (c.maxWidth - gap * (cols - 1)) / cols
+    val h = w * 74 / 118
+    val placed = boxes.map { it.measure(Constraints.fixed(w, h)) }
+    val rows = (placed.size + cols - 1) / cols
+    layout(c.maxWidth, rows * h + (rows - 1) * gap) { placed.forEachIndexed { i, p -> p.placeRelative((i % cols) * (w + gap), (i / cols) * (h + gap)) } }
+}
+
+/**
+ * Un'immagine, un mockup o un filmato dentro un lavoro aperto (app-lavori-immagini-27-12, Franz 27/12 20:09): la casella dei Risultati con la
+ * miniatura del PC. Ha la sua misura da subito, così la riga non balla mentre arriva; senza, l'icona del tipo. Gemella di Miniatura.svelte.
+ */
+@Composable
+private fun WorkThumb(f: WorkFile, thumbs: LavoriHost?, onClick: () -> Unit) {
+    LaunchedEffect(f.id, thumbs) { thumbs?.loadThumb(f.id) }
+    val shown = thumbs?.thumb(f.id)
+    val bmp = remember(shown) { (shown as? Thumbs.Shown.Image)?.bytes?.let { b -> runCatching { BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }.getOrNull() } }
+    val video = Guardare.kind(f.kind) == Guardare.Kind.VIDEO
+    val name = listOfNotNull(fileName(f), if (f.seen == false) stringResource(R.string.works_new) else null).joinToString(", ")
+    // Un'immagine bianca su una scheda bianca, o nera su nera, ha lo stesso un bordo.
+    BoxWithConstraints(
+        Modifier.clip(RoundedCornerShape(10.dp)).background(V3.S3).border(1.dp, V3.Line, RoundedCornerShape(10.dp)).handCursor().clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name }.testTag("lavoro-miniatura-${f.id}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+        else if (!video) Icon(fileIcon(Guardare.kind(f.kind)), null, tint = V3.Tx2, modifier = Modifier.size(24.dp))
+        // Sopra un'immagine qualunque: fondo scuro fisso, di giorno e di notte. In una casella stretta il segno al centro finirebbe sotto la durata.
+        val narrow = maxWidth < 110.dp
+        if (video) Box((if (narrow) Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 5.dp).size(24.dp) else Modifier.size(36.dp)).clip(CircleShape).background(Color.Black.copy(alpha = 0.58f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(if (narrow) 17.dp else 24.dp))
+        }
+        LavoriAree.clip(f)?.let {
+            Text(
+                it, style = V3.Meter.copy(color = Color.White, fontSize = 12.sp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.66f)).padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+        }
+        if (f.seen == false) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(13.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(2.dp).clip(CircleShape).background(V3.Wait))
     }
 }
 
@@ -345,7 +400,7 @@ fun LavoriSession(host: LavoriHost, session: String, rev: String?, now: Long, on
             if (line.groups.isEmpty()) Text(stringResource(R.string.works_reading), style = V3.Small, modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp))
             else ResultsChatRows(line) { id -> if (id != null) host.file(session, id) else host.go(LavoriHost.Go.All(session)) }
         }
-        page != null -> LavoriAreeView(page, now, host.area[session], { host.file(session, it) }, { host.go(LavoriHost.Go.All(session)) }, { onChatOpen(); host.go(LavoriHost.Go.Chat(session, it)) })
+        page != null -> LavoriAreeView(page, now, host.area[session], { host.file(session, it) }, { host.go(LavoriHost.Go.All(session)) }, { onChatOpen(); host.go(LavoriHost.Go.Chat(session, it)) }, thumbs = host)
         host.failed(session) -> Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.works_read_failed), style = V3.Small, modifier = Modifier.weight(1f))
             Text(

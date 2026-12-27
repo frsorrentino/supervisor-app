@@ -40,7 +40,8 @@ class FakeTransport(
     /** L'anteprima della demo (contratto 1.136): dagli esempi del relay, col percorso della consegna; null per un id che la demo non ha. */
     private fun demoThumb(id: String?): String? {
         val item = runCatching { ContractJson.json.decodeFromString(it.pixelbox.cmwatch.contract.ResultsPage.serializer(), sampleText("results")) }.getOrNull()
-            ?.groups?.flatMap { g -> g.items }?.firstOrNull { x -> x.id == id } ?: return null
+            ?.groups?.flatMap { g -> g.items }?.firstOrNull { x -> x.id == id }
+            ?: id?.let { DemoWorks.result(it, now(), emptySet()) }?.groups?.single()?.items?.single() ?: return null
         val root = kotlinx.serialization.json.Json.parseToJsonElement(load("cmd-result-sample")) as kotlinx.serialization.json.JsonObject
         val texts = (root["result"] as kotlinx.serialization.json.JsonArray).mapNotNull { r -> ((r as kotlinx.serialization.json.JsonObject)["text"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
             .mapNotNull { t -> runCatching { ContractJson.json.decodeFromString(it.pixelbox.cmwatch.contract.ThumbPreview.serializer(), t) }.getOrNull()?.takeIf { p -> p.kind in setOf("image", "text") } }

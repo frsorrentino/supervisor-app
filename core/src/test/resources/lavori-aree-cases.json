@@ -97,6 +97,14 @@
   ["aree", "v3", "image"],
   ["aree", "v4", null]
  ],
+ "files": [
+  {"name": "app-lavori-immagini-27-12: miniature dalla più recente, i documenti a parte", "files": [["a", "image"], ["b", "document"], ["c", "video"], ["d", "mockup"]], "all": false, "pics": ["d", "c", "a"], "docs": ["b"], "more": 0},
+  {"name": "quattro subito, le altre dietro un tasto", "files": [["a", "image"], ["b", "image"], ["c", "image"], ["d", "video"], ["e", "image"], ["f", "document"], ["g", "image"]], "all": false, "pics": ["g", "e", "d", "c"], "docs": ["f"], "more": 2},
+  {"name": "tutte", "files": [["a", "image"], ["b", "image"], ["c", "image"], ["d", "video"], ["e", "image"], ["f", "document"], ["g", "image"]], "all": true, "pics": ["g", "e", "d", "c", "b", "a"], "docs": ["f"], "more": 0},
+  {"name": "anche i documenti sono quattro alla volta", "files": [["a", "document"], ["b", "other"], ["c", "document"], ["d", "document"], ["e", "document"], ["f", "image"]], "all": false, "pics": ["f"], "docs": ["e", "d", "c", "b"], "more": 1},
+  {"name": "nessun file", "files": [], "all": false, "pics": [], "docs": [], "more": 0}
+ ],
+ "clip": [["video", 14.6, "15 s"], ["video", 0.3, "1 s"], ["video", 64.8, "1:05"], ["video", null, null], ["video", 0, null], ["image", 12, null]],
  "first": [
   ["aree", null, "Magazzino"],
   ["aree", "Vetrina", "Vetrina"],
