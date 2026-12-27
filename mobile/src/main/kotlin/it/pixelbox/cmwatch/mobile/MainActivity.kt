@@ -2014,56 +2014,31 @@ class MainActivity : ComponentActivity() {
         // Contratto 1.24: i file della chat si aprono dal telefono. Scaricati restano nella cache dell'app: un'immagine
         // compare come miniatura sotto il suo chip, gli altri file vanno all'app di sistema (Franz, 02/10 10:48).
         // Chiavi di `FileCache`: lo stesso percorso riscritto sul PC è un altro file.
-        val fileLocal = remember { mutableStateMapOf<String, String>() }
-        val fileLoading = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        // Lo scaricamento vive nell'app (FileLoads, app-file-una-volta-sola-27-12): la schermata che si rifà ritrova quello in corso.
+        val fileLocal = app.files.local
+        val fileLoading = app.files.loading
         // app-condividi-subito-30-11: quanto è arrivato di un file (0-1) e il tasto toccato che aspetta la fine del suo arrivo.
-        val fileProgress = remember { mutableStateMapOf<String, Float>() }
+        val fileProgress = app.files.progress
         val filePending = remember { mutableStateMapOf<String, FileAct>() }
         // I file che il PC dice spariti (app-file-mancante-24-11): segnati non disponibili, non si richiedono; al tocco l'avviso col nome.
-        val fileGone = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        val fileGone = app.files.gone
         // Il file in memoria o sul disco se c'è, se no chiesto al PC; poi `ready` con il file locale e il suo tipo. Il disco
         // conta dal 12/10: chiusa e riaperta la conversazione, un video di 12 MB si riscaricava ogni volta.
         // `quiet`: l'anteprima che nasce da sola (10/10 09:54) non avvisa se il file non arriva.
         val withFile: (String?, String, it.pixelbox.cmwatch.contract.TranscriptFile, Boolean, (java.io.File, String?) -> Unit) -> Unit = { name, key, f, quiet, ready ->
-            val known = fileLocal[key]
-            if (known != null) ready(java.io.File(known), f.mime)
+            val known = app.files.here(key)
+            if (known != null) ready(known, f.mime)
             else if (key in fileGone) { if (!quiet) android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_gone_pc, it.pixelbox.cmwatch.rules.FileRefusal.name(f.path)), android.widget.Toast.LENGTH_LONG).show() }
-            else if (key !in fileLoading) {
-                fileLoading.add(key)
+            else {
+                // Già in arrivo, da solo o per un tocco di prima: si aspetta lo stesso scaricamento, poi si agisce (app-condividi-subito-30-11).
+                val coming = app.files.get(name, key, f)
                 scope.launch {
-                    val dir = java.io.File(cacheDir, "files")
-                    val kept = java.io.File(dir, it.pixelbox.cmwatch.rules.FileCache.name(key, f.path))
-                    val onDisk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        kept.isFile.also { found -> if (found) kept.setLastModified(System.currentTimeMillis()) }
-                    }
-                    if (onDisk) {
-                        fileLoading.remove(key)
-                        fileLocal[key] = kept.path
-                        ready(kept, f.mime)
-                        return@launch
-                    }
-                    val r = app.repo.openFile(name, f.path) { p -> fileProgress[key] = p }
-                    fileLoading.remove(key)
-                    fileProgress.remove(key)
-                    if (r !is it.pixelbox.cmwatch.data.Repo.Opened.Ok) filePending.remove(key)
-                    when (r) {
-                        is it.pixelbox.cmwatch.data.Repo.Opened.Ok -> {
-                            val inUse = fileLocal.values.map { p -> java.io.File(p).name }.toSet() + kept.name
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                dir.mkdirs()
-                                // Scritto a parte e poi rinominato: un'app chiusa a metà non lascia un video troncato col nome buono.
-                                val part = java.io.File(dir, kept.name + ".part")
-                                part.writeBytes(r.file.bytes)
-                                if (!part.renameTo(kept)) { part.copyTo(kept, overwrite = true); part.delete() }
-                                val all = dir.listFiles().orEmpty().map { x -> it.pixelbox.cmwatch.rules.FileCache.Entry(x.name, x.length(), x.lastModified()) }
-                                // app-condividi-subito-30-11: con l'ora escono anche i file non usati da tre giorni (quelli arrivati da soli).
-                                it.pixelbox.cmwatch.rules.FileCache.evict(all, keep = inUse, now = System.currentTimeMillis()).forEach { x -> java.io.File(dir, x).delete() }
-                            }
-                            fileLocal[key] = kept.path
-                            ready(kept, r.file.mime)
-                        }
+                    val got = coming.await()
+                    if (got is FileLoads.Got.Here) { ready(got.file, got.mime); return@launch }
+                    filePending.remove(key)
+                    when (val r = (got as FileLoads.Got.No).why) {
+                        is it.pixelbox.cmwatch.data.Repo.Opened.Ok -> Unit
                         is it.pixelbox.cmwatch.data.Repo.Opened.Refused -> if (it.pixelbox.cmwatch.rules.FileRefusal.gone(r.reason)) {
-                            if (key !in fileGone) fileGone.add(key)
                             if (!quiet) android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_gone_pc, it.pixelbox.cmwatch.rules.FileRefusal.name(f.path)), android.widget.Toast.LENGTH_LONG).show()
                         } else if (!quiet && r.fit && it.pixelbox.cmwatch.rules.FileRefusal.tooLarge(r.reason) != null) {
                             // app-file-originali-ricevuti-02-12 (contratto 1.171): oltre il limite il relay sa ridurla; la versione ridotta solo se la
@@ -2071,22 +2046,15 @@ class MainActivity : ComponentActivity() {
                             val big = it.pixelbox.cmwatch.rules.FileRefusal.tooLarge(r.reason)!!
                             val size = { b: Long -> android.text.format.Formatter.formatShortFileSize(this@MainActivity, b) }
                             if (askShrink(it.pixelbox.cmwatch.rules.FileRefusal.name(f.path), big.bytes, big.max ?: 0, incoming = true)) {
-                                fileLoading.add(key)
-                                val small = app.repo.openFile(name, f.path, fit = true) { p -> fileProgress[key] = p }
-                                fileLoading.remove(key)
-                                fileProgress.remove(key)
-                                when (small) {
-                                    is it.pixelbox.cmwatch.data.Repo.Opened.Ok -> {
-                                        val out = java.io.File(dir, kept.nameWithoutExtension + "-ridotta.jpg")
-                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dir.mkdirs(); out.writeBytes(small.file.bytes) }
-                                        fileLocal[key] = out.path
-                                        ready(out, small.file.mime)
-                                        small.reducedFrom?.let { b -> android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_reduced_from, size(b)), android.widget.Toast.LENGTH_LONG).show() }
-                                    }
+                                val small = app.files.get(name, key, f, fit = true).await()
+                                if (small is FileLoads.Got.Here) {
+                                    ready(small.file, small.mime)
+                                    small.reducedFrom?.let { b -> android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_reduced_from, size(b)), android.widget.Toast.LENGTH_LONG).show() }
+                                } else when (val no = (small as FileLoads.Got.No).why) {
                                     is it.pixelbox.cmwatch.data.Repo.Opened.Refused -> android.widget.Toast.makeText(this@MainActivity,
-                                        it.pixelbox.cmwatch.rules.FileRefusal.cannotReduce(small.reason)?.takeIf { w -> w != it.pixelbox.cmwatch.rules.FileRefusal.Why.OTHER }?.let { w -> getString(R.string.file_cannot_reduce, getString(fitWhy(w))) }
-                                            ?: getString(R.string.file_refused, small.reason), android.widget.Toast.LENGTH_LONG).show()
-                                    it.pixelbox.cmwatch.data.Repo.Opened.Failed -> android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_failed), android.widget.Toast.LENGTH_LONG).show()
+                                        it.pixelbox.cmwatch.rules.FileRefusal.cannotReduce(no.reason)?.takeIf { w -> w != it.pixelbox.cmwatch.rules.FileRefusal.Why.OTHER }?.let { w -> getString(R.string.file_cannot_reduce, getString(fitWhy(w))) }
+                                            ?: getString(R.string.file_refused, no.reason), android.widget.Toast.LENGTH_LONG).show()
+                                    else -> android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_failed), android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }
                         } else if (!quiet) {
@@ -2099,17 +2067,6 @@ class MainActivity : ComponentActivity() {
                         }
                         it.pixelbox.cmwatch.data.Repo.Opened.Failed -> if (!quiet) android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_failed), android.widget.Toast.LENGTH_LONG).show()
                     }
-                }
-            }
-            // app-condividi-subito-30-11: il file sta già arrivando (da solo appena a schermo, o da un tocco di prima): il tocco aspetta la
-            // fine e poi agisce, così il foglio di condivisione si apre da solo; se il file non arriva, lo dice.
-            else if (!quiet) scope.launch {
-                androidx.compose.runtime.snapshotFlow { fileLocal[key] != null || key !in fileLoading }.first { done -> done }
-                val p = fileLocal[key]
-                if (p != null) ready(java.io.File(p), f.mime)
-                else {
-                    filePending.remove(key)
-                    android.widget.Toast.makeText(this@MainActivity, if (key in fileGone) getString(R.string.file_gone_pc, it.pixelbox.cmwatch.rules.FileRefusal.name(f.path)) else getString(R.string.file_failed), android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -2156,7 +2113,7 @@ class MainActivity : ComponentActivity() {
                 }
             },
             file = { r, f, quiet, ready ->
-                val key = "result:${r.id}:${f.path}"
+                val key = it.pixelbox.cmwatch.rules.FileCache.key(f, r.id)
                 withFile(r.session.orEmpty(), key, f, quiet) { file, _ -> ready(file.path) }
                 // A caricamento finito: il file (anche se lo stava già chiedendo la miniatura, e withFile non richiama), o null se non è
                 // arrivato (rete, PC, file sparito): il visore lo dice invece di girare per sempre (app-bug-notte-03-11).
@@ -2178,8 +2135,8 @@ class MainActivity : ComponentActivity() {
             } },
             open = { r -> resultOpen = fullResult(r) },
             session = { name -> resultOpen = null; watchOpen = false; open = name },
-            external = { r -> val f = it.pixelbox.cmwatch.rules.Guardare.main(r); withFile(r.session.orEmpty(), "result:${r.id}:${f.path}", f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
-            externalFile = { r, f -> withFile(r.session.orEmpty(), "result:${r.id}:${f.path}", f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
+            external = { r -> val f = it.pixelbox.cmwatch.rules.Guardare.main(r); withFile(r.session.orEmpty(), it.pixelbox.cmwatch.rules.FileCache.key(f, r.id), f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
+            externalFile = { r, f -> withFile(r.session.orEmpty(), it.pixelbox.cmwatch.rules.FileCache.key(f, r.id), f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
         )
         // app-lavori-per-aree-27-12 (contratto 1.184): con un relay senza l'op `works` resta tutto com'era. Letture e regole stanno in
         // LavoriHost: Main è al limite dei 64 KB di un metodo, qui solo dove si va.

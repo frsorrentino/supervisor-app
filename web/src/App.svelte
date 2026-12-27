@@ -18,12 +18,12 @@
   import { coming, failed, media, missed, moving, pages as pageSources, texts, wholes } from './lib/mediaCache.svelte'
   import { capable, moves } from './lib/anteprimeAnimate'
   import { FileQueue } from './lib/fileQueue'
-  import { firstLines, previewKind, wholeText } from './lib/media'
+  import { fileKey, firstLines, previewKind, wholeText } from './lib/media'
   import { firstPage } from './lib/pdfPreview'
   import { groups, together } from './lib/shareMulti'
   import { allegatiTarget, type CardFiles } from './lib/allegatiCarta'
   import type { FileAct, Fetched } from './lib/fileActions'
-  import { FileStore } from './lib/fileStore'
+  import { FileStore, sameFile } from './lib/fileStore'
   import { GoneFiles, cannotReduce, fileGone, fileName, reducedFrom, tooLarge } from './lib/fileGone'
   import { zipName } from './lib/zip'
   import { DemoTransport } from './lib/demoTransport'
@@ -1849,8 +1849,8 @@
       if (r && !r.ok) { const w = cannotReduce(r.text); say(`✗ ${w && w !== 'other' ? t.cannotReduce(t.fitWhy[w]) : r.text}`); return null }
     }
     if (!r?.ok) return null
-    const f = await tr.fetchFile(c.id, key ? (p) => { fileProgress[key] = p } : undefined).catch(() => null)
-    if (key) delete fileProgress[key]
+    const f = await tr.fetchFile(c.id, key ? (p) => { fileProgress[sameFile(key)] = p } : undefined).catch(() => null)
+    if (key) delete fileProgress[sameFile(key)]
     if (!f) { if (!quiet) say(`✗ ${t.noAnswer}`); return null }
     const from = reducedFrom(r.text)
     if (from && !quiet) say(t.reducedFrom(sizeText(from)))
@@ -2203,8 +2203,8 @@
 {/snippet}
 <!-- Contratto 1.106 (app-da-guardare-02-11): i file consegnati dalle sessioni; i file arrivano con l'op `file`, a nome della sessione. -->
 {#snippet guardare(mode: 'body' | 'page')}<Guardare {run} own={worksOn} thumbs={!!st.ops?.includes('thumb')} summary={st.results} {mode} session={mode === 'page' ? watchSession : null} openId={mode === 'page' ? watchOpenId : null}
-  getFile={(r, f, quiet) => getFile(r.session ?? '', f.path, `result:${r.id}:${f.path}`, quiet).then(x => x?.blob ?? null)}
-  onExternal={(r) => fileAction(r.session ?? '', r.path, 'open', `result:${r.id}:${r.path}`)} onExternalFile={(r, f) => fileAction(r.session ?? '', f.path, 'open', `result:${r.id}:${f.path}`)} onSession={(n) => { openPage(null); pick(n) }}
+  getFile={(r, f, quiet) => getFile(r.session ?? '', f.path, fileKey(r.session ?? '', f, r.id), quiet).then(x => x?.blob ?? null)}
+  onExternal={(r) => fileAction(r.session ?? '', r.path, 'open', fileKey(r.session ?? '', r, r.id))} onExternalFile={(r, f) => fileAction(r.session ?? '', f.path, 'open', fileKey(r.session ?? '', f, r.id))} onSession={(n) => { openPage(null); pick(n) }}
   onAll={() => { watchSession = null; watchOpenId = null; openPage('guardare') }} onOpen={(r) => { watchSession = null; watchOpenId = r.id; openPage('guardare') }} />{/snippet}
 <!-- app-entrata-home-27-11: la home dell'app entra a blocchi alla prima apertura della pagina, col primo stato; le colonne no. -->
 {#snippet homeView(part: 'sessions' | 'you' | 'work' | 'out' | 'tools' | 'top' | null)}<Home st={stShown} {part} entrata={part ? null : ready ? 'via' : 'attesa'} {perTeRows} {perTeOpen} onPerTeToggle={perTeToggle} {perTeFocus} perTeBySession={Object.fromEntries(perTeG.filter(g => g.session).map(g => [g.session, g.voci.length]))} {perTeWait} perTeReplies={perTeSplit.replies} onWait={openWait} onAgents={(n) => openIn(n, 'dettagli')} perTeTasks={perTeTasks} works={worksOn ? { run, open: openWorks } : null} perTeFirst={perTeG[0]?.voci[0]?.title ?? null} {monitors} conti={st.ops?.includes('conti') ? contiPage : null} monitorsSum={stShown.monitors ?? null} onMonitor={openMonitor} onNewMonitor={() => talk(t.monitorsNewDraft)} onMine={mineGo} onRestart={handoff} onHomeOrder={!part && st.ops?.includes('home_order') ? (a) => saveHomeOrder(a, false) : null} afterSessions={part === 'work' ? deskTasks : undefined} selected={[]} onPick={card} onAnswer={answer} onStep={(n, x) => { pick(n); sendTo(n, x) }} usage={quotaPanels} usageBlock={usageV3}

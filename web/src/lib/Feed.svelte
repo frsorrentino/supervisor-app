@@ -35,6 +35,7 @@
   import PageFrame from './PageFrame.svelte'
   import { autoPreview, canPreview, fileKey, isImage, isVideo, pageHeight, prefetchFile, previewKind, textView } from './media'
   import { filePending, fileProgress } from './fileProgress.svelte'
+  import { sameFile } from './fileStore'
   import AnteprimaAnimata from './AnteprimaAnimata.svelte'
   import PaginaIntera from './PaginaIntera.svelte'
   import ReadButton from './ReadButton.svelte'
@@ -436,7 +437,7 @@
         {/if}
         {#if coming[key] && !url && !texts[key]}{@const waited = Math.floor((comingNow - coming[key]) / 1000)}<span class="fcoming">{waited >= COMING_SHOW_S ? t.previewComingFor(waited) : t.previewComing}</span>{/if}
         {#if url && isVideo(f.mime)}<!-- svelte-ignore a11y_media_has_caption --><video class="fvideo" src={url} controls preload="metadata" playsinline></video>{/if}
-        <div class="acts">{#each fileActs.filter(([a]) => a !== 'copy' || canCopy(f.mime ?? '')) as [a, label, icon]}<button class="sm" aria-label={label} title={label} data-testid="file-{a}" onclick={() => onFile(f.path, a, key)}><Icon name={icon} />{#if filePending[key] === a}{@const p = fileProgress[key]}<svg class="ring" class:spin={p == null} viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="16" /><circle class="pr" cx="18" cy="18" r="16" pathLength="1" style:stroke-dashoffset={p == null ? 0.75 : 1 - p} /></svg>{/if}</button>{/each}</div>
+        <div class="acts">{#each fileActs.filter(([a]) => a !== 'copy' || canCopy(f.mime ?? '')) as [a, label, icon]}<button class="sm" aria-label={label} title={label} data-testid="file-{a}" onclick={() => onFile(f.path, a, key)}><Icon name={icon} />{#if filePending[key] === a}{@const p = fileProgress[sameFile(key)]}<svg class="ring" class:spin={p == null} viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="16" /><circle class="pr" cx="18" cy="18" r="16" pathLength="1" style:stroke-dashoffset={p == null ? 0.75 : 1 - p} /></svg>{/if}</button>{/each}</div>
       </div>
     {/each}
   </div>

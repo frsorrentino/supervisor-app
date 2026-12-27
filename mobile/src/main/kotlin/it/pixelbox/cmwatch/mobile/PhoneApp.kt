@@ -96,6 +96,8 @@ class PhoneApp : Application() {
         val id = runCatching { repo.command(op, null, arg) }.getOrNull() ?: return null
         return kotlinx.coroutines.withTimeoutOrNull(180_000) { repo.resultsById.first { m -> m.containsKey(id) }[id] }
     }
+    /** I file chiesti al PC (app-file-una-volta-sola-27-12). */
+    val files by lazy { FileLoads(scope, java.io.File(cacheDir, "files")) { session, path, fit, onProgress -> repo.openFile(session, path, fit, onProgress) } }
     val pluginsRun by lazy { it.pixelbox.cmwatch.rules.PluginsRun(scope, ::pluginsLoad, ::pluginsCmd) }
 
     val fake: FakeTransport by lazy { FakeTransport(load = { DemoText.dress(assets.open("contract/$it.json").bufferedReader().readText()) }, publishEveryMs = 30_000) }

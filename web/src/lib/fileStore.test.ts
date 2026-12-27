@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { WAIT_LANE } from './scelta'
 import type { Fetched } from './fileActions'
 import { FileStore } from './fileStore'
 
@@ -67,5 +69,36 @@ describe('Condividi tutti', () => {
     expect(share).not.toHaveBeenCalled()
     await p
     expect(share).toHaveBeenCalledWith([file])
+  })
+})
+
+// app-file-una-volta-sola-27-12: lo stesso file in chat, in una scheda senza sessione e in Risultati è un file solo.
+describe('lo stesso file da più parti', () => {
+  const chat = 'pippo\n/w/promo.html\u0000size=4', card = `${WAIT_LANE}\n/w/promo.html\u0000size=4`
+  it('mentre arriva per la chat, la scheda aspetta lo stesso arrivo', async () => {
+    const store = new FileStore()
+    let arrive = (_: Fetched) => {}
+    const load = vi.fn(() => new Promise<Fetched>(r => { arrive = r }))
+    const a = store.get(chat, load), b = store.get(card, load)
+    arrive(file)
+    expect(await a).toBe(file); expect(await b).toBe(file)
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(store.peek(card)).toBe(file)
+  })
+  it('un\'altra misura, o nessuna misura, è un altro file', async () => {
+    const store = new FileStore()
+    const load = vi.fn(async () => file)
+    for (const k of [chat, 'pippo\n/w/promo.html\u0000size=5', 'pippo\n/w/promo.html\u0000entry=a1', 'pluto\n/w/promo.html\u0000entry=a1']) await store.get(k, load)
+    expect(load).toHaveBeenCalledTimes(4)
+  })
+  it('resta finché serve a una delle due parti', async () => {
+    const store = new FileStore()
+    await store.get(chat, async () => file); await store.get(card, async () => file)
+    store.keep([WAIT_LANE]); expect(store.peek(chat)).toBe(file)
+    store.keep(['pluto']); expect(store.peek(chat)).toBeUndefined()
+  })
+  it('Risultati usa la chiave della chat', () => {
+    const app = readFileSync(new URL('../App.svelte', import.meta.url), 'utf8')
+    expect(app).not.toContain('`result:${r.id}')
   })
 })

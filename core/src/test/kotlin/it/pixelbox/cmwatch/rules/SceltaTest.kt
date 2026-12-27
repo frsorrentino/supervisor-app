@@ -54,11 +54,14 @@ class SceltaTest {
         assertEquals(str(o, "name"), o["docs"]!!.jsonArray.map { it.jsonPrimitive.content }, s.docs.map { it.name })
     }
 
-    /** Sul telefono la chiave di un file con la sessione è quella della sua scheda in chat, che non comincia col nome della sessione. */
+    /**
+     * Sul telefono la chiave è quella della scheda in chat, che non comincia col nome della sessione né, se la misura c'è, con la corsia
+     * delle richieste: la stessa foto in chat e in una scheda si scarica una volta (app-file-una-volta-sola-27-12).
+     */
     @Test fun keys() = cases["key"]!!.jsonArray.forEach { c ->
         val o = c.jsonObject
         val session = str(o, "session")
-        val want = str(o, "out")!!.let { k -> if (session != null) k.removePrefix("$session\n") else k }
+        val want = str(o, "out")!!.let { k -> if (session != null) k.removePrefix("$session\n") else if (o["size"] is JsonPrimitive && (o["size"] as JsonPrimitive).longOrNull != null) k.removePrefix("${Scelta.WAIT_LANE}\n") else k }
         val f = WaitFile(str(o, "path")!!, "x", size = (o["size"] as? JsonPrimitive)?.longOrNull, kind = "image", session = session)
         assertEquals(str(o, "name"), want, Scelta.fileKey(f))
     }

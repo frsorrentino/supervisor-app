@@ -47,13 +47,13 @@ object Scelta {
     fun transcriptFile(f: WaitFile): TranscriptFile = TranscriptFile(f.path, f.mime, f.size)
 
     /**
-     * La chiave di un file di una richiesta nella cache (`FileCache`): con la sessione è la stessa della sua scheda in chat, così
-     * l'immagine già arrivata non si richiede; un file dichiarato sta nella corsia delle richieste. Sul web la chiave della chat
-     * comincia anche col nome della sessione.
+     * La chiave di un file di una richiesta nella cache (`FileCache`), la stessa della sua scheda in chat: l'immagine già arrivata non si
+     * richiede, nemmeno se la richiesta la dichiara senza sessione (app-file-una-volta-sola-27-12). Senza misura non si sa se è lo stesso
+     * file, e un file dichiarato sta nella corsia delle richieste. Sul web la chiave della chat comincia anche col nome della sessione.
      */
     fun fileKey(f: WaitFile): String {
         val k = FileCache.key(transcriptFile(f), "attesa")
-        return if (f.session == null) "$WAIT_LANE\n$k" else k
+        return if (f.session == null && f.size == null) "$WAIT_LANE\n$k" else k
     }
 
     /** Un'opzione: la lettera, il nome, la riga di pro e contro, le immagini, i documenti e il posto del suo tasto in `actions`. */
