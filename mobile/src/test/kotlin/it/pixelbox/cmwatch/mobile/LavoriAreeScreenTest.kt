@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
@@ -58,7 +59,7 @@ class LavoriAreeScreenTest {
     private val menu = MenuActions(null, "", false, {}, {}, {}, {}, {})
     @Composable private fun session(n: String) {
         val s = st.sessions.first { it.name == n }.copy(context = 42, needsYou = null)
-        CompositionLocalProvider(LocalLavori provides host()) {
+        CompositionLocalProvider(LocalLavori provides remember { host() }) {
             SessionSheet(
                 s, st.ts, emptyList(), 120, none, choices = st.choices, ops = st.ops, canAttach = true, accountQuota = st.quota.getValue(s.account),
                 feed = ChatFeed.merge(listOf(TranscriptEntry("u1.0", "user", text = "Il carrello sul telefono?", at = st.ts - 600, origin = "phone")), emptyList()),
@@ -66,7 +67,7 @@ class LavoriAreeScreenTest {
             )
         }
     }
-    @Composable private fun list(open: String) = CompositionLocalProvider(LocalLavori provides host()) {
+    @Composable private fun list(open: String) = CompositionLocalProvider(LocalLavori provides remember { host() }) {
         SummaryList(Summary.build(st, emptyList(), emptyList(), st.ts, ZoneId.systemDefault(), emptySet()), {}, { _, _ -> }, { _, _ -> }, {}, {}, initiallyOpen = open, now = st.ts, menuState = st)
     }
     @Test fun lavori_sessione() = shot { session("storefront") }
@@ -79,7 +80,7 @@ class LavoriAreeScreenTest {
     @Test fun lavori_aree_en() { Locale.setDefault(Locale.ENGLISH); shot(locale = "en") { view("storefront") } }
     @Test fun lavori_pochi412() = shot { view("blog") }
     @Test fun lavori_nessuno412() = shot { view("master") }
-    @Test fun lavori_solo_file412() = shot { host().let { h -> Column(Modifier.padding(12.dp)) { LavoriSession(h, "pricing-page", "a", st.ts) } } }
+    @Test fun lavori_solo_file412() = shot { remember { host() }.let { h -> Column(Modifier.padding(12.dp)) { LavoriSession(h, "pricing-page", "a", st.ts) } } }
     @Test fun lavori_breve412() = shot { Column(Modifier.padding(12.dp)) { LavoriBrevi(page("storefront"), false, st.ts) {}; LavoriBrevi(page("blog"), false, st.ts) {}; LavoriBrevi(page("pricing-page"), false, st.ts) {} } }
     @Test fun lavori_breve320_grande() = shot(320, 1.3f) { Column(Modifier.padding(12.dp)) { LavoriBrevi(page("storefront"), false, st.ts) {} } }
     @Test fun lavori_lista_aree() = shot { list("WORKING:storefront") }
