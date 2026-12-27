@@ -1,5 +1,5 @@
 {
- "_": "app-lavori-per-aree-27-12: i lavori della demo, uguali su web e telefono. Coppie [italiano, inglese]; tempi in secondi prima di adesso (ago, since, chat) o dopo (until_in). pricing-page ha solo file, la master niente.",
+ "_": "app-lavori-per-aree-27-12: i lavori della demo, uguali su web e telefono. Coppie [italiano, inglese]; tempi in secondi prima di adesso (ago, since, chat) o dopo (until_in). pricing-page ha solo file, la master niente. «fresh»: le consegne non viste per il telefono; il web ha già le sue (resultsDemo).",
  "sessions": {
   "storefront": [
    {
@@ -537,6 +537,47 @@
    "mime": "application/pdf",
    "size": 52000,
    "ago": 345600
+  }
+ ],
+ "fresh": [
+  {
+   "id": "demo-r2",
+   "session": "storefront",
+   "title": [
+    "Pagina del checkout",
+    "Checkout page"
+   ],
+   "kind": "image",
+   "path": "/home/dev/storefront/checkout-before.png",
+   "mime": "image/png",
+   "size": 182000,
+   "ago": 900
+  },
+  {
+   "id": "demo-r3",
+   "session": "blog",
+   "title": [
+    "Anteprima della cache",
+    "Cache preview"
+   ],
+   "kind": "mockup",
+   "path": "/home/dev/blog/edge-caching-preview.html",
+   "mime": "text/html",
+   "size": 24000,
+   "ago": 1800
+  },
+  {
+   "id": "demo-r4",
+   "session": "payments-api",
+   "title": [
+    "Rapporto dei test dei pagamenti",
+    "Payments test report"
+   ],
+   "kind": "document",
+   "path": "/home/dev/payments-api/checkout-tests.pdf",
+   "mime": "application/pdf",
+   "size": 88000,
+   "ago": 3000
   }
  ]
 }

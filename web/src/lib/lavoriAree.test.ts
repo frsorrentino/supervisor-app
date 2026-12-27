@@ -7,7 +7,7 @@ import { fileIcon, firstOpen, head, mode, recent, rows, tally, unseenArea, unsee
 const f = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/lavori-aree-cases.json', import.meta.url), 'utf8')) as Record<string, never> & {
   day: number; pages: Record<string, WorksPage>; mode: [string, string][]; head: { page: string; n: number; now: string | null; next: string[] }[]
   tally: { page: string; area: string | null; out: object }[]
-  rows: { name: string; page: string; area: string | null; all: boolean; older: number; from: number | null; ids: string[] }[]
+  rows: { name: string; page: string; area: string | null; all: boolean; older: number; from: number | null; fold: boolean; ids: string[] }[]
   when: [string, string, string, number][]; unseen: { page: string; works: string[]; areas: string[] }
   icon: [string, string, string | null][]; first: [string, string | null, string | null][]; recent: [string, string[]][]
 }
@@ -22,7 +22,7 @@ describe('lavori per aree (app-lavori-per-aree-27-12)', () => {
   it.each(f.tally)('conteggi: $page $area', (c) => expect(tally(f.pages[c.page], c.area)).toEqual(c.out))
   it.each(f.rows)('righe: $name', (c) => {
     const r = rows(f.pages[c.page], c.area, c.all)
-    expect([r.older, r.from, r.works.map(w => w.id)]).toEqual([c.older, c.from, c.ids])
+    expect([r.older, r.from, r.fold, r.works.map(w => w.id)]).toEqual([c.older, c.from, c.fold, c.ids])
   })
   it.each(f.when)('quando: %s %s', (p, id, kind, value) => {
     expect(when(work(p, id), f.day)).toEqual({ kind, value })

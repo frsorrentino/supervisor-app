@@ -35,8 +35,10 @@
   }
   /** Chi aspetta altro dice la condizione: la data accanto al nome, un fatto esterno sotto. */
   const from = (w: Work) => (w.state === 'waiting' && !mine(w) && w.waits?.until ? t.worksFrom(dm(w.waits.until)) : null)
-  const why = (w: Work) => (w.state === 'waiting' ? w.waits?.text?.trim() || null : null)
-  const more = (w: Work) => !!(w.text?.trim() || w.files?.length || (w.chat_at && onChat))
+  const waitsFor = (w: Work) => (w.state === 'waiting' ? w.waits?.text?.trim() || null : null)
+  /** Quello che aspetta te porta le istruzioni della prova, anche 200 caratteri: stanno nel dettaglio, la riga resta una riga. */
+  const why = (w: Work) => (mine(w) ? null : waitsFor(w))
+  const more = (w: Work) => !!(w.text?.trim() || (mine(w) && waitsFor(w)) || w.files?.length || (w.chat_at && onChat))
   const fileName = (f: { kind: string; duration_s?: number | null }) => {
     const k = kindOf(f.kind), s = k === 'video' && f.duration_s && f.duration_s > 0 ? Math.max(1, Math.round(f.duration_s)) : null
     return s ? `${t.worksKind[k]}, ${t.watchSeconds(s)}` : t.worksKind[k]
@@ -66,6 +68,7 @@
       <!-- L'ultimo consegnato per primo: di solito è quello da guardare. -->
       {@const shown = [...l].reverse().slice(0, files[w.id] ? l.length : FILES)}
       <div class="d" data-testid="lavoro-dettaglio">
+        {#if mine(w) && waitsFor(w)}<p class="ask" data-testid="lavoro-attesa">{waitsFor(w)}</p>{/if}
         {#if w.text?.trim()}<p>{w.text}</p>{/if}
         <div class="k">
           {#each shown as x (x.id)}<button class="pill" type="button" data-testid="lavoro-file-{x.id}" onclick={() => onFile(x.id)}>{@render icon(kindOf(x.kind))}{fileName(x)}{#if x.seen === false}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</button>{/each}
@@ -74,6 +77,15 @@
         </div>
       </div>
     {/if}
+  </div>
+{/snippet}
+
+{#snippet list(area: string | null)}
+  {@const r = rows(page, area, all[area ?? ''])}
+  <div class="l">
+    <!-- `fold` falso: i più vecchi non sono nella risposta del PC, la riga dice solo quanti sono. -->
+    {#if r.older}<button class="r older" class:still={!r.fold} type="button" disabled={!r.fold} onclick={() => (all = { ...all, [area ?? '']: true })}><span class="when"></span><span class="sp"></span><span class="n">{t.worksOlder(r.older, r.from ? t.worksFrom(dm(r.from)) : null)}</span></button>{/if}
+    {#each r.works as w (w.id)}{@render row(w)}{/each}
   </div>
 {/snippet}
 
@@ -88,7 +100,7 @@
   {#if kind === 'areas' || kind === 'flat'}
     <div class="tot" data-testid="lavori-totale"><b>{t.worksAll}</b>{@render tot(tally(page, null))}</div>
     <div class="box">
-      {#if kind === 'flat'}<div class="a"><div class="l">{#each rows(page, null).works as w (w.id)}{@render row(w)}{/each}</div></div>
+      {#if kind === 'flat'}<div class="a">{@render list(null)}</div>
       {:else}
         {#each page.areas ?? [] as a (a.name)}
           {@const x = tally(page, a.name)}
@@ -98,13 +110,7 @@
               <span class="h"><span class="hn"><b>{a.name}{#if !on && unseenArea(page, a.name)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</b>{@render tot(x)}</span><svg class="c" class:on viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg></span>
               <LavoriBarra {x} />
             </button>
-            {#if on}
-              {@const r = rows(page, a.name, all[a.name])}
-              <div class="l">
-                {#if r.older}<button class="r older" type="button" onclick={() => (all = { ...all, [a.name]: true })}><span class="when"></span><span class="sp"></span><span class="n">{t.worksOlder(r.older, r.from ? t.worksFrom(dm(r.from)) : null)}</span></button>{/if}
-                {#each r.works as w (w.id)}{@render row(w)}{/each}
-              </div>
-            {/if}
+            {#if on}{@render list(a.name)}{/if}
           </div>
         {/each}
       {/if}
@@ -148,6 +154,7 @@
   .n small { display: block; font-size: 13.5px; line-height: 18px; color: var(--tx2); }
   .queued .n, .waiting .n { color: var(--tx2); }
   .older .n { color: var(--busy); font: 600 15px/20px var(--display); }
+  .older.still .n { color: var(--tx2); }
   .sp { width: 18px; flex: none; }
   .s { flex: none; font-size: 14px; color: var(--tx2); }
   .s.busy { color: var(--busy); }
@@ -157,6 +164,7 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wait); flex: none; }
   .d { margin: 0 0 6px 80px; }
   .d p { margin: 0 0 8px; font-size: 14.5px; line-height: 20px; color: var(--tx2); overflow-wrap: anywhere; }
+  .d .ask { color: var(--tx); }
   .k { display: flex; flex-wrap: wrap; gap: 8px; }
   .pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 12px; border-radius: 22px; background: var(--s3); color: var(--tx); font-size: 14px; cursor: pointer; }
   .tutti { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 14px 0; cursor: pointer; }

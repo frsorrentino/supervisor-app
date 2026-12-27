@@ -9,6 +9,8 @@ import { kindOf, type Kind } from './guardare'
 export const OTHER = 'Altro'
 /** Quanti fatti restano in vista in un'area aperta; i più vecchi si chiudono in una riga, se sono più di uno. */
 export const LAST = 3
+/** Sotto questo numero l'elenco senza aree si mostra intero. */
+const FLAT_MAX = 6
 
 /** `areas` le aree; `flat` sotto i sei lavori, elenco semplice; `files` nessun lavoro ma file consegnati: la pagina di prima; `none` niente. */
 export type Mode = 'areas' | 'flat' | 'files' | 'none'
@@ -38,11 +40,17 @@ export function tally(p: WorksPage, area: string | null): Tally {
   return { done, now, mine: me, queue: queued + Math.max(0, waiting - me), failed, total: done + now + queued + waiting + failed }
 }
 
-/** Le righe di un'area aperta: i vecchi chiusi in «Altri N fatti, dal …» (`older`, `from`), poi gli ultimi fatti e il resto; un non riuscito resta sempre in vista. */
-export function rows(p: WorksPage, area: string | null, all = false): { older: number; from: number | null; works: Work[] } {
+/**
+ * Le righe di un'area aperta, o dell'elenco senza aree: i vecchi chiusi in «Altri N fatti, dal …» (`older`, `from`), poi gli ultimi fatti e il
+ * resto; un non riuscito resta sempre in vista. Il numero viene dai conteggi: con `more` i fatti più vecchi non sono nella risposta, e allora
+ * la data del primo non si sa. `fold` = un tocco ne apre altri; falso quando quelli che mancano non sono arrivati.
+ */
+export function rows(p: WorksPage, area: string | null, all = false): { older: number; from: number | null; fold: boolean; works: Work[] } {
   const l = inArea(p, area), done = l.filter(w => w.state === 'done'), rest = l.filter(w => w.state !== 'done')
-  const older = area == null || all || done.length - LAST <= 1 ? 0 : done.length - LAST
-  return { older, from: older ? done[0].at ?? null : null, works: [...done.slice(older), ...rest] }
+  const missing = Math.max(0, (area == null ? p.counts.done : p.areas?.find(a => a.name === area)?.done ?? 0) - done.length)
+  const can = done.length - LAST
+  const closed = all || (area == null && p.works.length < FLAT_MAX) || can < 1 || can + missing < 2 ? 0 : can
+  return { older: closed + missing, from: closed && !missing ? done[0].at ?? null : null, fold: closed > 0, works: [...done.slice(closed), ...rest] }
 }
 
 /** La colonna a sinistra: l'ora se è di oggi, il giorno, il posto nella fila, «dal» di chi aspetta una data. `day` = l'inizio di oggi. */

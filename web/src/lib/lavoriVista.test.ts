@@ -74,6 +74,18 @@ describe('app-lavori-per-aree-27-12: i lavori della sessione', () => {
     expect(ids(b, 'area-')).toEqual([])
     expect(ids(b, 'lavoro-(?!dett|file|chat)')).toEqual(p.works.map(w => w.id))
   })
+  it('le istruzioni di chi aspetta te stanno nel dettaglio, la condizione di un’attesa esterna sotto il nome', async () => {
+    const p = await works(demo(), 'blog'), w = p.works[0]
+    const wait = (on: 'person' | 'external') => html({ ...p, works: [{ ...w, state: 'waiting', waits: { on, who: 'blog', until: null, text: '1) Apri il carrello. 2) Aggiungi un articolo.' } }] })
+    expect(wait('person')).not.toContain('Apri il carrello'); expect(wait('person')).toContain(t.worksYou)
+    expect(wait('external')).toContain('Apri il carrello')
+  })
+  it('risposta tagliata: il numero dei più vecchi viene dai conteggi, e la riga non finge di aprirli', async () => {
+    const p = await works(demo(), 'blog'), done = p.works.filter(w => w.state === 'done').slice(0, 1)
+    const body = html({ ...p, works: done, counts: { done: 41, now: 0, queued: 0, waiting: 0, failed: 0 }, more: true })
+    expect(body).toMatch(/<button class="r older[^"]*still[^"]*"[^>]*disabled/)
+    expect(body).toContain(t.worksOlder(40, null))
+  })
   it('in nessun testo ci sono puntini di sospensione', async () => {
     const d = demo()
     for (const s of ['storefront', 'blog', 'payments-api', 'admin-panel']) expect(html(await works(d, s))).not.toContain('…')
