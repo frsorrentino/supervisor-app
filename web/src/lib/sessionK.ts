@@ -1,4 +1,5 @@
 import type { Commitment, KpiData, KpiResult, KpiTurn, TimelinePage } from './contract'
+import { PERSON } from './commitments'
 import { turnsSummary } from './kpi'
 
 // Porta di SessionK.kt (app-scheda-sessione-semplice-19-11, scelta K di Franz il 19/11 alle 18:42): la scheda aperta di una sessione
@@ -46,8 +47,14 @@ export function task(commitments: Commitment[] | null | undefined, session: stri
   return l.length ? l.reduce((a, b) => ((b.idle_s ?? 0) < (a.idle_s ?? 0) ? b : a)) : null
 }
 
-/** Il prossimo passo: quello del registro, altrimenti il primo dei «Prossimi:» della sessione. */
-export const nextStep = (c: Commitment | null, steps: string[]): string | null => c?.next?.trim() || steps[0]?.trim() || null
+/**
+ * «Tocca a te» (app-tocca-a-te-solo-persona-27-12: l'ambra vuol dire «aspetta te»): il passo del compito in corso se aspetta la persona,
+ * poi quello del più recente fra gli altri compiti aperti della sessione che la aspettano, poi il primo dei «Prossimi:».
+ */
+export function nextStep(c: Commitment | null, steps: string[], all?: Commitment[] | null, session?: string): string | null {
+  const yours = (x: Commitment | null) => (x?.waits?.on === PERSON && x.next?.trim()) || null
+  return yours(c) ?? yours(task((all ?? []).filter(x => yours(x)), session ?? '')) ?? (steps[0]?.trim() || null)
+}
 
 /**
  * La pagina Utilizzo dopo la K: barra della giornata, attività per ora, token per turno e «oggi Y%» per ogni sessione che ha

@@ -1,6 +1,7 @@
 package it.pixelbox.cmwatch.rules
 
 import it.pixelbox.cmwatch.contract.Commitment
+import it.pixelbox.cmwatch.contract.CommitmentWaits
 import it.pixelbox.cmwatch.contract.KpiData
 import it.pixelbox.cmwatch.contract.KpiResult
 import it.pixelbox.cmwatch.contract.KpiSessionTurns
@@ -44,9 +45,29 @@ class SessionKTest {
         )
         assertEquals("fiori-capi-19-11", SessionK.task(c, "fiori")?.task)
         assertNull(SessionK.task(c, "nessuna"))
-        assertEquals("controllare su Meta gli eventi server", SessionK.nextStep(SessionK.task(c, "fiori"), listOf("altro")))
+        assertEquals("controllare su Meta gli eventi server", SessionK.nextStep(c[0].copy(waits = CommitmentWaits(who = "fiori", on = "person")), listOf("altro")))
         assertEquals("rileggi il log", SessionK.nextStep(null, listOf(" rileggi il log ")))
         assertNull(SessionK.nextStep(null, emptyList()))
+    }
+
+    /** app-tocca-a-te-solo-persona-27-12: «Tocca a te» è ambra, e l'ambra vuol dire solo «aspetta te». */
+    @Test fun `il passo del registro che tocca alla sessione, a un fatto o a nessuno non è tuo`() {
+        val x = Commitment("fiori-capi-19-11", "CAPI", session = "fiori", idleS = 60, next = "fiori lavora; chiude con task done fiori-capi-19-11")
+        listOf(CommitmentWaits(who = "master", on = "fiori"), CommitmentWaits(who = "fiori", on = "external"), null).forEach { w ->
+            assertNull("$w", SessionK.nextStep(x.copy(waits = w), emptyList()))
+            assertEquals("$w", "rileggi il log", SessionK.nextStep(x.copy(waits = w), listOf("rileggi il log")))
+        }
+    }
+
+    /** app-tocca-a-te-solo-persona-27-12: la sessione lavora ad altro, ma un suo compito aspetta te. */
+    @Test fun `un altro compito della sessione che aspetta te si vede, il più fresco`() {
+        val you = CommitmentWaits(who = "fiori", on = "person")
+        fun c(task: String, session: String, idle: Long, next: String, waits: CommitmentWaits?, state: String = "running") = Commitment(task, task, session = session, idleS = idle, next = next, waits = waits, state = state)
+        val now = c("ora", "fiori", 5, "fiori lavora", CommitmentWaits(who = "master", on = "fiori"))
+        val l = listOf(now, c("vecchia", "fiori", 900, "la prova n. 3", you), c("fresca", "fiori", 60, "la prova n. 7", you), c("altrui", "kb", 1, "la prova n. 9", you), c("chiusa", "fiori", 1, "la prova n. 1", you, "done"))
+        assertEquals("la prova n. 7", SessionK.nextStep(now, listOf("altro"), l, "fiori"))
+        assertEquals("fiori lavora", SessionK.nextStep(now.copy(waits = you), emptyList(), l, "fiori"))
+        assertNull(SessionK.nextStep(now, emptyList(), listOf(now), "fiori"))
     }
 
     @Test fun `la pagina Utilizzo elenca chi ha lavorato oggi, il più recente in cima`() {

@@ -28,9 +28,26 @@ describe('la scheda K', () => {
     const l = [c('fiori-capi-19-11', 'fiori', 60, 'controllare su Meta gli eventi server'), c('fiori-old', 'fiori', 9000), c('other', 'kb', 1)]
     expect(task(l, 'fiori')?.task).toBe('fiori-capi-19-11')
     expect(task(l, 'nessuna')).toBeNull()
-    expect(nextStep(task(l, 'fiori'), ['altro'])).toBe('controllare su Meta gli eventi server')
+    expect(nextStep({ ...l[0], waits: { who: 'fiori', on: 'person' } }, ['altro'])).toBe('controllare su Meta gli eventi server')
     expect(nextStep(null, [' rileggi il log '])).toBe('rileggi il log')
     expect(nextStep(null, [])).toBeNull()
+  })
+  // app-tocca-a-te-solo-persona-27-12: «Tocca a te» è ambra, e l'ambra vuol dire solo «aspetta te».
+  it('il passo del registro che tocca alla sessione, a un fatto o a nessuno non è tuo', () => {
+    const x = c('fiori-capi-19-11', 'fiori', 60, 'fiori lavora; chiude con task done fiori-capi-19-11')
+    for (const waits of [{ who: 'master', on: 'fiori' }, { who: 'fiori', on: 'external' }, null, undefined]) {
+      expect(nextStep({ ...x, waits }, []), JSON.stringify(waits)).toBeNull()
+      expect(nextStep({ ...x, waits }, ['rileggi il log']), JSON.stringify(waits)).toBe('rileggi il log')
+    }
+  })
+  // app-tocca-a-te-solo-persona-27-12: la sessione lavora ad altro, ma un suo compito aspetta te.
+  it('un altro compito della sessione che aspetta te si vede, il più fresco; di un’altra sessione o chiuso no', () => {
+    const you = { who: 'fiori', on: 'person' }, now = { ...c('ora', 'fiori', 5, 'fiori lavora'), waits: { who: 'master', on: 'fiori' } }
+    const l = [now, { ...c('vecchia', 'fiori', 900, 'la prova n. 3'), waits: you }, { ...c('fresca', 'fiori', 60, 'la prova n. 7'), waits: you },
+      { ...c('altrui', 'kb', 1, 'la prova n. 9'), waits: you }, { ...c('chiusa', 'fiori', 1, 'la prova n. 1'), state: 'done', waits: you }]
+    expect(nextStep(now, ['altro'], l, 'fiori')).toBe('la prova n. 7')
+    expect(nextStep({ ...now, waits: you }, [], l, 'fiori')).toBe('fiori lavora')
+    expect(nextStep(now, [], [now], 'fiori')).toBeNull()
   })
 })
 

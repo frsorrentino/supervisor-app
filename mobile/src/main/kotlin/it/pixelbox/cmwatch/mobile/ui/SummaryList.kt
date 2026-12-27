@@ -1806,7 +1806,7 @@ private fun SummaryCard(
                     ?: it.pixelbox.cmwatch.rules.SessionK.task(menuState?.commitments, s.name)
             }
             val stepList = if (waiting) detail.steps else parsed.steps
-            val next = it.pixelbox.cmwatch.rules.SessionK.nextStep(task, if (perTe < 0) stepList else emptyList())
+            val next = it.pixelbox.cmwatch.rules.SessionK.nextStep(task, if (perTe < 0) stepList else emptyList(), menuState?.commitments, s.name)
             // app-scheda-sessione-a-26-11 (proposta A approvata da Franz il 26/11): sezioni a tutta larghezza con una piccola etichetta,
             // senza binario né colonna delle etichette; le tappe della prova come barra sotto il compito che verificano; «Tocca a te» in
             // ambra col tasto; in fondo il contesto come barra sottile e Chiudi.

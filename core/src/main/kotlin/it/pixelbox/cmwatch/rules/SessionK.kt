@@ -61,10 +61,14 @@ object SessionK {
         commitments.orEmpty().filter { it.session == session && it.state !in CLOSED }.minByOrNull { it.idleS }
 
     private val CLOSED = setOf("done", "closed", "dropped", "abandoned")
+    private fun yours(c: Commitment?): String? = c?.takeIf { it.waits?.on == Commitments.PERSON }?.next?.trim()?.takeIf { it.isNotEmpty() }
 
-    /** Il prossimo passo: quello del registro, altrimenti il primo dei «Prossimi:» della sessione. */
-    fun nextStep(task: Commitment?, steps: List<String>): String? =
-        task?.next?.trim()?.takeIf { it.isNotEmpty() } ?: steps.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+    /**
+     * «Tocca a te» (app-tocca-a-te-solo-persona-27-12: l'ambra vuol dire «aspetta te»): il passo del compito in corso se aspetta la
+     * persona, poi quello del più recente fra gli altri compiti aperti della sessione che la aspettano, poi il primo dei «Prossimi:».
+     */
+    fun nextStep(task: Commitment?, steps: List<String>, all: List<Commitment>? = null, session: String = ""): String? =
+        yours(task) ?: yours(task(all?.filter { yours(it) != null }, session)) ?: steps.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
     /**
      * La pagina Utilizzo dopo la K: barra della giornata, attività per ora, token per turno e «oggi Y%» per ogni sessione che ha

@@ -1659,7 +1659,7 @@
         <!-- app-lavori-per-aree-27-12: Ora dice il lavoro in corso della vista «Lavori» e i prossimi due; senza, il compito del registro come prima. -->
         {@const wh = works && worksOf(s.name) ? worksHead(worksOf(s.name)!, 2) : null}
         {@const kt = wh?.now ? (st.commitments?.find(cm => cm.task === wh.now!.id) ?? { task: wh.now.id, short: wh.now.short, title: wh.now.short, session: s.name, state: 'running' } as Commitment) : kTask(st.commitments, s.name)}
-        {@const kn = kNext(kt, unified ? [] : steps)}
+        {@const kn = kNext(kt, unified ? [] : steps, st.commitments, s.name)}
         {@const kRest = unified ? [] : steps.filter(y => y.trim() !== kn)}
         {@const waitsHere = group === 'waiting' || r.approvals.length > 0 || mine.length > 0}
         {@const pv = s.steps?.items?.length ? s.steps : null}
