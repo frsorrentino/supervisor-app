@@ -20,6 +20,8 @@ object ContractJson {
     /** Contratto 1.153: la risposta dell'op `favicon`. */
     fun decodeFavicon(raw: String): FaviconImage = json.decodeFromString(FaviconImage.serializer(), raw)
     fun decodeResults(raw: String): ResultsPage = json.decodeFromString(ResultsPage.serializer(), raw)
+    /** Op `works`: i lavori di una sessione (app-lavori-per-aree-27-12). */
+    fun decodeWorks(raw: String): WorksPage = json.decodeFromString(WorksPage.serializer(), raw)
     fun decodePrimaRaccolta(raw: String): PrimaRaccoltaPage = json.decodeFromString(PrimaRaccoltaPage.serializer(), raw)
     fun decodeProve(raw: String): ProvePage = json.decodeFromString(ProvePage.serializer(), raw)
     fun decodeDecisions(raw: String): DecisionsPage = json.decodeFromString(DecisionsPage.serializer(), raw)

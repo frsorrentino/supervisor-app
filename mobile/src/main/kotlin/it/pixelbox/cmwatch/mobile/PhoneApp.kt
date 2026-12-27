@@ -282,6 +282,8 @@ class PhoneApp : Application() {
             val plain = FirebaseConfig.fromJson(prefs.current().firebaseJson)?.copy(gid = null, topic = FirebaseConfig.DEFAULT_TOPIC)
             prefs.update { it.copy(paired = false, wrappedKey = null, pairingJson = null, firebaseJson = plain?.toJson() ?: it.firebaseJson) }
             plain?.let { FirebaseBoot.rechannel(it) }
+            // I lavori salvati delle sessioni erano di quel PC (app-lavori-per-aree-27-12).
+            getSharedPreferences(it.pixelbox.cmwatch.mobile.ui.LavoriHost.PREFS, MODE_PRIVATE).edit().clear().apply()
             transport.switchTo(choose(prefs.current()))
         }
     }

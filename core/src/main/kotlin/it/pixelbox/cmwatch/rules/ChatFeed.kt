@@ -73,6 +73,12 @@ object ChatFeed {
     fun olderArg(firstId: String): String = "$PAGE:before=$firstId"
     /** Contratto 1.127: le voci attorno a quella di un risultato di Cerca, metà prima e metà dopo. */
     fun aroundArg(entry: String): String = "$PAGE:around=$entry"
+    /** Contratto 1.184: le voci attorno a un momento, «Apri in chat» di un lavoro; quale voce lo dice `anchor`. */
+    fun atArg(at: Long): String = "$PAGE:at=$at"
+    /** Dove aprire la chat: l'id di una voce, o un momento, scritto `@<epoch>`. */
+    fun moment(at: Long): String = "@$at"
+    fun isMoment(where: String): Boolean = where.startsWith("@")
+    fun whereArg(where: String): String = if (isMoment(where)) atArg(where.drop(1).toLong()) else aroundArg(where)
 
     /**
      * Una pagina nuova sulla lista che c'è: `AFTER` in coda, `BEFORE` in testa, `FRESH` al posto. Una voce già presente

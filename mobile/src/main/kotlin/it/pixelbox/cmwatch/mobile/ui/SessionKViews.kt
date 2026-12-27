@@ -254,9 +254,13 @@ internal fun KSections(modifier: Modifier = Modifier, content: @Composable Colum
  * riquadro ambra col suo tasto.
  */
 @Composable
-internal fun KSection(label: String, tag: String, note: String? = null, you: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun KSection(label: String, tag: String, note: String? = null, you: Boolean = false, wrap: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val head: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // [wrap]: una nota lunga (i conteggi dei lavori) va sotto l'etichetta intera, invece di stringerla.
+        if (wrap) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label.uppercase(), style = V3.Meter.copy(color = V3.Tx3, letterSpacing = 0.08.em), maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+            note?.let { Text(it, style = V3.Meter.copy(color = V3.Tx3)) }
+        } else Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label.uppercase(), style = V3.Meter.copy(color = if (you) V3.Wait else V3.Tx3, letterSpacing = 0.08.em), maxLines = 1, modifier = Modifier.weight(1f))
             note?.let { Text(it, style = V3.Meter.copy(color = V3.Tx3), maxLines = 1) }
         }

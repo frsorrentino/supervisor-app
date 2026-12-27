@@ -2552,4 +2552,40 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="guest_over_title">Questo è un QR d\'ospite</string>
     <string name="guest_over_text">Questo telefono è abbinato come dispositivo tuo. Con il QR d\'ospite vedrebbe solo una cartella e smetterebbe di essere tuo: per riaverlo servirà abbinarlo di nuovo dal PC.</string>
     <string name="guest_over_ok">Usa il QR d\'ospite</string>
+    <!-- app-lavori-per-aree-27-12: la vista «Lavori» della sessione e la sua forma corta nella scheda della lista; gli stessi testi di t.ts -->
+    <string name="works">Lavori</string>
+    <string name="works_all">Tutti i lavori</string>
+    <plurals name="works_done"><item quantity="one">1 fatto</item><item quantity="many">%1$d fatti</item><item quantity="other">%1$d fatti</item></plurals>
+    <string name="works_going">in corso</string>
+    <string name="works_going_n">%1$d in corso</string>
+    <string name="works_you">aspetta te</string>
+    <plurals name="works_you_n"><item quantity="one">1 aspetta te</item><item quantity="many">%1$d aspettano te</item><item quantity="other">%1$d aspettano te</item></plurals>
+    <string name="works_queue">%1$d in coda</string>
+    <string name="works_failed">non riuscito</string>
+    <plurals name="works_failed_n"><item quantity="one">1 non riuscito</item><item quantity="many">%1$d non riusciti</item><item quantity="other">%1$d non riusciti</item></plurals>
+    <string name="works_then">Poi</string>
+    <string name="works_since">dalle %1$s</string>
+    <string name="works_from">dal %1$s</string>
+    <string name="works_from_l">dall’%1$s</string>
+    <string name="works_older">Altri %1$d fatti</string>
+    <string name="works_older_from">Altri %1$d fatti, %2$s</string>
+    <string name="works_place">%1$d°</string>
+    <string name="works_of">%1$d di %2$d</string>
+    <string name="works_area_open">Apri l’area</string>
+    <string name="works_area_close">Chiudi l’area</string>
+    <string name="works_files">Tutti i file</string>
+    <string name="works_chat">Apri in chat</string>
+    <string name="works_none">Nessun lavoro registrato in questa sessione.</string>
+    <string name="works_new">da vedere</string>
+    <string name="works_read_failed">I lavori non sono arrivati dal PC.</string>
+    <string name="works_reading">Leggo i lavori</string>
+    <string name="works_no_chat">Quel momento della chat non c’è più sul PC.</string>
+    <string name="works_kind_video">Filmato</string>
+    <string name="works_kind_mockup">Mockup</string>
+    <string name="works_kind_image">Immagine</string>
+    <string name="works_kind_document">Documento</string>
+    <string name="works_kind_other">File</string>
+    <string name="works_video_s">%1$s, %2$d s</string>
+    <plurals name="works_more_files"><item quantity="one">Un altro file</item><item quantity="many">Altri %1$d file</item><item quantity="other">Altri %1$d file</item></plurals>
+    <string name="watch_more">Altri file più vecchi</string>
 </resources>

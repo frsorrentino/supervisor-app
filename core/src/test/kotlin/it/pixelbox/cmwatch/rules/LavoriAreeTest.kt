@@ -1,0 +1,65 @@
+package it.pixelbox.cmwatch.rules
+
+import it.pixelbox.cmwatch.contract.ContractJson
+import it.pixelbox.cmwatch.contract.Work
+import it.pixelbox.cmwatch.contract.WorksPage
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** app-lavori-per-aree-27-12: gli stessi casi di web/src/lib/lavoriAree.test.ts, in core/src/test/resources/lavori-aree-cases.json. */
+class LavoriAreeTest {
+    private val f = ContractJson.json.parseToJsonElement(javaClass.getResource("/lavori-aree-cases.json")!!.readText()).jsonObject
+    private val day = f.getValue("day").jsonPrimitive.long
+    private fun page(k: String): WorksPage = ContractJson.decodeWorks(f.getValue("pages").jsonObject.getValue(k).toString())
+    private fun work(p: String, id: String): Work = page(p).works.first { it.id == id }
+    private fun objects(k: String): List<JsonObject> = f.getValue(k).jsonArray.map { it.jsonObject }
+    private fun tuples(k: String): List<JsonArray> = f.getValue(k).jsonArray.map { it.jsonArray }
+    private fun JsonObject.str(k: String): String? = getValue(k).jsonPrimitive.contentOrNull
+    private fun JsonArray.str(i: Int): String? = get(i).jsonPrimitive.contentOrNull
+    private fun JsonObject.ids(k: String): List<String> = getValue(k).jsonArray.map { it.jsonPrimitive.content }
+
+    @Test fun `come si mostra la risposta`() = tuples("mode").forEach { assertEquals(it.str(0), it.str(1)!!.uppercase(), LavoriAree.mode(page(it.str(0)!!)).name) }
+
+    @Test fun `Ora e Poi`() = objects("head").forEach { c ->
+        val h = LavoriAree.head(page(c.str("page")!!), c.getValue("n").jsonPrimitive.int)
+        assertEquals(c.toString(), c.str("now") to c.ids("next"), h.now?.id to h.next.map { it.id })
+    }
+
+    @Test fun `i conteggi della riga e della barra`() = objects("tally").forEach { c ->
+        val o = c.getValue("out").jsonObject
+        fun n(k: String) = o.getValue(k).jsonPrimitive.int
+        assertEquals(c.toString(), LavoriAree.Tally(n("done"), n("now"), n("mine"), n("queue"), n("failed"), n("total")), LavoriAree.tally(page(c.str("page")!!), c.str("area")))
+    }
+
+    @Test fun `le righe di un'area aperta`() = objects("rows").forEach { c ->
+        val r = LavoriAree.rows(page(c.str("page")!!), c.str("area"), c.getValue("all").jsonPrimitive.boolean)
+        assertEquals(c.str("name"), listOf(c.getValue("older").jsonPrimitive.int, c.getValue("from").jsonPrimitive.longOrNull, c.getValue("fold").jsonPrimitive.content.toBoolean(), c.ids("ids")), listOf(r.older, r.from, r.fold, r.works.map { it.id }))
+    }
+
+    @Test fun `la colonna del quando`() = tuples("when").forEach {
+        assertEquals(it.str(1), LavoriAree.When(LavoriAree.WhenKind.valueOf(it.str(2)!!.uppercase()), it[3].jsonPrimitive.long), LavoriAree.whenOf(work(it.str(0)!!, it.str(1)!!), day))
+    }
+
+    @Test fun `il puntino di un file non visto sale sul lavoro e sull'area`() {
+        val u = f.getValue("unseen").jsonObject
+        val p = page(u.str("page")!!)
+        assertEquals(u.ids("works"), p.works.filter { LavoriAree.unseen(it) }.map { it.id })
+        assertEquals(u.ids("areas"), p.areas.map { it.name }.filter { LavoriAree.unseen(p, it) })
+    }
+
+    @Test fun `l'icona del file`() = tuples("icon").forEach { assertEquals(it.str(1), it.str(2)?.uppercase(), LavoriAree.fileIcon(work(it.str(0)!!, it.str(1)!!))?.name) }
+
+    @Test fun `l'area aperta all'inizio`() = tuples("first").forEach { assertEquals(it.toString(), it.str(2), LavoriAree.firstOpen(page(it.str(0)!!), it.str(1))) }
+
+    @Test fun `i tre più recenti`() = tuples("recent").forEach { assertEquals(it.str(0), it[1].jsonArray.map { x -> x.jsonPrimitive.content }, LavoriAree.recent(page(it.str(0)!!)).map { w -> w.id }) }
+}

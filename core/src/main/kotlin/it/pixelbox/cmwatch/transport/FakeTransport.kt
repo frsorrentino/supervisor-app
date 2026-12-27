@@ -126,11 +126,13 @@ class FakeTransport(
 
     // Contratto 1.133 nella demo (app-monitoraggi-aggiorna-10-11): i Monitoraggi della fixture nella home, aggiornabili quelli che la fixture
     // del relay dice tali (prezzi-portatili sì, adozione no); «Aggiorna adesso» gira [DEMO_REFRESH_S] secondi e finisce con l'ora nuova, poi il tasto resta spento per [DEMO_RETRY_S].
+    /** I file dei lavori della demo su cui si è toccato «Visto». */
+    private val worksSeen: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val refreshing = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val refreshed = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private fun demoSummary(): MonitorsSummary? = runCatching { ContractJson.decodeMonitors(sampleText("monitors")).items }.getOrNull()?.let { l -> MonitorsSummary(l.size, l.count { it.status == "watch" }, l.mapNotNull { it.at }.maxOrNull()) }
     // Contratti 1.158 e 1.159: le op dei sottoagenti e del silenzio assenso, finché le fixture del relay non le portano.
-    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("monitor_refresh", "subagents", "silence", "root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato").filter { it !in o } }
+    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("works", "monitor_refresh", "subagents", "silence", "root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato").filter { it !in o } }
 
     /**
      * app-root-approva-07-12: la richiesta «Comando di root» della demo, la stessa di demo.ts della web: un apt install consueto di
@@ -300,7 +302,7 @@ class FakeTransport(
         fun sh(t: Long?) = t?.plus(d)
         // La pubblicazione (1.43) segue `ts`: con quella della fixture la demo era vecchia di mesi e la quota diceva «lettura di 66 g fa».
         return s.copy(ts = s.ts + d, publishedAt = null, sessions = s.sessions.map { ses ->
-            ses.copy(since = ses.since + d, turnStarted = sh(ses.turnStarted), favicon = ses.favicon ?: faviconOf(ses.name),
+            ses.copy(since = ses.since + d, turnStarted = sh(ses.turnStarted), favicon = ses.favicon ?: faviconOf(ses.name), worksRev = ses.worksRev ?: "demo0000".takeIf { DemoWorks.has(ses.name) },
                 subagents = ses.subagents ?: demoSubagents(ses.name, s.ts + d)?.let { it.copy(items = it.items.take(3)) },
                 question = ses.question?.let { it.copy(askedAt = it.askedAt + d) },
                 outcome = ses.outcome?.let { it.copy(at = it.at + d) },
@@ -549,7 +551,17 @@ class FakeTransport(
             CmdOp.DECISIONI, CmdOp.PRIMA_RACCOLTA, CmdOp.SEGUITI -> ok(sampleText(cmd.op.name.lowercase()))
             CmdOp.PRIMA_RACCOLTA_AZIONE -> ok("ok")
             // Contratto 1.106: la pagina dei risultati della fixture; «Visto» toglie il lavoro da Da guardare, la nota risponde come il relay.
-            CmdOp.RESULTS -> ok(sampleText("results"))
+            // Contratto 1.184 (app-lavori-per-aree-27-12): i file di una sessione sola, o una consegna sola dal suo id.
+            CmdOp.RESULTS -> {
+                val of = cmd.arg?.takeIf { it.startsWith("session=") }?.removePrefix("session=")?.substringBefore('&')
+                val one = cmd.arg?.takeIf { it.startsWith("id=") }?.removePrefix("id=")
+                when {
+                    of != null -> ok(ContractJson.json.encodeToString(ResultsPage.serializer(), DemoWorks.results(of, now(), worksSeen)))
+                    one != null -> DemoWorks.result(one, now(), worksSeen)?.let { ok(ContractJson.json.encodeToString(ResultsPage.serializer(), it)) } ?: ko("no result $one")
+                    else -> ok(sampleText("results"))
+                }
+            }
+            CmdOp.WORKS -> cmd.arg?.let { n -> ok(ContractJson.json.encodeToString(WorksPage.serializer(), DemoWorks.works(n, now(), worksSeen))) } ?: ko("no session")
             // Contratto 1.136: l'anteprima di una consegna della demo; un testo per i file di testo, la prima pagina degli esempi per gli altri.
             CmdOp.THUMB -> demoThumb(cmd.arg)?.let { ok(it) } ?: ko("result ${cmd.arg} not found")
             // Contratto 1.153 (app-favicon-siti-18-11): le favicon inventate della demo; un'impronta che non c'è è l'errore del relay.
@@ -637,6 +649,8 @@ class FakeTransport(
                 }
             }
             CmdOp.RESULT_SEEN -> {
+                // Un file visto cambia la risposta di `works`: cambia anche il suo `works_rev`, come fa il PC.
+                if (cmd.arg != null && worksSeen.add(cmd.arg)) current.value = current.value.let { st -> st.copy(sessions = st.sessions.map { x -> if (x.worksRev == null) x else x.copy(worksRev = "demo%04d".format(worksSeen.size)) }) }
                 current.value = current.value.let { st -> st.copy(results = st.results?.items?.filterNot { it.id == cmd.arg }?.takeIf { it.isNotEmpty() }?.let { ResultsSummary(it.size, it) }) }
                 ok("seen")
             }

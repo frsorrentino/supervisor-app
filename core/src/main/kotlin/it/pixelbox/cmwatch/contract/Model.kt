@@ -205,7 +205,7 @@ enum class CmdOp {
     /** Contratto 1.121: il Feedback dal menu, in due passi (bozza col suo hash, poi la scelta). */
     @SerialName("feedback_app") FEEDBACK_APP,
     /** Contratto 1.106: i risultati consegnati dalle sessioni (lettura passiva), «Visto» su una versione, la nota alla sessione. */
-    @SerialName("results") RESULTS, @SerialName("result_seen") RESULT_SEEN, @SerialName("result_note") RESULT_NOTE,
+    @SerialName("results") RESULTS, @SerialName("result_seen") RESULT_SEEN, @SerialName("result_note") RESULT_NOTE, @SerialName("works") WORKS,
     /** Contratto 1.99: Da provare e Da decidere. */
     @SerialName("prove") PROVE, @SerialName("prova") PROVA, @SerialName("decisioni") DECISIONI, @SerialName("decisione") DECISIONE,
     @SerialName("plugins") PLUGINS,
@@ -389,6 +389,8 @@ enum class CmdOp {
     val master: Boolean? = null,
     /** Contratto 1.158 (app-sottoagenti-23-11): i sottoagenti lanciati dalla sessione; assente se nessuno. Tutti con l'op `subagents`. */
     val subagents: Subagents? = null,
+    /** Contratto 1.184 (app-lavori-per-aree-27-12): cambia quando cambia la risposta di `works`; assente = nessun lavoro e nessun file. */
+    @SerialName("works_rev") val worksRev: String? = null,
 )
 
 /**
@@ -567,7 +569,28 @@ object AlsoSerializer : kotlinx.serialization.json.JsonTransformingSerializer<Ap
 )
 /** Contratto 1.153, la risposta dell'op `favicon`: un PNG 64×64 in base64. */
 @Serializable data class FaviconImage(val hash: String, val domain: String = "", val mime: String = "image/png", val data: String = "", val width: Int = 64, val height: Int = 64, val at: Long = 0)
-@Serializable data class ResultsPage(val groups: List<ResultGroup> = emptyList(), @SerialName("n_unseen") val nUnseen: Int = 0, val more: Boolean = false)
+@Serializable data class ResultsPage(val groups: List<ResultGroup> = emptyList(), @SerialName("n_unseen") val nUnseen: Int = 0, val more: Boolean = false, val next: Long? = null)
+
+/**
+ * Contratto 1.184, op `works` (app-lavori-per-aree-27-12): tutti i lavori di una sessione: fatti dal più vecchio, in corso, fila, in attesa, non
+ * riusciti. `state` done, now, queued, waiting, failed; `chatAt` = il momento a cui apre «Apri in chat» (`transcript` con `n:at=`), null senza; `at` = chiusura, `since` = da quando è in corso, `place` = posto nella fila;
+ * `areas` vuoto sotto i sei lavori; `more` quando i fatti più vecchi restano fuori (i conteggi restano interi).
+ */
+@Serializable data class WorkFile(val id: String, val kind: String = "other", @SerialName("duration_s") val durationS: Double? = null, val seen: Boolean? = null)
+/** Chi aspetta: `on` person o external (un fatto o una data); `until` epoch; `text` la condizione in parole. */
+@Serializable data class WorkWaits(val on: String? = null, val who: String? = null, val until: Long? = null, val text: String? = null)
+@Serializable data class Work(
+    val id: String, val area: String? = null, val short: String = "", val text: String? = null, val state: String = "queued", val place: Int? = null,
+    val at: Long? = null, val since: Long? = null, val waits: WorkWaits? = null, val files: List<WorkFile> = emptyList(), @SerialName("chat_at") val chatAt: Long? = null,
+)
+@Serializable data class WorkCounts(val done: Int = 0, val now: Int = 0, val queued: Int = 0, val waiting: Int = 0, val failed: Int = 0)
+@Serializable data class WorkArea(val name: String, val done: Int = 0, val now: Int = 0, val queued: Int = 0, val waiting: Int = 0, val failed: Int = 0) {
+    val counts: WorkCounts get() = WorkCounts(done, now, queued, waiting, failed)
+}
+@Serializable data class WorksPage(
+    val at: Long = 0, val session: String = "", val counts: WorkCounts = WorkCounts(), val areas: List<WorkArea> = emptyList(),
+    val works: List<Work> = emptyList(), @SerialName("files_total") val filesTotal: Int = 0, val more: Boolean = false,
+)
 
 /** Contratto 1.102, op `seguiti`. */
 /** Contratto 1.103 (app-rendiconti-2-02-11): la pagina di `conti`, il mese coi clienti, il dettaglio di uno e la pagella. */

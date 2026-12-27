@@ -414,7 +414,8 @@ fun SessionSheet(
     // toccando di nuovo l'icona aperta, tirando su la tendina, con Esc o con Indietro). Anche nel foglio aperto della master, sotto la sua
     // riga, coi numeri dalle stesse regole: il suo Per te con gli Avvisi, i Risultati, le Modifiche; le stesse tendine.
     val barOn = tabsOn || inSheet
-    var tab by rememberSaveable(s.name) { mutableStateOf(tabStart ?: if (barOn && changesShown != null) SessionTabs.Key.MODIFICHE else SessionTabs.Key.CHAT) }
+    val lavori = LocalLavori.current?.takeIf { it.on }
+    var tab by rememberSaveable(s.name) { mutableStateOf(tabStart ?: if (barOn && lavori?.asked == s.name) SessionTabs.Key.RISULTATI else if (barOn && changesShown != null) SessionTabs.Key.MODIFICHE else SessionTabs.Key.CHAT) }
     // La sezione nella tendina, anche mentre si richiude; `opened` conta le aperture, così Modifiche si rilegge a ogni apertura.
     var lastTab by remember(s.name) { mutableStateOf(if (tab == SessionTabs.Key.CHAT) SessionTabs.Key.PERTE else tab) }
     var opened by remember(s.name) { mutableIntStateOf(0) }
@@ -424,6 +425,8 @@ fun SessionSheet(
         tab = next
     }
     val closeTab: () -> Unit = { tab = SessionTabs.Key.CHAT }
+    // Un'area toccata nella scheda della lista (app-lavori-per-aree-27-12): la sessione si apre su «Lavori», anche se era già a schermo.
+    LaunchedEffect(lavori?.asked) { if (barOn && lavori?.asked == s.name && tab != SessionTabs.Key.RISULTATI) { lastTab = SessionTabs.Key.RISULTATI; tab = SessionTabs.Key.RISULTATI; opened++ } }
     val shadeOpen = barOn && SessionTabs.shadeOpen(tab)
     // Indietro chiude la tendina prima di lasciare la sessione: registrato all'apertura, è l'ultimo arrivato e passa davanti agli altri.
     // Solo a tendina aperta, e mai nelle immagini di prova, dove non c'è chi riceve Indietro.
@@ -914,7 +917,7 @@ fun SessionSheet(
                         s, now, choices, canTune, actions, model, effort, modelNext, effortNext, accountQuota, notesInHeader,
                         onCtx = if (canTune && choices != null && s.state != SessionState.GONE) ({ ctxOpen = true }) else null,
                     )
-                    SessionTabs.Key.RISULTATI -> ShadeList { if (results != null) results() else ShadeNone(stringResource(R.string.results_none)) }
+                    SessionTabs.Key.RISULTATI -> ShadeList { if (lavori != null) LavoriSession(lavori, s.name, s.worksRev, now, onChatOpen = closeTab) else if (results != null) results() else ShadeNone(stringResource(R.string.results_none)) }
                     // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, proposta E): le altre sessioni che ti aspettano, la più vecchia in alto, ognuna
                     // col suo Rispondi che la apre; senza, il turno finito altrove con Apri; senza niente, una riga.
                     SessionTabs.Key.ALTRE -> ShadeList {

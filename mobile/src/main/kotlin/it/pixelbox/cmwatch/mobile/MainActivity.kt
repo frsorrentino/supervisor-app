@@ -161,6 +161,8 @@ class MainActivity : ComponentActivity() {
     private val topLayer = it.pixelbox.cmwatch.mobile.ui.TopLayer()
     /** app-preferiti-12-12: le azioni dei preferiti, messe da [Main] una volta e date a tutta l'app con LocalFavActions. */
     private val favHolder = mutableStateOf<it.pixelbox.cmwatch.mobile.ui.FavActions?>(null)
+    /** I lavori delle sessioni (app-lavori-per-aree-27-12): le letture sono sue, dove si va lo dice Main. */
+    private val lavori by lazy { it.pixelbox.cmwatch.mobile.ui.LavoriHost(lifecycleScope, getSharedPreferences(it.pixelbox.cmwatch.mobile.ui.LavoriHost.PREFS, MODE_PRIVATE)).apply { read((application as PhoneApp).repo); say = { r -> android.widget.Toast.makeText(this@MainActivity, r, android.widget.Toast.LENGTH_LONG).show() } } }
     private val localeManager by lazy { getSystemService(android.app.LocaleManager::class.java) }
     /**
      * Un avvio nuovo cambia l'id, una rotazione lo tiene (restyling 30/09): sotto `key(launchId)` lo stato salvato di
@@ -401,7 +403,7 @@ class MainActivity : ComponentActivity() {
                         Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                             androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalReadingOverlay provides readingOverlay, it.pixelbox.cmwatch.mobile.ui.LocalTopLayer provides topLayer) {
                                 androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalProvaCards provides provaCards, it.pixelbox.cmwatch.mobile.ui.LocalWaitCards provides waitCards) {
-                                    androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalFavActions provides favHolder.value) { SpeechLocals { Main(s.demoMode, s.ttsMinChars, s.host, s.pairingJson, ::scan) } }
+                                    androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalFavActions provides favHolder.value, it.pixelbox.cmwatch.mobile.ui.LocalLavori provides lavori) { SpeechLocals { Main(s.demoMode, s.ttsMinChars, s.host, s.pairingJson, ::scan) } }
                                 }
                             }
                             it.pixelbox.cmwatch.mobile.ui.ReadingOverlayHost(readingOverlay)
@@ -1654,11 +1656,13 @@ class MainActivity : ComponentActivity() {
             val (name, entry) = searchFocus ?: return@LaunchedEffect
             focusReady = null
             aroundOf[name] = true
-            val page = transcriptPage(name, ChatFeed.aroundArg(entry))
+            val page = transcriptPage(name, ChatFeed.whereArg(entry))
             // Un relay di prima risponde senza `anchor`: resta la ricerca di prima, all'indietro dalla chat aperta.
             if (page?.anchor != null) { showPage(name, page.entries, page.more); if (page.moreAfter) aroundOf[name] = true else aroundOf.remove(name) }
             else aroundOf.remove(name)
-            focusReady = name to entry
+            // Un momento («Apri in chat» di un lavoro) che la chat del PC non raggiunge più: si dice, non si cerca all'indietro.
+            if (page?.anchor == null && ChatFeed.isMoment(entry)) { lavori.say(R.string.works_no_chat); searchFocus = null; return@LaunchedEffect }
+            focusReady = name to (page?.anchor ?: entry)
         }
         // «Successivi»: la pagina dopo l'ultima voce; più corta di una pagina intera vuol dire che si è arrivati in fondo.
         val loadNewer: (String) -> Unit = { name ->
@@ -2177,6 +2181,17 @@ class MainActivity : ComponentActivity() {
             external = { r -> val f = it.pixelbox.cmwatch.rules.Guardare.main(r); withFile(r.session.orEmpty(), "result:${r.id}:${f.path}", f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
             externalFile = { r, f -> withFile(r.session.orEmpty(), "result:${r.id}:${f.path}", f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
         )
+        // app-lavori-per-aree-27-12 (contratto 1.184): con un relay senza l'op `works` resta tutto com'era. Letture e regole stanno in
+        // LavoriHost: Main è al limite dei 64 KB di un metodo, qui solo dove si va.
+        lavori.sync(demo, pairingJson, state?.ops)
+        lavori.go = { g ->
+            when (g) {
+                is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.File -> resultOpen = g.item
+                is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.All -> { watchSession = g.session; watchOpen = true }
+                is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.Chat -> searchFocus = g.session to ChatFeed.moment(g.at)
+                is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.Session -> { if (wide) saveCols(it.pixelbox.cmwatch.rules.Tablet.replace(tabletCols, g.name)) else open = g.name; tab = StartRoute.Tab.OVERVIEW }
+            }
+        }
         // Tocca a te dentro le sessioni (app-sessioni-compatte-06-11, Franz 06/11 20:25): le decisioni e le verifiche di una sessione
         // aperta stanno nella sua scheda; in Tocca a te resta solo quello che non è di una sessione aperta.
         val todoLive = liveNames.filter { n -> n != it.pixelbox.cmwatch.rules.ContextActions.MASTER }.toSet()
@@ -2311,7 +2326,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (watchOpen) {
-            it.pixelbox.cmwatch.mobile.ui.PageIn { it.pixelbox.cmwatch.mobile.ui.GuardareScreen(resultsPage, resultsFailed, watchSession, guardare, onBack = { watchOpen = false }) }
+            it.pixelbox.cmwatch.mobile.ui.PageIn { it.pixelbox.cmwatch.mobile.ui.WatchPage(lavori, state, resultsPage, resultsFailed, watchSession, guardare, onBack = { watchOpen = false }) }
             it.pixelbox.cmwatch.mobile.ui.PageBackHandler { watchOpen = false }
             return
         }
@@ -3294,7 +3309,9 @@ class MainActivity : ComponentActivity() {
                     onAddNight = { nightAdding = true }, onRemoveNight = { id -> tapResult(scope, getString(R.string.tap_done)) { app.repo.command(CmdOp.NIGHT_REMOVE, null, id) } },
                     onNight = { nightOpen = true },
                     // Una riga di Lavori apre la sessione del progetto, se è viva.
-                    onSession = { n -> if (st.sessions.any { s -> s.name == n && s.state != it.pixelbox.cmwatch.contract.SessionState.GONE }) { open = n; tab = StartRoute.Tab.OVERVIEW } },
+                    onSession = { n -> if (st.sessions.any { s -> s.name == n && s.state != it.pixelbox.cmwatch.contract.SessionState.GONE }) {
+                        if (!lavori.openIfWork(n, st)) { open = n; tab = StartRoute.Tab.OVERVIEW }
+                    } },
                     header = header, today = lavoriToday, zone = lavoriZone,
                     donePages = donePages, onLoadDay = { d -> askDone(d) },
                     kpi = kpiData,

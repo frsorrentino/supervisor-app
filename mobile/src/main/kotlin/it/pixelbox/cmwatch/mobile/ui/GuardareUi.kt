@@ -243,7 +243,7 @@ private fun NoteLine(text: String, pos: Double?) {
 
 /** La pagina: tutti i lavori, o quelli di una sessione (la riga «Risultati» della chat). */
 @Composable
-fun GuardareScreen(page: ResultsPage?, failed: Boolean, session: String?, a: GuardareActions, onBack: () -> Unit) {
+fun GuardareScreen(page: ResultsPage?, failed: Boolean, session: String?, a: GuardareActions, onMore: (() -> Unit)? = null, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Cm.bg).systemBarsPadding().verticalScroll(rememberScrollState()).testTag("da-guardare").padding(start = 12.dp, end = 12.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Cm.text) }
@@ -269,6 +269,11 @@ fun GuardareScreen(page: ResultsPage?, failed: Boolean, session: String?, a: Gua
             Text(stringResource(R.string.watch_seen_groups) + "  " + split.seen.size, style = V3.Small)
         }
         if (seenOpen) split.seen.forEach { g -> androidx.compose.runtime.key(g.title, g.session) { GroupBlock(g, acts) } }
+        // app-lavori-per-aree-27-12: i file di una sessione arrivano a pagine; quelli di prima a richiesta.
+        if (onMore != null) Text(
+            stringResource(R.string.watch_more), style = V3.Name.copy(fontSize = 15.sp, color = V3.Busy),
+            modifier = Modifier.fillMaxWidth().clickable { seenOpen = true; onMore() }.testTag("altri-file").padding(vertical = 14.dp),
+        )
     }
 }
 

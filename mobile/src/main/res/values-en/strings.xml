@@ -2485,4 +2485,39 @@ It starts at your last message to the master.</string>
     <string name="guest_over_title">This is a guest QR</string>
     <string name="guest_over_text">This phone is paired as one of your devices. With the guest QR it would see only one folder and stop being yours: to get it back you will need to pair it again from the PC.</string>
     <string name="guest_over_ok">Use the guest QR</string>
+    <string name="works">Work</string>
+    <string name="works_all">All the work</string>
+    <plurals name="works_done"><item quantity="one">1 done</item><item quantity="other">%1$d done</item></plurals>
+    <string name="works_going">in progress</string>
+    <string name="works_going_n">%1$d in progress</string>
+    <string name="works_you">waits for you</string>
+    <plurals name="works_you_n"><item quantity="one">1 waits for you</item><item quantity="other">%1$d wait for you</item></plurals>
+    <string name="works_queue">%1$d queued</string>
+    <string name="works_failed">failed</string>
+    <plurals name="works_failed_n"><item quantity="one">1 failed</item><item quantity="other">%1$d failed</item></plurals>
+    <string name="works_then">Then</string>
+    <string name="works_since">since %1$s</string>
+    <string name="works_from">from %1$s</string>
+    <string name="works_from_l">from %1$s</string>
+    <string name="works_older">%1$d more done</string>
+    <string name="works_older_from">%1$d more done, %2$s</string>
+    <string name="works_place">#%1$d</string>
+    <string name="works_of">%1$d of %2$d</string>
+    <string name="works_area_open">Open the area</string>
+    <string name="works_area_close">Close the area</string>
+    <string name="works_files">All the files</string>
+    <string name="works_chat">Open in chat</string>
+    <string name="works_none">No work registered in this session.</string>
+    <string name="works_new">to look at</string>
+    <string name="works_read_failed">The work didn\'t arrive from the PC.</string>
+    <string name="works_reading">Reading the work</string>
+    <string name="works_no_chat">That moment of the chat is no longer on the PC.</string>
+    <string name="works_kind_video">Video</string>
+    <string name="works_kind_mockup">Mockup</string>
+    <string name="works_kind_image">Image</string>
+    <string name="works_kind_document">Document</string>
+    <string name="works_kind_other">File</string>
+    <string name="works_video_s">%1$s, %2$d s</string>
+    <plurals name="works_more_files"><item quantity="one">One more file</item><item quantity="other">%1$d more files</item></plurals>
+    <string name="watch_more">Older files</string>
 </resources>

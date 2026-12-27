@@ -1792,10 +1792,19 @@ private fun SummaryCard(
             // parte di oggi del contesto).
             var allTurns by rememberSaveable(s.name) { mutableStateOf(false) }
             var allResults by rememberSaveable(s.name) { mutableStateOf(false) }
-            val results = androidx.compose.runtime.remember(kpiResults, allResults) { it.pixelbox.cmwatch.rules.SessionK.results(kpiResults, allResults) }
+            // app-lavori-per-aree-27-12: col PC che ha `works` Prima e Risultati lasciano il posto ai lavori per aree; Ora dice il lavoro in
+            // corso di quella vista e i prossimi due; senza, il compito del registro come prima.
+            val lavori = LocalLavori.current?.takeIf { h -> h.on }
+            if (lavori != null && s.worksRev != null) androidx.compose.runtime.LaunchedEffect(s.name, s.worksRev) { lavori.load(s.name, s.worksRev) }
+            val lavoriPage = if (s.worksRev != null) lavori?.page(s.name) else null
+            val lavoriHead = androidx.compose.runtime.remember(lavoriPage) { lavoriPage?.let { p -> it.pixelbox.cmwatch.rules.LavoriAree.head(p, 2) } }
+            val results = if (lavori != null) null else androidx.compose.runtime.remember(kpiResults, allResults) { it.pixelbox.cmwatch.rules.SessionK.results(kpiResults, allResults) }
             val toEntry: (String?) -> Unit = { e -> if (e != null && onJump != null) onJump(e) else openNeck() }
-            val before = androidx.compose.runtime.remember(kpiTurns, allTurns) { it.pixelbox.cmwatch.rules.SessionK.before(kpiTurns, allTurns) }
-            val task = androidx.compose.runtime.remember(menuState?.commitments, s.name) { it.pixelbox.cmwatch.rules.SessionK.task(menuState?.commitments, s.name) }
+            val before = if (lavori != null) null else androidx.compose.runtime.remember(kpiTurns, allTurns) { it.pixelbox.cmwatch.rules.SessionK.before(kpiTurns, allTurns) }
+            val task = androidx.compose.runtime.remember(menuState?.commitments, s.name, lavoriHead?.now) {
+                lavoriHead?.now?.let { w -> menuState?.commitments?.firstOrNull { c -> c.task == w.id } ?: it.pixelbox.cmwatch.contract.Commitment(task = w.id, title = w.short, session = s.name, state = "running", short = w.short) }
+                    ?: it.pixelbox.cmwatch.rules.SessionK.task(menuState?.commitments, s.name)
+            }
             val stepList = if (waiting) detail.steps else parsed.steps
             val next = it.pixelbox.cmwatch.rules.SessionK.nextStep(task, if (perTe < 0) stepList else emptyList())
             // app-scheda-sessione-a-26-11 (proposta A approvata da Franz il 26/11): sezioni a tutta larghezza con una piccola etichetta,
@@ -1817,9 +1826,9 @@ private fun SummaryCard(
                 }
                 // Ora solo se ha qualcosa da dire: una sessione che aspetta senza compito ha tutto in «Tocca a te».
                 val goalNow = SessionsText.goalLine(s, stringResource(R.string.goal))
-                val hasNow = task != null || goalNow != null || detail.doing != null || (body.isNotBlank() && !waiting) || detail.said != null || pvHere
+                val hasNow = task != null || lavoriHead?.next?.isNotEmpty() == true || goalNow != null || detail.doing != null || (body.isNotBlank() && !waiting) || detail.said != null || pvHere
                 if (!hasNow) servicesBlock()
-                if (hasNow) KSection(stringResource(R.string.k_now), "k-adesso", nowAt?.let { hhmmOf(it) }) {
+                if (hasNow) KSection(stringResource(R.string.k_now), "k-adesso", lavoriHead?.now?.since?.let { worksSince(it, now) } ?: nowAt?.let { hhmmOf(it) }) {
                     // app-pulsanti-ci-prova-30-11 (variante B): con le tappe della prova sotto, il compito è «in verifica», in grigio.
                     task?.let { c ->
                         val testing = c.paused == null && pvHere
@@ -1828,6 +1837,7 @@ private fun SummaryCard(
                     val goal = SessionsText.goalLine(s, stringResource(R.string.goal))
                     // app-play-lettura-ovunque-27-11: obiettivo, cosa sta facendo, il testo e l'ultimo messaggio, ognuno col ▶ oltre una riga.
                     if (task == null) goal?.let { g -> KTaskLine(g) } else goal?.let { g -> LongText(g, Modifier.padding(top = 2.dp), style = V3.Small, maxLines = 2) }
+                    lavoriHead?.next?.takeIf { l -> l.isNotEmpty() }?.let { l -> WorksThen(l, Modifier.padding(top = 6.dp)) }
                     detail.doing?.let { d -> LongText(d, Modifier.padding(top = 6.dp).testTag("scheda-sta-facendo"), style = V3.Meter.copy(color = V3.Tx2)) }
                     if (body.isNotBlank() && !waiting) Box(Modifier.padding(top = 6.dp)) { bodyText(true) }
                     detail.said?.let { said ->
@@ -1841,6 +1851,7 @@ private fun SummaryCard(
                     KTaskLine(menuState?.commitments?.firstOrNull { c -> c.task == pv.task }?.short ?: pv.task)
                     KStepBar(pv)
                 }
+                if (lavori != null && s.worksRev != null) LavoriBrevi(lavoriPage, lavori.failed(s.name), now) { a -> lavori.open(s.name, a) }
                 val waitsHere = waiting || r.approvals.isNotEmpty() || works.isNotEmpty() || okStep0 != null
                 if (next != null || waitsHere || (perTe < 0 && stepList.size > 1)) KSection(stringResource(R.string.k_your_turn), "k-prossimo", you = true) {
                     next?.let { n -> LongText(n, style = V3.Body) }

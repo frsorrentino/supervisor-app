@@ -85,15 +85,17 @@ internal fun StatusBarRow(
 ) {
     val hand = ImageVector.vectorResource(R.drawable.ic_hand)
     val windows = ImageVector.vectorResource(R.drawable.ic_windows)
+    // app-lavori-per-aree-27-12: col PC che ha `works` l'occhio dei Risultati diventa la lista dei Lavori, stesso posto e stesso numero.
+    val works = LocalLavori.current?.on == true
     val scale = LocalDensity.current.fontScale
     val used = StatusBar.used(quota?.h5)
     val labels = mapOf(
         SessionTabs.Key.PERTE to stringResource(R.string.fy_title),
-        SessionTabs.Key.RISULTATI to stringResource(R.string.watch_results),
+        SessionTabs.Key.RISULTATI to stringResource(if (works) R.string.works else R.string.watch_results),
         SessionTabs.Key.MODIFICHE to stringResource(R.string.changes_title),
         SessionTabs.Key.ALTRE to stringResource(R.string.box_others),
     )
-    val icons = mapOf(SessionTabs.Key.PERTE to hand, SessionTabs.Key.RISULTATI to Icons.Outlined.Visibility, SessionTabs.Key.MODIFICHE to Icons.Outlined.Difference, SessionTabs.Key.ALTRE to windows)
+    val icons = mapOf(SessionTabs.Key.PERTE to hand, SessionTabs.Key.RISULTATI to (if (works) ImageVector.vectorResource(R.drawable.ic_works) else Icons.Outlined.Visibility), SessionTabs.Key.MODIFICHE to Icons.Outlined.Difference, SessionTabs.Key.ALTRE to windows)
     val tabs = LEFT.filter { k -> SessionTabs.shown(k, counts, active) }
         .map { k -> IconTab(k.id, icons.getValue(k), labels.getValue(k), count = SessionTabs.count(k, counts), tone = SessionTabs.tone(k, counts)) }
     val stateDesc = listOfNotNull(
