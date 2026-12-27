@@ -2588,4 +2588,29 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="works_video_s">%1$s, %2$d s</string>
     <plurals name="works_more_files"><item quantity="one">Un altro file</item><item quantity="many">Altri %1$d file</item><item quantity="other">Altri %1$d file</item></plurals>
     <string name="watch_more">Altri file più vecchi</string>
+    <!-- app-pubblica-avanzamento-27-12: il tasto «Pubblica» dopo l'ok; le stesse parole di uscita-cases.json. -->
+    <string name="exit_site">sito</string>
+    <string name="exit_phone">telefono</string>
+    <string name="exit_the_site">il sito</string>
+    <string name="exit_the_phone">il telefono</string>
+    <string name="exit_the_release">la %s</string>
+    <string name="exit_and">" e "</string>
+    <string name="exit_soon">Ok dato, sta per uscire</string>
+    <string name="exit_going">In uscita</string>
+    <string name="exit_going_to">In uscita: %s</string>
+    <string name="exit_out">%s uscito</string>
+    <string name="exit_out_f">%s uscita</string>
+    <string name="exit_out_many">%s usciti</string>
+    <string name="exit_left">manca %s</string>
+    <string name="exit_left_many">mancano %s</string>
+    <string name="exit_stop">%s fermo</string>
+    <string name="exit_stop_f">%s ferma</string>
+    <string name="exit_stop_many">%s fermi</string>
+    <string name="exit_red_tests">prove rosse</string>
+    <string name="exit_all_out">Uscita, %s</string>
+    <string name="exit_all_out_bare">Uscita</string>
+    <string name="exit_stays">%s è a posto.</string>
+    <string name="exit_stay_many">%s sono a posto.</string>
+    <string name="exit_fixes">La sessione corregge e riparte da sola.</string>
+    <string name="box_exits">IN USCITA</string>
 </resources>

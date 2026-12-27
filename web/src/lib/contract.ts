@@ -253,6 +253,14 @@ export type HostStatus = {
 /** Contratto 1.75: una pubblicazione di oggi, la più nuova prima; `url` null per un remoto non GitHub. */
 export type Published = { at: number; kind: 'release' | 'push' | 'deploy' | string; project: string; text: string; url: string | null }
 
+/**
+ * Contratto 1.185 (app-pubblica-avanzamento-27-12): a che punto è l'uscita di un ok che dice dove esce. `state` wait (niente ancora
+ * partito, `items` vuoto), run, ko (una ferma e nessuna in corso), ok (tutte, `end` l'ora dell'ultima; resta 10 minuti). `items` può
+ * crescere. `why`, solo su ko: il nome del primo passo fallito nel workflow.
+ */
+export type ExitItem = { name: string; state: 'run' | 'ok' | 'ko'; at: number; url?: string | null; why?: string | null }
+export type Exit = { task: string; short?: string | null; session?: string | null; ok_at: number; state: 'wait' | 'run' | 'ko' | 'ok'; end?: number | null; items: ExitItem[] }
+
 export type Project = { path: string; name: string; account: string; last_used?: number | null }
 export type NightItem = { id: string; dir: string; name: string; prompt: string; added: number; started?: number | null }
 /** `report` (contratto 1.44): l'ultimo rapporto della notte; assente senza rapporto o con un relay precedente. */
@@ -463,6 +471,8 @@ export type State = {
   commitments?: Commitment[] | null
   /** Contratto 1.75: gli host remoti e le pubblicazioni di oggi; [] con un relay precedente. Firebase ne porta al massimo 5. */
   hosts_status: HostStatus[]; published_today: Published[]
+  /** Contratto 1.185: le uscite in corso, dall'ok più recente, al massimo 6; assente quando non esce niente. */
+  exits?: Exit[] | null
   /** Contratto 1.90: quanto è pesante la macchina e cosa farci; assente con un relay precedente o se la lettura fallisce. */
   system?: SystemStatus | null
   /** Contratto 1.95: plugin con un aggiornamento, per account; assente con un relay precedente. */

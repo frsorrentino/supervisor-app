@@ -13,6 +13,8 @@
   import { adviceLine, adviceOf } from './tiAspetta'
   import CardAttach from './CardAttach.svelte'
   import HoldButton from './HoldButton.svelte'
+  import UscitaBar from './UscitaBar.svelte'
+  import type { ExitShow } from './uscita'
   import { holdIndex, holdMs, placeOf } from './tieniPremuto'
   import { HOLD_ICON } from './icons'
   import { revoke, type Allegato } from './allegatiCarta'
@@ -26,13 +28,15 @@
   // e dice com'è finita. Una sola griglia: stretta, le immagini stanno affiancate in alto e sotto ogni opzione ha la sua riga intera,
   // così il testo non finisce in colonne strette; larga (misurata sulla scheda, non sulla finestra), ogni opzione è una colonna.
   // Le regole (lettere, tasto di ogni opzione, esito, giri) stanno in scelta.ts, coi casi condivisi con Kotlin.
-  let { item, rows = [], sent, onSend, onFile, share = null }: {
+  let { item, rows = [], sent, onSend, onFile, share = null, exit = null, went = false }: {
     item: WaitItem; rows?: [string, string][]; sent: number | null
     /** Con degli allegati (app-allegati-carta-27-11) torna il motivo se non sono arrivati: la risposta non è partita. */
     onSend: (i: number, written: string | null, files?: File[]) => void | Promise<string | null>
     onFile: (f: WaitFile, act: 'preview' | 'open') => void
     /** app-allegati-carta-27-11: il relay che accetta gli allegati; null = il campo senza il +. */
     share?: State['share'] | null
+    /** app-pubblica-avanzamento-27-12: a che punto è l'uscita della scelta fatta, al posto del suo tasto; `went` se è partita da qui. */
+    exit?: ExitShow | null; went?: boolean
   } = $props()
   const acts = $derived(item.actions ?? [])
   const c = $derived(choiceOf(item))
@@ -130,7 +134,11 @@
         <div class="row" data-testid="scelta-opzione-{o.letter}">
           <span class="lt" aria-hidden="true">{o.letter}</span>
           <div class="nm">{#if o.name}<div class="nmb"><LongText text={o.name} /></div>{/if}{#if o.recommended}<span class="rec">{t.tiAspettaRecommended}</span>{/if}</div>
-          {#if o.action != null && o.action === hold}
+          {#if exit && (chosen || (went && o.action != null && o.action === sent))}
+            <div class="pubrow"><UscitaBar show={exit} born={went} /></div>
+          {:else if went && o.action != null && o.action === sent}
+            <span class="got">{t.sceltaPicked}</span>
+          {:else if o.action != null && o.action === hold}
             <div class="pubrow"><HoldButton tone="amber" ms={holdMs('pubblica')} icon={HOLD_ICON.rocket} label={t.holdPublish} aria={`${t.holdPublish}: ${t.sceltaPickAria(o.letter, o.name)}`} said={t.holdSaidPublish} disabled={sent != null && sent !== o.action} testid="scelta-scegli-{o.letter}" onDone={() => tap(o.action!)} /></div>
           {:else if o.action != null && placeOf(item, o.action) === 'approva' && !acts[o.action]?.text_field}
             <div class="gow"><HoldButton mode="tap" size="key" tone={o.recommended && writing == null ? 'amber' : 'grey'} label={t.sceltaPick(o.letter)} aria={t.sceltaPickAria(o.letter, o.name)} said={t.holdSaidOk} on={sent === o.action} disabled={sent != null && sent !== o.action} testid="scelta-scegli-{o.letter}" onDone={() => tap(o.action!)} /></div>

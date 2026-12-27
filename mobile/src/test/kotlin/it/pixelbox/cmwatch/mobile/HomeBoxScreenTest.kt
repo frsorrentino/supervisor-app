@@ -60,6 +60,11 @@ class HomeBoxScreenTest {
     @Test fun busy412() = shot(HomeBox.BUSY, 412)
     @Test fun busy320() = shot(HomeBox.BUSY, 320)
     @Test fun outcomes412() = shot(HomeBox.OUTCOMES, 412)
+    // app-pubblica-avanzamento-27-12: le uscite in corso, una riga l'una, sopra gli esiti.
+    @Test fun outcomesExits412() = shot(HomeBox.OUTCOMES, 412, state = st.copy(exits = listOf(
+        Exit("blog-lavori", "Pagina dei lavori", "blog", now - 600, "run", null, listOf(ExitItem("sito", "ok"), ExitItem("telefono", "run"))),
+        Exit("shop-ricerca", "Ricerca nel catalogo", "atlas-shop", now - 900, "ko", null, listOf(ExitItem("sito", "ok"), ExitItem("telefono", "ko", why = "Unit tests"))),
+    )))
     @Test fun outcomes320() = shot(HomeBox.OUTCOMES, 320)
     @Test fun esiti_tipo_perTipo412() = shot(HomeBox.OUTCOMES, 412, p = typed, byType = true)
     @Test fun esiti_tipo_perSessione412() = shot(HomeBox.OUTCOMES, 412, p = typed, byType = false)

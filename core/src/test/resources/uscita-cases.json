@@ -1,0 +1,53 @@
+{
+ "_": "Casi di app-pubblica-avanzamento-27-12, letti da web/src/lib/uscita.test.ts e da UscitaTest.kt. `words` sono le parole dell'app: le prove dei due lati controllano che t.ts e strings.xml le abbiano uguali.",
+ "words": {
+  "it": {
+   "site": "sito", "phone": "telefono", "theSite": "il sito", "thePhone": "il telefono", "theRelease": "la %s", "and": " e ",
+   "soon": "Ok dato, sta per uscire", "going": "In uscita", "goingTo": "In uscita: %s",
+   "out": "%s uscito", "outF": "%s uscita", "outMany": "%s usciti", "left": "manca %s", "leftMany": "mancano %s",
+   "stop": "%s fermo", "stopF": "%s ferma", "stopMany": "%s fermi", "redTests": "prove rosse",
+   "allOut": "Uscita, %s", "allOutBare": "Uscita", "stays": "%s è a posto.", "stayMany": "%s sono a posto.", "fixes": "La sessione corregge e riparte da sola."
+  },
+  "en": {
+   "site": "website", "phone": "phone", "theSite": "the website", "thePhone": "the phone", "theRelease": "%s", "and": " and ",
+   "soon": "Ok given, about to go out", "going": "Going out", "goingTo": "Going out: %s",
+   "out": "%s is out", "outF": "%s is out", "outMany": "%s are out", "left": "%s to go", "leftMany": "%s to go",
+   "stop": "%s stopped", "stopF": "%s stopped", "stopMany": "%s stopped", "redTests": "red tests",
+   "allOut": "Out: %s", "allOutBare": "Out", "stays": "%s is fine.", "stayMany": "%s are fine.", "fixes": "The session fixes it and starts again by itself."
+  }
+ },
+ "show": [
+  { "name": "ok dato, niente ancora partito", "lang": "it", "state": "wait", "items": [], "out": { "tone": "run", "done": 0, "all": 0, "text": "Ok dato, sta per uscire", "note": null } },
+  { "name": "partite tutte e due", "lang": "it", "state": "run", "items": [["sito", "run", null], ["telefono", "run", null]], "out": { "tone": "run", "done": 0, "all": 2, "text": "In uscita: sito e telefono", "note": null } },
+  { "name": "il PC dà prima il telefono: l'ordine è sempre sito, telefono, il resto", "lang": "it", "state": "run", "items": [["Publish docs", "run", null], ["telefono", "run", null], ["sito", "run", null]], "out": { "tone": "run", "done": 0, "all": 3, "text": "In uscita: sito, telefono e Publish docs", "note": null } },
+  { "name": "una su due", "lang": "it", "state": "run", "items": [["sito", "ok", null], ["telefono", "run", null]], "out": { "tone": "run", "done": 1, "all": 2, "text": "Sito uscito, manca il telefono", "note": null } },
+  { "name": "una su tre", "lang": "it", "state": "run", "items": [["sito", "ok", null], ["telefono", "run", null], ["release v2.1", "run", null]], "out": { "tone": "run", "done": 1, "all": 3, "text": "Sito uscito, mancano il telefono e la release v2.1", "note": null } },
+  { "name": "due su tre", "lang": "it", "state": "run", "items": [["sito", "ok", null], ["telefono", "ok", null], ["release v2.1", "run", null]], "out": { "tone": "run", "done": 2, "all": 3, "text": "Sito e telefono usciti, manca la release v2.1", "note": null } },
+  { "name": "una ferma mentre l'altra corre", "lang": "it", "state": "run", "items": [["sito", "run", null], ["telefono", "ko", "Unit tests"]], "out": { "tone": "run", "done": 0, "all": 2, "text": "Telefono fermo: prove rosse, manca il sito", "note": null } },
+  { "name": "tre tappe, ognuna a un punto diverso: una frase sola, una maiuscola", "lang": "it", "state": "run", "items": [["telefono", "ko", "Unit tests"], ["release v2.4", "run", null], ["sito", "ok", null]], "out": { "tone": "run", "done": 1, "all": 3, "text": "Sito uscito, telefono fermo: prove rosse, manca la release v2.4", "note": null } },
+  { "name": "telefono fermo alle prove", "lang": "it", "state": "ko", "items": [["sito", "ok", null], ["telefono", "ko", "Unit tests"]], "out": { "tone": "ko", "done": 1, "all": 2, "text": "Telefono fermo: prove rosse", "note": "Il sito è a posto. La sessione corregge e riparte da sola." } },
+  { "name": "fermo a un altro passo", "lang": "it", "state": "ko", "items": [["sito", "ko", "Build"]], "out": { "tone": "ko", "done": 0, "all": 1, "text": "Sito fermo: Build", "note": "La sessione corregge e riparte da sola." } },
+  { "name": "fermo senza dire dove", "lang": "it", "state": "ko", "items": [["telefono", "ko", null]], "out": { "tone": "ko", "done": 0, "all": 1, "text": "Telefono fermo", "note": "La sessione corregge e riparte da sola." } },
+  { "name": "due ferme", "lang": "it", "state": "ko", "items": [["sito", "ko", "Build"], ["telefono", "ko", "Unit tests"]], "out": { "tone": "ko", "done": 0, "all": 2, "text": "Sito e telefono fermi", "note": "La sessione corregge e riparte da sola." } },
+  { "name": "tutto uscito", "lang": "it", "state": "ok", "items": [["sito", "ok", null], ["telefono", "ok", null]], "out": { "tone": "ok", "done": 2, "all": 2, "text": "Uscita, sito e telefono", "note": null } },
+  { "name": "solo una release", "lang": "it", "state": "ok", "items": [["release v2.1", "ok", null]], "out": { "tone": "ok", "done": 1, "all": 1, "text": "Uscita, release v2.1", "note": null } },
+  { "name": "un altro workflow", "lang": "it", "state": "run", "items": [["release v2.1", "ok", null], ["Publish docs", "run", null]], "out": { "tone": "run", "done": 1, "all": 2, "text": "Release v2.1 uscita, manca Publish docs", "note": null } },
+  { "name": "nomi inglesi del PC, app in italiano", "lang": "it", "state": "run", "items": [["website", "ok", null], ["phone", "run", null]], "out": { "tone": "run", "done": 1, "all": 2, "text": "Sito uscito, manca il telefono", "note": null } },
+  { "name": "app in inglese", "lang": "en", "state": "run", "items": [["sito", "ok", null], ["telefono", "run", null]], "out": { "tone": "run", "done": 1, "all": 2, "text": "Website is out, the phone to go", "note": null } },
+  { "name": "app in inglese, telefono fermo", "lang": "en", "state": "ko", "items": [["sito", "ok", null], ["telefono", "ko", "Unit tests"]], "out": { "tone": "ko", "done": 1, "all": 2, "text": "Phone stopped: red tests", "note": "The website is fine. The session fixes it and starts again by itself." } }
+ ],
+ "of": [
+  { "name": "la voce del compito, nata col suo ok", "list": [["beta-1", 1000], ["alfa-1", 990]], "task": "alfa-1", "since": 1000, "out": 990 },
+  { "name": "un'uscita di un ok di prima non è questa", "list": [["alfa-1", 500]], "task": "alfa-1", "since": 1000, "out": null },
+  { "name": "un altro compito", "list": [["beta-1", 1000]], "task": "alfa-1", "since": 1000, "out": null },
+  { "name": "un relay di prima", "list": null, "task": "alfa-1", "since": 1000, "out": null },
+  { "name": "una scheda senza compito", "list": [["alfa-1", 1000]], "task": null, "since": 1000, "out": null }
+ ],
+ "follows": [
+  { "name": "pubblica, col compito e il posto", "task": "alfa-1", "where": "sito e telefono", "what": "Pubblicare i lavori", "action": 0, "out": true },
+  { "name": "un altro tasto", "task": "alfa-1", "where": "sito e telefono", "what": "Pubblicare i lavori", "action": 1, "out": false },
+  { "name": "senza un posto il PC non ha un'uscita da mostrare", "task": "alfa-1", "where": "-", "what": "Pubblicare i lavori", "action": 0, "out": false },
+  { "name": "senza compito", "task": null, "where": "sito", "what": "Pubblicare i lavori", "action": 0, "out": false },
+  { "name": "un ok che non pubblica", "task": "alfa-1", "where": "qui", "what": "Rinominare la scheda", "action": 0, "out": false }
+ ]
+}

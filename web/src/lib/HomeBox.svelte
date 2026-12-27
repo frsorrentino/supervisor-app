@@ -6,6 +6,7 @@
   import type { State, Subagents, TimelinePage } from './contract'
   import SubagentsFold from './SubagentsFold.svelte'
   import { publishedRows } from './dash'
+  import { exitShow, exitTitle } from './uscita'
   import { groupsBySession, groupsByType, head, outcomes as outcomesOf, stillRows, waitingRows, workingRows, type OutcomeType, type WaitKind } from './kpi'
   import { fold as foldIn } from './motion'
   import { since } from './durations'
@@ -24,6 +25,10 @@
   // e si chiude col titolo, e su ogni voce le sue azioni: Apri (la release o il commit su GitHub, la web), Prove per una release,
   // Ricarica per una web pubblicata dopo quella aperta.
   const published = $derived(publishedRows(st.published_today))
+  // app-pubblica-avanzamento-27-12: ogni uscita in corso è una riga sottile in cima alle pubblicazioni di oggi; fra le cose che
+  // aspettano la persona non conta. Una già uscita ha anche la sua pubblicazione sotto, quindi nel numero c'è una volta.
+  const exits = $derived((st.exits ?? []).map(e => ({ e, s: exitShow(e, t.exitWords) })))
+  const pubN = $derived(published.length + exits.filter(x => x.s.tone !== 'ok').length)
   let pubOpen = $state(true)
   const running = Number(__APP_VERSION__?.split('.').pop() ?? 0)
 
@@ -109,10 +114,15 @@
     <div class="hero"><b class="n">{h.outcomes ?? '–'}</b>
       <p>{out ? t.boxOutcomesHead(out.red.length) : t.boxOutcomesLoading}</p></div>
     <button class="sec gh plain" aria-expanded={pubOpen} data-testid="esiti-pubblicazioni" onclick={() => (pubOpen = !pubOpen)}>
-      <span>{t.dashPublished}</span><i></i><small>{published.length}</small>
+      <span>{t.dashPublished}</span><i></i><small>{pubN}</small>
       <svg class="turn" class:up={pubOpen} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
     {#if pubOpen}<div class="fb" in:foldIn out:foldIn={{ ms: 150 }}><div class="foldin">
+      {#if exits.length}
+        <div class="card" data-testid="esiti-uscite">
+          {#each exits as x (x.e.task)}<p class="exit {x.s.tone}"><i aria-hidden="true"></i><span><b>{exitTitle(x.e)}</b> {x.s.text}</span></p>{/each}
+        </div>
+      {/if}
       {#if published.length}
         <div class="card">
           {#each published as p, i (i)}
@@ -131,7 +141,7 @@
             </div>
           {/each}
         </div>
-      {:else}<p class="note">{t.dashPublishedNone}</p>{/if}
+      {:else if !exits.length}<p class="note">{t.dashPublishedNone}</p>{/if}
     </div></div>{/if}
     {#if out}
       {#if out.red.length}
@@ -218,6 +228,11 @@
   .row { display: flex; gap: 10px; padding: 10px 0; width: 100%; text-align: left; color: var(--text); align-items: flex-start; border-top: 1px solid var(--line); }
   .row:first-child { border-top: 0; }
   .row:disabled { cursor: default; }
+  .exit { --c: var(--busy); display: flex; align-items: baseline; gap: 10px; padding: 8px 0; font-size: 14px; line-height: 20px; color: var(--text2); }
+  .exit.ok { --c: var(--good); } .exit.ko { --c: var(--gone); }
+  .exit + .exit { border-top: 1px solid var(--line); }
+  .exit i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .exit b { font-weight: 600; color: var(--text); margin-right: 4px; }
   .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 1px; }
   .ic.w { background: color-mix(in srgb, var(--wait) 18%, transparent); color: var(--wait); }
   .ic.b { background: color-mix(in srgb, var(--busy) 18%, transparent); color: var(--busy); }

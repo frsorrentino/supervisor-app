@@ -830,6 +830,17 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
 @Serializable data class RecapItem(val project: String, val done: String, val next: String? = null)
 @Serializable data class Recap(val date: String = "", val items: List<RecapItem> = emptyList())
 
+/**
+ * Contratto 1.185 (app-pubblica-avanzamento-27-12): a che punto è l'uscita di un ok che dice dove esce. `state` wait (niente ancora
+ * partito, `items` vuoto), run, ko (una ferma e nessuna in corso), ok (tutte, `end` l'ora dell'ultima; resta 10 minuti). `items` può
+ * crescere. `why`, solo su ko: il nome del primo passo fallito nel workflow.
+ */
+@Serializable data class ExitItem(val name: String, val state: String = "run", val at: Long = 0, val url: String? = null, val why: String? = null)
+@Serializable data class Exit(
+    val task: String, val short: String? = null, val session: String? = null, @SerialName("ok_at") val okAt: Long = 0, val state: String = "wait",
+    val end: Long? = null, val items: List<ExitItem> = emptyList(),
+)
+
 @Serializable data class State(
     val v: Int, val ts: Long, val host: String,
     /** Contratto 1.43: epoch s della pubblicazione (decimali ammessi); `ts` resta l'ora di raccolta. Null con un relay precedente. */
@@ -896,6 +907,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
     @SerialName("suggestions_7d") val suggestions7d: KpiSuggestions? = null,
     /** Contratto 1.173: le schede «Comando di root», in attesa, in esecuzione e chiuse da meno di un'ora; null con un relay precedente. */
     val root: List<RootRequest>? = null,
+    /** Contratto 1.185: le uscite in corso, dall'ok più recente, al massimo 6; assente quando non esce niente. */
+    val exits: List<Exit>? = null,
 )
 
 /**

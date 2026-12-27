@@ -283,9 +283,14 @@ fun SceltaAperta(
     item: WaitItem, rows: List<Pair<Int, String>>,
     /** app-allegati-carta-27-11: il + degli allegati nel campo di un tasto; null senza un relay che li accetta. */
     attach: CardAttach? = null,
+    /** app-pubblica-avanzamento-27-12: a che punto è l'uscita della scelta fatta, al posto del suo tasto; [went] se è partita da qui. */
+    exit: it.pixelbox.cmwatch.rules.Uscita.Show? = null, went: Boolean = false,
     onSend: (Int, String?) -> Unit,
 ) {
-    var sent by rememberSaveable(item.id) { mutableStateOf<Int?>(null) }
+    var sent by rememberSaveable(item.id) { mutableStateOf(if (went) TieniPremuto.holdIndex(item) else null) }
+    // Il PC non ha preso l'ok: il tasto torna da premere.
+    var gone by remember(item.id) { mutableStateOf(went) }
+    LaunchedEffect(went) { if (gone && !went) sent = null; gone = went }
     var writing by rememberSaveable(item.id) { mutableStateOf<Int?>(null) }
     var written by rememberSaveable(item.id) { mutableStateOf("") }
     // app-allegati-carta-27-11: gli allegati del campo, mentre partono (`busy`) e il motivo se non sono arrivati (`failed`).
@@ -384,24 +389,27 @@ fun SceltaAperta(
                 ) { Text("+${o.images.size - 1}", style = V3.Name.copy(fontSize = 13.sp), modifier = Modifier.testTag("scelta-altre-${o.letter}")) }
             }
         }
+        fun barOf(o: Scelta.Opt) = exit != null && ((out.state == Scelta.State.CHOSEN && out.letter == o.letter) || (went && o.action != null && o.action == sent))
         @Composable fun button(o: Scelta.Opt, modifier: Modifier = Modifier) {
             val chosen = out.state == Scelta.State.CHOSEN && out.letter == o.letter
             val act = o.action
-            if (act != null && act == hold) Box(modifier.testTag("scelta-scegli-${o.letter}")) {
+            val mine = went && act != null && act == sent
+            if (barOf(o)) UscitaBar(exit!!, born = went, modifier = modifier)
+            else if (!mine && act != null && act == hold) Box(modifier.testTag("scelta-scegli-${o.letter}")) {
                 HoldButton(
                     stringResource(R.string.hold_publish), onDone = { tap(act) }, holdMs = TieniPremuto.holdMs(TieniPremuto.Place.PUBBLICA), tone = HoldTone.AMBER,
                     icon = Icons.Outlined.RocketLaunch, a11y = stringResource(R.string.hold_publish) + ": " + listOf(o.letter, o.name).filter { x -> x.isNotEmpty() }.joinToString(" "),
                     said = stringResource(R.string.hold_said_publish), enabled = sent == null || sent == act,
                 )
-            } else if (act != null && TieniPremuto.placeOf(item, act) == TieniPremuto.Place.APPROVA && acts.getOrNull(act)?.textField == null) Box(modifier.testTag("scelta-scegli-${o.letter}")) {
+            } else if (!mine && act != null && TieniPremuto.placeOf(item, act) == TieniPremuto.Place.APPROVA && acts.getOrNull(act)?.textField == null) Box(modifier.testTag("scelta-scegli-${o.letter}")) {
                 HoldButton(
                     stringResource(R.string.scelta_pick, o.letter), onDone = { tap(act) }, modifier = modifier, mode = TieniPremuto.Mode.TAP,
                     tone = if (o.recommended && writing == null) HoldTone.AMBER else HoldTone.GREY, form = HoldForm.KEY,
                     said = stringResource(R.string.hold_said_ok), on = sent == act, enabled = sent == null,
                 )
-            } else if (act != null) Box(modifier.testTag("scelta-scegli-${o.letter}")) {
+            } else if (!mine && act != null) Box(modifier.testTag("scelta-scegli-${o.letter}")) {
                 ChoiceButton(stringResource(R.string.scelta_pick, o.letter), filled = o.recommended && writing == null, done = sent == act, enabled = sent == null, modifier = modifier) { tap(act) }
-            } else if (chosen) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            } else if (chosen || mine) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Rounded.Check, null, tint = V3.Good, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.scelta_picked), style = V3.Name.copy(fontSize = 15.sp, color = V3.Good))
             }
@@ -447,16 +455,17 @@ fun SceltaAperta(
                 }
                 c.options.forEachIndexed { i, o ->
                     val dim = out.state == Scelta.State.CHOSEN && out.letter != null && out.letter != o.letter
+                    val below = barOf(o) || (o.action != null && o.action == hold)
                     if (hasPics || i > 0) Rule()
                     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("scelta-opzione-${o.letter}")) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(o.letter, style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = V3.Tx2), modifier = Modifier.width(26.dp))
                             nameOf(o, dim, Modifier.weight(1f))
-                            // La pillola da tenere premuto non sta accanto al nome: prende la riga intera sotto.
-                            if (o.action == null || o.action != hold) button(o)
+                            // La pillola da tenere premuto non sta accanto al nome: prende la riga intera sotto, e così il tasto dell'uscita.
+                            if (!below) button(o)
                         }
                         o.line?.let { LongText(it, Modifier.padding(start = 36.dp, top = 2.dp), style = V3.Body.copy(fontSize = 15.sp, color = V3.Tx2)) }
-                        if (o.action != null && o.action == hold) button(o, Modifier.fillMaxWidth().padding(top = 10.dp))
+                        if (below) button(o, Modifier.fillMaxWidth().padding(top = 10.dp))
                         o.docs.forEach { f -> WaitDoc(f, Modifier.padding(start = 36.dp)) }
                     }
                 }

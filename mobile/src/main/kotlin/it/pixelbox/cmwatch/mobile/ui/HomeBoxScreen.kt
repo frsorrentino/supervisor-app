@@ -197,6 +197,11 @@ fun HomeBoxScreen(box: HomeBox, state: State, page: TimelinePage?, now: Long, on
                     }
                     BoxHero(out?.settled?.toString() ?: "–", null, head)
                 }
+                // app-pubblica-avanzamento-27-12: le uscite in corso, una riga l'una.
+                state.exits?.takeIf { it.isNotEmpty() }?.let { exits ->
+                    item("exits-head") { BoxSection(stringResource(R.string.box_exits), exits.size.toString(), Cm.text2) }
+                    item("exits") { BoxCard { exits.forEachIndexed { i, e -> if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Cm.line)); ExitRow(e) } } }
+                }
                 if (out != null) {
                     if (out.red.isNotEmpty()) {
                         item("red-head") { BoxSection(stringResource(R.string.box_red), out.red.size.toString(), Cm.gone) }

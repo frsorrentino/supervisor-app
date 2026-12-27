@@ -2520,4 +2520,29 @@ It starts at your last message to the master.</string>
     <string name="works_video_s">%1$s, %2$d s</string>
     <plurals name="works_more_files"><item quantity="one">One more file</item><item quantity="other">%1$d more files</item></plurals>
     <string name="watch_more">Older files</string>
+    <!-- app-pubblica-avanzamento-27-12: il tasto «Pubblica» dopo l'ok; le stesse parole di uscita-cases.json. -->
+    <string name="exit_site">website</string>
+    <string name="exit_phone">phone</string>
+    <string name="exit_the_site">the website</string>
+    <string name="exit_the_phone">the phone</string>
+    <string name="exit_the_release">%s</string>
+    <string name="exit_and">" and "</string>
+    <string name="exit_soon">Ok given, about to go out</string>
+    <string name="exit_going">Going out</string>
+    <string name="exit_going_to">Going out: %s</string>
+    <string name="exit_out">%s is out</string>
+    <string name="exit_out_f">%s is out</string>
+    <string name="exit_out_many">%s are out</string>
+    <string name="exit_left">%s to go</string>
+    <string name="exit_left_many">%s to go</string>
+    <string name="exit_stop">%s stopped</string>
+    <string name="exit_stop_f">%s stopped</string>
+    <string name="exit_stop_many">%s stopped</string>
+    <string name="exit_red_tests">red tests</string>
+    <string name="exit_all_out">Out: %s</string>
+    <string name="exit_all_out_bare">Out</string>
+    <string name="exit_stays">%s is fine.</string>
+    <string name="exit_stay_many">%s are fine.</string>
+    <string name="exit_fixes">The session fixes it and starts again by itself.</string>
+    <string name="box_exits">GOING OUT</string>
 </resources>

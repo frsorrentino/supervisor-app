@@ -7,12 +7,14 @@
   import CinqueMinuti from './CinqueMinuti.svelte'
   import DaProvare from './DaProvare.svelte'
   import SceltaAperta from './SceltaAperta.svelte'
+  import UscitaBar from './UscitaBar.svelte'
+  import { exitOf, exitShow, followsExit, waitingExit } from './uscita'
   import AttesaFiles from './AttesaFiles.svelte'
   import LongText from './LongText.svelte'
   import CardAttach from './CardAttach.svelte'
   import { revoke, type Allegato, type CardFiles } from './allegatiCarta'
   import { untrack } from 'svelte'
-  import type { CmdResult, DecisionItem, State, WaitAction, WaitFile, WaitItem } from './contract'
+  import type { CmdResult, DecisionItem, Exit, State, WaitAction, WaitFile, WaitItem } from './contract'
   import { isChoice, outcomeOf } from './scelta'
   import { lang, locale } from './lang'
   import { decodeWait, decodeWaits, readPage } from './decideDecode'
@@ -52,13 +54,16 @@
   // resto (da dove viene, i file, com'è finita); un segno piccolo finché arriva. Oltre 10 s dice che il PC è lento, con Riprova e
   // Apri la sessione. Una lettura fallita ha Riprova. Stessa forma per una voce aperta da link e da elenco.
   let full = $state<WaitItem | null>(null), fetched = $state<WaitItem[] | null>(null), failed = $state(false), gone = $state(false), slow = $state(false), tries = $state(0)
-  const item = $derived(waitShown(id, full, waits.items, gone))
+  // app-pubblica-avanzamento-27-12: la carta com'era quando è partito «Pubblica» e l'ora dell'ok; la scheda resta aperta e il tasto dice
+  // a che punto è l'uscita. La voce esce subito dagli elenchi, perciò la scheda tiene la sua copia.
+  let held = $state.raw<WaitItem | null>(null), sentAt = $state<number | null>(null), wentOut = $state.raw<Exit | null>(null)
+  const item = $derived(held ?? waitShown(id, full, waits.items, gone))
   // La carta mostrata può avere un id diverso da quello chiesto (un giro dopo, o `replaced_from`): fuori dalle altre anche per card_id.
   const others = $derived((fetched ?? waits.items).filter(x => x.id !== id && x.id !== item?.id && !(item?.card_id && x.card_id === item.card_id)))
   const mark = $derived(waitLoad(full != null, failed, gone, slow))
   $effect(() => {
     const want = id, n = tries
-    full = null; failed = false; gone = false; slow = false; sent = null; writing = null; written = ''; silenceSet = null; silenceBusy = false; silenceErr = null
+    full = null; failed = false; gone = false; slow = false; sent = null; held = null; sentAt = null; wentOut = null; writing = null; written = ''; silenceSet = null; silenceBusy = false; silenceErr = null
     untrack(() => revoke(picked)); picked = []; busy = false; upErr = null
     const timer = setTimeout(() => { if (want === id && n === tries && full == null) slow = true }, 10_000)
     void run({ ...newCmd('attesa', null, want), archive: true }).then(r => {
@@ -111,7 +116,17 @@
     const c = cmdOf(a, a.text_field ? text : null, alsoIds(w))
     // La voce esce subito da ogni vista (app-riall-1-dati-16-11); se il PC rifiuta, torna.
     markAnswered(w.id)
-    void run({ ...newCmd(c.op as Parameters<typeof newCmd>[0], c.session ?? null, c.arg ?? null), ...c } as ReturnType<typeof newCmd>).then(r => { if (!r?.ok && !waitGone(r?.text)) markAnswered(w.id, false); onAnswered(w) })
+    const stays = followsExit(w, i), want = id
+    if (stays) { held = w; sentAt = now }
+    void run({ ...newCmd(c.op as Parameters<typeof newCmd>[0], c.session ?? null, c.arg ?? null), ...c } as ReturnType<typeof newCmd>).then(r => {
+      if (!r?.ok && !waitGone(r?.text)) {
+        markAnswered(w.id, false)
+        // Il PC non ha preso l'ok: il tasto torna da premere, col motivo nell'avviso di `run`.
+        if (stays && want === id) { held = null; sentAt = null; sent = null }
+      }
+      onAnswered(w)
+    })
+    if (stays) return null
     const what = sentWhat(a.label, a.text_field ? text : null), to = typeof c.session === 'string' ? c.session : null
     // app-tieni-premuto-28-11: dopo un ok a un tocco la carta esce a spunta disegnata, non subito, così il cerchio verde si vede.
     if (wait > 0) setTimeout(() => onSent(w, what, to), wait); else onSent(w, what, to)
@@ -123,10 +138,22 @@
   // Una scheda che non aspetta più (dall'archivio): la testata dice com'è finita e quando, non da quanto aspetta.
   const out = $derived(item ? outcomeOf(item) : null)
   const choice = $derived(!!item && !legacy && isChoice(item))
+  // L'uscita di questo ok, anche riaprendo la scheda dall'archivio; quella finita resta detta finché la scheda è aperta, dopo che il PC
+  // l'ha tolta (10 minuti). Senza una voce del PC entro due minuti la scheda dice com'è finita la carta, come prima.
+  const okAt = $derived(sentAt ?? (out && (out.state === 'approved' || out.state === 'chosen') ? out.at : null))
+  const going = $derived(okAt == null ? null : exitOf(st.exits, item?.task, okAt))
+  $effect(() => { if (going?.state === 'ok') wentOut = going })
+  const bar = $derived.by(() => {
+    const e = going ?? wentOut
+    if (e) return exitShow(e, t.exitWords)
+    return waitingExit(sentAt, now) ? exitShow({ task: '', ok_at: 0, state: 'wait', items: [] }, t.exitWords) : null
+  })
+  const ended = $derived(sentAt != null ? (choice ? 'chosen' : 'approved') : out && out.state !== 'open' ? out.state : null)
   const answeredAt = $derived.by(() => {
-    if (!out || out.state === 'open' || !out.at) return null
-    const d = new Date(out.at * 1000), hm = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
-    return [t.sceltaAnswered(d.toDateString() === new Date().toDateString() ? t.sceltaToday(hm) : t.sceltaOn(`${d.getDate()}/${d.getMonth() + 1}`, hm)), out.by].filter(Boolean).join(' · ')
+    const at = sentAt ?? (out && out.state !== 'open' ? out.at : null)
+    if (!at) return null
+    const d = new Date(at * 1000), hm = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    return [t.sceltaAnswered(d.toDateString() === new Date().toDateString() ? t.sceltaToday(hm) : t.sceltaOn(`${d.getDate()}/${d.getMonth() + 1}`, hm)), out?.by].filter(Boolean).join(' · ')
   })
   // app-silenzio-assenso-23-11 (variante A, Franz 23/11 18:52; contratto 1.159): sulle carte di ok e di prova, mai su una scelta né
   // sulla produzione, il tasto tonale «Dai per risolto se tace» mette la scadenza di 3 giorni (op `silence`). Messa, il tasto lascia
@@ -161,20 +188,20 @@
         <button class="lk" onclick={retry}>{t.tiAspettaRetry}</button>{#if w.session}<button class="lk" onclick={() => onSession(w.session!)}>{t.tiAspettaOpenSession}</button>{/if}{/if}
     </div>
   {/if}
-  <TiAspetta {page} {now} {wide} {onBack} {onHome} stack={choice} title={out && out.state !== 'open' ? t.sceltaDone[out.state] : null} sub={out && out.state !== 'open' ? answeredAt ?? '' : null} onOther={onOpenWait} onJump={(s) => { if (s.entry) onJump(s.session, s.entry, w.msg?.session_id ?? null) }}>
+  <TiAspetta {page} {now} {wide} {onBack} {onHome} stack={choice} title={ended ? t.sceltaDone[ended] : null} sub={ended ? answeredAt ?? '' : null} onOther={onOpenWait} onJump={(s) => { if (s.entry) onJump(s.session, s.entry, w.msg?.session_id ?? null) }}>
     {#snippet card()}
       {#if legacy && item.kind === 'prova'}
         <DaProvare {run} only={(p) => p.wid === w.id} {onScreen} {onFiles} share={st.share} />
       {:else if legacy && w.type === 'carta'}
         <CinqueMinuti rows allOpen only={(g) => g.items.some(i => i.wid === w.id)} {st} {run} onApprove={(task, note, choice) => { onApprove(task, note, choice); onSent(w, sentWhat(choice || t.approve, note), null) }} onDone={(i) => { onDone(i); onSent(w, t.tiAspettaDone, null) }} {onAsk} />
       {:else if choice}
-        <SceltaAperta item={w} rows={rows(w)} {sent} onSend={(i, text, files) => send(i, text, files, waitOf(w, i))} {onFile} {share} />
+        <SceltaAperta item={w} rows={rows(w)} {sent} onSend={(i, text, files) => send(i, text, files, waitOf(w, i))} {onFile} {share} exit={bar} went={sentAt != null} />
       {:else}
         {@const acts = w.actions ?? []}
         <!-- app-tieni-premuto-28-11: l'ok di una carta che pubblica (tieniPremuto.holdIndex) lascia l'elenco e diventa il tasto ambra da
              tenere premuto 1,5 s, in fondo alla carta; gli altri tasti restano com'erano. -->
         {@const hold = holdIndex(w)}
-        <div class="wc" data-testid="ti-aspetta-carta">
+        <div class="wc" class:over={sentAt != null || !!bar} data-testid="ti-aspetta-carta">
           <p class="k">{w.label_text}{#if w.card?.deploy}<span class="tag">{t.tiAspettaProduction}</span>{/if}</p>
           <!-- app-play-lettura-ovunque-27-11: titolo, domanda, consiglio, ogni riga della carta ed esito col ▶ accanto, se vanno oltre una riga. -->
           {#if w.title && w.title !== w.text}<div class="ttl"><LongText text={w.title} /></div>{/if}
@@ -202,7 +229,9 @@
               {#if silenceKey}<button class="pill sil" disabled={silenceBusy} data-testid="ti-aspetta-silenzio" onclick={() => silence(true)}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{silenceBusy ? t.silenceSending : t.silenceKey}</button>{/if}
             </div>
           {/if}
-          {#if hold != null}
+          {#if sentAt != null && bar}<div class="pub"><UscitaBar show={bar} born /></div>
+          {:else if sentAt != null}<p class="note">{t.sceltaDone.approved}</p>
+          {:else if hold != null}
             <!-- Tenuto 1,5 s parte l'ok (la scelta consigliata o il pieno), poi la carta esce; il lettore di schermo sente anche cosa sceglie. -->
             <div class="pub"><HoldButton tone="amber" ms={holdMs('pubblica')} icon={HOLD_ICON.rocket} label={t.holdPublish} aria={`${t.holdPublish}: ${acts[hold].label}`} said={t.holdSaidPublish} disabled={sent != null && sent !== hold} testid="ti-aspetta-pubblica" onDone={() => go(hold!, acts[hold!])} /></div>
           {/if}
@@ -223,7 +252,8 @@
               <button class="pill" disabled={busy} onclick={() => (writing = null)}>{t.cancel}</button>
             </div>
           {/if}
-          {#if !acts.length}<div class="note"><LongText text={out && out.state !== 'open' ? [out.state === 'chosen' ? t.sceltaChosen(out.letter, out.name) : t.sceltaDone[out.state], out.reason].filter(Boolean).join(': ') : t.tiAspettaByMaster} /></div>{/if}
+          {#if !acts.length && bar}<div class="pub"><UscitaBar show={bar} /></div>
+          {:else if !acts.length}<div class="note"><LongText text={out && out.state !== 'open' ? [out.state === 'chosen' ? t.sceltaChosen(out.letter, out.name) : t.sceltaDone[out.state], out.reason].filter(Boolean).join(': ') : t.tiAspettaByMaster} /></div>{/if}
         </div>
       {/if}
     {/snippet}
@@ -241,6 +271,7 @@
 
 <style>
   .wc { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--s1); border: 1px solid color-mix(in srgb, var(--wait) 45%, transparent); }
+  .wc.over { border-color: var(--line); }
   .k { font: 600 12px var(--sans, inherit); letter-spacing: .08em; text-transform: uppercase; color: var(--tx3); }
   .q { font-size: 16px; line-height: 23px; white-space: pre-wrap; }
   .adv { font-size: 15px; line-height: 22px; color: var(--wait); overflow-wrap: anywhere; }

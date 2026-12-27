@@ -223,9 +223,14 @@ fun WaitCardBody(
     attach: CardAttach? = null,
     /** Solo per i test: il campo del tasto [writingAt] già aperto, con questi allegati. */
     writingAt: Int? = null, filesAt: List<android.net.Uri> = emptyList(),
+    /** app-pubblica-avanzamento-27-12: a che punto è l'uscita, al posto del tasto; [went] se l'ok è partito da questa scheda. */
+    exit: it.pixelbox.cmwatch.rules.Uscita.Show? = null, went: Boolean = false,
     onSend: (it.pixelbox.cmwatch.contract.WaitAction, String?) -> Unit,
 ) {
-    var sent by androidx.compose.runtime.saveable.rememberSaveable(item.id) { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    var sent by androidx.compose.runtime.saveable.rememberSaveable(item.id) { androidx.compose.runtime.mutableStateOf(if (went) TieniPremuto.holdIndex(item) else null) }
+    // Il PC non ha preso l'ok: il tasto torna da premere.
+    var gone by remember(item.id) { mutableStateOf(went) }
+    androidx.compose.runtime.LaunchedEffect(went) { if (gone && !went) sent = null; gone = went }
     var writing by androidx.compose.runtime.saveable.rememberSaveable(item.id) { androidx.compose.runtime.mutableStateOf(writingAt) }
     var written by androidx.compose.runtime.saveable.rememberSaveable(item.id) { androidx.compose.runtime.mutableStateOf("") }
     // app-allegati-carta-27-11: gli allegati del campo, mentre partono (`busy`) e il motivo se non sono arrivati (`failed`).
@@ -259,7 +264,7 @@ fun WaitCardBody(
     }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, V3.Wait.copy(alpha = 0.45f), shape).padding(14.dp).testTag("ti-aspetta-carta"),
+        Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, if (went || exit != null) V3.Line else V3.Wait.copy(alpha = 0.45f), shape).padding(14.dp).testTag("ti-aspetta-carta"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -328,7 +333,9 @@ fun WaitCardBody(
             // Il silenzio assenso accanto ai tasti; a 360 dp va sotto, intero. La riga con la data prende la fila intera.
             if (onSilence != null) SilenceBlock(item, ops, now, sent == null, onSilence)
         }
-        hold?.let { h ->
+        if (went && exit != null) UscitaBar(exit, born = true, modifier = Modifier.padding(top = 4.dp))
+        else if (went) Text(stringResource(R.string.scelta_approved), style = V3.Small)
+        else hold?.let { h ->
             val a = actions[h]
             HoldButton(
                 stringResource(R.string.hold_publish), onDone = { go(h, a) }, modifier = Modifier.padding(top = 4.dp),
@@ -355,7 +362,8 @@ fun WaitCardBody(
             }
         }
         // Dall'archivio (contratto 1.137) una scheda che non aspetta più dice com'è finita; senza tasti e ancora aperta, la fa la master.
-        if (actions.isEmpty()) {
+        if (actions.isEmpty() && exit != null) UscitaBar(exit)
+        else if (actions.isEmpty()) {
             val o = it.pixelbox.cmwatch.rules.Scelta.outcomeOf(item)
             val said = when (o.state) {
                 it.pixelbox.cmwatch.rules.Scelta.State.OPEN -> stringResource(R.string.ti_aspetta_by_master)

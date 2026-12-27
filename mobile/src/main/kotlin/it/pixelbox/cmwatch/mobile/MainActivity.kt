@@ -2313,8 +2313,10 @@ class MainActivity : ComponentActivity() {
         val waitPage: @Composable (String, Boolean) -> Unit = { wid, wideNow ->
             // app-attesa-caricamento-17-11: subito la voce che l'app ha già nell'elenco; i dettagli del PC arrivano dopo.
             val full = waitItem?.takeIf { x -> x.id == wid }
-            val item = it.pixelbox.cmwatch.rules.TiAspetta.waitShown(wid, full, waitOthers, waitGone)
-            val mark = it.pixelbox.cmwatch.rules.TiAspetta.waitLoad(full != null, waitFailed, waitGone, waitSlow)
+            // app-pubblica-avanzamento-27-12: dopo «Pubblica» la scheda resta, con la voce com'era.
+            val pub = it.pixelbox.cmwatch.mobile.ui.rememberExitWatch(wid)
+            val item = pub.held ?: it.pixelbox.cmwatch.rules.TiAspetta.waitShown(wid, full, waitOthers, waitGone)
+            val mark = if (pub.went) null else it.pixelbox.cmwatch.rules.TiAspetta.waitLoad(full != null, waitFailed, waitGone, waitSlow)
             // app-attesa-dopo-scelta-17-11: fuori dalla scheda verso la home, chiuse le pagine sotto (la coda «Ti aspettano» restava vuota).
             val home = { waitOpen = null; settingsOpen = false; searchOpen = false; queueOpen = false; boxOpen = null; tab = StartRoute.Tab.OVERVIEW; open = null }
             // Dopo una risposta una riga con quello che è partito e a chi, poi la sessione della voce, o la home (TiAspetta.afterAnswer).
@@ -2329,12 +2331,14 @@ class MainActivity : ComponentActivity() {
             val send: (it.pixelbox.cmwatch.contract.WaitAction, String?) -> Unit = { a, written ->
                 // app-riall-1-dati-16-11: la voce esce subito da ogni vista; se il PC rifiuta, torna.
                 item?.let { x -> perTeSent[x.id] = true }
+                val stays = item != null && it.pixelbox.cmwatch.rules.Uscita.follows(item, item.actions.orEmpty().indexOf(a))
+                if (item != null && stays) pub.start(item, now)
                 scope.launch {
                     val sentId = runCatching { app.repo.commandOf(a, written, item?.let(it.pixelbox.cmwatch.rules.TiAspetta::alsoIds).orEmpty()) }.getOrNull()
-                    if (sentId == null) item?.let { x -> perTeSent.remove(x.id) }
+                    if (sentId == null) { item?.let { x -> perTeSent.remove(x.id) }; pub.stop() }
                     if (sentId != null && item != null) {
                         val res = kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(sentId) }[sentId] }
-                        if (res?.ok != true) perTeSent.remove(item.id)
+                        if (res?.ok != true) { perTeSent.remove(item.id); pub.stop() }
                         waitRefresh { w -> w.id == item.id || (item.cardId != null && w.cardId == item.cardId) }
                     }
                 }
@@ -2343,7 +2347,7 @@ class MainActivity : ComponentActivity() {
                 // app-tieni-premuto-28-11: dopo un ok o un Va a un tocco la carta esce a spunta disegnata (LEAVE_MS), non subito.
                 val tap = item?.let { x -> x.actions?.indexOf(a)?.takeIf { i -> i >= 0 }?.let { i -> it.pixelbox.cmwatch.rules.TieniPremuto.placeOf(x, i) } }
                     ?.let { p -> it.pixelbox.cmwatch.rules.TieniPremuto.modeOf(p) == it.pixelbox.cmwatch.rules.TieniPremuto.Mode.TAP } == true
-                if (tap) scope.launch { kotlinx.coroutines.delay(it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS); leave(what, to) } else leave(what, to)
+                if (stays) Unit else if (tap) scope.launch { kotlinx.coroutines.delay(it.pixelbox.cmwatch.rules.TieniPremuto.LEAVE_MS); leave(what, to) } else leave(what, to)
             }
             // Contratto 1.159 (app-silenzio-assenso-23-11): «Dai per risolto se tace» e «Annulla» mandano l'op `silence` sul compito della
             // voce e aspettano l'esito; poi la voce si rilegge, così Per te e Dalla master hanno la data.
@@ -2356,7 +2360,9 @@ class MainActivity : ComponentActivity() {
             } }
             val choice = item != null && item.actions != null && it.pixelbox.cmwatch.rules.Scelta.isChoice(item)
             val outcome = item?.let { x -> it.pixelbox.cmwatch.rules.Scelta.outcomeOf(x) }
-            val doneTitle = when (outcome?.state) {
+            val bar = pub.bar(item, state?.exits, now)
+            val sentTitle = pub.title(choice)
+            val doneTitle = sentTitle?.first ?: when (outcome?.state) {
                 null, it.pixelbox.cmwatch.rules.Scelta.State.OPEN -> null
                 it.pixelbox.cmwatch.rules.Scelta.State.CHOSEN -> getString(R.string.scelta_done_chosen)
                 it.pixelbox.cmwatch.rules.Scelta.State.APPROVED -> getString(R.string.scelta_approved)
@@ -2364,7 +2370,7 @@ class MainActivity : ComponentActivity() {
                 it.pixelbox.cmwatch.rules.Scelta.State.CLOSED -> getString(R.string.scelta_closed)
                 it.pixelbox.cmwatch.rules.Scelta.State.SILENCE -> getString(R.string.scelta_done_silence)
             }
-            val doneSub = if (doneTitle == null) null else outcome?.at?.let { at -> listOfNotNull(getString(R.string.scelta_answered, it.pixelbox.cmwatch.mobile.ui.sceltaWhen(at)), outcome.by).joinToString(" · ") } ?: ""
+            val doneSub = if (doneTitle == null) null else sentTitle?.second ?: outcome?.at?.let { at -> listOfNotNull(getString(R.string.scelta_answered, it.pixelbox.cmwatch.mobile.ui.sceltaWhen(at)), outcome.by).joinToString(" · ") } ?: ""
             androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalWaitFiles provides waitFiles()) { run {
                 if (item == null) it.pixelbox.cmwatch.mobile.ui.TiAspettaEmpty(
                     getString(if (waitGone) R.string.ti_aspetta_gone else if (waitFailed) R.string.ti_aspetta_failed else if (waitSlow) R.string.ti_aspetta_slow else R.string.ti_aspetta_loading),
@@ -2398,12 +2404,12 @@ class MainActivity : ComponentActivity() {
                     val attachHere = cardAttach(item.session, item.task, item.title?.takeIf { t -> t.isNotBlank() } ?: item.text)
                     when {
                         // Contratto 1.137: una scelta ha la sua scheda, con le immagini delle opzioni, «Nessuna, rifare» e i giri.
-                        choice -> it.pixelbox.cmwatch.mobile.ui.SceltaAperta(item, it.pixelbox.cmwatch.mobile.ui.waitRows(item), attach = attachHere) { i, written -> item.actions?.getOrNull(i)?.let { a -> send(a, written) } }
-                        item.actions != null -> it.pixelbox.cmwatch.mobile.ui.WaitCardBody(item, state?.ops, now, silence, attach = attachHere, onSend = send)
+                        choice -> it.pixelbox.cmwatch.mobile.ui.SceltaAperta(item, it.pixelbox.cmwatch.mobile.ui.waitRows(item), attach = attachHere, exit = bar, went = pub.went) { i, written -> item.actions?.getOrNull(i)?.let { a -> send(a, written) } }
+                        item.actions != null -> it.pixelbox.cmwatch.mobile.ui.WaitCardBody(item, state?.ops, now, silence, attach = attachHere, exit = bar, went = pub.went, onSend = send)
                         groups.isNotEmpty() -> it.pixelbox.cmwatch.mobile.ui.SessionDecisions(groups, answer.two(decApprove), answer.one(decDone), answer.one(decNotNow), answer.two(decDrop), decAsk)
                         prove != null -> it.pixelbox.cmwatch.mobile.ui.DaProvareBody(prove, { tag -> app.updater.buildOf(tag) }, answer.taken<String> { ids -> proveOkRun(ids) }, answer.taken(proveKo), goScreen, attach = proveAttach)
                         // Contratto 1.131: i tasti del relay, ognuno col suo comando già pronto.
-                        else -> it.pixelbox.cmwatch.mobile.ui.WaitCardBody(item, state?.ops, now, silence, attach = attachHere, onSend = send)
+                        else -> it.pixelbox.cmwatch.mobile.ui.WaitCardBody(item, state?.ops, now, silence, attach = attachHere, exit = bar, went = pub.went, onSend = send)
                     }
                 }
             } }

@@ -550,6 +550,8 @@ const it = {
   menuNoSaveSub: 'Senza handoff, con 5 s per annullare',
   // app-chiudi-senza-salvare-07-12 (Franz 07/12 12:16): il rosso da tenere premuto chiude senza salvare, «Salva e chiudi» è una voce a un tocco.
   holdCloseNoSave: 'Tieni premuto: chiudi senza salvare', menuSaveSub: 'Con handoff, poi si chiude',
+  /** app-pubblica-avanzamento-27-12: le parole del tasto dopo «Pubblica» (uscita.ts). */
+  exitWords: { site: 'sito', phone: 'telefono', theSite: 'il sito', thePhone: 'il telefono', theRelease: 'la %s', and: ' e ', soon: 'Ok dato, sta per uscire', going: 'In uscita', goingTo: 'In uscita: %s', out: '%s uscito', outF: '%s uscita', outMany: '%s usciti', left: 'manca %s', leftMany: 'mancano %s', stop: '%s fermo', stopF: '%s ferma', stopMany: '%s fermi', redTests: 'prove rosse', allOut: 'Uscita, %s', allOutBare: 'Uscita', stays: '%s è a posto.', stayMany: '%s sono a posto.', fixes: 'La sessione corregge e riparte da sola.' },
   holdClose: 'Tieni premuto per chiudere', holdRestart: 'Tieni premuto per ripartire', holdPublish: 'Tieni premuto per pubblicare',
   holdEarly: 'Lasciato prima: non parte niente', holdSaidClose: (n: string) => `Chiusura di ${n} partita`, holdSaidRestart: (n: string) => `${n}: handoff in scrittura, poi /clear`,
   holdSaidPublish: 'Pubblicazione partita', holdSaidOk: 'Mandato',
@@ -1164,6 +1166,8 @@ const en: typeof it = {
   openInSupervisor: 'Open in supervisor', openInSupervisorHint: 'Right click or long press: the link in Claude',
   menuNoSaveSub: 'No handoff, with 5 s to undo',
   holdCloseNoSave: 'Hold to close without saving', menuSaveSub: 'With handoff, then it closes',
+  /** app-pubblica-avanzamento-27-12: le parole del tasto dopo «Pubblica» (uscita.ts). */
+  exitWords: { site: 'website', phone: 'phone', theSite: 'the website', thePhone: 'the phone', theRelease: '%s', and: ' and ', soon: 'Ok given, about to go out', going: 'Going out', goingTo: 'Going out: %s', out: '%s is out', outF: '%s is out', outMany: '%s are out', left: '%s to go', leftMany: '%s to go', stop: '%s stopped', stopF: '%s stopped', stopMany: '%s stopped', redTests: 'red tests', allOut: 'Out: %s', allOutBare: 'Out', stays: '%s is fine.', stayMany: '%s are fine.', fixes: 'The session fixes it and starts again by itself.' },
   holdClose: 'Hold to close', holdRestart: 'Hold to restart', holdPublish: 'Hold to publish',
   holdEarly: 'Let go too early: nothing was sent', holdSaidClose: (n: string) => `Closing ${n}`, holdSaidRestart: (n: string) => `${n}: writing the handoff, then /clear`,
   holdSaidPublish: 'Publishing started', holdSaidOk: 'Sent',
