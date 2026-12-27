@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { ResultsPage, WorksPage } from './contract'
 import { DemoTransport } from './demoTransport'
 import LavoriAree from './LavoriAree.svelte'
-import { mode, rows, unseenWork } from './lavoriAree'
+import { head, looks, mode, rows, tally, unseenArea, unseenWork } from './lavoriAree'
+import { quanti } from './lavoriTesti'
 import { newCmd } from './transport'
 import { t } from './t'
 
@@ -58,21 +59,43 @@ describe('app-lavori-per-aree-27-12: i lavori della sessione', () => {
     expect(p.entries.some(e => e.id === p.anchor)).toBe(true)
   })
 
-  it('una riga per area nell’ordine del PC, aperta quella del lavoro in corso', async () => {
-    const p = await works(demo(), 'storefront'), b = html(p)
-    expect(ids(b, 'area-')).toEqual(p.areas!.map(a => a.name))
-    expect(ids(b, 'lavoro-(?!dett|file|chat)')).toEqual(rows(p, p.areas![1].name).works.map(w => w.id))
+  // app-lavori-aspetto-27-12 (Franz 27/12 21:13, «Griglia»).
+  const LIST = 'lavoro-(?!dett|file|chat|mini|attesa)'
+  it('all’apertura le aree sono tutte chiuse, le vive prima e le finite in fondo', async () => {
+    const p = await works(demo(), 'storefront'), b = html(p), l = looks(p)
+    expect(ids(b, 'area-')).toEqual([...l.grid, ...l.rows])
+    expect(ids(b, 'finita-')).toEqual(l.over)
+    expect(ids(b, LIST)).toEqual([])
     expect(b).toContain(t.worksFiles)
+    expect(b).toContain(t.worksTotal(p.counts.done, p.works.length))
+  })
+  it('in alto il lavoro in corso, poi il primo della fila e quanti altri', async () => {
+    const p = await works(demo(), 'storefront'), b = html(p), h = head(p, 1)
+    expect(b).toMatch(new RegExp(`data-testid="lavori-ora".*${h.now!.short}`, 's'))
+    expect(b).toMatch(new RegExp(`data-testid="lavori-poi".*${h.next[0].short}.*${t.worksOthers(tally(p, null).queue - 1)}`, 's'))
+    const none = html({ ...p, works: p.works.filter(w => w.state === 'done') })
+    expect(none).not.toContain('lavori-ora'); expect(none).not.toContain('lavori-poi')
+  })
+  it('chi ascolta sente nome e conteggi; le fermate sono decorative', async () => {
+    const p = await works(demo(), 'storefront'), b = html(p), a = p.areas![0].name
+    expect(b).toContain(`aria-label="${[a, ...quanti(tally(p, a)), unseenArea(p, a) ? t.worksNew : ''].filter(Boolean).join(', ')}"`)
+    expect(b).toMatch(/<span class="linea[^>]*aria-hidden="true"/)
   })
   it('l’area toccata nella lista è quella aperta; i vecchi stanno chiusi in una riga', async () => {
     const p = await works(demo(), 'storefront'), b = html(p, { asked: p.areas![0].name })
-    expect(ids(b, 'lavoro-(?!dett|file|chat)')).toEqual(rows(p, p.areas![0].name).works.map(w => w.id))
+    expect(ids(b, LIST)).toEqual(rows(p, p.areas![0].name).works.map(w => w.id))
     expect(b).toContain(t.worksOlder(rows(p, p.areas![0].name).older, '').split(',')[0])
+  })
+  it('il lavoro della copertina non ripete la miniatura', () => {
+    const w = (id: string) => ({ id, area: 'Vetrina', short: id, state: 'done', at: 1_798_370_000, files: [{ id: `${id}f`, kind: 'image' }] })
+    const p: WorksPage = { at: 0, session: 's', counts: { done: 2, now: 0, queued: 1, waiting: 0, failed: 0 }, areas: [{ name: 'Vetrina', done: 2, now: 0, queued: 1, waiting: 0, failed: 0 }], works: [w('uno'), w('due'), { id: 'tre', area: 'Vetrina', short: 'tre', state: 'queued', place: 1 }] }
+    expect(html(p).match(/class="co[ "]/g)?.length).toBe(1)
+    expect(html(p, { asked: 'Vetrina' }).match(/class="co[ "]/g)?.length).toBe(2) // la copertina e la riga dell'altro lavoro
   })
   it('sotto i sei lavori lo stesso elenco, senza righe delle aree', async () => {
     const p = await works(demo(), 'blog'), b = html(p)
     expect(ids(b, 'area-')).toEqual([])
-    expect(ids(b, 'lavoro-(?!dett|file|chat)')).toEqual(p.works.map(w => w.id))
+    expect(ids(b, 'lavoro-(?!dett|file|chat|mini|attesa)')).toEqual(p.works.map(w => w.id))
   })
   it('le istruzioni di chi aspetta te stanno nel dettaglio, la condizione di un’attesa esterna sotto il nome', async () => {
     const p = await works(demo(), 'blog'), w = p.works[0]

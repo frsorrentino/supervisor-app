@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -2840,11 +2841,17 @@ private fun SheetMoreRow(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 
 /** Una sezione della tendina che scorre (gruppo 2): le schede una sotto l'altra. */
 @Composable
-private fun ShadeList(content: @Composable ColumnScope.() -> Unit) = Column(
-    // app-barra-stato-28-11: alta quanto il suo contenuto; scorre solo quando la tendina arriva al campo.
-    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
-)
+private fun ShadeList(content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    val shade = remember(scroll) { ShadeScroll(scroll) }
+    CompositionLocalProvider(LocalShadeScroll provides shade) {
+        Column(
+            // app-barra-stato-28-11: alta quanto il suo contenuto; scorre solo quando la tendina arriva al campo.
+            Modifier.fillMaxWidth().onPlaced { shade.view = it }.verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+        )
+    }
+}
 
 /** La riga di una sezione vuota della tendina (gruppo 2). */
 @Composable

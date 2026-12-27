@@ -2486,7 +2486,9 @@ It starts at your last message to the master.</string>
     <string name="guest_over_text">This phone is paired as one of your devices. With the guest QR it would see only one folder and stop being yours: to get it back you will need to pair it again from the PC.</string>
     <string name="guest_over_ok">Use the guest QR</string>
     <string name="works">Work</string>
-    <string name="works_all">All the work</string>
+    <plurals name="works_total"><item quantity="one">%1$d of %2$d done</item><item quantity="other">%1$d of %2$d done</item></plurals>
+    <plurals name="works_others"><item quantity="one">and one more</item><item quantity="other">and %1$d more</item></plurals>
+    <string name="works_going_since">in progress %1$s</string>
     <plurals name="works_done"><item quantity="one">1 done</item><item quantity="other">%1$d done</item></plurals>
     <string name="works_going">in progress</string>
     <string name="works_going_n">%1$d in progress</string>

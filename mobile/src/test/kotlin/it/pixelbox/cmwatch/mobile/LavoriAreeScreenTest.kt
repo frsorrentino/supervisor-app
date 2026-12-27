@@ -92,6 +92,18 @@ class LavoriAreeScreenTest {
     @Test fun lavori_immagini320_grande() = shot(320, 1.3f) { opened(pictures) }
     @Test fun lavori_immagini_giorno_largo() = shot(720, light = true) { opened(pictures) }
     @Test fun lavori_immagine_sola() = shot { opened(pictures.take(1)) }
+    /** app-lavori-aspetto-27-12 («Griglia», scelta da Franz il 27/12 alle 21:13): la griglia con le immagini, un'area aperta, il passaggio a metà. */
+    @Composable private fun grid(asked: String? = null, still: Float? = null, work: String? = null) {
+        val p = page("storefront")
+        val h = remember { host().apply { readThumb = { sample }; p.works.flatMap { it.files }.forEach { loadThumb(it.id) } } }
+        Column(Modifier.padding(12.dp)) { LavoriAreeView(p, st.ts, asked, onChat = {}, openWork = work, thumbs = h, still = still) }
+    }
+    @Test fun lavori_griglia412() = shot { grid() }
+    @Test fun lavori_griglia_aperta412() = shot { grid("Checkout") }
+    @Test fun lavori_griglia_passaggio412() = shot { grid("Checkout", still = 90f) }
+    @Test fun lavori_griglia_giorno412() = shot(light = true) { grid("Checkout") }
+    @Test fun lavori_griglia320_grande() = shot(320, 1.3f) { grid() }
+    @Test fun lavori_griglia_larga() = shot(720) { grid("Checkout") }
     @Test fun lavori_attesa_aperta320() = shot(320) { view("storefront", "Carrello", page("storefront").works.first { it.waits?.on == "person" && it.area == "Carrello" }.id) }
     @Test fun lavori_aree320_grande() = shot(320, 1.3f) { view("storefront") }
     @Test fun lavori_aree_giorno() = shot(light = true) { view("storefront") }

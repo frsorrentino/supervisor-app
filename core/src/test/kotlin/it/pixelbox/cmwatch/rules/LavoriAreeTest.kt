@@ -2,6 +2,7 @@ package it.pixelbox.cmwatch.rules
 
 import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.Work
+import it.pixelbox.cmwatch.contract.WorkArea
 import it.pixelbox.cmwatch.contract.WorkFile
 import it.pixelbox.cmwatch.contract.WorksPage
 import kotlinx.serialization.json.JsonArray
@@ -73,4 +74,32 @@ class LavoriAreeTest {
     @Test fun `l'area aperta all'inizio`() = tuples("first").forEach { assertEquals(it.toString(), it.str(2), LavoriAree.firstOpen(page(it.str(0)!!), it.str(1))) }
 
     @Test fun `i tre più recenti`() = tuples("recent").forEach { assertEquals(it.str(0), it[1].jsonArray.map { x -> x.jsonPrimitive.content }, LavoriAree.recent(page(it.str(0)!!)).map { w -> w.id }) }
+
+    // app-lavori-aspetto-27-12 (Franz 27/12 21:13, «Griglia»).
+    private fun JsonArray.ints(i: Int): List<Int> = get(i).jsonArray.map { it.jsonPrimitive.int }
+    /** «done:image video» → un lavoro fatto con due file. */
+    private fun made(x: String, i: Int, area: String? = null, pre: String = "w") = Work(
+        id = "$pre$i", short = x, state = x.substringBefore(':'), area = area,
+        files = x.substringAfter(':').split(' ').filter { it.isNotEmpty() }.mapIndexed { k, kind -> WorkFile("$pre${i}f$k", kind) },
+    )
+
+    @Test fun `la data che il testo dice già`() = tuples("dated").forEach { assertEquals(it.toString(), it[2].jsonPrimitive.boolean, LavoriAree.dated(it.str(1), it.str(0)!!)) }
+    @Test fun `la linea di fermate`() = tuples("stops").forEach {
+        val (done, failed, mine, now, queue) = it.ints(0)
+        assertEquals(it.toString(), it.str(2), LavoriAree.stops(LavoriAree.Tally(done, now, mine, queue, failed, 0), it[1].jsonPrimitive.int))
+    }
+    @Test fun `i posti`() = tuples("slots").forEach { assertEquals(it.toString(), it[2].jsonPrimitive.int, LavoriAree.slots(it[0].jsonPrimitive.int.toFloat(), it[1].jsonPrimitive.int.toFloat())) }
+    @Test fun `da dove parte ogni fermata`() = tuples("marks").forEach { assertEquals(it.toString(), it.ints(2), LavoriAree.marks(it.str(0)!!, it.str(1)!!)) }
+    @Test fun `l'ordine della griglia`() = tuples("order").forEach { assertEquals(it.toString(), it.ints(3), LavoriAree.order(it[0].jsonPrimitive.int, it.str(1)?.toInt(), it[2].jsonPrimitive.int)) }
+
+    @Test fun `griglia, righe, finite`() = objects("looks").forEach { c ->
+        val areas = c.getValue("areas").jsonObject
+        val works = areas.flatMap { (a, l) -> l.jsonArray.mapIndexed { i, x -> made(x.jsonPrimitive.content, i, a, a) } }
+        fun n(a: String, state: String) = works.count { it.area == a && it.state == state }
+        val counts = areas.keys.map { WorkArea(it, n(it, "done"), n(it, "now"), n(it, "queued"), n(it, "waiting"), n(it, "failed")) }
+        assertEquals(c.str("name"), LavoriAree.Looks(c.ids("grid"), c.ids("rows"), c.ids("over")), LavoriAree.looks(WorksPage(areas = counts, works = works)))
+    }
+    @Test fun `la copertina`() = objects("covers").forEach { c ->
+        assertEquals(c.str("name"), c.ids("ids"), LavoriAree.covers(WorksPage(works = c.ids("works").mapIndexed { i, x -> made(x, i) }), null).map { it.file.id })
+    }
 }

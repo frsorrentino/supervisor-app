@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { clearPreviews, loadPreview, loadWorkThumb, previewKey, readThumb, shownOf, wantsPreview } from './thumbs'
+import { clearPreviews, loadPreview, loadCover, loadWorkThumb, previewKey, readThumb, shownOf, wantsPreview } from './thumbs'
 import type { Cmd, CmdResult, ResultItem } from './contract'
 
 // Le anteprime dei documenti (app-anteprime-verifica-11-11, contratto 1.136), dagli esempi del relay …1360-1363.
@@ -46,5 +46,16 @@ describe('anteprime', () => {
     expect(shownOf(await loadWorkThumb('v1', run('1360')))).toMatchObject({ kind: 'image' })
     await loadWorkThumb('v1', run('1360'))
     expect(asked).toEqual(['thumb v1', 'thumb v1'])
+  })
+  // app-lavori-aspetto-27-12: la copertina grande.
+  it('la copertina grande si chiede con «:cover»; se il PC non la conosce non si richiede e la piccola resta', async () => {
+    clearPreviews()
+    const asked: string[] = []
+    const run = (end: string) => async (c: Cmd) => { asked.push(String(c.arg)); return { id: c.id, ok: sample(end).ok, text: sample(end).text, at: 1 } as CmdResult }
+    expect(shownOf(await loadWorkThumb('v1', run('1360')))).toMatchObject({ kind: 'image' })
+    expect(shownOf(await loadCover('v1', run('1363')))).toBeNull()
+    await loadCover('v1', run('1360'))
+    expect(shownOf(await loadWorkThumb('v1', run('1360')))).toMatchObject({ kind: 'image' })
+    expect(asked).toEqual(['v1', 'v1:cover'])
   })
 })

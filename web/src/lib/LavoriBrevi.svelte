@@ -2,21 +2,23 @@
   import { untrack } from 'svelte'
   import type { CmdResult, Work } from './contract'
   import { midnight } from './kpi'
-  import { mine, mode, recent, tally, unseenArea, unseenWork, when } from './lavoriAree'
+  import { mine, mode, recent, slots, stops, tally, unseenArea, unseenWork, when } from './lavoriAree'
   import { giorno, ora, quanti } from './lavoriTesti'
   import { t } from './t'
   import { newCmd } from './transport'
   import { loadWorks, worksFailed, worksOf } from './worksStore.svelte'
-  import LavoriBarra from './LavoriBarra.svelte'
+  import Fermate from './Fermate.svelte'
   import LavoriSegno from './LavoriSegno.svelte'
   // app-lavori-per-aree-27-12, disegno 3: i lavori in breve nella scheda della lista, al posto di Prima e Risultati. Una riga per area con la
-  // barra e «10 di 11»; sotto i sei lavori i tre più recenti. Un tocco apre la sessione su Lavori, con quell'area aperta.
+  // linea di fermate (app-lavori-aspetto-27-12) e «10 di 11»; sotto i sei lavori i tre più recenti. Un tocco apre la sessione su Lavori, con quell'area aperta.
   let { run, session, rev, now, onOpen }: { run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; session: string; rev: string; now: number; onOpen: (area: string | null) => void } = $props()
   const page = $derived(worksOf(session))
   $effect(() => { const r = rev; untrack(() => void loadWorks(run, session, r)) })
   const kind = $derived(page ? mode(page) : 'none')
   const day = $derived(midnight(now))
   const left = (w: Work) => { const x = when(w, day); return x.kind === 'time' ? ora(x.value) : x.kind === 'day' ? giorno(x.value) : x.kind === 'place' ? t.worksPlace(x.value) : '' }
+  // Lo spazio della linea è lo stesso in ogni riga: si misura sulla prima.
+  let bar = $state(0)
   const go = (e: Event, area: string | null) => { e.stopPropagation(); onOpen(area) }
 </script>
 
@@ -24,7 +26,7 @@
   <section class="kg ksec lvb" data-testid="k-lavori"><h4>{t.works}<small>{quanti(tally(page, null)).join(' · ')}</small></h4>
     {#if kind === 'areas'}
       {#each page.areas ?? [] as a (a.name)}{@const x = tally(page, a.name)}
-        <button class="r" type="button" data-testid="k-area-{a.name}" onclick={(e) => go(e, a.name)}><b>{a.name}{#if unseenArea(page, a.name)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</b><span class="bar"><LavoriBarra {x} /></span><span class="n">{t.worksOf(x.done, x.total)}</span></button>
+        <button class="r" type="button" aria-label={[a.name, ...quanti(x)].join(', ')} data-testid="k-area-{a.name}" onclick={(e) => go(e, a.name)}><b>{a.name}{#if unseenArea(page, a.name)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</b><span class="bar" bind:clientWidth={bar}><Fermate line={stops(x, slots(bar || 126, 12))} /></span><span class="n">{t.worksOf(x.done, x.total)}</span></button>
       {/each}
     {:else if kind === 'flat'}
       {#each recent(page) as w (w.id)}
@@ -43,7 +45,7 @@
   .r { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; font: inherit; text-align: left; color: var(--tx); background: none; border: 0; cursor: pointer; }
   .r:focus-visible { outline: 2px solid var(--tx2); outline-offset: 2px; border-radius: 8px; }
   .r b { display: flex; align-items: center; gap: 6px; width: 40%; max-width: 180px; flex: none; font: 400 15.5px/20px var(--sans); }
-  .bar { flex: 1; min-width: 24px; }
+  .bar { flex: 1; min-width: 24px; --fondo: var(--s1); }
   .n { min-width: 66px; text-align: right; font: 400 12.5px var(--mono); color: var(--tx2); }
   .when { width: 42px; flex: none; font: 400 13px var(--mono); color: var(--tx2); }
   .w { flex: 1; min-width: 0; font-size: 15.5px; line-height: 20px; overflow-wrap: anywhere; }

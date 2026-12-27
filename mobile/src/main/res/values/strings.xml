@@ -2554,7 +2554,9 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="guest_over_ok">Usa il QR d\'ospite</string>
     <!-- app-lavori-per-aree-27-12: la vista «Lavori» della sessione e la sua forma corta nella scheda della lista; gli stessi testi di t.ts -->
     <string name="works">Lavori</string>
-    <string name="works_all">Tutti i lavori</string>
+    <plurals name="works_total"><item quantity="one">1 lavoro fatto su %2$d</item><item quantity="many">%1$d lavori fatti su %2$d</item><item quantity="other">%1$d lavori fatti su %2$d</item></plurals>
+    <plurals name="works_others"><item quantity="one">e un altro</item><item quantity="many">e altri %1$d</item><item quantity="other">e altri %1$d</item></plurals>
+    <string name="works_going_since">in corso %1$s</string>
     <plurals name="works_done"><item quantity="one">1 fatto</item><item quantity="many">%1$d fatti</item><item quantity="other">%1$d fatti</item></plurals>
     <string name="works_going">in corso</string>
     <string name="works_going_n">%1$d in corso</string>

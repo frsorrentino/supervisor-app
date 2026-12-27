@@ -140,12 +140,35 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
     fun thumb(id: String): Thumbs.Shown = thumbs[id] ?: Thumbs.Shown.Icon
     fun loadThumb(id: String) {
         if (id in thumbs || !flying.add("thumb:$id")) return
+        scope.launch { try { readImage(id) } finally { flying.remove("thumb:$id") } }
+    }
+    private suspend fun readImage(id: String): Boolean {
+        val p = withTimeoutOrNull(WAIT_MS) { readThumb(id) }?.let { Thumbs.read(true, it) }
+        val x = Thumbs.shown(p) as? Thumbs.Shown.Image ?: return false
+        thumbs[id] = x
+        return true
+    }
+
+    /** Il primo di [ids] che ha un'immagine arrivata; null = nessuno, per ora. */
+    fun firstShown(ids: List<String>): String? = ids.firstOrNull { it in thumbs }
+    /** La copertina di un'area (app-lavori-aspetto-27-12): un file dopo l'altro, fino al primo che ha un'immagine. */
+    fun loadFirst(ids: List<String>) {
+        if (ids.isEmpty() || firstShown(ids) != null || !flying.add("first:$ids")) return
         scope.launch {
-            try {
-                val p = withTimeoutOrNull(WAIT_MS) { readThumb(id) }?.let { Thumbs.read(true, it) }
-                Thumbs.shown(p).takeIf { it is Thumbs.Shown.Image }?.let { thumbs[id] = it }
-            } finally { flying.remove("thumb:$id") }
+            try { for (id in ids) if (id in thumbs || readImage(id)) break } finally { flying.remove("first:$ids") }
         }
+    }
+
+    private val refused = HashSet<String>()
+    /**
+     * La stessa immagine in grande, per le due copertine: `thumb` con `<id>:cover` (contratto 1.187), al massimo 1080 px. Un PC che non la
+     * conosce rifiuta, e resta la piccola: non si richiede.
+     */
+    fun cover(id: String): Thumbs.Shown.Image? = thumbs["$id:cover"] as? Thumbs.Shown.Image
+    fun loadCover(id: String) {
+        val k = "$id:cover"
+        if (k in thumbs || k in refused || !flying.add("thumb:$k")) return
+        scope.launch { try { if (!readImage(k)) refused += k } finally { flying.remove("thumb:$k") } }
     }
 
     /** La demo e il PC vero, o due PC, non si mescolano: al passaggio si riparte da capo. La demo non salva niente. */
@@ -156,7 +179,7 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
         if (source != null && source != "demo" && !demo) prefs?.edit()?.clear()?.apply()
         source = next
         keep = !demo
-        pages.clear(); failed.clear(); files.clear(); filesFailed.clear(); thumbs.clear(); have.clear(); wanted.clear(); saved.clear(); area.clear()
+        pages.clear(); failed.clear(); files.clear(); filesFailed.clear(); thumbs.clear(); refused.clear(); have.clear(); wanted.clear(); saved.clear(); area.clear()
     }
 
     /** Il file di un lavoro può essere più vecchio di ogni pagina letta: allora si chiede lui solo. */

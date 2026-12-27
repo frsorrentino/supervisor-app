@@ -44,7 +44,13 @@ export const loadWorkThumb = (id: string, run: Run): Promise<ThumbPreview | null
   return load(id, k, run).then(p => { if (!p || p.kind === 'none') cache.delete(k); return p })
 }
 
-type Run = (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>
+/**
+ * La stessa immagine in grande, per le due copertine (app-lavori-aspetto-27-12): `thumb` con `<id>:cover`, al massimo 1080 px. Un PC che non la
+ * conosce rifiuta, e resta la piccola: non si richiede.
+ */
+export const loadCover = (id: string, run: Run): Promise<ThumbPreview | null> => load(`${id}:cover`, `cover:${id}`, run)
+
+export type Run = (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>
 function load(id: string, k: string, run: Run): Promise<ThumbPreview | null> {
   if (cache.has(k)) return Promise.resolve(cache.get(k) ?? null)
   const f = flying.get(k)

@@ -303,6 +303,28 @@ html.reflow [data-vt] { view-transition-name: var(--vt); view-transition-class: 
   ::view-transition-group(*.home-reflow) { animation-duration: 0s; }
   ::view-transition-old(*.home-reflow), ::view-transition-new(*.home-reflow) { animation-duration: 150ms; }
 }
+/* La griglia dei lavori (app-lavori-aspetto-27-12, LavoriAree.svelte): la transizione vive dentro `.lavori-vista`. La casella toccata cresce e si
+   scopre, la copertina e il nome vanno al loro posto, le fermate scendono una dopo l'altra (il ritardo lo mette il componente), le altre
+   caselle scorrono. Il resto della vista non si dissolve. */
+.lavori-vista { view-transition-scope: all; --lv-ms: 460ms; --lv-ease: cubic-bezier(.3, .9, .25, 1); }
+.lavori-vista::view-transition-group(*) { animation-duration: var(--lv-ms); animation-timing-function: var(--lv-ease); }
+.lavori-vista::view-transition-old(*), .lavori-vista::view-transition-new(*) { animation-duration: var(--lv-ms); }
+.lavori-vista::view-transition-old(root) { display: none; }
+.lavori-vista::view-transition-new(root) { animation: none; }
+.lavori-vista::view-transition-image-pair(*.lv-a) { overflow: clip; }
+/* I testi non si stirano mentre la casella cambia misura. */
+.lavori-vista::view-transition-old(*.lv-a), .lavori-vista::view-transition-new(*.lv-a), .lavori-vista::view-transition-old(*.lv-n), .lavori-vista::view-transition-new(*.lv-n) { width: auto; height: auto; }
+.lavori-vista::view-transition-old(*.lv-su) { animation-duration: calc(var(--lv-ms) * .45); }
+.lavori-vista::view-transition-image-pair(*.lv-cop) { overflow: clip; border-radius: 12px; }
+.lavori-vista::view-transition-old(*.lv-cop), .lavori-vista::view-transition-new(*.lv-cop) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+/* Copertina, nome e fermate sono la stessa cosa prima e dopo: niente dissolvenza, se no a metà corsa si vedono doppi. */
+.lavori-vista::view-transition-old(*.lv-cop), .lavori-vista::view-transition-old(*.lv-n), .lavori-vista::view-transition-old(*.lv-stop) { display: none; }
+.lavori-vista::view-transition-new(*.lv-cop), .lavori-vista::view-transition-new(*.lv-n), .lavori-vista::view-transition-new(*.lv-stop) { animation: none; }
+.lavori-vista::view-transition-group(*.lv-su) { z-index: 3; }
+.lavori-vista::view-transition-group(*.lv-cop) { z-index: 4; }
+.lavori-vista::view-transition-group(*.lv-n) { z-index: 5; }
+.lavori-vista::view-transition-group(*.lv-stop) { z-index: 6; }
+
 /* app-posizioni-sistema-27-11 gruppo 5: via il passaggio della master fra i posti, l'ordine della pila e gli angoli: la master
    non cambia più posto. */
 /* La scheda che diventa colonna come la voce e la pagina (morph, sopra): dal primo fotogramma c'è solo quella che arriva, piena;

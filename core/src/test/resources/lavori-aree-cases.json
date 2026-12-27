@@ -73,9 +73,9 @@
   {"page": "aree", "area": "Altro", "out": {"done": 0, "now": 0, "mine": 0, "queue": 1, "failed": 0, "total": 1}}
  ],
  "rows": [
-  {"name": "i vecchi si chiudono se sono più di uno", "page": "aree", "area": "Vetrina", "all": false, "older": 2, "from": 1799000000, "ids": ["v3", "v4", "v5", "v6", "v7"], "fold": true},
-  {"name": "aperti tutti", "page": "aree", "area": "Vetrina", "all": true, "older": 0, "from": null, "ids": ["v1", "v2", "v3", "v4", "v5", "v6", "v7"], "fold": false},
-  {"name": "un non riuscito resta in fondo, mai chiuso fra i vecchi", "page": "aree", "area": "Magazzino", "all": false, "older": 0, "from": null, "ids": ["m1", "m3", "m4", "m5", "m6", "m2"], "fold": false},
+  {"name": "i vecchi si chiudono se sono più di uno", "page": "aree", "area": "Vetrina", "all": false, "older": 2, "from": 1799000000, "ids": ["v3", "v4", "v5", "v7", "v6"], "fold": true},
+  {"name": "aperti tutti", "page": "aree", "area": "Vetrina", "all": true, "older": 0, "from": null, "ids": ["v1", "v2", "v3", "v4", "v5", "v7", "v6"], "fold": false},
+  {"name": "un non riuscito dopo i fatti, mai chiuso fra i vecchi", "page": "aree", "area": "Magazzino", "all": false, "older": 0, "from": null, "ids": ["m1", "m3", "m2", "m4", "m5", "m6"], "fold": false},
   {"name": "senza area va in Altro", "page": "aree", "area": "Altro", "all": false, "older": 0, "from": null, "ids": ["a1"], "fold": false},
   {"name": "senza aree, elenco semplice", "page": "pochi", "area": null, "all": false, "older": 0, "from": null, "ids": ["o1", "o2", "o3", "o4"], "fold": false},
   {"name": "risposta tagliata: il numero viene dai conteggi, e la data non si sa", "page": "tagliata", "area": "Vetrina", "all": false, "older": 27, "from": null, "ids": ["t3", "t4", "t5"], "fold": true},
@@ -106,13 +106,46 @@
  ],
  "clip": [["video", 14.6, "15 s"], ["video", 0.3, "1 s"], ["video", 64.8, "1:05"], ["video", null, null], ["video", 0, null], ["image", 12, null]],
  "first": [
-  ["aree", null, "Magazzino"],
+  ["aree", null, null],
   ["aree", "Vetrina", "Vetrina"],
-  ["aree", "Sparita", "Magazzino"],
+  ["aree", "Sparita", null],
   ["pochi", null, null]
  ],
  "recent": [
   ["pochi", ["o2", "o1", "o3"]],
   ["aree", ["m4", "m3", "v5"]]
- ]
+ ],
+  "dated": [["01/01", "Non prima del 01/01/2027", true], ["05/01", "Dal 5/1 in poi", true], ["01/01", "In stand by", false], ["01/01", "Riunione del 11/01", false], ["01/01", null, false]],
+  "stops_": "app-lavori-aspetto-27-12: conti [fatti, non riusciti, aspettano te, in corso, in coda], posti, fermate. f fatto, x non riuscito, m aspetta te, c in corso, p in coda, - tratto (due posti)",
+  "stops": [
+    [[10, 0, 0, 0, 2], 15, "ffffffffffpp"], [[10, 0, 0, 0, 2], 11, "f-ffffffpp"],
+    [[9, 0, 0, 1, 3], 15, "fffffffffcppp"], [[9, 0, 0, 1, 3], 11, "f-ffffcppp"],
+    [[11, 0, 0, 0, 4], 15, "fffffffffffpppp"], [[11, 0, 0, 0, 4], 11, "f-ffffpppp"],
+    [[60, 0, 2, 1, 3], 15, "f-ffffffmmcppp"], [[60, 0, 2, 1, 3], 11, "f-ffmmcppp"],
+    [[12, 1, 0, 0, 1], 15, "ffffffffffffxp"], [[12, 1, 0, 0, 1], 11, "f-ffffffxp"],
+    [[2, 0, 0, 1, 22], 15, "ffcppp-p"], [[2, 0, 0, 1, 22], 11, "ffcppp-p"],
+    [[240, 1, 1, 1, 9], 15, "f-fffxmcppp-p"], [[240, 1, 1, 1, 9], 11, "f-fxmcp-p"],
+    [[31, 0, 1, 0, 0], 15, "f-fffffffffffm"], [[31, 0, 1, 0, 0], 11, "f-fffffffm"],
+    [[0, 0, 0, 0, 3], 15, "ppp"], [[0, 0, 0, 0, 3], 11, "ppp"],
+    [[0, 0, 0, 0, 0], 11, ""], [[4, 0, 0, 0, 0], 11, "ffff"],
+    [[9, 0, 0, 1, 3], 6, "f-cp"], [[0, 0, 0, 1, 30], 4, "cp"], [[240, 3, 2, 1, 9], 5, "fxmcp"]
+  ],
+  "slots": [[186, 12, 15], [140, 12, 11], [186, 13, 14], [11, 12, 1], [0, 12, 1]],
+  "marks_": "la fermata orizzontale da cui parte ogni fermata dell'elenco aperto",
+  "marks": [
+    ["fffffffffcppp", "ffffcppp", [5, 6, 7, 8, 9, 10, 11, 12]], ["f-ffffcppp", "ffffcppp", [2, 3, 4, 5, 6, 7, 8, 9]],
+    ["ffcppp-p", "ffcpppppp", [0, 1, 2, 3, 4, 5, 6, 6, 7]], ["f-cp", "ffffcppp", [0, 0, 0, 0, 2, 3, 3, 3]], ["ppp", "ppp", [0, 1, 2]]
+  ],
+  "order_": "quante caselle, l'aperta, colonne: l'aperta va sotto la fila in cui era e la casella dopo sale al suo posto",
+  "order": [[5, null, 2, [0, 1, 2, 3, 4]], [5, 1, 2, [0, 2, 1, 3, 4]], [5, 0, 2, [1, 2, 0, 3, 4]], [4, 3, 2, [0, 1, 2, 3]], [3, 2, 4, [0, 1, 2]], [9, 2, 4, [0, 1, 3, 4, 2, 5, 6, 7, 8]]],
+  "looks": [
+    {"name": "vive con un'immagine in griglia, vive senza in riga, finite in fondo", "areas": {"Uno": ["done:image", "queued:"], "Due": ["done:document", "queued:"], "Tre": ["done:video"], "Quattro": ["done:", "now:mockup"], "Cinque": ["done:", "failed:"]}, "grid": ["Uno", "Quattro"], "rows": ["Due", "Cinque"], "over": ["Tre"]},
+    {"name": "tutte finite: in griglia quelle con un'immagine", "areas": {"Uno": ["done:image"], "Due": ["done:document"]}, "grid": ["Uno"], "rows": ["Due"], "over": []}
+  ],
+  "covers": [
+    {"name": "la più recente fra i fatti, poi le due prima", "works": ["done:image image", "done:document", "done:video mockup", "now:image", "queued:"], "ids": ["w2f1", "w2f0", "w0f1"]},
+    {"name": "quella del lavoro in corso solo se è l'unica", "works": ["done:document", "now:image"], "ids": ["w1f0"]},
+    {"name": "un non riuscito prima di quello in corso", "works": ["failed:image", "now:image"], "ids": ["w0f0"]},
+    {"name": "nessuna", "works": ["done:document"], "ids": []}
+  ]
 }

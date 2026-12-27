@@ -16,7 +16,7 @@ function nightShort(s: number): string {
 const it = {
   // app-posizioni-sistema-27-11, gruppo 2: le schede della sessione e la tendina.
   // app-lavori-per-aree-27-12: la vista «Lavori» della sessione e la sua forma corta nella scheda della lista.
-  works: 'Lavori', worksAll: 'Tutti i lavori', worksDone: (n: number) => (n === 1 ? '1 fatto' : `${n} fatti`), worksGoing: 'in corso', worksGoingN: (n: number) => `${n} in corso`,
+  works: 'Lavori', worksTotal: (n: number, m: number) => (n === 1 ? `1 lavoro fatto su ${m}` : `${n} lavori fatti su ${m}`), worksOthers: (n: number) => (n === 1 ? 'e un altro' : `e altri ${n}`), worksGoingSince: (s: string) => `in corso ${s}`, worksDone: (n: number) => (n === 1 ? '1 fatto' : `${n} fatti`), worksGoing: 'in corso', worksGoingN: (n: number) => `${n} in corso`,
   worksYou: 'aspetta te', worksYouN: (n: number) => (n === 1 ? '1 aspetta te' : `${n} aspettano te`), worksQueue: (n: number) => `${n} in coda`, worksFailed: 'non riuscito',
   worksFailedN: (n: number) => (n === 1 ? '1 non riuscito' : `${n} non riusciti`), worksThen: 'Poi', worksSince: (h: string) => `dalle ${h}`, worksFrom: (d: string) => `${/^(08|11)/.test(d) ? 'dall’' : 'dal '}${d}`,
   worksOlder: (n: number, from: string | null) => (from ? `Altri ${n} fatti, ${from}` : `Altri ${n} fatti`), worksPlace: (n: number) => `${n}°`, worksOf: (n: number, m: number) => `${n} di ${m}`,
@@ -672,7 +672,7 @@ function nightLongEn(s: number): string {
 
 // In inglese: le parole di mobile/src/main/res/values-en dove ci sono, il resto nello stesso stile.
 const en: typeof it = {
-  works: 'Work', worksAll: 'All the work', worksDone: (n: number) => `${n} done`, worksGoing: 'in progress', worksGoingN: (n: number) => `${n} in progress`,
+  works: 'Work', worksTotal: (n: number, m: number) => `${n} of ${m} done`, worksOthers: (n: number) => `and ${n} more`, worksGoingSince: (s: string) => `in progress ${s}`, worksDone: (n: number) => `${n} done`, worksGoing: 'in progress', worksGoingN: (n: number) => `${n} in progress`,
   worksYou: 'waits for you', worksYouN: (n: number) => (n === 1 ? '1 waits for you' : `${n} wait for you`), worksQueue: (n: number) => `${n} queued`, worksFailed: 'failed',
   worksFailedN: (n: number) => `${n} failed`, worksThen: 'Then', worksSince: (h: string) => `since ${h}`, worksFrom: (d: string) => `from ${d}`,
   worksOlder: (n: number, from: string | null) => (from ? `${n} more done, ${from}` : `${n} more done`), worksPlace: (n: number) => `#${n}`, worksOf: (n: number, m: number) => `${n} of ${m}`,

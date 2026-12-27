@@ -98,4 +98,27 @@ class LavoriHostTest {
         host.source(false, "pc"); assertNotNull(host.page("s"))
         host.source(true, "pc"); assertNull(host.page("s"))
     }
+
+    /** app-lavori-aspetto-27-12: la copertina di un'area prova un file dopo l'altro e si ferma alla prima immagine. */
+    @Test fun `la copertina passa al file dopo se il primo non ha immagine`() = isolated {
+        val asked = mutableListOf<String>()
+        host.readThumb = { asked += it; if (it == "a") thumb("none") else thumb("image") }
+        host.loadFirst(listOf("a", "b", "c"))
+        assertEquals(listOf("a", "b"), asked)
+        assertEquals("b", host.firstShown(listOf("a", "b", "c")))
+        host.loadFirst(listOf("a", "b", "c"))
+        assertEquals("già trovata, non si richiede", listOf("a", "b"), asked)
+    }
+
+    /** La grande si chiede con `<id>:cover`; un PC che non la conosce rifiuta: resta la piccola e non si richiede. */
+    @Test fun `la copertina grande, e la piccola se il PC la rifiuta`() = isolated {
+        val asked = mutableListOf<String>()
+        host.readThumb = { asked += it; if (it == "no:cover") null else thumb("image") }
+        listOf("si", "no").forEach { host.loadThumb(it) }
+        repeat(2) { host.loadCover("si"); host.loadCover("no") }
+        assertEquals(listOf("si", "no", "si:cover", "no:cover"), asked)
+        assertTrue(host.cover("si") is Thumbs.Shown.Image)
+        assertNull(host.cover("no"))
+        assertTrue(host.thumb("no") is Thumbs.Shown.Image)
+    }
 }

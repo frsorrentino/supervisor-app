@@ -9,8 +9,10 @@
   import ResultsRow from './ResultsRow.svelte'
   // La scheda «Lavori» della sessione (app-lavori-per-aree-27-12): legge l'op `works` quando è aperta e la mostra; con solo file consegnati
   // mostra la pagina dei file di prima. `onCount` dà alla riga di icone il numero verde dei risultati non visti, dallo stato.
-  let { run, session, rev, fresh, summary, active, now, asked = null, onFile, onAll, onChat, onCount }: {
-    run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; session: string; rev: string | null; fresh: number; summary: ResultsSummary | null | undefined
+  let { run, look, session, rev, fresh, summary, active, now, asked = null, onFile, onAll, onChat, onCount }: {
+    run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>
+    /** Le miniature si chiedono in silenzio: una che manca, o una copertina che il PC non conosce, lascia l'icona o la piccola, senza avvisi. */
+    look: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; session: string; rev: string | null; fresh: number; summary: ResultsSummary | null | undefined
     active: boolean; now: number; asked?: string | null; onFile: (id: string | null) => void; onAll: () => void; onChat: ((at: number) => void) | null
     onCount: ((fresh: number, all: number) => void) | null
   } = $props()
@@ -23,7 +25,7 @@
 
 {#if page && mode(page) === 'files'}
   <div class="files" data-rows><ResultsRow {run} {session} {summary} bare own onOpen={onFile} /></div>
-{:else if page}<LavoriAree {page} {now} {asked} {run} {onFile} {onAll} {onChat} />
+{:else if page}<LavoriAree {page} {now} {asked} run={look} {onFile} {onAll} {onChat} />
 {:else if worksFailed(session)}<p class="none">{t.worksFailedRead} <button type="button" onclick={() => tries++}>{t.watchRetry}</button></p>
 {:else}<p class="none" role="status">{t.worksReading}</p>{/if}
 
