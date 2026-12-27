@@ -45,6 +45,7 @@
   import { minePosition, mineStep, mineStops } from './mineJump'
   import { turns } from './chatTurns'
   import { cut, type Quote } from './quotes'
+  import { panelDraft, savePanelDraft, takesKeyboard } from './panelEmbed'
   import { dragHold } from './dragHold'
   import StatusBar from './StatusBar.svelte'
   import Tendina from './Tendina.svelte'
@@ -55,12 +56,16 @@
   import RigaAzioni from './RigaAzioni.svelte'
   import { ctxChip, pickedOf, rowShown } from './sessionBottom'
   import type { Snippet } from 'svelte'
-  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, worksOn = false, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
+  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, worksOn = false, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, bare = false, front = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
     /**
      * app-posizioni-sistema-27-11 gruppo 4: la master nel suo foglio (MasterSheet). Tiene solo la conversazione: in fondo le Azioni in chip
      * e l'anellino del contesto come le sessioni; la riga dei dati e gli Avvisi vanno nel ⋮ della riga del foglio, niente pillole in cima.
      */
     sheet?: boolean
+    /** app-web-dentro-mensola-27-12: nel pannello del desktop, senza intestazione né riga di icone; la tendina resta per «Altre N in Per te». */
+    bare?: boolean
+    /** Nel pannello, la chat che si vede fra quelle montate: prende la tastiera. */
+    front?: boolean
     /** Contratto 1.106: la riga «Risultati» in cima alla chat; nella sessione (gruppo 2) le sue righe nella tendina, `bare`, e i conteggi. */
     resultsRow?: import('svelte').Snippet<[boolean, ((fresh: number, all: number) => void) | null, boolean, () => void]> | null
     /** Il PC ha l'op `works` (app-lavori-per-aree-27-12): la scheda Risultati diventa «Lavori» e porta le sue carte. */
@@ -116,7 +121,11 @@
   let conversation = $state(true)
   const home = $derived(s.name === MASTER && !conversation)
 
-  let draft = $state('')
+  // app-web-dentro-mensola-27-12: nel pannello la bozza e le citazioni restano anche se la pagina viene scaricata; ogni sessione ha la sua Chat.
+  const memory = (() => { try { return localStorage } catch { return null } })()
+  const kept = untrack(() => (bare ? panelDraft(memory, s.name) : null))
+  let draft = $state(kept?.text ?? '')
+  $effect(() => { if (bare) savePanelDraft(memory, s.name, draft, quotes) })
   // Una bozza per sessione (DraftStore dell'app): cambiando sessione la bozza resta dov'era.
   const drafts: Record<string, string> = {}
   let shown = s.name
@@ -129,8 +138,8 @@
   let list: HTMLElement | undefined = $state()
   // Citare la trascrizione (app-citazione-trascrizione-07-11, Franz 07/11 20:06): selezionando un pezzo di un messaggio, vicino
   // alla selezione «Cita» e «Cita tutto»; i pezzi vanno sopra il campo e partono in Markdown con la risposta (Composer).
-  let quotes = $state<Quote[]>([])
-  let quoteId = 0
+  let quotes = $state<Quote[]>(kept?.quotes ?? [])
+  let quoteId = kept ? Math.max(-1, ...kept.quotes.map(q => q.id)) + 1 : 0
   let qsel = $state<{ x: number; y: number; text: string; all: string; at: number | null; url: string | null } | null>(null)
   function selected() {
     const sel = document.getSelection()
@@ -235,12 +244,12 @@
   // coi numeri, a destra modello · effort, quota e contesto, che aprono Dettagli; le schede Chat e Dettagli spariscono (si torna alla chat
   // toccando di nuovo l'icona aperta, tirando su la tendina, con Esc o con Indietro). Anche nel foglio aperto della master, sotto il titolo,
   // coi numeri dalle stesse regole: il suo Per te con gli Avvisi, i Risultati, le Modifiche; le stesse tendine.
-  const barOn = $derived(tabsOn || sheet)
+  const barOn = $derived(tabsOn || sheet || bare)
   // app-posizioni-sistema-27-11 gruppo 4 (B «Foglio»: «la master tiene solo la conversazione, così niente compare due volte»): nel foglio la
   // master ha in fondo quello delle sessioni (gruppo 3: le Azioni in chip sopra il campo, nascoste scrivendo; il chip «Contesto N% ·
   // Handoff» dal 70 %, solo con un comando di handoff). In cima niente riga dei dati né pillole: dal 28/11 la barra di stato (sopra), e le
   // voci del ⋮ di prima nel ⋮ della riga del foglio (Header `inSheet`, prestato con headMore); le altre sessioni nel tabellone della home.
-  const bottomOn = $derived(tabsOn || sheet)
+  const bottomOn = $derived(tabsOn || sheet || bare)
   let tab = $state<SessionTab>('chat')
   // La sezione nella tendina, anche mentre si richiude; `opened` conta le aperture, così Modifiche si rilegge a ogni apertura.
   let lastTab = $state<SessionTab>('perte')
@@ -275,6 +284,15 @@
   // Alt+1…6 ed Esc valgono col fuoco in questa sessione: due sessioni affiancate non cambiano insieme.
   let section = $state<HTMLElement>()
   let header: Header | undefined = $state()
+  // Nel pannello il campo prende la tastiera quando la chat compare e quando la finestra torna attiva, senza aprire niente.
+  // Il fuoco rimasto nella chat appena nascosta (`inert`) non conta.
+  $effect(() => {
+    if (!front) return
+    const take = () => { if (takesKeyboard(document.activeElement?.closest('[inert]') ? null : document.activeElement, tab !== 'chat' || changesOpen || !!document.querySelector('dialog[open]'))) composer?.focus() }
+    untrack(take)
+    window.addEventListener('focus', take)
+    return () => window.removeEventListener('focus', take)
+  })
   function dismissNudge() {
     dismissed = { ...dismissed, [s.name]: nudge! }
     try { localStorage.setItem('cm.ctx_dismissed', JSON.stringify(dismissed)) } catch { /* resta per la sessione */ }
@@ -464,7 +482,7 @@
   ondragover={(e) => { if (hasFiles(e)) { e.preventDefault(); dragN = e.dataTransfer?.items?.length ?? 0; hold.over() } }} ondragleave={(e) => hold.leave(leftColumn(e))} ondrop={onDrop}>
   {#if dragging}<DropZone n={dragN} to={s.name} />{/if}
   <Header bind:this={header} {st} {s} wide={wide} {onBack} {onCmd} onPrompt={onSend} {onHandoff} {onUsage} {onGo} {onReopen} {appMenu} {onMine} onChanges={onChanges ? () => (changesOpen = true) : null} tabs={tabsOn ? tabsRow : null}
-    inSheet={sheet} />
+    inSheet={sheet || bare} />
   <!-- app-barra-stato-28-11: nel foglio aperto della master la barra di stato sta subito sotto la riga del foglio, al posto dell'ultimo esito. -->
   {#if sheet}{@render tabsRow(null)}{/if}
   <!-- Franz 24/10 18:58: la riga «Home» sopra la conversazione della master è tolta: l'intestazione resta più bassa. -->
@@ -474,7 +492,7 @@
   <!-- app-riquadri-chiusi-16-11 (Franz 16/11 20:02): i riquadri della sessione in una riga di pillole col numero, aperti al tocco;
        da solo si apre soltanto «Per te» con una voce che aspetta. Lo stato resta per sessione. Un riquadro aperto prende la riga intera. -->
   <!-- app-posizioni-sistema-27-11 gruppo 2: in una sessione le pillole lasciano il posto alla riga di icone; restano nella master (gruppo 4). -->
-  {#if !tabsOn && !sheet}
+  {#if !tabsOn && !sheet && !bare}
   <div class="riq" data-testid="chat-riquadri">
     {#if perTe && !home}{@render perTe(false, null)}{/if}
     {#if notesN}<Blocco pill icon="warn" title={t.boxNotes} n={notesN} amber open={boxOpen(s.name, 'avvisi')} testid="chat-avvisi" onToggle={() => boxToggle(s.name, 'avvisi')}>

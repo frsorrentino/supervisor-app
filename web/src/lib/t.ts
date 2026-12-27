@@ -182,7 +182,7 @@ const it = {
   copy: 'Copia', copiedWord: 'Copiato', quoteMore: 'altro', proofRunning: (x: string) => `${x} in corso`, proofFailed: (x: string) => `${x} non è passata`, proofTodo: (x: string) => `${x} da fare`, proofAllDone: 'Tutte le tappe passate', typedRefusal: (x: string) => `Non mandato: sul PC, nella casella di ${x}, c'è del testo scritto a mano e lo avrei cancellato. Mandalo o cancellalo sul PC, poi riprova.`, slashGone: (x: string) => `${x} non è più aperta: il comando non parte`, undo: 'Annulla', undoLater: (x: string) => `Messo da parte: ${x}`, undoNever: (x: string) => `Mai più: ${x}`, undoSeen: (x: string) => `Visto: ${x}`, undoClose: (x: string) => `Chiudo ${x} senza salvare`, readAloud: 'Leggi ad alta voce', stopReading: 'Ferma la lettura', outcomeLabel: 'Esito', textCut: 'testo accorciato dal PC',
   turnTokens: (n: number) => `${n} token scritti`, thinking: 'sto pensando',
   stepsCount: (n: number) => (n === 1 ? '1 passaggio' : `${n} passaggi`), stepsFailed: (n: number) => (n === 1 ? '1 fallito' : `${n} falliti`),
-  origin: { pc: 'dal PC', watch: "dall'orologio", phone: 'dal telefono', web: 'dalla web app' } as Record<string, string>,
+  origin: { pc: 'dal PC', panel: 'dal PC', watch: "dall'orologio", phone: 'dal telefono', web: 'dalla web app' } as Record<string, string>,
   chatStatus: {
     scheduled: (hm: string) => `parte alle ${hm}`, offline: () => 'senza rete, parte appena torna', uploading: () => "carico l'allegato",
     sending: () => 'invio', sent: () => 'inviato al PC', uncertain: () => 'in attesa del PC', failed: () => 'non consegnato',
@@ -826,7 +826,7 @@ const en: typeof it = {
   copy: 'Copy', copiedWord: 'Copied', quoteMore: 'more', proofRunning: (x: string) => `${x} running`, proofFailed: (x: string) => `${x} failed`, proofTodo: (x: string) => `${x} to do`, proofAllDone: 'All steps passed', typedRefusal: (x: string) => `Not sent: on the PC, the input box of ${x} has hand-typed text and sending would have wiped it. Send or clear it on the PC, then try again.`, slashGone: (x: string) => `${x} is no longer open: the command is not sent`, undo: 'Undo', undoLater: (x: string) => `Set aside: ${x}`, undoNever: (x: string) => `Never again: ${x}`, undoSeen: (x: string) => `Seen: ${x}`, undoClose: (x: string) => `Closing ${x} without saving`, readAloud: 'Read aloud', stopReading: 'Stop reading', outcomeLabel: 'Outcome', textCut: 'text shortened by the PC',
   turnTokens: (n: number) => `${n} tokens written`, thinking: 'thinking',
   stepsCount: (n: number) => (n === 1 ? '1 step' : `${n} steps`), stepsFailed: (n: number) => `${n} failed`,
-  origin: { pc: 'from the PC', watch: 'from the watch', phone: 'from the phone', web: 'from the web app' } as Record<string, string>,
+  origin: { pc: 'from the PC', panel: 'from the PC', watch: 'from the watch', phone: 'from the phone', web: 'from the web app' } as Record<string, string>,
   chatStatus: {
     scheduled: (hm: string) => `leaves at ${hm}`, offline: () => 'offline, leaves when the network is back', uploading: () => 'uploading the attachment',
     sending: () => 'sending', sent: () => 'sent to the PC', uncertain: () => 'waiting for the PC', failed: () => 'not delivered',

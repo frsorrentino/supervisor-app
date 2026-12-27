@@ -93,6 +93,7 @@
   import MasterSheet from './lib/MasterSheet.svelte'
   import { PREF as SHEET_PREF, readStop, type Stop as SheetStop } from './lib/masterSheet'
   import DockEmbed from './lib/DockEmbed.svelte'
+  import { keepViews, panelSession, panelUrl } from './lib/panelEmbed'
   import { DOCK_CACHE, dockCacheOf, dockWanted, readDockCache } from './lib/dockEmbed'
   import Lavori from './lib/Lavori.svelte'
   import { NIGHT_TARGET, night as nightCards, setCmd, todayIso } from './lib/recapAgenda'
@@ -695,7 +696,17 @@
 
   // Da 840 px la plancia con le colonne, come il tablet; sotto, una colonna sola come il telefono.
   let width = $state(window.innerWidth)
-  const wide = $derived(isWide(width))
+  // app-web-dentro-mensola-27-12: nel pannello del desktop (`?s=NOME&panel=1`) c'è la sola chat di quella sessione, a ogni larghezza.
+  // Il pannello tiene una pagina sola: `#NOME` passa a quella sessione, e l'indirizzo torna subito `?s=NOME&panel=1`.
+  let panel = $state(panelSession(location.search, location.hash))
+  let panelViews = $state<string[]>([])
+  function showPanel(first = false) {
+    const n = panelSession(location.search, location.hash)
+    if (!n) return
+    panel = n; panelViews = keepViews(untrack(() => panelViews), n); if (!first) page = null
+    if (!location.hash.startsWith('#/')) history.replaceState(history.state, '', panelUrl(n, location.search))
+  }
+  const wide = $derived(isWide(width) && !panel)
   // `?s=nome` (notifiche e Telegram, Franz 21/10 19:04) o `#nome` apre quella sessione (link diretto, e i provini).
   const linked = askedSession(location.search, location.hash)
   // Contratto 1.130: `#/attesa/<id>` apre la scheda «Ti aspetta», dal link nel testo della master o di una sessione e da fuori.
@@ -894,7 +905,7 @@
   const leaveWait = (session: string | null) => { waitId = null; waitFrom = null; if (location.hash.startsWith('#/attesa/')) history.replaceState(null, '', location.pathname + location.search); openPage(null); if (session) pick(session) }
   const closeWait = () => { const to = waitFrom; waitId = null; waitFrom = null; if (location.hash.startsWith('#/attesa/')) history.replaceState(null, '', location.pathname + location.search); openPage(to) }
   $effect(() => {
-    const onHash = () => { const w = askedWait(location.hash); if (w) openWait(w); const m = monitorOf(location.hash); if (m) openMonitor(m); const pn = provaOf(location.hash); if (pn != null) openProva(pn) }
+    const onHash = () => { if (panel && !location.hash.startsWith('#/')) { showPanel(); return } const w = askedWait(location.hash); if (w) openWait(w); const m = monitorOf(location.hash); if (m) openMonitor(m); const pn = provaOf(location.hash); if (pn != null) openProva(pn) }
     // Un link nel testo apre la scheda dentro l'app, senza ricaricare la pagina.
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
@@ -1290,7 +1301,8 @@
     // Aprire una sessione la toglie da «Hanno finito», come nell'app.
     const o = st.sessions.find(x => x.name === name)?.outcome
     if (o && !read.has(finishedKey(name, o.at))) read = new Set([...read, finishedKey(name, o.at)])
-    if (name === MASTER || name === master?.name) smooth(() => { masterOpen = true; open = null })
+    if (panel) { if (name !== panel) location.replace('#' + encodeURIComponent(name)); else openPage(null) }
+    else if (name === MASTER || name === master?.name) smooth(() => { masterOpen = true; open = null })
     else if (wide) setCols(add(cols, name), name, cardOf(name))
     else smooth(() => { open = name })
   }
@@ -1527,6 +1539,7 @@
   let seenAlerts = $state(new Set<string>())
   // Sulla plancia niente avviso per una sessione che è già in una colonna accanto.
   function elsewhereFor(name: string) {
+    if (panel) return null // le altre sessioni le mostra già il pannello
     const a = elsewhereOf(st, name, now, new Set(sent.map(m => m.session)), seenAlerts)
     if (!a || !wide) return a
     return (a.type === 'waiting' ? a.sessions.every(n => cols.includes(n)) : cols.includes(a.session)) ? null : a
@@ -1623,7 +1636,10 @@
   }
   // Il gesto Indietro del telefono (PredictiveBackHandler dell'app): una pagina, una sessione o la master aperta sono un
   // passo nella cronologia del browser, così Indietro torna alla home invece di uscire dalla web app.
-  const depth = $derived((page ? 1 : 0) + (!wide && open ? 1 : 0) + (masterOpen && !masterCol ? 1 : 0))
+  const depth = $derived((page ? 1 : 0) + (panel ? 0 : (!wide && open ? 1 : 0) + (masterOpen && !masterCol ? 1 : 0)))
+  // Nel pannello la sessione resta quella: chiudere una pagina torna alla sua chat, mai alla home.
+  $effect(() => { if (panel && panel !== MASTER && open !== panel) open = panel; else if (panel === MASTER) { if (!masterOpen) masterOpen = true; if (open) open = null } })
+  untrack(() => { if (panel) showPanel(true) })
   let pushed = 0
   let skipPop = false
   $effect(() => {
@@ -2145,7 +2161,7 @@
   <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
     onOpenWait={openWait} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} bare={!!panel} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? (x, at) => sendAtTo(name, x, at) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}
@@ -2343,6 +2359,12 @@
   </DockEmbed>
 {:else if embed}
   <div class="embedded v3">{@render chatOf(MASTER, true)}</div>
+{:else if panel}
+  <!-- Le ultime chat viste restano montate e nascoste: sempre nello stesso ordine, perché un nodo spostato perde il suo scorrimento, e con
+       `visibility`, non `content-visibility: hidden`: con quello al ritorno la lista parte alta quanto lo schermo e lo scorrimento si azzera. Una pagina aperta (un file, una scheda) copre la chat e la ritrova com'era. -->
+  <div class="phone panelpage" data-testid="pannello">{#if page}{@render pageView(page)}{/if}
+    {#each [...panelViews].sort() as n (n)}{@const on = n === panel && !page}<div class="cbody" class:pback={!on} inert={!on} data-panel={n}>{@render chatOf(n, true)}</div>{/each}
+  </div>
 {:else if wide}
   <!-- Cruscotto e plancia montati una volta (app-fluidita-montaggio-06-11, lib/park.ts): quello che non si vede resta montato fuori
        dal documento; il secondo si monta la prima volta che la pagina è ferma, e da lì aprire e chiudere una sessione li scambia
@@ -2455,14 +2477,14 @@
 {/if}
 {#if rootScheda}<RootSheet r={rootScheda} {now} onFirma={rootFirma} onClose={() => { rootAperta = null }}
   onApprova={(r, firma) => run({ ...newCmd('root_approva', null, r.id), firma }, false, () => true)} onRifiuta={(r) => run(newCmd('root_rifiuta', null, r.id))} />
-{:else if rootDaChiedere.length && page !== 'root' && !st.guest}<button class="rootbar" class:up={newVersion} data-testid="root-riga" onclick={() => { rootAperta = rootDaChiedere[0].id }}>
+{:else if rootDaChiedere.length && page !== 'root' && !st.guest && !panel}<button class="rootbar" class:up={newVersion} data-testid="root-riga" onclick={() => { rootAperta = rootDaChiedere[0].id }}>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M12 8v4 M12 16h.01" /></svg>
   <span>{t.root.pending(rootDaChiedere.length)}</span><b>{t.root.open}</b></button>{/if}
 {#if newVersion}<button class="newver" data-testid="versione-nuova" onclick={() => void reloadFresh()}>{t.newVersion}</button>{/if}
 {#if demo}<div class="demobar" data-testid="demo-avviso"><span>{t.demoBanner}</span>{#if demoWhy === 'offline'}<button onclick={demoRetry}>{t.demoRetry}</button>{:else if demoWhy === 'denied'}<button onclick={demoPair}>{t.demoPair}</button>{/if}</div>{/if}
 {#if !demo && (!ready || down)}<span class="demo mono">{ready ? t.relayDown : t.relayConnecting}</span>{/if}
 {#if notice}<div class="notice" role="status">{notice}</div>{/if}
-{#if askShown && !embed}{@const a = askShown}<AvvisoRichiesta ask={a} onOpen={() => { openPage(null); pick(a.session); deskFront = { name: a.session } }} onClose={() => (asks = asks.filter(x => x !== a))} />{/if}
+{#if askShown && !embed && !panel}{@const a = askShown}<AvvisoRichiesta ask={a} onOpen={() => { openPage(null); pick(a.session); deskFront = { name: a.session } }} onClose={() => (asks = asks.filter(x => x !== a))} />{/if}
 <UndoSnack />
 {/if}
 
@@ -2539,6 +2561,8 @@
   @media (prefers-reduced-motion: reduce) { .column.boot > :global(*) { animation: boot-fade 150ms ease-out both; } }
   @keyframes boot-fade { from { opacity: 0; } }
   .cbody { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  .panelpage { position: relative; }
+  .cbody.pback { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
   .soon { color: var(--text2); padding: 24px; }
   .sheet { margin: auto; border: 0; color: var(--text); background: var(--surface); padding: 20px 0 0; width: min(600px, 100vw); max-height: 90vh; border-radius: 28px; }
   .sheet::backdrop { background: rgb(0 0 0 / .55); }

@@ -1,6 +1,7 @@
 // Il trasporto della web app, come l'interfaccia `Transport` dell'app Android. Strada locale (contratto 1.35): il relay
 // serve la pagina e l'API su 127.0.0.1, JSON in chiaro con il token Bearer; le GET accettano anche `?t=`.
 
+import { pageDevice } from './panelEmbed'
 import { decodeState, type Cmd, type CmdOp, type CmdResult, type Event, type State, type Tail } from './contract'
 import { toB64 } from './crypto'
 
@@ -128,11 +129,11 @@ export function localAccess(url: URL, store: Store): { base: string; token: stri
 const DEVICE_OPS = new Set<CmdOp>(['prompt', 'resume', 'launch', 'report', 'approve', 'decision', 'prova', 'decisione', 'prima_raccolta_azione', 'seguiti_azione', 'feedback_app', 'standby', 'silence', 'conti_azione', 'feedback_consent', 'feedback_send', 'feedback_text'])
 
 /**
- * Un comando nuovo dalla web app: `by` = "web" come mette il relay di default. `question` (contratto 1.52): per `answer` e
+ * Un comando nuovo dalla web app: `by` = "web" come mette il relay di default, "pc" dal pannello del desktop. `question` (contratto 1.52): per `answer` e
  * `allow_all`, l'id della domanda aperta al tocco; il relay non preme tasti se nel frattempo ne è arrivata un'altra.
  */
 export function newCmd(op: CmdOp, session: string | null, arg?: string | null, text?: string, question?: string, extra?: { product?: string; key?: string; value?: string; result?: 'ok' | 'ko'; hours?: number; reason?: string; also?: string[]; kind?: string; since?: number; choice?: string; sid?: string; action?: string; content?: Record<string, string | number | boolean>; pos_s?: number; when?: 'now' | 'after' | 'force'; save?: boolean; tech?: Record<string, string>; share?: string; hash?: string; project?: string; device?: string; on?: boolean; group?: boolean; settings?: Record<string, unknown> }): Cmd {
-  const c: Cmd = { id: crypto.randomUUID(), op, session, arg: arg ?? null, issued: Math.round(Date.now() / 1000), by: 'web' }
+  const c: Cmd = { id: crypto.randomUUID(), op, session, arg: arg ?? null, issued: Math.round(Date.now() / 1000), by: pageDevice() }
   if (text !== undefined) c.text = text
   // Contratto 1.34: il file della chat a pezzi da 1 MB fino a 25 MB, come il telefono (Repo.file); senza, il relay rifiuta
   // ogni file oltre il nodo unico (Franz, 24/10 18:27: Scarica e Condividi su un PDF di 4 MB, «too large»).
@@ -170,7 +171,7 @@ export function newCmd(op: CmdOp, session: string | null, arg?: string | null, t
   // Contratto 1.106, `result_note`: il secondo del video.
   if (extra?.pos_s !== undefined) c.pos_s = extra.pos_s
   if (question !== undefined && (op === 'answer' || op === 'allow_all')) c.question = question
-  // Contratto 1.36: il relay scrive «via web app» e la trascrizione dà origin "web".
-  if (DEVICE_OPS.has(op)) c.device = 'web'
+  // Contratto 1.36: il relay scrive «via web app» e la trascrizione dà origin "web"; dal pannello del desktop (1.183) «dal PC» e "panel".
+  if (DEVICE_OPS.has(op)) c.device = pageDevice()
   return c
 }
