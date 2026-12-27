@@ -7,6 +7,7 @@ import { lang } from './lang'
 import { decisionsDemo, waitsDemo, kpiDemo, demoSearch, pluginsDemo, primaDemo, proveDemo, resultsDemo, seguitiDemo, contiDemo, demoFavicons, subagentsDemo, fdRunsDemo, handoffsDemo, world, type World } from './demo'
 import type { DecisionsPage, PrimaRaccoltaPage, ProvePage, ResultsPage, SeguitiPage, WaitAnswered, WaitItem } from './contract'
 import { NIGHT_TARGET } from './recapAgenda'
+import { olderDemo, sessionResults, worksDemo } from './demoWorks'
 
 // La demo che risponde, porta di FakeTransport.kt (Franz, 15/10 20:36: «la demo deve rispecchiare al 100% l'app»): i
 // comandi cambiano lo stato come li cambierebbe il PC, con i testi del relay, di successo e di rifiuto. Niente rete.
@@ -28,6 +29,9 @@ export class DemoTransport implements Transport {
   private prima: PrimaRaccoltaPage | null = null
   private seguiti: SeguitiPage | null = null
   private resultsPage: ResultsPage | null = null
+  /** Le consegne più vecchie, solo nella pagina di una sessione (contratto 1.184). */
+  private older: ResultsPage['groups'] | null = null
+  private get olderGroups() { return (this.older ??= olderDemo(this.now())) }
   private decisions: DecisionsPage | null = null
   /** Contratto 1.137: le schede della demo a cui si è risposto, per compito: restano leggibili dall'archivio con com'è finita. */
   /** Contratto 1.159: le scadenze del silenzio assenso messe col tasto, per compito; le attese le portano come farebbe il relay. */
@@ -106,7 +110,9 @@ export class DemoTransport implements Transport {
     const before = arg?.match(/before=(.+)$/)?.[1]
     if (before) { const i = all.findIndex(e => e.id === before); return i < 0 ? null : JSON.stringify({ entries: all.slice(Math.max(0, i - n), i), more: i - n > 0 }) }
     // Contratto 1.127: le `n` voci attorno a una voce, metà prima e metà dopo, spostate dall'altra parte vicino ai capi.
-    const around = arg?.match(/around=(.+)$/)?.[1]
+    // Contratto 1.184: `at=` è la voce di quel momento, l'ultima fino ad allora.
+    const when = Number(arg?.match(/at=(\d+)$/)?.[1]) || null
+    const around = when != null ? (all.findLast(e => (e.at ?? 0) <= when) ?? all[0])?.id : arg?.match(/around=(.+)$/)?.[1]
     if (around) {
       const i = all.findIndex(e => e.id === around)
       if (i < 0) return null
@@ -306,10 +312,21 @@ export class DemoTransport implements Transport {
           return ok(cmd.on ? `${task}: in stand by` : `${task}: ripreso`)
         }
         // Contratto 1.106: Visto segna la versione e quelle prima; il lavoro esce da Da guardare; la nota si salva come fa il relay.
-        case 'results': return ok(JSON.stringify(this.resultsPage ??= resultsDemo(this.now())))
+        case 'results': {
+          const p = (this.resultsPage ??= resultsDemo(this.now()))
+          // Contratto 1.184: i file di una sessione sola, o una consegna sola dal suo id.
+          const of = cmd.arg?.match(/^session=([^&]+)/)?.[1], one = cmd.arg?.match(/^id=(.+)$/)?.[1]
+          if (one) {
+            const g = [...p.groups, ...this.olderGroups].find(x => x.items.some(i => i.id === one))
+            return g ? ok(JSON.stringify({ n_unseen: 0, more: false, groups: [{ ...g, items: g.items.filter(i => i.id === one) }] })) : ko(`no result ${one}`)
+          }
+          return ok(JSON.stringify(of ? sessionResults(p, this.olderGroups, of) : p))
+        }
+        // Contratto 1.184 (app-lavori-per-aree-27-12): i lavori di una sessione.
+        case 'works': return cmd.arg ? ok(JSON.stringify(worksDemo(cmd.arg, this.resultsPage ??= resultsDemo(this.now()), this.olderGroups, this.now()))) : ko('no session')
         // Contratto 1.136: l'anteprima di una consegna della demo; le prime righe per i testi, una prima pagina disegnata per gli altri.
         case 'thumb': {
-          const it = (this.resultsPage ??= resultsDemo(this.now())).groups.flatMap(g => g.items).find(i => i.id === cmd.arg)
+          const it = [...(this.resultsPage ??= resultsDemo(this.now())).groups, ...this.olderGroups].flatMap(g => g.items).find(i => i.id === cmd.arg)
           if (!it) return ko(`result ${cmd.arg} not found`)
           const ext = it.path.split('.').pop()?.toLowerCase() ?? ''
           if (['md', 'txt', 'csv', 'json', 'log', 'yaml'].includes(ext)) return ok(JSON.stringify({ id: it.id, path: it.path, at: it.at, kind: 'text', text: `# ${it.title}
@@ -322,7 +339,7 @@ ${it.caption ?? ''}`.trim() }))
         }
         case 'result_seen': case 'result_note': {
           const p = (this.resultsPage ??= resultsDemo(this.now()))
-          const g = p.groups.find(x => x.items.some(i => i.id === cmd.arg))
+          const g = [...p.groups, ...this.olderGroups].find(x => x.items.some(i => i.id === cmd.arg))
           const it = g?.items.find(i => i.id === cmd.arg)
           if (!g || !it) return ko(`no result ${cmd.arg}`)
           if (cmd.op === 'result_note') {
@@ -334,7 +351,8 @@ ${it.caption ?? ''}`.trim() }))
           g.unseen = g.items.some(i => i.seen_at == null && i.version === g.versions)
           const left = p.groups.filter(x => x.unseen)
           p.n_unseen = left.length
-          this.set({ ...this.st, results: left.length ? { n_unseen: left.length, items: left.map(x => { const { caption: _c, files: _f, notes: _n, replaced: _r, ...i } = x.items[0]; return i }) } : null })
+          // Il visto cambia anche i lavori della sessione: `works_rev` nuovo.
+          this.set({ ...this.st, sessions: this.st.sessions.map(x => (x.name === g.session && x.works_rev ? { ...x, works_rev: `demo${left.length}${it.id}` } : x)), results: left.length ? { n_unseen: left.length, items: left.map(x => { const { caption: _c, files: _f, notes: _n, replaced: _r, ...i } = x.items[0]; return i }) } : null })
           return ok('seen')
         }
         case 'seguiti_azione': {

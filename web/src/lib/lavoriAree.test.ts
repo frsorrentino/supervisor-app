@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import type { WorksPage } from './contract'
+import { fileIcon, firstOpen, head, mode, recent, rows, tally, unseenArea, unseenWork, when } from './lavoriAree'
+
+// app-lavori-per-aree-27-12: gli stessi casi di LavoriAreeTest.kt.
+const f = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/lavori-aree-cases.json', import.meta.url), 'utf8')) as Record<string, never> & {
+  day: number; pages: Record<string, WorksPage>; mode: [string, string][]; head: { page: string; n: number; now: string | null; next: string[] }[]
+  tally: { page: string; area: string | null; out: object }[]
+  rows: { name: string; page: string; area: string | null; all: boolean; older: number; from: number | null; ids: string[] }[]
+  when: [string, string, string, number][]; unseen: { page: string; works: string[]; areas: string[] }
+  icon: [string, string, string | null][]; first: [string, string | null, string | null][]; recent: [string, string[]][]
+}
+const work = (p: string, id: string) => f.pages[p].works.find(w => w.id === id)!
+
+describe('lavori per aree (app-lavori-per-aree-27-12)', () => {
+  it.each(f.mode)('%s si mostra come %s', (p, m) => expect(mode(f.pages[p])).toBe(m))
+  it.each(f.head)('Ora e Poi: $page, $n', (c) => {
+    const h = head(f.pages[c.page], c.n)
+    expect([h.now?.id ?? null, h.next.map(w => w.id)]).toEqual([c.now, c.next])
+  })
+  it.each(f.tally)('conteggi: $page $area', (c) => expect(tally(f.pages[c.page], c.area)).toEqual(c.out))
+  it.each(f.rows)('righe: $name', (c) => {
+    const r = rows(f.pages[c.page], c.area, c.all)
+    expect([r.older, r.from, r.works.map(w => w.id)]).toEqual([c.older, c.from, c.ids])
+  })
+  it.each(f.when)('quando: %s %s', (p, id, kind, value) => {
+    expect(when(work(p, id), f.day)).toEqual({ kind, value })
+  })
+  it('il puntino di un file non visto sale sul lavoro e sull’area', () => {
+    const p = f.pages[f.unseen.page]
+    expect(p.works.filter(unseenWork).map(w => w.id)).toEqual(f.unseen.works)
+    expect(p.areas!.filter(a => unseenArea(p, a.name)).map(a => a.name)).toEqual(f.unseen.areas)
+  })
+  it.each(f.icon)('icona del file: %s %s', (p, id, k) => expect(fileIcon(work(p, id))).toBe(k))
+  it.each(f.first)('area aperta all’inizio: %s, chiesta %s', (p, asked, out) => expect(firstOpen(f.pages[p], asked)).toBe(out))
+  it.each(f.recent)('i tre più recenti: %s', (p, ids) => expect(recent(f.pages[p]).map(w => w.id)).toEqual(ids))
+})

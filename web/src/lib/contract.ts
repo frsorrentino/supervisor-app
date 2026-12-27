@@ -106,6 +106,8 @@ export type Session = {
   closed?: ClosedState | null
   /** Contratto 1.162: le tappe della prova del compito in verifica; assente senza un compito in verifica. */
   steps?: ProofSteps | null
+  /** Contratto 1.184: cambia quando cambia la risposta di `works`; assente = nessun lavoro e nessun file. */
+  works_rev?: string | null
 }
 /** Contratto 1.155: `handoff` e `file` = chiusa dopo il passaggio di consegne; `reason` = il salvataggio è scaduto. */
 export type ClosedState = { at: number; outcome?: string | null; next?: string | null; dirty_n?: number | null; dirty?: string[] | null; session_id?: string | null; handoff?: boolean | null; file?: string | null; reason?: string | null }
@@ -154,7 +156,22 @@ export type ResultNote = { at: number; text: string; pos_s?: number | null }
 export type ResultsSummary = { n_unseen: number; items: ResultItem[] }
 export type ResultGroup = { title: string; project?: string | null; session?: string | null; kind: string; at: number; versions: number; unseen: boolean; items: ResultItem[] }
 /** Contratto 1.106, op `results`. */
-export type ResultsPage = { groups: ResultGroup[]; n_unseen: number; more: boolean }
+/** `next` (1.184), solo con `arg` `session=`: l'`at` da cui chiedere il seguito, `session=<nome>&before=<next>`. */
+export type ResultsPage = { groups: ResultGroup[]; n_unseen: number; more: boolean; next?: number | null }
+
+/**
+ * Contratto 1.184, op `works` (app-lavori-per-aree-27-12): tutti i lavori di una sessione: fatti dal più vecchio, in corso, fila, in attesa,
+ * non riusciti. `at` = chiusura, `since` = da quando è in corso, `place` = posto nella fila; `areas` vuoto sotto i sei lavori; `chat_at` =
+ * il momento a cui apre «Apri in chat» (`transcript` con `n:at=`), null senza. `waits.on` person o external.
+ */
+export type WorkFile = { id: string; kind: string; duration_s?: number | null; seen?: boolean | null }
+export type WorkWaits = { on?: string | null; who?: string | null; until?: number | null; text?: string | null }
+export type Work = {
+  id: string; area?: string | null; short: string; text?: string | null; state: 'done' | 'now' | 'queued' | 'waiting' | 'failed' | string
+  place?: number | null; at?: number | null; since?: number | null; waits?: WorkWaits | null; files?: WorkFile[] | null; chat_at?: number | null
+}
+export type WorkCounts = { done: number; now: number; queued: number; waiting: number; failed: number }
+export type WorksPage = { at: number; session: string; counts: WorkCounts; areas?: (WorkCounts & { name: string })[] | null; works: Work[]; files_total?: number | null; more?: boolean | null }
 
 /** Contratto 1.102: `state.seguiti`, assente quando è tutto a zero. */
 export type SeguitiSummary = { rimasto: number; altrove: number; promemoria: number }
@@ -513,7 +530,7 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
    *  `share_revoke` text = nome); `conversations` solo nel canale dell'ospite. */
   | 'share_create' | 'shares' | 'share_set' | 'share_revoke' | 'conversations'
   /** Contratto 1.97: arg = array JSON delle chiavi, vuoto = predefinito. */
-  | 'home_order' | 'prove' | 'prova' | 'decisioni' | 'decisione' | 'prima_raccolta' | 'prima_raccolta_azione' | 'seguiti' | 'seguiti_azione' | 'conti' | 'conti_azione' | 'feedback_consent' | 'feedback_send' | 'feedback_text' | 'feedback_app' | 'results' | 'result_seen' | 'result_note'
+  | 'home_order' | 'prove' | 'prova' | 'decisioni' | 'decisione' | 'prima_raccolta' | 'prima_raccolta_azione' | 'seguiti' | 'seguiti_azione' | 'conti' | 'conti_azione' | 'feedback_consent' | 'feedback_send' | 'feedback_text' | 'feedback_app' | 'results' | 'result_seen' | 'result_note' | 'works'
   /** Contratto 1.83: la risposta a una domanda di un server MCP; arg = id, `action` e `content`. */
   | 'elicit'
   /** Contratto 1.84: la risposta a un suggerimento della master; arg = id, `action` = accept | later | never. */

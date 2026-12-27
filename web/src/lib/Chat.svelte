@@ -55,14 +55,16 @@
   import RigaAzioni from './RigaAzioni.svelte'
   import { ctxChip, pickedOf, rowShown } from './sessionBottom'
   import type { Snippet } from 'svelte'
-  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
+  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, worksOn = false, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
     /**
      * app-posizioni-sistema-27-11 gruppo 4: la master nel suo foglio (MasterSheet). Tiene solo la conversazione: in fondo le Azioni in chip
      * e l'anellino del contesto come le sessioni; la riga dei dati e gli Avvisi vanno nel ⋮ della riga del foglio, niente pillole in cima.
      */
     sheet?: boolean
     /** Contratto 1.106: la riga «Risultati» in cima alla chat; nella sessione (gruppo 2) le sue righe nella tendina, `bare`, e i conteggi. */
-    resultsRow?: import('svelte').Snippet<[boolean, ((fresh: number, all: number) => void) | null]> | null
+    resultsRow?: import('svelte').Snippet<[boolean, ((fresh: number, all: number) => void) | null, boolean, () => void]> | null
+    /** Il PC ha l'op `works` (app-lavori-per-aree-27-12): la scheda Risultati diventa «Lavori» e porta le sue carte. */
+    worksOn?: boolean
     /** «Per te» in cima alla chat: tutto ciò che aspetta la persona in questa sessione (app-formato-unico-12-11); nella sessione le voci nella tendina. */
     perTe?: import('svelte').Snippet<[boolean, ((n: number) => void) | null]> | null
     /** app-richiesta-in-vista-22-12: «Fatto» e «Apri» della richiesta fissa sopra il campo. */
@@ -70,7 +72,7 @@
     /** La voce da portare in vista, da Cerca (app-cerca-pagina-03-11). */
     focus?: string | null; onFocused?: () => void
     /** Franz 16/12: l'elenco intero dei sottoagenti (op `subagents`); `openTab` apre Dettagli o il Model Picker appena la sessione è aperta. */
-    onSubagents?: (() => Promise<import('./contract').Subagents | null>) | null; onHandoffs?: (() => Promise<import('./contract').Handoffs | null>) | null; openTab?: 'dettagli' | 'tune' | null; onOpened?: () => void
+    onSubagents?: (() => Promise<import('./contract').Subagents | null>) | null; onHandoffs?: (() => Promise<import('./contract').Handoffs | null>) | null; openTab?: 'dettagli' | 'tune' | 'risultati' | null; onOpened?: () => void
     st: State; s: Session; entries: TranscriptEntry[]; mine: [Sent, Status][]; onSend: (text: string) => void; onBack?: () => void
     onTask?: ((code: string) => void) | null; onHeadsUp?: ((text: string) => void) | null
     onPick: (name: string) => void; onAnswer: (session: string, n: number) => void
@@ -248,7 +250,7 @@
   // app-header-altre-sessioni-02-12 (proposta E): la quarta icona conta le altre sessioni che ti aspettano, o il turno finito altrove.
   // Nel foglio della master no: le altre sessioni stanno nel tabellone della home.
   const counts = $derived({ ...tabCounts(perTeN, notesN, resNew, changesNow?.files), ...altreOf(sheet ? null : elsewhere) })
-  const tabLabel: Record<SessionTab, string> = { chat: t.tabChat, perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers, dettagli: t.tabDetails }
+  const tabLabel: Record<SessionTab, string> = $derived({ chat: t.tabChat, perte: t.forYou, risultati: worksOn ? t.works : t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers, dettagli: t.tabDetails })
   function choose(key: string) {
     const next = pickTab(tab, key)
     if (next !== 'chat' && next !== tab) { lastTab = next; opened++ }
@@ -265,7 +267,7 @@
     if (want === 'tune' && !h) return
     tabAsked = want
     untrack(() => {
-      if (want === 'dettagli') { if (tab !== 'dettagli') choose('dettagli') }
+      if (want === 'dettagli' || want === 'risultati') { if (tab !== want) choose(want) }
       else requestAnimationFrame(() => h?.openTune())
       onOpened()
     })
@@ -481,7 +483,7 @@
     {#if elsewhere}<Blocco pill icon={elsewhere.type === 'waiting' ? 'windows' : 'flag'} title={t.boxOthers} n={elsewhere.type === 'waiting' ? elsewhere.sessions.length : 1} amber={elsewhere.type === 'waiting'} open={boxOpen(s.name, 'altre')} testid="chat-altre" onToggle={() => boxToggle(s.name, 'altre')}>
       <div class="inbox"><ElsewherePill alert={elsewhere} onOpen={onElsewhere} onDismiss={onElsewhereDismiss} away={elsewhereAway} now={st.ts} /></div>
     </Blocco>{/if}
-    {#if resultsRow}{@render resultsRow(false, null)}{/if}
+    {#if resultsRow}{@render resultsRow(false, null, false, () => {})}{/if}
   </div>
   {/if}
   <div class="stage" class:fade={barOn}>
@@ -543,8 +545,9 @@
         {#if !perTeN && !notesN}<p class="none">{t.perTeNone}</p>{/if}
       </div>
       <div class="sec" hidden={lastTab !== 'risultati'} data-testid="tendina-risultati">
-        <div class="card" class:empty={!resAll} data-rows>{@render resultsRow?.(true, (f, a) => { resNew = f; resAll = a })}</div>
-        {#if !resAll}<p class="none">{t.resultsNone}</p>{/if}
+        {#if worksOn}{@render resultsRow?.(true, (f) => { resNew = f }, tab === 'risultati', closeTab)}
+        {:else}<div class="card" class:empty={!resAll} data-rows>{@render resultsRow?.(true, (f, a) => { resNew = f; resAll = a }, tab === 'risultati', closeTab)}</div>
+        {#if !resAll}<p class="none">{t.resultsNone}</p>{/if}{/if}
       </div>
       {#if lastTab === 'modifiche'}
         <div class="sec" data-testid="tendina-modifiche">
@@ -637,7 +640,7 @@
   {@const tv = header?.tuneView()}
   <StatusBar {counts} active={tab} onPick={choose} onEsc={tab !== 'chat' ? closeTab : undefined} model={tv?.model ?? null} effort={tv?.effort ?? null}
     quota={st.quota[s.account]?.h5 != null ? { h5: st.quota[s.account]!.h5!, stale: st.quota[s.account]?.stale } : null} ctx={s.state !== 'gone' ? s.context ?? null : null}
-    label={t.tabsLabel} sheet={sheet} {more} keyScope={section ?? null} />
+    label={t.tabsLabel} works={worksOn} sheet={sheet} {more} keyScope={section ?? null} />
 {/snippet}
 
 <style>

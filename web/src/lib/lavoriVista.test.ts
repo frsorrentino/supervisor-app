@@ -1,0 +1,81 @@
+import { render } from 'svelte/server'
+import { describe, expect, it } from 'vitest'
+import type { ResultsPage, WorksPage } from './contract'
+import { DemoTransport } from './demoTransport'
+import LavoriAree from './LavoriAree.svelte'
+import { mode, rows, unseenWork } from './lavoriAree'
+import { newCmd } from './transport'
+import { t } from './t'
+
+// app-lavori-per-aree-27-12: la vista «Lavori» della sessione e i dati della demo nei tre casi (per aree, sotto i sei lavori, solo file).
+const demo = () => new DemoTransport(() => 1_798_380_000)
+async function read<T>(d: DemoTransport, op: 'works' | 'results' | 'transcript', session: string, arg: string): Promise<T> {
+  const r = await d.send(newCmd(op, session, arg))
+  expect(r.ok, r.text).toBe(true)
+  return JSON.parse(r.text) as T
+}
+const works = (d: DemoTransport, s: string) => read<WorksPage>(d, 'works', s, s)
+const html = (page: WorksPage, over: object = {}) => render(LavoriAree, { props: { page, now: 1_798_380_000, onFile: () => {}, onAll: () => {}, onChat: () => {}, ...over } }).body
+const ids = (body: string, prefix: string) => [...body.matchAll(new RegExp(`data-testid="${prefix}([^"]+)"`, 'g'))].map(m => m[1])
+
+describe('app-lavori-per-aree-27-12: i lavori della sessione', () => {
+  it('la demo ha i tre casi, e i conteggi sono quelli dei lavori', async () => {
+    const d = demo()
+    expect(mode(await works(d, 'storefront'))).toBe('areas')
+    expect(mode(await works(d, 'blog'))).toBe('flat')
+    expect(mode(await works(d, 'pricing-page'))).toBe('files')
+    expect(mode(await works(d, 'master'))).toBe('none')
+    for (const s of ['storefront', 'blog', 'payments-api', 'admin-panel']) {
+      const p = await works(d, s)
+      expect(Object.values(p.counts).reduce((a, b) => a + b), s).toBe(p.works.length)
+    }
+  })
+  it('`works_rev` c’è solo dove c’è qualcosa, e l’op è fra quelle del PC', () => {
+    const st = demo().state
+    expect(st.ops).toContain('works')
+    expect(st.sessions.filter(s => s.works_rev).map(s => s.name).sort()).toEqual(['admin-panel', 'blog', 'payments-api', 'pricing-page', 'storefront'])
+  })
+  it('ogni file di un lavoro si apre dal suo id, anche se la pagina di tutte non lo porta', async () => {
+    const d = demo(), p = await works(d, 'storefront')
+    const all = p.works.flatMap(w => w.files ?? [])
+    expect(all.length).toBeGreaterThan(0)
+    for (const f of all) expect((await read<ResultsPage>(d, 'results', 'storefront', `id=${f.id}`)).groups[0].items.map(i => i.id)).toEqual([f.id])
+    const mine = await read<ResultsPage>(d, 'results', 'storefront', 'session=storefront')
+    expect(mine.groups.every(g => g.session === 'storefront')).toBe(true)
+    expect(mine.groups.flatMap(g => g.items).length).toBe(p.files_total)
+  })
+  it('«Visto» toglie il puntino dal lavoro e cambia `works_rev`', async () => {
+    const d = demo(), before = d.state.sessions.find(s => s.name === 'storefront')!.works_rev
+    const at = async () => (await works(d, 'storefront')).works.find(w => w.id === 'demo-w08')!
+    expect(unseenWork(await at())).toBe(true)
+    await d.send(newCmd('result_seen', null, 'demo-r2'))
+    expect(unseenWork(await at())).toBe(false)
+    expect(d.state.sessions.find(s => s.name === 'storefront')!.works_rev).not.toBe(before)
+  })
+  it('«Apri in chat» va alla voce di quel momento', async () => {
+    const d = demo(), w = (await works(d, 'storefront')).works.find(x => x.chat_at)!
+    const p = await read<{ anchor: string; entries: { id: string; at?: number }[] }>(d, 'transcript', 'storefront', `50:at=${w.chat_at}`)
+    expect(p.entries.some(e => e.id === p.anchor)).toBe(true)
+  })
+
+  it('una riga per area nell’ordine del PC, aperta quella del lavoro in corso', async () => {
+    const p = await works(demo(), 'storefront'), b = html(p)
+    expect(ids(b, 'area-')).toEqual(p.areas!.map(a => a.name))
+    expect(ids(b, 'lavoro-(?!dett|file|chat)')).toEqual(rows(p, p.areas![1].name).works.map(w => w.id))
+    expect(b).toContain(t.worksFiles)
+  })
+  it('l’area toccata nella lista è quella aperta; i vecchi stanno chiusi in una riga', async () => {
+    const p = await works(demo(), 'storefront'), b = html(p, { asked: p.areas![0].name })
+    expect(ids(b, 'lavoro-(?!dett|file|chat)')).toEqual(rows(p, p.areas![0].name).works.map(w => w.id))
+    expect(b).toContain(t.worksOlder(rows(p, p.areas![0].name).older, '').split(',')[0])
+  })
+  it('sotto i sei lavori lo stesso elenco, senza righe delle aree', async () => {
+    const p = await works(demo(), 'blog'), b = html(p)
+    expect(ids(b, 'area-')).toEqual([])
+    expect(ids(b, 'lavoro-(?!dett|file|chat)')).toEqual(p.works.map(w => w.id))
+  })
+  it('in nessun testo ci sono puntini di sospensione', async () => {
+    const d = demo()
+    for (const s of ['storefront', 'blog', 'payments-api', 'admin-panel']) expect(html(await works(d, s))).not.toContain('…')
+  })
+})

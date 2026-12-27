@@ -13,15 +13,17 @@
   // su un lavoro apre la pagina dei risultati di questa sessione su quel lavoro; «Tutti» la apre intera.
   // app-posizioni-sistema-27-11 gruppo 2: `bare`, solo le righe dei lavori e «Tutti i risultati», dentro la tendina della scheda
   // Risultati (senza la X, che chiudeva la pillola); `onCount` dice quanti lavori sono nuovi e quanti in tutto, anche a tendina chiusa.
-  let { run, session, summary, onOpen, bare = false, onCount = null }: {
+  let { run, session, summary, onOpen, bare = false, own = false, onCount = null }: {
     run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; session: string; summary: ResultsSummary | null | undefined; onOpen: (id: string | null) => void
+    /** Contratto 1.184: solo i file di questa sessione, che la pagina di tutte lascia fuori quando è troppo grande. */
+    own?: boolean
     bare?: boolean; onCount?: ((fresh: number, all: number) => void) | null
   } = $props()
   let page = $state<ResultsPage | null>(null)
   // Si rilegge quando cambia il riassunto dei risultati, non a ogni stato (app-letture-leggere-11-11); le righe di più colonne
   // partono insieme e diventano una lettura sola (LightTransport).
   const sig = $derived(JSON.stringify(summary ?? null))
-  $effect(() => { void session; void sig; void run(newCmd('results', null)).then(r => { if (r?.ok) try { page = JSON.parse(r.text) as ResultsPage } catch { /* resta com'era */ } }) })
+  $effect(() => { void session; void sig; void run(newCmd('results', null, own ? `session=${session}` : null)).then(r => { if (r?.ok) try { page = JSON.parse(r.text) as ResultsPage } catch { /* resta com'era */ } }) })
   const mine = $derived(ofSession({ groups: withUnseen(page?.groups ?? [], summary?.items) }, session))
   $effect(() => { const fresh = newResults(mine.groups), all = mine.groups.length; untrack(() => onCount?.(fresh, all)) })
   $effect(() => () => untrack(() => onCount?.(0, 0)))

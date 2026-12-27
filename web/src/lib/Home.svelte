@@ -32,6 +32,10 @@
   import PluginsSection from './PluginsSection.svelte'
   import type { FdRuns, KpiData, PluginsPage, Subagents } from './contract'
   import { day as kpiDay, dayFigures, HANDOFF, boardFold, boardMatch, boardShown, boardTap, head as kpiHead, serveHead, resultsOf, hourly, midnight, outcomes as kpiOutcomes, split as kpiSplit, todayShare, turnsOf, waitingSince } from './kpi'
+  import LavoriBrevi from './LavoriBrevi.svelte'
+  import { head as worksHead } from './lavoriAree'
+  import { daQuando } from './lavoriTesti'
+  import { worksOf } from './worksStore.svelte'
   import { before as kBefore, nextStep as kNext, results as kResultsOf, task as kTask } from './sessionK'
   import type { TimelinePage } from './contract'
   import { actionOf, consumersLine, isOpen as sysIsOpen, num as sysNum, summaryLine, type Manual } from './system'
@@ -46,7 +50,7 @@
   import { favMenuOf, favoritesOf } from './favorites'
   import { favCtx } from './favContext'
   import { rows as commitmentRowsOf } from './commitments'
-  import type { Approval, Commitment, Session, State, DonePage } from './contract'
+  import type { Approval, Cmd, CmdResult, Commitment, Session, State, DonePage } from './contract'
   import { cleanupOf, closeDuplicateOk } from './masterService'
   import { details as lavoriDetails, doneToday as lavoriDoneToday, forYou as lavoriForYou, inProgress as lavoriProgress, place as lavoriPlace, shortTitle, type ForYou as LavoriRow } from './lavori'
   import { shown as shownQuota } from './quotaLine'
@@ -112,7 +116,7 @@
   import type { MonitorCard, MonitorsSummary } from './contract'
   import { agganciaHost } from './aggancio'
   import { entrataHome, type Entrata } from './entrataHome'
-  let { perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeReplies = {}, onWait = () => {}, onAgents = null, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
+  let { works = null, perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeReplies = {}, onWait = () => {}, onAgents = null, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
     suggestionNames?: string[]
     /** I corpi delle voci del programma del 01/11, gli stessi delle pagine: si aprono sul posto (Franz 02/11 08:05). */
     newBody?: Snippet<[string]>
@@ -146,6 +150,8 @@
     kpiPage?: TimelinePage | null
     /** Contratto 1.96: le cifre dell'op `kpi` (proposte 10, 12, 13, 17, compito app-kpi-dati-relay-25-10); null finché non arrivano. */
     kpiData?: KpiData | null
+    /** app-lavori-per-aree-27-12: il PC ha l'op `works`; nella scheda aperta i lavori per aree al posto di Prima e Risultati. `open` apre la sessione su «Lavori». */
+    works?: { run: (c: Cmd) => Promise<CmdResult | null>; open: (name: string, area: string | null) => void } | null
     /** Contratto 1.178 (app-home-affectui-15-12): l'op `fd_runs`, per la tile Token Budget; null senza l'op. */
     fdRuns?: FdRuns | null
     /** app-home-affectui-15-12: l'elenco intero dei sottoagenti di una sessione (op `subagents`), per «Tutti e N» nella flotta. */
@@ -1648,9 +1654,11 @@
         <!-- app-scheda-sessione-a-26-11 (proposta A approvata da Franz il 26/11): sotto la testa una riga di stato; poi sezioni a tutta
              larghezza con una piccola etichetta (Prima e Risultati se ci sono, Ora, In verifica, Tocca a te), senza la colonna delle
              etichette né il filo in alto; in fondo il contesto come barra sottile e Chiudi. -->
-        {@const kb = kBefore(turnsOf(kpiData, s.name), kAll === s.name)}
-        {@const kres = kResultsOf(resultsOf(kpiData, s.name), kResAll === s.name)}
-        {@const kt = kTask(st.commitments, s.name)}
+        {@const kb = works ? null : kBefore(turnsOf(kpiData, s.name), kAll === s.name)}
+        {@const kres = works ? null : kResultsOf(resultsOf(kpiData, s.name), kResAll === s.name)}
+        <!-- app-lavori-per-aree-27-12: Ora dice il lavoro in corso della vista «Lavori» e i prossimi due; senza, il compito del registro come prima. -->
+        {@const wh = works && worksOf(s.name) ? worksHead(worksOf(s.name)!, 2) : null}
+        {@const kt = wh?.now ? (st.commitments?.find(cm => cm.task === wh.now!.id) ?? { task: wh.now.id, short: wh.now.short, title: wh.now.short, session: s.name, state: 'running' } as Commitment) : kTask(st.commitments, s.name)}
         {@const kn = kNext(kt, unified ? [] : steps)}
         {@const kRest = unified ? [] : steps.filter(y => y.trim() !== kn)}
         {@const waitsHere = group === 'waiting' || r.approvals.length > 0 || mine.length > 0}
@@ -1685,12 +1693,13 @@
             </section>
           {/if}
           <!-- Ora solo se ha qualcosa da dire: una sessione che aspetta senza compito ha tutto in «Tocca a te». -->
-          {#if kt || s.goal?.text || dt.doing || (x.body && group !== 'waiting') || dt.said || pvHere}
-          <section class="kg ksec now" data-testid="k-adesso"><h4>{t.kNow}{#if nowAt}<small class="kat mono2">{hhmm(nowAt)}</small>{/if}</h4>
+          {#if kt || wh?.next.length || s.goal?.text || dt.doing || (x.body && group !== 'waiting') || dt.said || pvHere}
+          <section class="kg ksec now" data-testid="k-adesso"><h4>{t.kNow}{#if wh?.now?.since}<small class="kat mono2">{daQuando(wh.now.since, now)}</small>{:else if nowAt}<small class="kat mono2">{hhmm(nowAt)}</small>{/if}</h4>
             <!-- app-play-lettura-ovunque-27-11: obiettivo, cosa sta facendo, ultima riga, ultimo messaggio, prossimo e la domanda di «Tocca a
                  te» col ▶ accanto, se vanno oltre una riga. «Obiettivo:» resta scritto, si legge l'obiettivo. -->
             {#if kt}<div class="ktk"><b>{kt.short ?? kt.task}</b><span class:paused={!!kt.paused} class:calm={!kt.paused && pvHere} data-testid="k-stato-compito">{kt.paused ? t.kTaskPaused : pvHere ? t.kTaskTesting : t.kTaskRunning}</span></div>{#if s.goal?.text}<div class="kgoal"><LongText text={s.goal.text}>{#snippet body()}{t.goal}: {s.goal?.text}{/snippet}</LongText></div>{/if}
             {:else if s.goal?.text}<div class="ktk"><div class="kgt"><LongText text={s.goal.text} /></div></div>{/if}
+            {#if wh?.next.length}<p class="kthen" data-testid="k-poi">{t.worksThen} {#each wh.next as w, i (w.id)}{#if i}{', '}{/if}<em>{w.short}</em>{/each}</p>{/if}
             {#if dt.doing}<div class="kline mono2" data-testid="scheda-sta-facendo"><LongText text={dt.doing} /></div>{/if}
             {#if x.body && group !== 'waiting'}{@const old = staleHours(r, now)}{@const xb = x.body}
               {#snippet staleBody()}{xb} <span class="ago">{t.staleAgo(old!)}</span>{/snippet}
@@ -1704,6 +1713,7 @@
           {#if pv && !pvHere}
             <section class="kg ksec" data-testid="k-verifica"><h4>{t.kVerify}</h4><div class="ktk"><b>{pvTitle}</b></div><StepBar steps={pv} /></section>
           {/if}
+          {#if works && s.works_rev}<LavoriBrevi run={works.run} session={s.name} rev={s.works_rev} {now} onOpen={(a) => works.open(s.name, a)} />{/if}
           {#if kn || waitsHere || kRest.length || (!unified && sessionTodo && (todo[s.name]?.d || todo[s.name]?.v))}
             <section class="kg ksec you" data-testid="k-prossimo"><h4>{t.kYourTurn}</h4>
               {#if kn}<div class="kline strong"><LongText text={kn} /></div>{/if}
@@ -1871,6 +1881,8 @@
      il blu di «in corso» diceva il contrario; di chi è il turno lo dice il filo delle tappe. */
   .ka .ktk span.calm { color: var(--tx2); }
   .ka .kgoal { display: block; font-size: 13px; color: var(--tx2); margin-top: 2px; }
+  .ka .kthen { margin: 6px 0 0; font-size: 15px; line-height: 21px; color: var(--tx2); }
+  .ka .kthen em { font-style: normal; color: var(--tx); }
   .ka .kline { margin: 6px 0 0; font-size: 15px; line-height: 21px; color: var(--tx2); overflow-wrap: anywhere; }
   .ka .kline.strong { color: var(--tx); }
   .ka .kline.mono2 { font-size: 13px; }

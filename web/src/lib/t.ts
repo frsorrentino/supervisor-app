@@ -15,6 +15,15 @@ function nightShort(s: number): string {
 
 const it = {
   // app-posizioni-sistema-27-11, gruppo 2: le schede della sessione e la tendina.
+  // app-lavori-per-aree-27-12: la vista «Lavori» della sessione e la sua forma corta nella scheda della lista.
+  works: 'Lavori', worksAll: 'Tutti i lavori', worksDone: (n: number) => (n === 1 ? '1 fatto' : `${n} fatti`), worksGoing: 'in corso', worksGoingN: (n: number) => `${n} in corso`,
+  worksYou: 'aspetta te', worksYouN: (n: number) => (n === 1 ? '1 aspetta te' : `${n} aspettano te`), worksQueue: (n: number) => `${n} in coda`, worksFailed: 'non riuscito',
+  worksFailedN: (n: number) => (n === 1 ? '1 non riuscito' : `${n} non riusciti`), worksThen: 'Poi', worksSince: (h: string) => `dalle ${h}`, worksFrom: (d: string) => `${/^(08|11)/.test(d) ? 'dall’' : 'dal '}${d}`,
+  worksOlder: (n: number, from: string | null) => (from ? `Altri ${n} fatti, ${from}` : `Altri ${n} fatti`), worksPlace: (n: number) => `${n}°`, worksOf: (n: number, m: number) => `${n} di ${m}`,
+  worksFiles: 'Tutti i file', worksChat: 'Apri in chat', worksNone: 'Nessun lavoro registrato in questa sessione.', worksNew: 'da vedere', worksFailedRead: 'I lavori non sono arrivati dal PC.', worksReading: 'Leggo i lavori',
+  worksNoChat: 'Quel momento della chat non c’è più sul PC.',
+  worksKind: { video: 'Filmato', mockup: 'Mockup', image: 'Immagine', document: 'Documento', other: 'File' } as Record<string, string>, worksMoreFiles: (n: number) => (n === 1 ? 'Un altro file' : `Altri ${n} file`),
+  watchMore: 'Altri file più vecchi',
   tabChat: 'Chat', tabDetails: 'Dettagli', tabsLabel: 'Sezioni della sessione', shadeClose: 'Chiudi e torna alla chat',
   // app-barra-stato-28-11, app-barra-ibrida-28-11: lo stato nella capsula, per i lettori di schermo e al passaggio del puntatore; la riga del contesto in Dettagli.
   barState: (m: string, used: number | null, ctx: number | null) => [m, used != null ? `quota delle 5 ore usata al ${used}%` : null, ctx != null ? `contesto ${ctx}%` : null].filter(Boolean).join(', ') + '. Apri Dettagli',
@@ -661,6 +670,14 @@ function nightLongEn(s: number): string {
 
 // In inglese: le parole di mobile/src/main/res/values-en dove ci sono, il resto nello stesso stile.
 const en: typeof it = {
+  works: 'Work', worksAll: 'All the work', worksDone: (n: number) => `${n} done`, worksGoing: 'in progress', worksGoingN: (n: number) => `${n} in progress`,
+  worksYou: 'waits for you', worksYouN: (n: number) => (n === 1 ? '1 waits for you' : `${n} wait for you`), worksQueue: (n: number) => `${n} queued`, worksFailed: 'failed',
+  worksFailedN: (n: number) => `${n} failed`, worksThen: 'Then', worksSince: (h: string) => `since ${h}`, worksFrom: (d: string) => `from ${d}`,
+  worksOlder: (n: number, from: string | null) => (from ? `${n} more done, ${from}` : `${n} more done`), worksPlace: (n: number) => `#${n}`, worksOf: (n: number, m: number) => `${n} of ${m}`,
+  worksFiles: 'All the files', worksChat: 'Open in chat', worksNone: 'No work registered in this session.', worksNew: 'to look at', worksFailedRead: "The work didn't arrive from the PC.", worksReading: 'Reading the work',
+  worksNoChat: 'That moment of the chat is no longer on the PC.',
+  worksKind: { video: 'Video', mockup: 'Mockup', image: 'Image', document: 'Document', other: 'File' } as Record<string, string>, worksMoreFiles: (n: number) => (n === 1 ? 'One more file' : `${n} more files`),
+  watchMore: 'Older files',
   tabChat: 'Chat', tabDetails: 'Details', tabsLabel: 'Session sections', shadeClose: 'Close and go back to the chat',
   barState: (m: string, used: number | null, ctx: number | null) => [m, used != null ? `5-hour quota ${used}% used` : null, ctx != null ? `context ${ctx}%` : null].filter(Boolean).join(', ') + '. Open Details',
   detailsCtx: 'Context',

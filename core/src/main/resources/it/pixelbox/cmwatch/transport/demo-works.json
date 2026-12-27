@@ -1,0 +1,542 @@
+{
+ "_": "app-lavori-per-aree-27-12: i lavori della demo, uguali su web e telefono. Coppie [italiano, inglese]; tempi in secondi prima di adesso (ago, since, chat) o dopo (until_in). pricing-page ha solo file, la master niente.",
+ "sessions": {
+  "storefront": [
+   {
+    "id": "demo-w01",
+    "area": [
+     "Checkout",
+     "Checkout"
+    ],
+    "short": [
+     "Pagamento in tre passi",
+     "Three-step payment"
+    ],
+    "text": [
+     "Indirizzo, spedizione e pagamento in tre pagine corte.",
+     "Address, shipping and payment on three short pages."
+    ],
+    "state": "done",
+    "ago": 777600,
+    "files": [
+     {
+      "id": "demo-r11",
+      "kind": "mockup"
+     }
+    ]
+   },
+   {
+    "id": "demo-w02",
+    "area": [
+     "Catalogo",
+     "Catalogue"
+    ],
+    "short": [
+     "Filtri per taglia",
+     "Size filters"
+    ],
+    "text": [
+     "I filtri restano scelti quando si torna all'elenco.",
+     "The filters stay on when you go back to the list."
+    ],
+    "state": "done",
+    "ago": 691200
+   },
+   {
+    "id": "demo-w03",
+    "area": [
+     "Checkout",
+     "Checkout"
+    ],
+    "short": [
+     "Controllo della firma",
+     "Signature check"
+    ],
+    "text": [
+     "La firma di ogni pagamento si controlla prima di salvarlo.",
+     "Every payment's signature is checked before it is saved."
+    ],
+    "state": "done",
+    "ago": 518400
+   },
+   {
+    "id": "demo-w04",
+    "area": [
+     "Carrello",
+     "Cart"
+    ],
+    "short": [
+     "Codici sconto",
+     "Discount codes"
+    ],
+    "text": [
+     "Un codice scaduto dice da quando non vale più.",
+     "An expired code says since when."
+    ],
+    "state": "done",
+    "ago": 432000
+   },
+   {
+    "id": "demo-w05",
+    "area": [
+     "Checkout",
+     "Checkout"
+    ],
+    "short": [
+     "Ricevuta per email",
+     "Receipt by email"
+    ],
+    "text": [
+     "Parte appena il pagamento è confermato.",
+     "It leaves as soon as the payment is confirmed."
+    ],
+    "state": "done",
+    "ago": 259200,
+    "files": [
+     {
+      "id": "demo-r12",
+      "kind": "document"
+     }
+    ]
+   },
+   {
+    "id": "demo-w06",
+    "area": [
+     "Catalogo",
+     "Catalogue"
+    ],
+    "short": [
+     "Foto più leggere",
+     "Lighter photos"
+    ],
+    "text": [
+     "Le foto dell'elenco pesano un terzo di prima.",
+     "The photos in the list weigh a third of what they did."
+    ],
+    "state": "done",
+    "ago": 172800
+   },
+   {
+    "id": "demo-w07",
+    "area": [
+     "Checkout",
+     "Checkout"
+    ],
+    "short": [
+     "Messaggi di errore chiari",
+     "Clear error messages"
+    ],
+    "text": [
+     "Ogni rifiuto della carta dice che cosa fare.",
+     "Every refused card says what to do."
+    ],
+    "state": "done",
+    "ago": 93600,
+    "files": [
+     {
+      "id": "demo-r13",
+      "kind": "image"
+     }
+    ]
+   },
+   {
+    "id": "demo-w08",
+    "area": [
+     "Checkout",
+     "Checkout"
+    ],
+    "short": [
+     "Tasto Paga sempre in vista",
+     "Pay button always in view"
+    ],
+    "text": [
+     "Il tasto Paga sale sopra la piega anche sui telefoni piccoli.",
+     "The Pay button stays above the fold on small phones too."
+    ],
+    "state": "done",
+    "ago": 900,
+    "chat": 1500,
+    "files": [
+     {
+      "id": "demo-r1",
+      "kind": "image"
+     },
+     {
+      "id": "demo-r2",
+      "kind": "image"
+     }
+    ]
+   },
+   {
+    "id": "demo-cart",
+    "area": [
+     "Carrello",
+     "Cart"
+    ],
+    "short": [
+     "Totali del carrello",
+     "Cart totals"
+    ],
+    "text": [
+     "I totali si ricalcolano a ogni riga, spedizione compresa.",
+     "The totals are worked out again at every line, shipping included."
+    ],
+    "state": "now",
+    "since": 1800,
+    "chat": 1700
+   },
+   {
+    "id": "demo-w09",
+    "area": [
+     "Carrello",
+     "Cart"
+    ],
+    "short": [
+     "Carrello salvato",
+     "Saved cart"
+    ],
+    "text": [
+     "Chi torna dopo giorni ritrova quello che aveva scelto.",
+     "Who comes back days later finds what they had chosen."
+    ],
+    "state": "queued",
+    "place": 1
+   },
+   {
+    "id": "demo-w10",
+    "area": [
+     "Catalogo",
+     "Catalogue"
+    ],
+    "short": [
+     "Ricerca nel catalogo",
+     "Catalogue search"
+    ],
+    "text": [
+     "Un campo solo, coi risultati mentre si scrive.",
+     "One field, with results while you type."
+    ],
+    "state": "queued",
+    "place": 2
+   },
+   {
+    "id": "demo-w11",
+    "area": [
+     "Checkout",
+     "Checkout"
+    ],
+    "short": [
+     "Pagamento a rate",
+     "Pay in instalments"
+    ],
+    "text": [
+     "Tre rate senza interessi sopra i 100 euro.",
+     "Three interest-free instalments above 100 euros."
+    ],
+    "state": "queued",
+    "place": 3
+   },
+   {
+    "id": "atlas-release-2-4",
+    "area": [
+     "Altro",
+     "Other"
+    ],
+    "short": [
+     "Release 2.4 of storefront",
+     "Release 2.4 of storefront"
+    ],
+    "text": [
+     "Pubblica la 2.4 con i pagamenti nuovi.",
+     "Publishes 2.4 with the new payments."
+    ],
+    "state": "waiting",
+    "waits": {
+     "on": "person",
+     "who": "storefront",
+     "text": null
+    }
+   },
+   {
+    "id": "demo-cart-layout",
+    "area": [
+     "Carrello",
+     "Cart"
+    ],
+    "short": [
+     "Carrello sul telefono",
+     "Cart on the phone"
+    ],
+    "text": [
+     "Le righe del carrello stanno intere in 360 punti.",
+     "The cart lines fit in 360 points."
+    ],
+    "state": "waiting",
+    "waits": {
+     "on": "person",
+     "who": "storefront",
+     "text": null
+    }
+   },
+   {
+    "id": "demo-w12",
+    "area": [
+     "Catalogo",
+     "Catalogue"
+    ],
+    "short": [
+     "Prezzi di primavera",
+     "Spring prices"
+    ],
+    "text": [
+     "I prezzi nuovi entrano tutti insieme.",
+     "The new prices go in all at once."
+    ],
+    "state": "waiting",
+    "waits": {
+     "on": "external",
+     "who": "storefront",
+     "until_in": 1036800,
+     "text": null
+    }
+   }
+  ],
+  "blog": [
+   {
+    "id": "demo-w21",
+    "area": null,
+    "short": [
+     "Anteprima della cache",
+     "Cache preview"
+    ],
+    "text": [
+     "Come cambia una pagina già salvata dal browser.",
+     "How a page the browser already saved changes."
+    ],
+    "state": "done",
+    "ago": 1800,
+    "files": [
+     {
+      "id": "demo-r3",
+      "kind": "mockup"
+     }
+    ]
+   },
+   {
+    "id": "demo-w22",
+    "area": null,
+    "short": [
+     "Post sulla 2.8",
+     "Post about 2.8"
+    ],
+    "text": [
+     "La bozza è pronta, coi link sistemati.",
+     "The draft is ready, with the links fixed."
+    ],
+    "state": "done",
+    "ago": 240,
+    "chat": 240
+   },
+   {
+    "id": "demo-cover",
+    "area": null,
+    "short": [
+     "Immagine di copertina",
+     "Cover image"
+    ],
+    "text": [
+     "La copertina del post sulla 2.8.",
+     "The cover of the post about 2.8."
+    ],
+    "state": "waiting",
+    "waits": {
+     "on": "person",
+     "who": "blog",
+     "text": [
+      "Manda l'immagine di copertina",
+      "Send the cover image"
+     ]
+    }
+   },
+   {
+    "id": "demo-video",
+    "area": null,
+    "short": [
+     "Video promo",
+     "Promo video"
+    ],
+    "text": [
+     "Trenta secondi sulle novità della 2.8.",
+     "Thirty seconds on what is new in 2.8."
+    ],
+    "state": "waiting",
+    "waits": {
+     "on": "external",
+     "who": "blog",
+     "until": null,
+     "text": [
+      "In stand by",
+      "On stand by"
+     ]
+    }
+   }
+  ],
+  "payments-api": [
+   {
+    "id": "demo-w31",
+    "area": null,
+    "short": [
+     "Rapporto dei test dei pagamenti",
+     "Payments test report"
+    ],
+    "text": [
+     "Tutte le prove del pagamento, con l'esito di ognuna.",
+     "Every payment test, with its outcome."
+    ],
+    "state": "done",
+    "ago": 3000,
+    "files": [
+     {
+      "id": "demo-r4",
+      "kind": "document"
+     }
+    ]
+   },
+   {
+    "id": "demo-docs",
+    "area": null,
+    "short": [
+     "Pagine API",
+     "API pages"
+    ],
+    "text": [
+     "Le pagine per chi si collega ai pagamenti.",
+     "The pages for those who connect to the payments."
+    ],
+    "state": "now",
+    "since": 10800
+   },
+   {
+    "id": "demo-w32",
+    "area": null,
+    "short": [
+     "Rimborsi parziali a rate",
+     "Partial refunds in instalments"
+    ],
+    "text": [
+     "Il rimborso si divide sulle rate già pagate.",
+     "The refund is split over the instalments already paid."
+    ],
+    "state": "queued",
+    "place": 1
+   }
+  ],
+  "admin-panel": [
+   {
+    "id": "demo-w41",
+    "area": null,
+    "short": [
+     "Permessi per ruolo",
+     "Permissions by role"
+    ],
+    "text": [
+     "Ogni ruolo vede solo le sue pagine.",
+     "Each role sees only its own pages."
+    ],
+    "state": "done",
+    "ago": 172800
+   },
+   {
+    "id": "demo-users",
+    "area": null,
+    "short": [
+     "Tabella utenti",
+     "Users table"
+    ],
+    "text": [
+     "La tabella regge 50 mila righe senza fermarsi.",
+     "The table holds 50 thousand rows without stopping."
+    ],
+    "state": "now",
+    "since": 1500
+   }
+  ]
+ },
+ "files_only": [
+  "pricing-page"
+ ],
+ "areas": {
+  "storefront": [
+   [
+    "Checkout",
+    "Checkout"
+   ],
+   [
+    "Carrello",
+    "Cart"
+   ],
+   [
+    "Catalogo",
+    "Catalogue"
+   ],
+   [
+    "Altro",
+    "Other"
+   ]
+  ]
+ },
+ "older": [
+  {
+   "id": "demo-r13",
+   "session": "storefront",
+   "title": [
+    "Messaggi di errore",
+    "Error messages"
+   ],
+   "kind": "image",
+   "path": "/home/dev/storefront/checkout-before.png",
+   "mime": "image/png",
+   "size": 182000,
+   "ago": 93600
+  },
+  {
+   "id": "demo-r12",
+   "session": "storefront",
+   "title": [
+    "Ricevuta di esempio",
+    "Sample receipt"
+   ],
+   "kind": "document",
+   "path": "/home/dev/storefront/checkout-tests.pdf",
+   "mime": "application/pdf",
+   "size": 64000,
+   "ago": 259200
+  },
+  {
+   "id": "demo-r11",
+   "session": "storefront",
+   "title": [
+    "Pagamento in tre passi",
+    "Three-step payment"
+   ],
+   "kind": "mockup",
+   "path": "/home/dev/storefront/edge-caching-preview.html",
+   "mime": "text/html",
+   "size": 21000,
+   "ago": 777600
+  },
+  {
+   "id": "demo-r21",
+   "session": "pricing-page",
+   "title": [
+    "Tabella dei prezzi",
+    "Price table"
+   ],
+   "kind": "document",
+   "path": "/home/dev/pricing-page/checkout-tests.pdf",
+   "mime": "application/pdf",
+   "size": 52000,
+   "ago": 345600
+  }
+ ]
+}

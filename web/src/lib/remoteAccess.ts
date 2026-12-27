@@ -28,7 +28,8 @@ function saveRemote(store: Store, c: RemoteConfig) {
   store.set(KEY, JSON.stringify({ ...c, key: toHex(c.key) }))
 }
 
-export const forget = (store: Store) => store.remove(KEY)
+/** Con il collegamento se ne vanno anche i lavori salvati delle sessioni (worksStore, app-lavori-per-aree-27-12). */
+export const forget = (store: Store) => { store.remove(KEY); store.remove('cm.works') }
 
 /** Il collegamento da usare: nessuno con `?demo`, che mostra solo i dati di prova anche su un browser accoppiato. */
 export function remoteFor(url: URL, store: Store): RemoteConfig | null {

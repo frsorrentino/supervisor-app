@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import type { CmdResult, ResultItem, ResultsPage, ResultsSummary, TranscriptFile } from './contract'
   import { line, note as cleanNote, NOTE_MAX, older, others, pos, splitSeen, thumb, withUnseen, type Line } from './guardare'
   import { newCmd } from './transport'
@@ -12,7 +13,7 @@
   // «Da guardare» (app-da-guardare-02-11, mockup della master delle 08:16; contratto 1.106), porta di GuardareUi.kt: in home le
   // ultime versioni non viste con Visto e Nota; la pagina coi lavori e le versioni precedenti (anche di una sessione sola); il
   // risultato aperto col lettore della chat e la nota che va alla sessione col secondo in cui si è.
-  let { run, summary, mode, session = null, openId = null, getFile, onExternal, onExternalFile = null, onSession, onAll = () => {}, onOpen = () => {}, thumbs = false }: {
+  let { run, summary, mode, session = null, openId = null, getFile, onExternal, onExternalFile = null, onSession, onAll = () => {}, onOpen = () => {}, thumbs = false, own = false }: {
     run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; summary: ResultsSummary | null | undefined; mode: 'body' | 'page'
     session?: string | null; openId?: string | null
     getFile: (r: ResultItem, f: TranscriptFile, quiet: boolean) => Promise<Blob | null>; onExternal: (r: ResultItem) => void; onSession: (name: string) => void
@@ -21,6 +22,8 @@
     onExternalFile?: ((r: ResultItem, f: TranscriptFile) => void) | null
     /** Contratto 1.136: il relay sa fare le anteprime dei documenti (op `thumb`); senza, resta l'icona. */
     thumbs?: boolean
+    /** Contratto 1.184 (app-lavori-per-aree-27-12): `results` sa dare i file di una sessione, a pagine, e una consegna sola dal suo id. */
+    own?: boolean
   } = $props()
   let page = $state<ResultsPage | null>(null)
   let failed = $state(false)
@@ -30,15 +33,41 @@
   // Aperto dall'elenco della pagina: la sua freccia torna all'elenco; aperto dalla home, la freccia della pagina torna alla home.
   let fromList = $state(false)
   $effect(() => { opened = openId; fromList = false })
-  async function load() { const r = await run(newCmd('results', null)); failed = !r?.ok; if (r?.ok) try { page = JSON.parse(r.text) as ResultsPage } catch { failed = true } }
+  // Con `own` la pagina di una sessione chiede solo i suoi file: quella di tutte, oltre i 60 KB, perde i più vecchi.
+  const mineOnly = $derived(own && mode === 'page' && !!session)
+  let tail = $state<ResultsPage['groups']>([]), next = $state<number | null>(null), paging = $state(false)
+  async function load() {
+    const r = await run(newCmd('results', null, mineOnly ? `session=${session}` : null)); failed = !r?.ok
+    if (r?.ok) try { const p = JSON.parse(r.text) as ResultsPage; page = p; if (!tail.length) next = p.more ? p.next ?? null : null } catch { failed = true }
+  }
+  async function loadMore() {
+    if (next == null || paging) return
+    paging = true
+    try {
+      const r = await run(newCmd('results', null, `session=${session}&before=${next}`))
+      if (r?.ok) { const p = JSON.parse(r.text) as ResultsPage; tail = [...tail, ...p.groups]; next = p.more ? p.next ?? null : null }
+    } catch { /* il tasto resta */ } finally { paging = false }
+  }
+  // Il file di un lavoro aperto da «Lavori» può essere più vecchio della pagina: si chiede lui solo.
+  let single = $state<ResultItem | null>(null)
+  $effect(() => {
+    const id = openId
+    if (!own || !id) return
+    void run(newCmd('results', null, `id=${id}`)).then(r => { if (r?.ok && id === openId) try { single = (JSON.parse(r.text) as ResultsPage).groups[0]?.items[0] ?? null } catch { /* resta la pagina */ } })
+  })
+  $effect(() => { void session; untrack(() => { tail = []; next = null }) })
   // Si rilegge quando cambiano i non visti o l'ultimo risultato, non a ogni stato (app-letture-leggere-11-11).
   const sumSig = $derived(`${summary?.n_unseen ?? ''}|${summary?.items?.[0]?.id ?? ''}`)
   $effect(() => { void sumSig; void load() })
   // app-per-te-solo-scelte-26-12: anche i non visti che la pagina del relay lascia fuori (guardare.withUnseen).
-  const all = $derived(withUnseen(page?.groups ?? [], summary?.items))
+  // I più vecchi chiesti con «Altri file più vecchi» in fondo, senza ripetere un lavoro che la prima pagina porta già.
+  const all = $derived.by(() => {
+    const first = withUnseen(page?.groups ?? [], summary?.items), key = (g: { title: string; session?: string | null }) => `${g.title}|${g.session}`, have = new Set(first.map(key))
+    return [...first, ...tail.filter(g => !have.has(key(g)) && have.add(key(g)))]
+  })
   const full = (r: ResultItem) => page?.groups.flatMap(g => g.items).find(x => x.id === r.id) ?? r
   const groups = $derived(all.filter(g => !session || g.session === session))
-  const current = $derived(opened ? page?.groups.flatMap(g => g.items).find(x => x.id === opened) ?? summary?.items.find(x => x.id === opened) ?? null : null)
+  const current = $derived(opened ? page?.groups.flatMap(g => g.items).find(x => x.id === opened) ?? tail.flatMap(g => g.items).find(x => x.id === opened) ?? summary?.items.find(x => x.id === opened) ?? (single?.id === opened ? single : null) : null)
   let seenIds = $state(new Set<string>())
   // Voce 4 di app-animazioni-seconde-26-11: Visto parte dopo 5 s, con «Annulla» che lo rimette tra i non visti.
   // Aprire un risultato lo segna visto subito: l'Annulla è solo del tasto Visto.
@@ -199,6 +228,7 @@
     {#each split.fresh as g (g.title + g.session)}{@render grp(g)}{/each}
     {#if split.seen.length}<button class="older" data-testid="risultati-visti" onclick={() => (seenOpen = !seenOpen)}><span class="ms" aria-hidden="true">{seenOpen ? 'expand_less' : 'expand_more'}</span>{t.watchSeenGroups}&nbsp;&nbsp;{split.seen.length}</button>{/if}
     {#if seenOpen}{#each split.seen as g (g.title + g.session)}{@render grp(g)}{/each}{/if}
+    {#if next != null && (seenOpen || !split.seen.length)}<button class="older" data-testid="risultati-altri" disabled={paging} onclick={() => void loadMore()}><span class="ms" aria-hidden="true">expand_more</span>{t.watchMore}</button>{/if}
   </div>
 {/if}
 

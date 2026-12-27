@@ -1,0 +1,69 @@
+{
+  "_": "app-lavori-per-aree-27-12: i casi condivisi di LavoriAree.kt e lavoriAree.ts. Nomi inventati. day = l'inizio di oggi, now = adesso (epoch).",
+  "day": 1800000000, "now": 1800040000,
+  "pages": {
+    "aree": {
+      "at": 1800040000, "session": "bottega", "files_total": 40, "more": false,
+      "counts": {"done": 7, "now": 1, "queued": 3, "waiting": 2, "failed": 1},
+      "areas": [
+        {"name": "Vetrina", "done": 5, "now": 0, "queued": 1, "waiting": 1, "failed": 0},
+        {"name": "Magazzino", "done": 2, "now": 1, "queued": 1, "waiting": 1, "failed": 1},
+        {"name": "Altro", "done": 0, "now": 0, "queued": 1, "waiting": 0, "failed": 0}
+      ],
+      "works": [
+        {"id": "v1", "area": "Vetrina", "short": "Insegna", "text": null, "state": "done", "at": 1799000000, "files": []},
+        {"id": "m1", "area": "Magazzino", "short": "Scaffali", "text": null, "state": "done", "at": 1799100000, "files": []},
+        {"id": "v2", "area": "Vetrina", "short": "Luci", "text": null, "state": "done", "at": 1799200000, "files": []},
+        {"id": "v3", "area": "Vetrina", "short": "Cartellini", "text": null, "state": "done", "at": 1799400000, "files": [{"id": "f1", "kind": "image", "duration_s": null, "seen": true}]},
+        {"id": "v4", "area": "Vetrina", "short": "Manichino", "text": null, "state": "done", "at": 1799500000, "files": []},
+        {"id": "v5", "area": "Vetrina", "short": "Tenda nuova", "text": "La tenda scende da sola al tramonto.", "state": "done", "at": 1800010000, "files": [{"id": "f2", "kind": "image", "duration_s": null, "seen": true}, {"id": "f3", "kind": "video", "duration_s": 14.6, "seen": false}]},
+        {"id": "m3", "area": "Magazzino", "short": "Etichette", "text": null, "state": "done", "at": 1800020000, "files": []},
+        {"id": "m4", "area": "Magazzino", "short": "Inventario", "text": null, "state": "now", "since": 1800030000, "files": []},
+        {"id": "v6", "area": "Vetrina", "short": "Campanello", "text": null, "state": "queued", "place": 1, "files": []},
+        {"id": "a1", "area": null, "short": "Biglietti", "text": null, "state": "queued", "place": 2, "files": []},
+        {"id": "m5", "area": "Magazzino", "short": "Carrello", "text": null, "state": "queued", "place": 3, "files": []},
+        {"id": "v7", "area": "Vetrina", "short": "Colore del fondale", "text": null, "state": "waiting", "waits": {"on": "person", "who": "bottega", "until": null, "text": "scegli il colore"}, "files": []},
+        {"id": "m6", "area": "Magazzino", "short": "Fornitore nuovo", "text": null, "state": "waiting", "waits": {"on": "external", "who": "bottega", "until": 1800500000, "text": null}, "files": []},
+        {"id": "m2", "area": "Magazzino", "short": "Bilancia", "text": null, "state": "failed", "at": 1799300000, "files": []}
+      ]
+    },
+    "pochi": {
+      "at": 1800040000, "session": "orto", "files_total": 1, "more": false,
+      "counts": {"done": 2, "now": 0, "queued": 2, "waiting": 0, "failed": 0},
+      "areas": [],
+      "works": [
+        {"id": "o1", "area": null, "short": "Semina", "text": null, "state": "done", "at": 1799900000, "files": []},
+        {"id": "o2", "area": null, "short": "Irrigazione", "text": null, "state": "done", "at": 1800005000, "files": []},
+        {"id": "o3", "area": null, "short": "Rete", "text": null, "state": "queued", "place": 1, "files": []},
+        {"id": "o4", "area": null, "short": "Compost", "text": null, "state": "queued", "place": 2, "files": []}
+      ]
+    },
+    "solofile": {"at": 1800040000, "session": "archivio", "files_total": 3, "more": false, "counts": {"done": 0, "now": 0, "queued": 0, "waiting": 0, "failed": 0}, "areas": [], "works": []},
+    "vuota": {"at": 1800040000, "session": "nuova", "files_total": 0, "more": false, "counts": {"done": 0, "now": 0, "queued": 0, "waiting": 0, "failed": 0}, "areas": [], "works": []}
+  },
+  "mode": [["aree", "areas"], ["pochi", "flat"], ["solofile", "files"], ["vuota", "none"]],
+  "head": [
+    {"page": "aree", "n": 3, "now": "m4", "next": ["v6", "a1", "m5"]},
+    {"page": "aree", "n": 2, "now": "m4", "next": ["v6", "a1"]},
+    {"page": "pochi", "n": 3, "now": null, "next": ["o3", "o4"]},
+    {"page": "vuota", "n": 3, "now": null, "next": []}
+  ],
+  "tally": [
+    {"page": "aree", "area": null, "out": {"done": 7, "now": 1, "mine": 1, "queue": 4, "failed": 1, "total": 14}},
+    {"page": "aree", "area": "Vetrina", "out": {"done": 5, "now": 0, "mine": 1, "queue": 1, "failed": 0, "total": 7}},
+    {"page": "aree", "area": "Magazzino", "out": {"done": 2, "now": 1, "mine": 0, "queue": 2, "failed": 1, "total": 6}},
+    {"page": "aree", "area": "Altro", "out": {"done": 0, "now": 0, "mine": 0, "queue": 1, "failed": 0, "total": 1}}
+  ],
+  "rows": [
+    {"name": "i vecchi si chiudono se sono più di uno", "page": "aree", "area": "Vetrina", "all": false, "older": 2, "from": 1799000000, "ids": ["v3", "v4", "v5", "v6", "v7"]},
+    {"name": "aperti tutti", "page": "aree", "area": "Vetrina", "all": true, "older": 0, "from": null, "ids": ["v1", "v2", "v3", "v4", "v5", "v6", "v7"]},
+    {"name": "un non riuscito resta in fondo, mai chiuso fra i vecchi", "page": "aree", "area": "Magazzino", "all": false, "older": 0, "from": null, "ids": ["m1", "m3", "m4", "m5", "m6", "m2"]},
+    {"name": "senza area va in Altro", "page": "aree", "area": "Altro", "all": false, "older": 0, "from": null, "ids": ["a1"]},
+    {"name": "senza aree, elenco semplice", "page": "pochi", "area": null, "all": false, "older": 0, "from": null, "ids": ["o1", "o2", "o3", "o4"]}
+  ],
+  "when": [["aree", "v5", "time", 1800010000], ["aree", "v4", "day", 1799500000], ["aree", "m4", "time", 1800030000], ["aree", "m5", "place", 3], ["aree", "v7", "none", 0], ["aree", "m6", "from", 1800500000]],
+  "unseen": {"page": "aree", "works": ["v5"], "areas": ["Vetrina"]},
+  "icon": [["aree", "v5", "video"], ["aree", "v3", "image"], ["aree", "v4", null]],
+  "first": [["aree", null, "Magazzino"], ["aree", "Vetrina", "Vetrina"], ["aree", "Sparita", "Magazzino"], ["pochi", null, null]],
+  "recent": [["pochi", ["o2", "o1", "o3"]], ["aree", ["m4", "m3", "v5"]]]
+}

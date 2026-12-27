@@ -22,7 +22,7 @@
   // prova 1486 (Franz 23:08, «un po' troppo, serve via di mezzo»): stato a 14 e 13, icone da 22, numeri e glifi da 14, i grigi a metà strada
   // (statusBar.TEXT_MIX, ICON_MIX, GLYPH_MIX), l'ambra e il rosso i token. Prima i numeri, poi i nomi, poi il
   // modello (statusBar.barStep): il nome della scheda aperta si apre solo se ci sta (nameRoom).
-  let { counts, active, onPick, onEsc, model, effort, quota, ctx, label, sheet = false, more = null, keyScope = null }: {
+  let { counts, active, onPick, onEsc, model, effort, quota, ctx, label, sheet = false, more = null, keyScope = null, works = false }: {
     counts: TabCounts
     /** La scheda aperta; `chat` quando la tendina è chiusa. */
     active: SessionTab
@@ -41,13 +41,15 @@
     /** Il ⋮ della sessione quando nessuna testata lo prende. */
     more?: Snippet | null
     keyScope?: HTMLElement | null
+    works?: boolean
   } = $props()
 
   // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, «ok finestre sovrapposte», proposta E): dopo Modifiche le altre sessioni, le
   // finestre sovrapposte col numero in ambra di quelle che ti aspettano (grigio per un turno finito altrove).
   const LEFT: SessionTab[] = ['perte', 'risultati', 'modifiche', 'altre']
-  const ICONS: Record<string, string> = { perte: 'svg:hand', risultati: 'svg:eye', modifiche: 'svg:diff', altre: 'svg:windows' }
-  const NAMES = $derived<Record<string, string>>({ perte: t.forYou, risultati: t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers })
+  // app-lavori-per-aree-27-12: col PC che ha `works` l'occhio dei Risultati diventa la lista dei Lavori, stesso posto e stesso numero.
+  const ICONS = $derived<Record<string, string>>({ perte: 'svg:hand', risultati: works ? 'svg:works' : 'svg:eye', modifiche: 'svg:diff', altre: 'svg:windows' })
+  const NAMES = $derived<Record<string, string>>({ perte: t.forYou, risultati: works ? t.works : t.watchResults, modifiche: t.changesTitle, altre: t.boxOthers })
   const tabs = $derived<IconTab[]>(
     LEFT.filter((k) => shown(k, counts, active)).map((k) => ({ key: k, icon: ICONS[k], label: NAMES[k], count: countOf(k, counts), tone: toneOf(k, counts) })),
   )

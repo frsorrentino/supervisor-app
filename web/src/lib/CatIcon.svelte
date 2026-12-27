@@ -40,6 +40,9 @@
   {:else if name === 'diff'}
     <!-- le modifiche (un foglio col ±), -->
     <path d="M6 3h8l4 4v14H6z" /><path d="M9 11h6M12 8v6M9 17.5h6" />
+  {:else if name === 'works'}
+    <!-- i lavori (app-lavori-per-aree-27-12): due fatti e uno da fare, dal disegno approvato, -->
+    <path d="M3.5 6.2 5 7.7l3-3M3.5 12.7l1.5 1.5 3-3M12 6.5h8.5M12 13h8.5M12 19.5h8.5" /><circle cx="5.6" cy="19.5" r="1.6" />
   {:else if name === 'info'}
     <!-- i dettagli. -->
     <circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.2" />

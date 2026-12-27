@@ -10,7 +10,10 @@
   import { applyAnswered, live as liveMarks, markAnswer, settle as settleMark, type Answered } from './lib/answered'
   import { locale } from './lib/lang'
   import * as files from './lib/fileActions'
-  import { seenByPath } from './lib/guardare'
+  import { ofSession, seenByPath, withUnseen } from './lib/guardare'
+  import { newResults } from './lib/sessionTabs'
+  import LavoriSessione from './lib/LavoriSessione.svelte'
+  import { keepWorks } from './lib/worksStore.svelte'
   import type { MenuKind } from './lib/sessionMenu'
   import { coming, failed, media, missed, moving, pages as pageSources, texts, wholes } from './lib/mediaCache.svelte'
   import { capable, moves } from './lib/anteprimeAnimate'
@@ -200,6 +203,7 @@
   // Il giro di sicurezza delle letture a riassunto (app-letture-leggere-11-11): ogni 5 minuti, oltre che a ogni cambio.
   let slowTick = $state(0)
   // Letture leggere (app-letture-leggere-11-11): etag su ogni lettura e il conto dei comandi.
+  if (access || rt) keepWorks()
   const tr: Transport | null = ((raw) => raw ? new LightTransport(raw) : null)(access ? new LocalTransport(access.base, access.token) : rt ?? demo)
   if (tr && (demo || import.meta.env.DEV)) (globalThis as { __cmStats?: unknown }).__cmStats = (tr as LightTransport).stats
   if (tr) setInterval(() => slowTick++, 300_000)
@@ -607,22 +611,30 @@
     focusOf = { ...focusOf, [name]: entry }
     setTimeout(() => { if (focusOf[name] === entry) { const { [name]: _, ...rest } = focusOf; focusOf = rest } }, 3000)
   }
-  async function jumpTo(name: string, entry: string) {
+  /** «Apri in chat» di un lavoro (contratto 1.184): la voce di quel momento, `at=`; il PC dice quale in `anchor`. */
+  async function jumpAt(name: string, at: number) {
+    if (!await jumpPage(name, `at=${at}`)) say(t.worksNoChat)
+  }
+  async function jumpPage(name: string, where: string): Promise<boolean> {
     if (tr) {
       jumping.add(name)
       try {
-        const r = await tr.send(transcriptCmd(name, `${AROUND_N}:around=${entry}`)).catch(() => null)
+        const r = await tr.send(transcriptCmd(name, `${AROUND_N}:${where}`)).catch(() => null)
         const p: TranscriptPage | null = r?.ok ? JSON.parse(r.text) : null
         if (p && p.anchor != null) {
           transcripts = { ...transcripts, [name]: p.entries }
           olderOf = { ...olderOf, [name]: !!p.more }
           newerOf = { ...newerOf, [name]: !!p.more_after }
           paged.add(name)
-          focusOn(name, entry)
-          return
+          focusOn(name, p.anchor)
+          return true
         }
       } finally { jumping.delete(name) }
     }
+    return false
+  }
+  async function jumpTo(name: string, entry: string) {
+    if (await jumpPage(name, `around=${entry}`)) return
     for (let i = 0; i < 40 && !untrack(() => transcripts[name])?.length; i++) await new Promise(r => setTimeout(r, 250))
     for (let i = 0; i < 8; i++) {
       if (untrack(() => transcripts[name])?.some(e => e.id === entry)) { focusOn(name, entry); return }
@@ -1532,11 +1544,16 @@
   // Il clic sulla scheda va al posto della colonna in vista; già in colonna la illumina invece di chiuderla (Franz 04/11,
   // app-scheda-sostituisce-04-11). Il + nel bordo aggiunge, il filo chiude.
   // Franz 16/12: dalla home il chip del modello apre la sessione col Model Picker, «Corsie e albero» la apre su Dettagli (le viste agenti).
-  let openTabOf = $state<Record<string, 'dettagli' | 'tune'>>({})
-  function openIn(name: string, what: 'dettagli' | 'tune') {
+  let openTabOf = $state<Record<string, 'dettagli' | 'tune' | 'risultati'>>({})
+  function openIn(name: string, what: 'dettagli' | 'tune' | 'risultati') {
     openTabOf = { ...openTabOf, [name]: what }; card(name)
     setTimeout(() => { if (openTabOf[name] === what) { const { [name]: _, ...rest } = openTabOf; openTabOf = rest } }, 2000)
   }
+  // app-lavori-per-aree-27-12: un'area toccata nella scheda della lista, o il nome di una sessione nella pagina Lavori, apre la sessione su «Lavori».
+  const worksOn = $derived(!!st.ops?.includes('works'))
+  let areaOf = $state<Record<string, string | null>>({})
+  function openWorks(name: string, area: string | null = null) { areaOf = { ...areaOf, [name]: area }; openPage(null); openIn(name, 'risultati') }
+  const resultsFresh = (name: string) => newResults(ofSession({ groups: withUnseen([], st.results?.items) }, name).groups)
   const subagentsOf = (name: string) => run(newCmd('subagents', name, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))
   const handoffsOf = (name: string) => run(newCmd('handoffs', name, null)).then(r => (r?.ok ? parseHandoffs(r.text) : null))
   function card(name: string) {
@@ -2123,11 +2140,12 @@
 {#snippet chatOf(name: string, inColumn: boolean, sheet = false)}
   {@const s = st.sessions.find(x => x.name === name) ?? ghost(name)}
   <!-- app-posizioni-sistema-27-11 gruppo 2: nella sessione «Risultati» e «Per te» stanno nella tendina (`bare`) e dicono i loro numeri alla riga di icone. -->
-  {#snippet resultsRow(bare: boolean, onCount: ((fresh: number, all: number) => void) | null)}{#if st.ops?.includes('results')}<ResultsRow {run} session={name} summary={st.results} {bare} {onCount} onOpen={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} />{/if}{/snippet}
+  {#snippet resultsRow(bare: boolean, onCount: ((fresh: number, all: number) => void) | null, active: boolean, close: () => void)}{#if worksOn && bare}<LavoriSessione {run} session={name} rev={s.works_rev ?? null} fresh={resultsFresh(name)} summary={st.results} {active} now={st.ts} asked={areaOf[name] ?? null} {onCount}
+    onFile={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} onAll={() => { watchSession = name; watchOpenId = null; openPage('guardare') }} onChat={(at) => { close(); void jumpAt(name, at) }} />{:else if st.ops?.includes('results')}<ResultsRow {run} session={name} summary={st.results} {bare} {onCount} onOpen={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} />{/if}{/snippet}
   <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
     onOpenWait={openWait} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} {resultsRow} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? (x, at) => sendAtTo(name, x, at) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}
@@ -2184,12 +2202,12 @@
   {:else if k === 'pagella' && contiPage?.pagella}<Pagella pagella={contiPage.pagella} />{/if}
 {/snippet}
 <!-- Contratto 1.106 (app-da-guardare-02-11): i file consegnati dalle sessioni; i file arrivano con l'op `file`, a nome della sessione. -->
-{#snippet guardare(mode: 'body' | 'page')}<Guardare {run} thumbs={!!st.ops?.includes('thumb')} summary={st.results} {mode} session={mode === 'page' ? watchSession : null} openId={mode === 'page' ? watchOpenId : null}
+{#snippet guardare(mode: 'body' | 'page')}<Guardare {run} own={worksOn} thumbs={!!st.ops?.includes('thumb')} summary={st.results} {mode} session={mode === 'page' ? watchSession : null} openId={mode === 'page' ? watchOpenId : null}
   getFile={(r, f, quiet) => getFile(r.session ?? '', f.path, `result:${r.id}:${f.path}`, quiet).then(x => x?.blob ?? null)}
   onExternal={(r) => fileAction(r.session ?? '', r.path, 'open', `result:${r.id}:${r.path}`)} onExternalFile={(r, f) => fileAction(r.session ?? '', f.path, 'open', `result:${r.id}:${f.path}`)} onSession={(n) => { openPage(null); pick(n) }}
   onAll={() => { watchSession = null; watchOpenId = null; openPage('guardare') }} onOpen={(r) => { watchSession = null; watchOpenId = r.id; openPage('guardare') }} />{/snippet}
 <!-- app-entrata-home-27-11: la home dell'app entra a blocchi alla prima apertura della pagina, col primo stato; le colonne no. -->
-{#snippet homeView(part: 'sessions' | 'you' | 'work' | 'out' | 'tools' | 'top' | null)}<Home st={stShown} {part} entrata={part ? null : ready ? 'via' : 'attesa'} {perTeRows} {perTeOpen} onPerTeToggle={perTeToggle} {perTeFocus} perTeBySession={Object.fromEntries(perTeG.filter(g => g.session).map(g => [g.session, g.voci.length]))} {perTeWait} perTeReplies={perTeSplit.replies} onWait={openWait} onAgents={(n) => openIn(n, 'dettagli')} perTeTasks={perTeTasks} perTeFirst={perTeG[0]?.voci[0]?.title ?? null} {monitors} conti={st.ops?.includes('conti') ? contiPage : null} monitorsSum={stShown.monitors ?? null} onMonitor={openMonitor} onNewMonitor={() => talk(t.monitorsNewDraft)} onMine={mineGo} onRestart={handoff} onHomeOrder={!part && st.ops?.includes('home_order') ? (a) => saveHomeOrder(a, false) : null} afterSessions={part === 'work' ? deskTasks : undefined} selected={[]} onPick={card} onAnswer={answer} onStep={(n, x) => { pick(n); sendTo(n, x) }} usage={quotaPanels} usageBlock={usageV3}
+{#snippet homeView(part: 'sessions' | 'you' | 'work' | 'out' | 'tools' | 'top' | null)}<Home st={stShown} {part} entrata={part ? null : ready ? 'via' : 'attesa'} {perTeRows} {perTeOpen} onPerTeToggle={perTeToggle} {perTeFocus} perTeBySession={Object.fromEntries(perTeG.filter(g => g.session).map(g => [g.session, g.voci.length]))} {perTeWait} perTeReplies={perTeSplit.replies} onWait={openWait} onAgents={(n) => openIn(n, 'dettagli')} perTeTasks={perTeTasks} works={worksOn ? { run, open: openWorks } : null} perTeFirst={perTeG[0]?.voci[0]?.title ?? null} {monitors} conti={st.ops?.includes('conti') ? contiPage : null} monitorsSum={stShown.monitors ?? null} onMonitor={openMonitor} onNewMonitor={() => talk(t.monitorsNewDraft)} onMine={mineGo} onRestart={handoff} onHomeOrder={!part && st.ops?.includes('home_order') ? (a) => saveHomeOrder(a, false) : null} afterSessions={part === 'work' ? deskTasks : undefined} selected={[]} onPick={card} onAnswer={answer} onStep={(n, x) => { pick(n); sendTo(n, x) }} usage={quotaPanels} usageBlock={usageV3}
         night={nightBoxShown ? nightModel : undefined} {nightTitle} {justClosed} closing={leaving && !leaving.refused && !failedClose ? leaving.name : null} closeRefused={leaving?.refused ? { name: leaving.name, why: leaving.refused, armable: !!leaving.armable } : failedClose} onCloseArm={arm} onCloseSeen={() => (leaving = null)} elicitations={openElicitations(st, now).filter(e => !elicitSent.has(e.id))} onElicit={elicit} newBody={sectionBody} suggestionNames={suggestionNamesOf(sug.all, k => t.sugKind[k] ?? t.sugKindOther)} suggestionsAt={sug.shown[0]?.at} band={sug.shown.length ? bandCard : null} suggestionsN={sug.shown.length} suggestionsTotal={sug.total} onClosePreview={st.ops?.includes('close_preview') && st.ops?.includes('close') ? closePreview : null} onCloseMany={closeMany} onSystem={tr && !demo ? sysAct : null} {kpiPage} {kpiData} {fdRuns} onSubagents={(n) => run(newCmd('subagents', n, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))} onBox={(b) => openPage(`box-${b}`)} onQuota={() => openPage('overview')} pluginsLoad={tr && st.ops?.includes('plugins') ? pluginsLoad : null} pluginsRun={tr && st.ops?.includes('plugin_update') ? pluginsRun : null} onNight={() => openPage('night')}
         onApprove={approve} {todo} {sessionTodo} onApprovalClose={closeApproval} onDone={attentionDone} onOk={(n, x) => sendTo(n, x)} onClose={(n, save) => (save ? cmd(n)('close', 'save') : cmd(n)('slash', 'exit'))} closeSave={!!st.ops?.includes('close')} onSessionCmd={(n, op, arg) => cmd(n)(op, arg)} agenda={agenda.page} {donePages} onLavori={() => openPage('lavori')} onEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
         {usageFocus} onUsageFocused={() => (usageFocus = 0)} onSpeak={(x) => toggle(x)}
@@ -2221,7 +2239,7 @@
         onNewProject={st.ops?.includes('project_new') && st.project_parents?.length ? newProject : null} />
     {:else if p === 'lavori'}
       <Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
-        onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => { openPage(null); pick(n) }} {donePages} onLoadDay={loadDone} />
+        onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : (openPage(null), pick(n)))} {donePages} onLoadDay={loadDone} />
     {:else if p === 'night'}
       <NightPage model={nightModel} error={night.error} loading={night.loading} onRefresh={() => loadNight('user')}
         onChat={(n, sid) => { if (sid) { sidOf = { ...sidOf, [n]: sid }; reading = n; loadTranscript(n) } else { openPage(null); pick(n) } }} onAnswer={(n, x) => cmd(n)('answer', String(x))}
@@ -2285,9 +2303,9 @@
 <!-- app-avvisi-posizione-02-12: la sottosezione «Avvisi e suggerimenti» di Sessioni (03/12), la sola casa dei suggerimenti, con la coda intera. -->
 {#snippet bandCard()}<AvvisiBand shown={sug.shown} all={sug.all} total={sug.total} {now} onAnswer={suggest} week={suggestions7d(st, kpiData)} />{/snippet}
 {#snippet lavoriLeft()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="desk" part="left" onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
-  onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => pick(n)} {donePages} onLoadDay={loadDone} />{/snippet}
+  onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : pick(n))} {donePages} onLoadDay={loadDone} />{/snippet}
 {#snippet lavoriRight()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" part="right" kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
-  onNight={() => openPage('night')} onSession={(n) => pick(n)} {donePages} onLoadDay={loadDone} />{/snippet}
+  onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : pick(n))} {donePages} onLoadDay={loadDone} />{/snippet}
 {#snippet deskTasks()}<DeskWork part="progress" st={stShown} agenda={agenda.page} {now} {events} {donePages} onLavori={() => openPage('lavori')} />{/snippet}
 <!-- Lo scheletro di una colonna della plancia finché il relay non risponde (app-avvio-senza-salto-04-11, Franz 04/11: «compare
      prima semivuota e poi di colpo piena»). -->
