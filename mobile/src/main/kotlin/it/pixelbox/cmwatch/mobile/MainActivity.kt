@@ -1078,8 +1078,10 @@ class MainActivity : ComponentActivity() {
         val rootChiedere = it.pixelbox.cmwatch.rules.RootCard.daChiedere(state?.root, now)
         var rootAperta by rememberSaveable { mutableStateOf<String?>(null) }
         val rootViste = remember { mutableSetOf<String>() }
-        LaunchedEffect(rootChiedere.map { x -> x.id }) {
-            if (!demo && rootAperta == null) rootChiedere.firstOrNull { x -> x.id !in rootViste }?.let { x -> rootViste += x.id; rootAperta = x.id }
+        // app-root-dispositivo-28-12: il foglio si apre da solo solo dove si può approvare; la chiave si rilegge dopo la registrazione.
+        val rootDove = remember(state?.rootDevice, rootChiedere.isNotEmpty(), rootSetupOpen, demo) { app.rootDove(state, demo) }
+        LaunchedEffect(rootChiedere.map { x -> x.id }, rootDove) {
+            if (!demo && rootDove == it.pixelbox.cmwatch.rules.RootCard.Dove.Qui && rootAperta == null) rootChiedere.firstOrNull { x -> x.id !in rootViste }?.let { x -> rootViste += x.id; rootAperta = x.id }
         }
         // app-root-notifica-09-12: dalla notifica, il foglio di quella richiesta appena lo stato la porta; non più in attesa, niente foglio.
         LaunchedEffect(rootAsked, state?.root) {
@@ -1131,13 +1133,14 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onClose = { rootAperta = null },
+                    dove = rootDove, onRegistra = { rootAperta = null; settingsOpen = true; rootSetupOpen = true },
                 )
             }
         }
         if (rootScheda == null && rootChiedere.isNotEmpty() && !rootSetupOpen) {
             val lift = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this) + 16.dp.roundToPx()) }
             androidx.compose.ui.window.Popup(alignment = androidx.compose.ui.Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -lift)) {
-                it.pixelbox.cmwatch.mobile.ui.RootPendingPill(rootChiedere.size, onOpen = { rootAperta = rootChiedere.first().id })
+                it.pixelbox.cmwatch.mobile.ui.RootBottom(rootChiedere, rootDove, now, { id -> rootAperta = id }, { settingsOpen = true; rootSetupOpen = true })
             }
         }
         if (settingsOpen) {

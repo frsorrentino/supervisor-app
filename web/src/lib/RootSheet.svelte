@@ -2,7 +2,7 @@
   import type { CmdResult, RootRequest } from './contract'
   import HoldButton from './HoldButton.svelte'
   import { locale } from './lang'
-  import { esito, minutiRestanti, motivoRifiuto, sbloccato, ultimeRighe } from './rootCard'
+  import { esito, minutiRestanti, motivoRifiuto, sbloccato, ultimeRighe, type Dove } from './rootCard'
   import type { Firmato } from './rootWebauthn'
   import { t } from './t'
   // app-root-approva-07-12 (Franz 07/12 22:33, mockup docs/mockup/2026-12-07-root approvato l'08/12 alle 07:06): il foglio «Comando
@@ -10,13 +10,15 @@
   // comando intero», che sblocca il tasto. Si tiene premuto l'ambra, poi l'impronta firma D ricalcolato dall'argv mostrato
   // (rootFirma.ts); la firma va allo Yoga con root_approva. Dopo la firma lo stesso foglio segue lo stato della scheda fino all'esito:
   // i passi, l'uscita e le ultime righe dell'output. Gemello di RootSheet.kt.
-  let { r, now, onFirma, onApprova, onRifiuta, onClose }: {
+  let { r, now, dove = { dove: 'qui' }, onFirma, onApprova, onRifiuta, onClose, onRegistra }: {
     r: RootRequest; now: number
     /** Chiede l'impronta e firma la scheda (WebAuthn; nella demo una firma finta). */
     onFirma: (r: RootRequest) => Promise<Firmato>
     onApprova: (r: RootRequest, firma: object) => Promise<CmdResult | null>
     onRifiuta: (r: RootRequest) => Promise<CmdResult | null>
     onClose: () => void
+    /** app-root-dispositivo-28-12: dove non si approva il foglio è in sola lettura, e senza un dispositivo abilitato porta alla registrazione. */
+    dove?: Dove; onRegistra?: () => void
   } = $props()
 
   let dlg: HTMLDialogElement | undefined = $state()
@@ -75,18 +77,24 @@
     {#if fuori}
       <div class="warn">
         <p class="t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 8v4 M12 16h.01" /></svg><span><b>{t.root.outside}</b> {r.fuori_elenco ?? ''} {t.root.outsideTail}</span></p>
-        <label class="sw"><span>{t.root.readAll}</span><input type="checkbox" role="switch" bind:checked={letto} data-testid="root-letto" /></label>
+        {#if dove.dove === 'qui'}<label class="sw"><span>{t.root.readAll}</span><input type="checkbox" role="switch" bind:checked={letto} data-testid="root-letto" /></label>{/if}
       </div>
     {:else}
       <p class="note ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 12l2 2 4-4" /></svg>{t.root.usual}</p>
     {/if}
     {#if r.avviso}<p class="note"><svg class="w" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 8v4 M12 16h.01" /></svg>{r.avviso}</p>{/if}
+    {#if dove.dove !== 'qui'}
+      <p class="note" data-testid="root-dove"><svg class="w" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M12 18h.01" /></svg>{dove.dove === 'altrove' ? t.root.readOnly(dove.nome) : t.root.readOnlyNobody}</p>
+      {#if dove.dove === 'registra' && onRegistra}<button type="button" class="reg" onclick={onRegistra}>{t.root.registerThis}</button>{/if}
+      <div class="row2"><button type="button" class="ghost" onclick={rifiuta} data-testid="root-rifiuta">{t.root.refuse}</button><button type="button" class="ghost" onclick={() => dlg?.close()}>{t.root.close}</button></div>
+    {:else}
     <div class="btns">
       <HoldButton label={t.root.hold} icon={FINGER} ms={1200} tone="amber" on={tenuto ? true : undefined} disabled={!sbloccato(r, letto)} said={t.root.signing} onDone={approva} testid="root-approva" />
       {#if errore}<p class="err" role="alert">{errore}</p>
       {:else}<p class="hint">{fase === 'firmo' ? t.root.signing : fase === 'mandata' ? t.root.sending : sbloccato(r, letto) ? t.root.holdHint : t.root.holdLocked}</p>{/if}
       <div class="row2"><button type="button" class="ghost" onclick={rifiuta} disabled={fase !== 'chiedi'} data-testid="root-rifiuta">{t.root.refuse}</button></div>
     </div>
+    {/if}
   {:else}
     <div class="steps">
       {#if r.firmata}<div class="st"><svg class="good" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 12l2 2 4-4" /></svg>{t.root.stepSigned}<small>{hm(r.firmata, true)}</small></div>{/if}
@@ -156,6 +164,7 @@
   .ghost { min-height: 44px; padding: 10px 18px; border-radius: 999px; background: none; border: 0; font: 600 15px var(--display); color: var(--tx2); cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
   .ghost:active { transform: scale(.97); }
   .ghost:disabled { opacity: .4; cursor: default; }
+  .reg { display: block; margin: 16px auto 0; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--wait); color: var(--bg); font: 600 15px var(--display); cursor: pointer; }
   .steps { margin-top: 14px; display: flex; flex-direction: column; }
   .st { display: flex; gap: 12px; align-items: center; min-height: 40px; font: 400 15px var(--sans); }
   .st svg { width: 22px; height: 22px; }

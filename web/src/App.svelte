@@ -114,10 +114,11 @@
   import { closedIds, isDecide, perSession } from './lib/attese'
   import AppBar, { type Page as PageName } from './lib/AppBar.svelte'
   import RootSheet from './lib/RootSheet.svelte'
+  import RootAvviso from './lib/RootAvviso.svelte'
   import RootSetup from './lib/RootSetup.svelte'
-  import { daChiedere } from './lib/rootCard'
+  import { daChiedere, doveApprovare, type Dove } from './lib/rootCard'
   import type { RootRequest } from './lib/contract'
-  import { creaChiave, firmaScheda, type Firmato, type InfoRegistrazione, type Registrazione } from './lib/rootWebauthn'
+  import { creaChiave, firmaScheda, leggiChiave, type Firmato, type InfoRegistrazione, type Registrazione } from './lib/rootWebauthn'
   import { impronta as rootImpronta, b64u } from './lib/rootFirma'
   import HomeBox from './lib/HomeBox.svelte'
   import Page from './lib/Page.svelte'
@@ -242,13 +243,18 @@
   // Nella demo la richiesta che c'è già non salta su all'apertura: resta la riga che la apre.
   const rootViste = new Set<string>(demo ? (demo.state.root ?? []).map(x => x.id) : [])
   const rootDaChiedere = $derived(daChiedere(st.root, now))
+  // app-root-dispositivo-28-12: il foglio si apre da solo solo dove si può approvare; altrove l'avviso dice dove. La chiave si rilegge al cambio
+  // di pagina (la registrazione è una pagina). Nella demo questo è il browser, non il telefono abilitato; `?root=qui` mostra l'altro ruolo.
+  const rootQui = !!demo && new URL(location.href).searchParams.get('root') === 'qui'
+  const rootDove = $derived.by((): Dove => { void page; return doveApprovare(st.root_device, demo ? (rootQui ? st.root_device?.id ?? null : 'demo-web') : remote?.uid ?? null, demo ? rootQui : !!leggiChiave()?.confermata) })
   const rootScheda = $derived(rootAperta ? st.root?.find(x => x.id === rootAperta) ?? null : null)
   $effect(() => {
     const nuova = rootDaChiedere.find(x => !rootViste.has(x.id))
-    if (nuova && !rootAperta) untrack(() => { rootViste.add(nuova.id); rootAperta = nuova.id })
+    if (rootDove.dove === 'qui' && nuova && !rootAperta) untrack(() => { rootViste.add(nuova.id); rootAperta = nuova.id })
   })
   // Una scheda sparita dallo stato (chiusa da più di un'ora) chiude il foglio.
   $effect(() => { if (rootAperta && !rootScheda) untrack(() => { rootAperta = null }) })
+  const rootRegistra = () => { rootAperta = null; openPage('root') }
   // La demo firma per finta: non c'è uno Yoga che verifichi, e la scheda mostra lo stesso percorso.
   const rootFirma = (r: RootRequest): Promise<Firmato> =>
     demo ? Promise.resolve({ ok: true, firma: { tipo: 'webauthn', credential_id: 'demo', authenticator_data: '', client_data_json: '', firma: r.id } }) : firmaScheda(r)
@@ -2501,8 +2507,9 @@
     {@render chatOf(reading, true)}
   </div>
 {/if}
-{#if rootScheda}<RootSheet r={rootScheda} {now} onFirma={rootFirma} onClose={() => { rootAperta = null }}
+{#if rootScheda}<RootSheet r={rootScheda} {now} dove={rootDove} onRegistra={rootRegistra} onFirma={rootFirma} onClose={() => { rootAperta = null }}
   onApprova={(r, firma) => run({ ...newCmd('root_approva', null, r.id), firma }, false, () => true)} onRifiuta={(r) => run(newCmd('root_rifiuta', null, r.id))} />
+{:else if rootDaChiedere.length && rootDove.dove !== 'qui' && page !== 'root' && !st.guest && !panel}<RootAvviso rr={rootDaChiedere} dove={rootDove} {now} up={newVersion} onApri={(id) => { rootAperta = id }} onRegistra={rootRegistra} />
 {:else if rootDaChiedere.length && page !== 'root' && !st.guest && !panel}<button class="rootbar" class:up={newVersion} data-testid="root-riga" onclick={() => { rootAperta = rootDaChiedere[0].id }}>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M12 8v4 M12 16h.01" /></svg>
   <span>{t.root.pending(rootDaChiedere.length)}</span><b>{t.root.open}</b></button>{/if}

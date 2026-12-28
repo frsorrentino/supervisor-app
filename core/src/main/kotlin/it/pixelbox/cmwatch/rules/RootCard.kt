@@ -1,5 +1,6 @@
 package it.pixelbox.cmwatch.rules
 
+import it.pixelbox.cmwatch.contract.RootDevice
 import it.pixelbox.cmwatch.contract.RootRequest
 import kotlin.math.ceil
 
@@ -10,6 +11,23 @@ import kotlin.math.ceil
  * solo dopo «Ho letto il comando intero».
  */
 object RootCard {
+    /** Dove si approva un comando di root: qui, su un altro dispositivo (col suo nome, se c'è), o da nessuna parte finché non se ne registra uno. */
+    sealed interface Dove {
+        data object Qui : Dove
+        data class Altrove(val nome: String?) : Dove
+        data object Registra : Dove
+    }
+
+    /**
+     * app-root-dispositivo-28-12: qui solo se `root_device` è questo dispositivo e la chiave c'è. Senza `root_device` (null, o un
+     * supervisor di prima) o senza il proprio id decide la chiave di qui, così chi può firmare non resta mai senza la scheda.
+     */
+    fun doveApprovare(d: RootDevice?, mioId: String?, chiave: Boolean): Dove = when {
+        chiave && (d == null || mioId == null || d.id == mioId) -> Dove.Qui
+        d == null || d.id == mioId -> Dove.Registra
+        else -> Dove.Altrove(d.name?.trim()?.ifEmpty { null })
+    }
+
     /** Le schede da chiedere adesso: in attesa e non scadute, la più vecchia prima. */
     fun daChiedere(root: List<RootRequest>?, now: Long): List<RootRequest> =
         root.orEmpty().filter { it.stato == "in_attesa" && it.scade > now }.sortedBy { it.creata }
@@ -17,8 +35,10 @@ object RootCard {
     /**
      * app-root-notifica-09-12 (Franz 09/12 11:00; richieste 17269551 e a3622cae dell'08/12 scadute senza che il telefono suonasse):
      * le richieste da notificare, in attesa adesso e non in attesa nello stato di prima (nuove o appena tornate visibili).
+     * app-root-dispositivo-28-12: suona solo il dispositivo che può approvare.
      */
-    fun daNotificare(prev: List<RootRequest>?, cur: List<RootRequest>?, now: Long): List<RootRequest> {
+    fun daNotificare(prev: List<RootRequest>?, cur: List<RootRequest>?, now: Long, dove: Dove): List<RootRequest> {
+        if (dove != Dove.Qui) return emptyList()
         val prima = daChiedere(prev, now).map { it.id }.toSet()
         return daChiedere(cur, now).filter { it.id !in prima }
     }

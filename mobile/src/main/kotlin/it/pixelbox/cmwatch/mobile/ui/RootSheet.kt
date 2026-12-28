@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,12 +24,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.GppMaybe
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -118,6 +122,8 @@ private fun Ic(v: ImageVector, tint: Color, size: Int = 20) = Icon(v, null, Modi
 internal fun RootSheetBody(
     r: RootRequest, now: Long, fase: RootFase, errore: String?, letto: Boolean, onLetto: (Boolean) -> Unit,
     onApprova: () -> Unit, onRifiuta: () -> Unit, onClose: () -> Unit, pin: Float? = null,
+    // app-root-dispositivo-28-12: dove non si approva il foglio è in sola lettura; senza un dispositivo abilitato porta alla registrazione.
+    dove: RootCard.Dove = RootCard.Dove.Qui, onRegistra: () -> Unit = {},
 ) {
     val e = RootCard.esito(r)
     val inAttesa = e == RootCard.Esito.ATTESA && r.scade > now
@@ -173,8 +179,8 @@ internal fun RootSheetBody(
                             withStyle(SpanStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) { append(stringResource(R.string.root_outside)) }
                             append(" "); append(r.fuoriElenco.orEmpty()); append(" "); append(stringResource(R.string.root_outside_tail))
                         }, style = Body.copy(fontSize = 14.5.sp, lineHeight = 20.sp)) }
-                    Box(Modifier.padding(top = 10.dp).fillMaxWidth().background(V3.Red.copy(alpha = 0.25f)).heightIn(min = 1.dp, max = 1.dp))
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Switch) { onLetto(!letto) }.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (dove == RootCard.Dove.Qui) Box(Modifier.padding(top = 10.dp).fillMaxWidth().background(V3.Red.copy(alpha = 0.25f)).heightIn(min = 1.dp, max = 1.dp))
+                    if (dove == RootCard.Dove.Qui) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Switch) { onLetto(!letto) }.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.root_read_all), style = Body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
                         // Franz, 19/12: spento era nero su nero (i grigi di default del tema scuro). Spento: bordo e pallino grigio chiaro;
                         // acceso: ambra con la spunta nel pallino, così lo stato si legge anche senza colore.
@@ -190,7 +196,14 @@ internal fun RootSheetBody(
                 }
             } else Note(Icons.Rounded.CheckCircle, V3.Good, stringResource(R.string.root_usual))
             r.avviso?.let { Note(Icons.Outlined.ErrorOutline, V3.Wait, it) }
-            Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (dove != RootCard.Dove.Qui) {
+                Note(Icons.Outlined.PhoneAndroid, V3.Wait, if (dove is RootCard.Dove.Altrove) stringResource(R.string.root_read_only, dove.nome ?: stringResource(R.string.root_device_unnamed)) else stringResource(R.string.root_read_only_nobody))
+                if (dove == RootCard.Dove.Registra) Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { Register(stringResource(R.string.root_register_this), onRegistra) }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Box(Modifier.weight(1f)) { Ghost(stringResource(R.string.root_refuse), enabled = true, tag = "root-rifiuta", onClick = onRifiuta) }
+                    Box(Modifier.weight(1f)) { Ghost(stringResource(R.string.root_close), enabled = true, tag = "root-chiudi", onClick = onClose) }
+                }
+            } else Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val sblocca = RootCard.sbloccato(r, letto)
                 HoldButton(
                     stringResource(R.string.root_hold), onApprova, Modifier.fillMaxWidth(), holdMs = 1200, tone = HoldTone.AMBER, icon = Icons.Rounded.Fingerprint,
@@ -265,5 +278,49 @@ internal fun RootPendingPill(n: Int, onOpen: () -> Unit, modifier: Modifier = Mo
         Text(if (n == 1) stringResource(R.string.root_pending_one) else stringResource(R.string.root_pending_many, n), style = Body.copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium))
         Spacer(Modifier.width(10.dp))
         Text(stringResource(R.string.root_open), style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = V3.Wait))
+    }
+}
+
+@Composable
+private fun Register(text: String, onClick: () -> Unit) = Text(text, style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = V3.Bg),
+    modifier = Modifier.background(V3.Wait, CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp).testTag("root-registra"))
+
+/** In fondo alla pagina quando un comando di root aspetta: dove si approva la riga che riapre il foglio, altrove l'avviso. */
+@Composable
+internal fun RootBottom(rr: List<RootRequest>, dove: RootCard.Dove, now: Long, onApri: (String) -> Unit, onRegistra: () -> Unit) =
+    if (dove == RootCard.Dove.Qui) RootPendingPill(rr.size, onOpen = { onApri(rr.first().id) }) else Box(Modifier.padding(horizontal = 12.dp)) { RootNotice(rr, dove, now, onApri, onRegistra) }
+
+/**
+ * app-root-dispositivo-28-12 (Franz 28/12 15:03): dove un comando di root non si può approvare c'è questo avviso, non il foglio. Dice su
+ * quale dispositivo si approva, con una riga per richiesta (sessione, minuti, motivo) che apre il comando in sola lettura; se nessun
+ * dispositivo è abilitato porta alla registrazione. Si riduce al titolo, così non copre la chat. Gemello di RootAvviso.svelte.
+ */
+@Composable
+internal fun RootNotice(rr: List<RootRequest>, dove: RootCard.Dove, now: Long, onApri: (String) -> Unit, onRegistra: () -> Unit, modifier: Modifier = Modifier) {
+    var ridotto by rememberSaveable { mutableStateOf(false) }
+    val n = rr.size
+    val titolo = if (dove is RootCard.Dove.Altrove) (dove.nome ?: stringResource(R.string.root_device_unnamed)).let { if (n == 1) stringResource(R.string.root_elsewhere_one, it) else stringResource(R.string.root_elsewhere_many, n, it) }
+        else if (n == 1) stringResource(R.string.root_nobody_one) else stringResource(R.string.root_nobody_many, n)
+    val shape = RoundedCornerShape(20.dp)
+    Column(modifier.widthIn(max = 440.dp).background(V3.WaitFill, shape).border(1.dp, V3.Wait.copy(alpha = 0.5f), shape).testTag("root-avviso")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { ridotto = !ridotto }.padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp).testTag("root-avviso-titolo"), verticalAlignment = Alignment.CenterVertically) {
+            Ic(Icons.Outlined.GppMaybe, V3.Wait); Spacer(Modifier.width(10.dp))
+            Text(titolo, style = Body.copy(fontSize = 15.sp, lineHeight = 19.5.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp)); Ic(if (ridotto) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, V3.Tx2)
+        }
+        if (ridotto) return@Column
+        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+            for (r in rr) {
+                Box(Modifier.fillMaxWidth().background(V3.Wait.copy(alpha = 0.22f)).heightIn(min = 1.dp, max = 1.dp))
+                Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onApri(r.id) }.padding(start = 44.dp, end = 14.dp, top = 9.dp, bottom = 11.dp).testTag("root-avviso-riga")) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(r.sessione, style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = V3.Tx), modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.root_left, RootCard.minutiRestanti(r, now)), style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = V3.Wait, fontFeatureSettings = "tnum"))
+                    }
+                    if (r.motivo.isNotBlank()) Text(r.motivo, style = Small, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+        }
+        if (dove == RootCard.Dove.Registra) Box(Modifier.padding(start = 44.dp, bottom = 12.dp, top = 2.dp)) { Register(stringResource(R.string.root_register), onRegistra) }
     }
 }

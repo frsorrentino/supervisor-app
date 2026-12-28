@@ -333,6 +333,8 @@ export function world(now: number): World {
     ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'works', 'works_all', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'handoffs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
     // app-root-approva-07-12: una richiesta di root in attesa, come FakeTransport.kt (demo specchio).
     root: [demoRoot(now)],
+    // app-root-dispositivo-28-12: approva il telefono della demo; la web è l'altro dispositivo e mostra l'avviso.
+    root_device: { id: 'phoneUid00000000000000000000', name: 'Pixel 9', kind: 'phone', since: now - 86400 * 20 },
     // app-preferiti-12-12: tre preferiti e un gruppo di pratiche coi nomi della bozza (gruppo-b-foglio.png), dalla più recente.
     favorites: [
       { path: '/home/demo/workspaces/work/storefront', name: 'storefront', group: false, open: true, session: 'storefront' },

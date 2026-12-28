@@ -123,7 +123,11 @@ class FakeTransport(
         return Subagents(items.size, items.count { !it.finished }, at, items)
     }
 
-    private val current = MutableStateFlow(stopped(rebase(ContractJson.decodeState(load("state-1-question")))).copy(prove = ProveSummary(2, 1), decisions = DecisionsSummary(2, 1, 3), results = ContractJson.decodeState(load("state-3-stale")).results, monitors = demoSummary(), ops = demoOps(), root = listOf(demoRoot())))
+    companion object {
+        /** app-root-dispositivo-28-12: il telefono della demo, quello che approva i comandi di root (l'uid di contract/state-1-question.json). */
+        const val DEMO_PHONE = "phoneUid00000000000000000000"
+    }
+    private val current = MutableStateFlow(stopped(rebase(ContractJson.decodeState(load("state-1-question")))).copy(prove = ProveSummary(2, 1), decisions = DecisionsSummary(2, 1, 3), results = ContractJson.decodeState(load("state-3-stale")).results, monitors = demoSummary(), ops = demoOps(), root = listOf(demoRoot()), rootDevice = RootDevice(DEMO_PHONE, "Pixel 9", "phone", now() - 86400 * 20)))
 
     // Contratto 1.133 nella demo (app-monitoraggi-aggiorna-10-11): i Monitoraggi della fixture nella home, aggiornabili quelli che la fixture
     // del relay dice tali (prezzi-portatili sì, adozione no); «Aggiorna adesso» gira [DEMO_REFRESH_S] secondi e finisce con l'ora nuova, poi il tasto resta spento per [DEMO_RETRY_S].

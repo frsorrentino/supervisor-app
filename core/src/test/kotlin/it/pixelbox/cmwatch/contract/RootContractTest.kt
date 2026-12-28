@@ -29,6 +29,14 @@ class RootContractTest {
         assertEquals(RootStato.ALTRO, RootRequest("x", "s", "", listOf("a"), "a", "s", 0, 0, stato = "mai-visto").statoNoto)
     }
 
+    /** Contratto 1.189 (app-root-dispositivo-28-12): il dispositivo che può approvare; null o assente, nessuno. */
+    @Test fun `root_device - chi può approvare, null o assente`() {
+        fun st(x: String) = json.decodeFromString(State.serializer(), """{"v":1,"ts":1,"host":"yoga"$x}""").rootDevice
+        assertEquals(RootDevice("uid-telefono", "Pixel di prova", "phone", 1796670000), st(""","root_device":${f["root_device"]}"""))
+        assertNull(st(""","root_device":null""")); assertNull(st(""))
+        assertNull(st(""","root_device":{"id":"x","name":"y","kind":null}""")!!.kind)
+    }
+
     @Test fun `senza root uno stato di prima si legge come prima`() {
         assertNull(json.decodeFromString(State.serializer(), Fixtures.stateIdle).root)
     }

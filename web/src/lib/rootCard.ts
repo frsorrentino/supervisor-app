@@ -1,9 +1,21 @@
-import type { RootRequest } from './contract'
+import type { RootDevice, RootRequest } from './contract'
 
 // app-root-approva-07-12 (Franz 07/12 22:33, mockup approvato l'08/12 alle 07:06): le regole della scheda «Comando di root» e della
 // registrazione del telefono che non sono disegno. Gemello di RootCard.kt, con gli stessi casi nei test. Il protocollo è PROTOCOLLO.md
 // di approva-root: la scheda mostra il comando intero; con un comando fuori dall'elenco consueto il tasto da tenere premuto si sblocca
 // solo dopo «Ho letto il comando intero».
+
+/** Dove si approva un comando di root: qui, su un altro dispositivo (col suo nome, se c'è), o da nessuna parte finché non se ne registra uno. */
+export type Dove = { dove: 'qui' } | { dove: 'altrove'; nome: string | null } | { dove: 'registra' }
+/**
+ * app-root-dispositivo-28-12: qui solo se `root_device` è questo dispositivo e la chiave c'è. Senza `root_device` (null, o un supervisor di
+ * prima) o senza il proprio id (il relay in casa) decide la chiave di qui, così chi può firmare non resta mai senza la scheda.
+ */
+export function doveApprovare(d: RootDevice | null | undefined, mioId: string | null, chiave: boolean): Dove {
+  if (chiave && (!d || mioId == null || d.id === mioId)) return { dove: 'qui' }
+  if (!d || d.id === mioId) return { dove: 'registra' }
+  return { dove: 'altrove', nome: d.name?.trim() || null }
+}
 
 /** Le schede da chiedere adesso: in attesa e non scadute, la più vecchia prima. */
 export const daChiedere = (root: RootRequest[] | null | undefined, now: number): RootRequest[] =>

@@ -222,9 +222,14 @@ class PhoneApp : Application() {
         // app-root-notifica-09-12: una richiesta di root nuova suona con l'app chiusa (aperta, il foglio si apre da solo); quella che
         // non aspetta più la firma toglie la sua notifica.
         val now = System.currentTimeMillis() / 1000
-        if (!foreground()) for (r in it.pixelbox.cmwatch.rules.RootCard.daNotificare(prev.root, cur.root, now)) notifier.rootRequest(r, now)
+        if (!foreground()) for (r in it.pixelbox.cmwatch.rules.RootCard.daNotificare(prev.root, cur.root, now, rootDove(cur))) notifier.rootRequest(r, now)
         for (id in it.pixelbox.cmwatch.rules.RootCard.daTogliere(prev.root, cur.root, now)) notifier.closeRoot(id)
     }
+
+    /** app-root-dispositivo-28-12: dove si approva un comando di root. La demo fa il telefono abilitato, la web demo l'altro dispositivo. */
+    fun rootDove(s: State?, demo: Boolean = false): it.pixelbox.cmwatch.rules.RootCard.Dove =
+        if (demo) it.pixelbox.cmwatch.rules.RootCard.doveApprovare(s?.rootDevice, it.pixelbox.cmwatch.transport.FakeTransport.DEMO_PHONE, true)
+        else it.pixelbox.cmwatch.rules.RootCard.doveApprovare(s?.rootDevice, FirebaseAuthToken.uid(), it.pixelbox.cmwatch.mobile.root.RootKey.attiva(this) != null)
 
     /** L'ultimo stato letto, per sapere se un promemoria vale ancora (contratto 1.68). */
     fun lastState(): State? = lastState

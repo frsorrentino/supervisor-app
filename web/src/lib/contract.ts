@@ -471,6 +471,8 @@ export type State = {
   attese?: AtteseState | null
   /** Contratto 1.173: le schede «Comando di root», in attesa, in esecuzione e chiuse da meno di un'ora; assente con un relay precedente. */
   root?: RootRequest[] | null
+  /** Contratto 1.189: il dispositivo che può approvare i comandi di root (`id` = l'uid di `devices`); null = nessuno, assente con un supervisor di prima. */
+  root_device?: RootDevice | null
   prima_raccolta?: PrimaRaccoltaSummary | null
   /** Contratto 1.102: la voce «Da seguire» nella home. */
   seguiti?: SeguitiSummary | null
@@ -672,6 +674,7 @@ export type CmdResult = { id: string; ok: boolean; text: string; at: number; ses
  * l'argv risolto che il servizio eseguirà: la scheda lo mostra e il valore da firmare si ricalcola da lì (rootFirma.valoreD).
  */
 export type RootStato = 'in_attesa' | 'in_esecuzione' | 'finita' | 'scaduta' | 'annullata' | 'rifiutata' | 'firma_non_valida' | 'sconosciuta'
+export type RootDevice = { id: string; name?: string | null; kind?: string | null; since?: number | null }
 export type RootRequest = {
   id: string; sessione: string; motivo: string; comando: string[]; comando_testo: string; sfida: string; creata: number; scade: number
   consueto: boolean; fuori_elenco: string | null; avviso: string | null; stato: RootStato | string

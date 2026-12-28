@@ -918,6 +918,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
     @SerialName("suggestions_7d") val suggestions7d: KpiSuggestions? = null,
     /** Contratto 1.173: le schede «Comando di root», in attesa, in esecuzione e chiuse da meno di un'ora; null con un relay precedente. */
     val root: List<RootRequest>? = null,
+    /** Contratto 1.189: il dispositivo che può approvare i comandi di root; null = nessuno, o un supervisor di prima. */
+    @SerialName("root_device") val rootDevice: RootDevice? = null,
     /** Contratto 1.185: le uscite in corso, dall'ok più recente, al massimo 6; assente quando non esce niente. */
     val exits: List<Exit>? = null,
     /** Contratto 1.188: cambia quando cambia la risposta di `works_all`; assente = la lettura non è riuscita, o un relay precedente. */
@@ -939,6 +941,9 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
 ) {
     val statoNoto: RootStato get() = RootStato.entries.firstOrNull { it.wire == stato } ?: RootStato.ALTRO
 }
+
+/** Contratto 1.189: `id` è l'uid di `devices`, e si confronta quello, non il nome. */
+@Serializable data class RootDevice(val id: String, val name: String? = null, val kind: String? = null, val since: Long? = null)
 
 enum class RootStato(val wire: String) {
     IN_ATTESA("in_attesa"), IN_ESECUZIONE("in_esecuzione"), FINITA("finita"), SCADUTA("scaduta"), ANNULLATA("annullata"),

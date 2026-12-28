@@ -2352,6 +2352,15 @@ It starts at your last message to the master.</string>
     <string name="root_pending_one">A root command waits for your signature</string>
     <string name="root_pending_many">%1$d root commands wait for your signature</string>
     <string name="root_open">Open</string>
+    <string name="root_elsewhere_one">Root command: approve on %1$s</string>
+    <string name="root_elsewhere_many">%1$d root commands: approve on %2$s</string>
+    <string name="root_nobody_one">Root command: register a device to approve it</string>
+    <string name="root_nobody_many">%1$d root commands: register a device to approve them</string>
+    <string name="root_device_unnamed">the registered device</string>
+    <string name="root_read_only">You approve it on %1$s, with your fingerprint.</string>
+    <string name="root_read_only_nobody">Approving needs the key: register this device.</string>
+    <string name="root_register">Register</string>
+    <string name="root_register_this">Register this device</string>
     <string name="root_setup_title">Root commands</string>
     <string name="root_setup_row_sub">The phone signs the Yoga\'s root commands</string>
     <string name="root_setup_intro">The phone signs the Yoga\'s root commands with a key that never leaves it and only works with your fingerprint. You register it once, at the Yoga.</string>

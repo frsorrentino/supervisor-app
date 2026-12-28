@@ -1,12 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import type { RootRequest } from './contract'
-import { daChiedere, esito, formattaCodice, minutiRestanti, motivoRifiuto, sbloccato, ultimeRighe, webauthnLocale, flagBE } from './rootCard'
+import type { RootDevice, RootRequest } from './contract'
+import { daChiedere, doveApprovare, esito, formattaCodice, minutiRestanti, motivoRifiuto, sbloccato, ultimeRighe, webauthnLocale, flagBE } from './rootCard'
 
 // app-root-approva-07-12: le regole della scheda «Comando di root» e della registrazione, gemelle di RootCard.kt con gli stessi casi.
 const f = JSON.parse(readFileSync(new URL('../../../contract/root-sample.json', import.meta.url), 'utf8'))
 const root = f.root as RootRequest[]
 const [fin, cons, fuori] = root
+
+describe('app-root-dispositivo-28-12: la conferma solo sul dispositivo abilitato', () => {
+  const d = f.root_device as RootDevice
+  it('qui: il dispositivo è questo e la chiave c’è', () => expect(doveApprovare(d, d.id, true)).toEqual({ dove: 'qui' }))
+  it('altrove: il dispositivo è un altro, anche se qui c’è una chiave vecchia', () => {
+    expect(doveApprovare(d, 'uid-web', false)).toEqual({ dove: 'altrove', nome: 'Pixel di prova' })
+    expect(doveApprovare(d, 'uid-web', true)).toEqual({ dove: 'altrove', nome: 'Pixel di prova' })
+    expect(doveApprovare({ ...d, name: ' ' }, 'uid-web', false)).toEqual({ dove: 'altrove', nome: null })
+  })
+  it('registra: il dispositivo è questo ma la chiave non c’è più', () => expect(doveApprovare(d, d.id, false)).toEqual({ dove: 'registra' }))
+  it('senza dispositivo (null, o un supervisor di prima) decide la chiave di qui', () => {
+    for (const x of [null, undefined]) {
+      expect(doveApprovare(x, 'uid-web', true)).toEqual({ dove: 'qui' })
+      expect(doveApprovare(x, 'uid-web', false)).toEqual({ dove: 'registra' })
+    }
+  })
+  it('senza il proprio id (relay in casa) decide la chiave di qui', () => {
+    expect(doveApprovare(d, null, true)).toEqual({ dove: 'qui' })
+    expect(doveApprovare(d, null, false)).toEqual({ dove: 'altrove', nome: 'Pixel di prova' })
+  })
+})
 
 describe('scheda «Comando di root»', () => {
   it('si chiedono solo le schede in attesa e non scadute, la più vecchia prima', () => {

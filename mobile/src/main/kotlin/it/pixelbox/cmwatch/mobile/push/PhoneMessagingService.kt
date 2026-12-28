@@ -30,9 +30,10 @@ class PhoneMessagingService : FirebaseMessagingService() {
             // richieste in attesa (la stessa già notificata dal diff non suona due volte), root_esito toglie quelle chiuse.
             "root_request", "root_esito" -> {
                 val now = System.currentTimeMillis() / 1000
-                val root = app.lastState()?.root
+                val st = app.lastState()
+                val root = st?.root
                 val pending = it.pixelbox.cmwatch.rules.RootCard.daChiedere(root, now)
-                if (message.data["kind"] == "root_request" && !app.foreground()) pending.forEach { r -> app.notifier.rootRequest(r, now) }
+                if (message.data["kind"] == "root_request" && !app.foreground()) it.pixelbox.cmwatch.rules.RootCard.daNotificare(null, root, now, app.rootDove(st)).forEach { r -> app.notifier.rootRequest(r, now) }
                 root.orEmpty().filter { r -> r.id !in pending.map { x -> x.id } }.forEach { r -> app.notifier.closeRoot(r.id) }
             }
             // Contratti 1.57 e 1.58: la push porta solo la chiave, l'evento si legge da /events.

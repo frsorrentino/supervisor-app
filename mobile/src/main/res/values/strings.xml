@@ -2419,6 +2419,15 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="root_pending_one">Un comando di root aspetta la tua firma</string>
     <string name="root_pending_many">%1$d comandi di root aspettano la tua firma</string>
     <string name="root_open">Apri</string>
+    <string name="root_elsewhere_one">Comando di root: approva sul %1$s</string>
+    <string name="root_elsewhere_many">%1$d comandi di root: approva sul %2$s</string>
+    <string name="root_nobody_one">Comando di root: registra un dispositivo per approvarlo</string>
+    <string name="root_nobody_many">%1$d comandi di root: registra un dispositivo per approvarli</string>
+    <string name="root_device_unnamed">dispositivo registrato</string>
+    <string name="root_read_only">Si approva sul %1$s, con l\'impronta.</string>
+    <string name="root_read_only_nobody">Per approvare serve la chiave: registra questo dispositivo.</string>
+    <string name="root_register">Registra</string>
+    <string name="root_register_this">Registra questo dispositivo</string>
     <string name="root_setup_title">Comandi di root</string>
     <string name="root_setup_row_sub">Il telefono firma i comandi di root dello Yoga</string>
     <string name="root_setup_intro">Il telefono firma i comandi di root dello Yoga con una chiave che non lo lascia mai e si usa solo con l\'impronta. Si registra una volta, allo Yoga.</string>

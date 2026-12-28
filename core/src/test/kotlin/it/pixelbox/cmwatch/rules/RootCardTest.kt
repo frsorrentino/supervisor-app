@@ -2,6 +2,7 @@ package it.pixelbox.cmwatch.rules
 
 import it.pixelbox.cmwatch.Fixtures
 import it.pixelbox.cmwatch.contract.ContractJson
+import it.pixelbox.cmwatch.contract.RootDevice
 import it.pixelbox.cmwatch.contract.RootRequest
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.*
@@ -23,15 +24,39 @@ class RootCardTest {
         assertEquals(emptyList<RootRequest>(), RootCard.daChiedere(null, 0))
     }
 
+    // app-root-dispositivo-28-12: la conferma solo sul dispositivo abilitato, con gli stessi casi di rootCard.test.ts.
+    @Test fun `dove si approva - qui, altrove o da registrare`() {
+        val d = ContractJson.json.decodeFromJsonElement(RootDevice.serializer(), f["root_device"]!!)
+        val altrove = RootCard.Dove.Altrove("Pixel di prova")
+        assertEquals(RootCard.Dove.Qui, RootCard.doveApprovare(d, d.id, true))
+        assertEquals(altrove, RootCard.doveApprovare(d, "uid-web", false))
+        assertEquals(altrove, RootCard.doveApprovare(d, "uid-web", true))
+        assertEquals(RootCard.Dove.Altrove(null), RootCard.doveApprovare(d.copy(name = " "), "uid-web", false))
+        assertEquals(RootCard.Dove.Registra, RootCard.doveApprovare(d, d.id, false))
+        // senza dispositivo (null, o un supervisor di prima) decide la chiave di qui
+        assertEquals(RootCard.Dove.Qui, RootCard.doveApprovare(null, "uid-web", true))
+        assertEquals(RootCard.Dove.Registra, RootCard.doveApprovare(null, "uid-web", false))
+        // senza il proprio id decide la chiave di qui
+        assertEquals(RootCard.Dove.Qui, RootCard.doveApprovare(d, null, true))
+        assertEquals(altrove, RootCard.doveApprovare(d, null, false))
+    }
+
+    @Test fun `suona solo il dispositivo che può approvare`() {
+        val t = cons.creata + 60
+        assertEquals(listOf(cons.id, fuori.id), RootCard.daNotificare(null, root, t, RootCard.Dove.Qui).map { it.id })
+        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(null, root, t, RootCard.Dove.Altrove("Pixel di prova")))
+        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(null, root, t, RootCard.Dove.Registra))
+    }
+
     // app-root-notifica-09-12: il telefono suona per una richiesta nuova in attesa e toglie la notifica quando la richiesta si chiude.
     @Test fun `si notificano solo le richieste in attesa che prima non lo erano`() {
         val t = cons.creata + 60
-        assertEquals(listOf(cons.id, fuori.id), RootCard.daNotificare(null, root, t).map { it.id })
-        assertEquals(listOf(fuori.id), RootCard.daNotificare(listOf(fin, cons), root, t).map { it.id })
+        assertEquals(listOf(cons.id, fuori.id), RootCard.daNotificare(null, root, t, RootCard.Dove.Qui).map { it.id })
+        assertEquals(listOf(fuori.id), RootCard.daNotificare(listOf(fin, cons), root, t, RootCard.Dove.Qui).map { it.id })
         // la stessa push riletta non suona di nuovo
-        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(root, root, t))
+        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(root, root, t, RootCard.Dove.Qui))
         // scaduta nel frattempo: niente notifica
-        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(null, listOf(cons), cons.scade))
+        assertEquals(emptyList<RootRequest>(), RootCard.daNotificare(null, listOf(cons), cons.scade, RootCard.Dove.Qui))
     }
 
     @Test fun `si tolgono le notifiche delle richieste non più in attesa`() {
