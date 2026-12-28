@@ -123,7 +123,13 @@ class SessionMenuTest {
     @Test fun noFavouritesWithoutTheOpOrThePath() {
         val c = vivaio()
         assertEquals(listOf(Kind.FOLLOW), kinds(SessionMenu.entries(c, favSt(c, ops = listOf("launch")))))
-        assertEquals(listOf(Kind.FOLLOW), kinds(SessionMenu.entries(c, favSt(c, projects = emptyList()))))
+        assertEquals(listOf(Kind.FOLLOW), kinds(SessionMenu.entries(c, favSt(c, projects = emptyList()).copy(projectParents = emptyList()))))
+    }
+
+    /** app-preferiti-elenco-28-12: il relay toglie i progetti dallo stato quando supera il tetto, e le voci sparivano. */
+    @Test fun theFavouritesStayWhenTheStateHasNoProjects() {
+        val c = vivaio()
+        assertEquals(listOf(Kind.FOLLOW, Kind.FAV, Kind.FAV_PARENT), kinds(SessionMenu.entries(c, favSt(c, projects = emptyList()))))
     }
 
     @Test fun alreadyAFavouriteAndTheParentAlreadyAGroup() {

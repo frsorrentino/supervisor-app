@@ -10,8 +10,10 @@
   // Il foglio «Lancia» (LaunchSheet dell'app), usato anche per «Aggiungi alla notte» (`action`): gli account in testa sono
   // un filtro facoltativo; sotto il campo una lista, a campo vuoto i recenti, scrivendo prima le sessioni con quel nome e
   // poi i progetti, la parte trovata in grassetto; il primo messaggio; il tasto.
-  let { st, action = t.launch, onSession = null, onLaunch, onNewProject = null }: {
+  let { st, action = t.launch, projects = st.projects, onSession = null, onLaunch, onNewProject = null }: {
     st: State; action?: string
+    /** Contratto 1.26: tutti i progetti chiesti al PC all'apertura; finché non arrivano, quelli dello stato. */
+    projects?: Project[]
     /** Una sessione trovata per nome: aperta = la sua scheda, chiusa = «Riapri». Null = solo progetti (la notte). */
     onSession?: ((name: string, reopen: boolean) => void) | null
     onLaunch: (p: Project, first: string) => void
@@ -20,13 +22,13 @@
   } = $props()
 
   const accountPersonal = (a: string) => (st.quota[a] ? isPersonalQuota(a, st.quota[a]) : personal(a, null))
-  const accounts = $derived([...new Set([...Object.keys(st.quota), ...st.projects.map(p => p.account)])]
+  const accounts = $derived([...new Set([...Object.keys(st.quota), ...projects.map(p => p.account)])]
     .sort((a, b) => Number(!accountPersonal(a)) - Number(!accountPersonal(b)) || a.localeCompare(b)))
   let filter = $state<string | null>(null)
   let typed = $state('')
   let chosen = $state<Project | null>(null)
   let first = $state('')
-  const found = $derived(typed.trim() ? ranked(st, typed, { account: filter }) : recent(st, filter))
+  const found = $derived(typed.trim() ? ranked(st, typed, { account: filter, pool: projects }) : recent(st, filter, { pool: projects }))
   const named = $derived(!onSession || chosen ? [] : namedSessions(st, typed))
   function parts(name: string) {
     const q = typed.trim()
@@ -48,7 +50,7 @@
   let busy = $state(false)
   const newName = $derived(typed.trim())
   const canNew = $derived(!!onNewProject && parents.length > 0 && !chosen && NAME.test(newName) && !newName.startsWith('.') &&
-    !st.projects.some(p => p.name.toLowerCase() === newName.toLowerCase()))
+    !projects.some(p => p.name.toLowerCase() === newName.toLowerCase()))
   async function create() {
     const p = parent ?? parents[0]
     if (!onNewProject || !p) return

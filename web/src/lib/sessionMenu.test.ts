@@ -65,7 +65,11 @@ describe('le voci dei preferiti', () => {
     expect(kinds(sessionMenu(vivaio, st([vivaio], { ...base, ops: ['launch'] })))).toEqual(['follow'])
   })
   it('senza il percorso della sessione niente', () => {
-    expect(kinds(sessionMenu(vivaio, st([vivaio], { ...base, projects: [] })))).toEqual(['follow'])
+    expect(kinds(sessionMenu(vivaio, st([vivaio], { ...base, projects: [], project_parents: [] })))).toEqual(['follow'])
+  })
+  // app-preferiti-elenco-28-12: il relay toglie i progetti dallo stato quando supera il tetto, e le voci sparivano.
+  it('coi progetti tagliati dallo stato le voci restano', () => {
+    expect(kinds(sessionMenu(vivaio, st([vivaio], { ...base, projects: [] })))).toEqual(['follow', 'fav', 'fav_parent'])
   })
   it('la madre non c\'è se è una cartella madre del PC o è già un gruppo', () => {
     const tp = s({ name: 'tema-plasma', project: 'personali/tema-plasma' })

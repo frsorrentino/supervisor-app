@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Favorite, Session, State } from './contract'
-import { canFav, favoritesOf, filterChildren, isFav, parentOffer, sameFolder, sessionPath, tapOf } from './favorites'
+import { canFav, favMenuOf, favoritesOf, filterChildren, isFav, parentOffer, sameFolder, sessionPath, tapOf } from './favorites'
 import fixture from './favorites.fixture.json'
 
 // app-preferiti-12-12: le regole dei preferiti, gemelle di FavoritesTest.kt; la fixture è quella provvisoria con la forma concordata col relay 1.176.
@@ -81,6 +81,16 @@ describe('il menu della sessione', () => {
     const s = st({ projects: [{ path: `${W}/personali/tema-plasma`, name: 'tema-plasma', account: 'personale' }] })
     expect(sessionPath(s, sess('tema-plasma', 'personali/tema-plasma', 'idle'))).toBe(`${W}/personali/tema-plasma`)
     expect(sessionPath(s, sess('vivaio', 'personali/pratiche-demo/vivaio', 'idle'))).toBe(`${W}/personali/pratiche-demo/vivaio`)
-    expect(sessionPath(s, sess('x', 'personali/sconosciuta', 'idle'))).toBeNull()
+    expect(sessionPath(s, sess('x', 'altrove/sconosciuta', 'idle'))).toBeNull()
+  })
+  it('coi progetti tagliati dallo stato il percorso viene dalle cartelle madri (app-preferiti-elenco-28-12)', () => {
+    const s = st({ projects: [], favorites: [] })
+    expect(sessionPath(s, sess('vivaio', 'personali/pratiche-nuove/vivaio', 'idle'))).toBe(`${W}/personali/pratiche-nuove/vivaio`)
+    expect(favMenuOf(s, sess('vivaio', 'personali/pratiche-nuove/vivaio', 'idle'))).toEqual({ path: `${W}/personali/pratiche-nuove/vivaio`, name: 'vivaio', on: false, parent: `${W}/personali/pratiche-nuove`, parentName: 'pratiche-nuove' })
+    // Una madre di due livelli, e la radice stessa, che non è un progetto.
+    const due = st({ projects: [], favorites: [], project_parents: ['/home/demo/spazi/lavoro/clienti'] })
+    expect(sessionPath(due, sess('atlas', 'lavoro/clienti/atlas.example', 'idle'))).toBe('/home/demo/spazi/lavoro/clienti/atlas.example')
+    expect(sessionPath(due, sess('master', 'spazi', 'idle'))).toBeNull()
+    expect(sessionPath(due, sess('madre', 'lavoro/clienti', 'idle'))).toBeNull()
   })
 })

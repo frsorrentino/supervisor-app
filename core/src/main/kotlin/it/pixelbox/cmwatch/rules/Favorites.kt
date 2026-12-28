@@ -70,12 +70,25 @@ object Favorites {
         return parent
     }
 
-    /** Il percorso assoluto di una sessione, per le voci del menu: dai progetti o dai preferiti (anche i figli dei gruppi); null se non si sa. */
+    /** Il percorso assoluto di una sessione, per le voci del menu: dai progetti, dai preferiti (anche i figli dei gruppi) o dalle cartelle madri; null se non si sa. */
     fun sessionPath(st: State, s: Session): String? {
         st.projects.firstOrNull { sameFolder(it.path, s.project) }?.let { return it.path }
         for (f in favoritesOf(st)) {
             if (sameFolder(f.path, s.project)) return f.path
             f.children.orEmpty().firstOrNull { sameFolder(it.path, s.project) }?.let { return it.path }
+        }
+        return fromParents(st, s.project)
+    }
+
+    /**
+     * Lo stato può arrivare senza progetti (il tetto del relay): `project` è relativo alla radice del workspace, e una cartella madre che
+     * finisce con i suoi primi pezzi dice dov'è quella radice. La madre stessa non è un progetto.
+     */
+    private fun fromParents(st: State, project: String): String? {
+        val parts = project.split('/')
+        for (root in st.projectParents.orEmpty().map(::bare)) for (n in parts.size - 1 downTo 1) {
+            val head = parts.take(n).joinToString("/")
+            if (sameFolder(root, head)) return root + project.substring(head.length)
         }
         return null
     }

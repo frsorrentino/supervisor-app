@@ -59,7 +59,7 @@ export function parentOffer(st: State, path: string): string | null {
   return parent
 }
 
-/** Il percorso assoluto di una sessione, per le voci del menu: dai progetti o dai preferiti (anche i figli dei gruppi); null se non si sa. */
+/** Il percorso assoluto di una sessione, per le voci del menu: dai progetti, dai preferiti (anche i figli dei gruppi) o dalle cartelle madri; null se non si sa. */
 export function sessionPath(st: State, s: Session): string | null {
   const p = st.projects.find(x => sameFolder(x.path, s.project))
   if (p) return p.path
@@ -67,6 +67,21 @@ export function sessionPath(st: State, s: Session): string | null {
     if (sameFolder(f.path, s.project)) return f.path
     const c = f.children?.find(x => sameFolder(x.path, s.project))
     if (c) return c.path
+  }
+  return fromParents(st, s.project)
+}
+
+/**
+ * Lo stato può arrivare senza progetti (il tetto del relay): `project` è relativo alla radice del workspace, e una cartella madre che
+ * finisce con i suoi primi pezzi dice dov'è quella radice. La madre stessa non è un progetto.
+ */
+function fromParents(st: State, project: string): string | null {
+  const parts = project.split('/')
+  for (const root of (st.project_parents ?? []).map(bare)) {
+    for (let n = parts.length - 1; n > 0; n--) {
+      const head = parts.slice(0, n).join('/')
+      if (sameFolder(root, head)) return root + project.slice(head.length)
+    }
   }
   return null
 }

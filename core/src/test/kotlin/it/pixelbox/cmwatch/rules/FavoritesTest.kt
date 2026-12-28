@@ -91,6 +91,16 @@ class FavoritesTest {
         val s = st(projects = listOf(Project("$w/personali/tema-plasma", "tema-plasma", "personale")))
         assertEquals("$w/personali/tema-plasma", Favorites.sessionPath(s, sess("tema-plasma", "personali/tema-plasma", SessionState.IDLE)))
         assertEquals("$w/personali/pratiche-demo/vivaio", Favorites.sessionPath(s, sess("vivaio", "personali/pratiche-demo/vivaio", SessionState.IDLE)))
-        assertNull(Favorites.sessionPath(s, sess("x", "personali/sconosciuta", SessionState.IDLE)))
+        assertNull(Favorites.sessionPath(s, sess("x", "altrove/sconosciuta", SessionState.IDLE)))
+    }
+
+    /** app-preferiti-elenco-28-12: coi progetti tagliati dallo stato il percorso viene dalle cartelle madri. */
+    @Test fun sessionPathFromTheParentFolders() {
+        val s = st(favorites = emptyList())
+        assertEquals("$w/personali/pratiche-nuove/vivaio", Favorites.sessionPath(s, sess("vivaio", "personali/pratiche-nuove/vivaio", SessionState.IDLE)))
+        val due = s.copy(projectParents = listOf("/home/demo/spazi/lavoro/clienti"))
+        assertEquals("/home/demo/spazi/lavoro/clienti/atlas.example", Favorites.sessionPath(due, sess("atlas", "lavoro/clienti/atlas.example", SessionState.IDLE)))
+        assertNull(Favorites.sessionPath(due, sess("master", "spazi", SessionState.IDLE)))
+        assertNull(Favorites.sessionPath(due, sess("madre", "lavoro/clienti", SessionState.IDLE)))
     }
 }

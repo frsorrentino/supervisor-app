@@ -1,4 +1,5 @@
-import type { Project, QuotaAccount, Session, State } from './contract'
+import type { Cmd, CmdResult, Project, QuotaAccount, Session, State } from './contract'
+import { newCmd } from './transport'
 
 // Account e foglio «Lancia», porte di Accounts.kt e LaunchSuggest.kt.
 export const PERSONAL = 'personal'
@@ -40,6 +41,19 @@ export function ranked(state: State, typed: string, { account = null, limit = 6,
     .flatMap(p => { const r = rank(p); return r == null ? [] : [{ r, p }] })
     .sort((a, b) => a.r - b.r || used(b.p) - used(a.p))
     .map(x => x.p).slice(0, limit)
+}
+
+/**
+ * Contratto 1.26: lo stato porta pochi progetti, o nessuno quando supera il tetto; l'elenco completo si chiede al PC all'apertura di
+ * Lancia o della notte, come sul telefono. Null = un relay che non la sa fare, un no o niente risposta: restano quelli dello stato.
+ */
+export async function allProjects(state: State, send: (c: Cmd) => Promise<CmdResult | null>): Promise<Project[] | null> {
+  if (!state.ops?.includes('projects')) return null
+  try {
+    const r = await send(newCmd('projects', null))
+    const l: unknown = r?.ok ? JSON.parse(r.text).projects : null
+    return Array.isArray(l) ? (l as Project[]) : null
+  } catch { return null }
 }
 
 /** I recenti a campo vuoto: solo i progetti con una data d'uso, i più recenti prima. */

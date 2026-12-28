@@ -57,7 +57,7 @@
   import FoldHead from './lib/FoldHead.svelte'
   import type { PlanciaFold } from './lib/masterSheet'
   import { fly, retractNeck } from './lib/director'
-  import type { AgendaPage, Cmd, CmdOp, CmdResult, DonePage, Event, FdRuns, KpiData, PluginsPage, SearchPage, Session, State, TimelinePage, TranscriptEntry, TranscriptPage } from './lib/contract'
+  import type { AgendaPage, Cmd, CmdOp, CmdResult, DonePage, Event, FdRuns, KpiData, PluginsPage, Project, SearchPage, Session, State, TimelinePage, TranscriptEntry, TranscriptPage } from './lib/contract'
   import { older } from './lib/chatFeed'
   import { blankState, decodeChanges, decodeDiff, transcriptArg, afterOnto, withAfterPage, withFirstPage, withTail } from './lib/contract'
   import { cleanEvent } from './lib/alertEvents'
@@ -122,6 +122,7 @@
   import HomeBox from './lib/HomeBox.svelte'
   import Page from './lib/Page.svelte'
   import Launch from './lib/Launch.svelte'
+  import { allProjects } from './lib/launch'
   import NightPage from './lib/NightPage.svelte'
   import { page as nightPage, showHomeNight, type NightReport } from './lib/night'
   import TodayPanel from './lib/TodayPanel.svelte'
@@ -1535,6 +1536,11 @@
   // La quota per account, come la Panoramica; i campioni del ritmo arrivano col trasporto.
   const overview = $derived(overviewOf(st, events, samples, now, undefined, down))
   let nightDlg: HTMLDialogElement | undefined = $state()
+  /** app-preferiti-elenco-28-12: l'elenco completo dei progetti, chiesto al PC quando si apre Lancia o la notte (contratto 1.26). */
+  let everyProject = $state<Project[] | null>(null)
+  const askProjects = () => void allProjects(st, quiet).then(l => { if (l) everyProject = l })
+  $effect(() => { if (page === 'launch') untrack(askProjects) })
+  function openNightDlg() { askProjects(); nightDlg?.showModal() }
   // La ricerca nelle conversazioni (contratto 1.27): per ora la risposta di prova, poi il comando `search` al relay.
   let searchPage = $state<SearchPage | null>(null)
   // Gli avvisi delle altre sessioni chiusi con ✕ (una domanda non si chiude: resta finché qualcuno risponde).
@@ -1634,7 +1640,7 @@
       case 'context': if (r.session) handoff(r.session); break
       // app-play-lettura-ovunque-27-11: «Ascolta» è diventato il ▶ della riga (ReadButton in Home), che legge da sé; qui la riga letta.
       case 'night_report': if (r.key) read = new Set([...read, r.key]); break
-      case 'night': nightDlg?.showModal(); break
+      case 'night': openNightDlg(); break
       case 'next_step':
         read = new Set([...read, nextKey(r.title, r.detail ?? '')])
         if (r.project) cmd(r.title)('launch', r.project, r.detail ?? undefined)
@@ -2259,7 +2265,7 @@
   {:else}
   <Page title={p === 'lavori' && allOn && lavoriSub ? (lavoriSub.kind === 'days' ? t.worksDays : lavoriSub.name) : pageTitle[p]} v3 onBack={() => { if (p === 'lavori' && lavoriSub) lavoriSub = null; else openPage(null) }}>
     {#if p === 'launch'}
-      <Launch {st} onSession={(n, reopen) => { if (reopen) cmd(n)('reopen'); else { openPage(null); pick(n) } }}
+      <Launch {st} projects={everyProject ?? st.projects} onSession={(n, reopen) => { if (reopen) cmd(n)('reopen'); else { openPage(null); pick(n) } }}
         onLaunch={(pr, first) => { cmd(pr.name)('launch', pr.path, first || undefined); openPage(null) }}
         onNewProject={st.ops?.includes('project_new') && st.project_parents?.length ? newProject : null} />
     {:else if p === 'lavori' && allOn && lavoriSub?.kind === 'session'}{@const x = lavoriSub}
@@ -2267,13 +2273,13 @@
       <div class="lvpage"><LavoriSessione {run} look={quiet} session={x.session} rev={st.works_all_rev ?? null} fresh={0} summary={st.results} active still now={st.ts} onCount={null} onChat={null}
         onFile={(id) => { watchSession = x.session; watchOpenId = id; openPage('guardare') }} onAll={() => { watchSession = x.session; watchOpenId = null; openPage('guardare') }} /></div>
     {:else if p === 'lavori' && allOn && !lavoriSub}
-      {#if worksAll()}<Insieme page={worksAll()!} st={stShown} {now} run={quiet} onDays={() => (lavoriSub = { kind: 'days' })} onNight={() => openPage('night')} onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)}
+      {#if worksAll()}<Insieme page={worksAll()!} st={stShown} {now} run={quiet} onDays={() => (lavoriSub = { kind: 'days' })} onNight={() => openPage('night')} onAddNight={() => openNightDlg()} onRemoveNight={(id) => cmd('')('night_remove', id)}
         onSession={(n, session) => { if (st.sessions.some(s => s.name === n)) openWorks(n); else lavoriSub = { kind: 'session', name: n, session } }} />
       {:else if worksAllFailed()}<p class="lvnone">{t.worksFailedRead} <button type="button" onclick={() => void loadWorksAll(run, st.works_all_rev)}>{t.watchRetry}</button></p>
       {:else}<p class="lvnone" role="status">{t.worksReading}</p>{/if}
     {:else if p === 'lavori'}
       <Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" part={allOn ? 'days' : 'all'} kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
-        onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : (openPage(null), pick(n)))} {donePages} onLoadDay={loadDone} />
+        onAddNight={() => openNightDlg()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : (openPage(null), pick(n)))} {donePages} onLoadDay={loadDone} />
     {:else if p === 'night'}
       <NightPage model={nightModel} error={night.error} loading={night.loading} onRefresh={() => loadNight('user')}
         onChat={(n, sid) => { if (sid) { sidOf = { ...sidOf, [n]: sid }; reading = n; loadTranscript(n) } else { openPage(null); pick(n) } }} onAnswer={(n, x) => cmd(n)('answer', String(x))}
@@ -2337,7 +2343,7 @@
 <!-- app-avvisi-posizione-02-12: la sottosezione «Avvisi e suggerimenti» di Sessioni (03/12), la sola casa dei suggerimenti, con la coda intera. -->
 {#snippet bandCard()}<AvvisiBand shown={sug.shown} all={sug.all} total={sug.total} {now} onAnswer={suggest} week={suggestions7d(st, kpiData)} />{/snippet}
 {#snippet lavoriLeft()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="desk" part="left" onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
-  onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : pick(n))} {donePages} onLoadDay={loadDone} />{/snippet}
+  onAddNight={() => openNightDlg()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : pick(n))} {donePages} onLoadDay={loadDone} />{/snippet}
 {#snippet lavoriRight()}<Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" part="right" kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
   onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : pick(n))} {donePages} onLoadDay={loadDone} />{/snippet}
 {#snippet deskTasks()}<DeskWork part="progress" st={stShown} agenda={agenda.page} {now} {events} {donePages} onLavori={() => openPage('lavori')} />{/snippet}
@@ -2510,7 +2516,7 @@
 <dialog bind:this={nightDlg} class="sheet" onclick={(e) => e.target === e.currentTarget && nightDlg?.close()}>
   <h2>{t.nightAddTitle}</h2>
   <NightAgendaPicker onDone={() => nightDlg?.close()} />
-  <Launch {st} action={t.nightAddTitle} onLaunch={(pr, text) => { cmd(pr.name)('night_add', pr.path, text); nightDlg?.close() }} />
+  <Launch {st} projects={everyProject ?? st.projects} action={t.nightAddTitle} onLaunch={(pr, text) => { cmd(pr.name)('night_add', pr.path, text); nightDlg?.close() }} />
 </dialog>
 
 {#if fbOn}
