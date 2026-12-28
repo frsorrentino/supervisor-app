@@ -1539,7 +1539,9 @@
   /** app-preferiti-elenco-28-12: l'elenco completo dei progetti, chiesto al PC quando si apre Lancia o la notte (contratto 1.26). */
   let everyProject = $state<Project[] | null>(null)
   const askProjects = () => void allProjects(st, quiet).then(l => { if (l) everyProject = l })
-  $effect(() => { if (page === 'launch') untrack(askProjects) })
+  // Aperta dal suo indirizzo, la pagina c'è prima dello stato: la domanda parte quando si sa che il PC la sa fare.
+  const canAskProjects = $derived(st.ops?.includes('projects') ?? false)
+  $effect(() => { if (page === 'launch' && canAskProjects) untrack(askProjects) })
   function openNightDlg() { askProjects(); nightDlg?.showModal() }
   // La ricerca nelle conversazioni (contratto 1.27): per ora la risposta di prova, poi il comando `search` al relay.
   let searchPage = $state<SearchPage | null>(null)
