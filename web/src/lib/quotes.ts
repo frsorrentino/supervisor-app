@@ -23,6 +23,14 @@ export function cut(text: string): string {
   return kept + '…'
 }
 
+/** Un pezzo citato in più, e poi il campo col cursore (app-cita-cursore-28-12); un pezzo vuoto non aggiunge niente e non lo chiede. */
+export function withQuote(quotes: Quote[], text: string, at: number | null, id: number, focus: () => void): Quote[] {
+  const c = cut(text)
+  if (!c) return quotes
+  focus()
+  return [...quotes, { id, text: c, at }]
+}
+
 /** Il testo da mandare: i pezzi citati, poi la risposta; senza pezzi, la risposta com'è scritta. */
 export function markdown(quotes: string[], reply: string): string {
   const body = quotes.map(cut).filter(q => q.length > 0)

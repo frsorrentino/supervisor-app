@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.input.key.isAltPressed
@@ -629,6 +630,14 @@ fun SessionSheet(
     // sessione come il testo (app-citazione-sparisce-04-12): tenute nella scheda sparivano quando la scheda si rifaceva.
     val ownQuotes = remember(s.id) { QuoteDraft() }
     val quoteDraft = quoteStart ?: quotes ?: ownQuotes
+    // app-cita-cursore-28-12: citando si sta leggendo quel punto, non il fondo; quando sale la tastiera resta in vista.
+    val listTop = remember(list) { floatArrayOf(0f) }
+    val quotedSeen = remember(quoteDraft) { intArrayOf(quoteDraft.added) }
+    LaunchedEffect(quoteDraft, quoteDraft.added) {
+        if (quoteDraft.added == quotedSeen[0]) return@LaunchedEffect
+        quotedSeen[0] = quoteDraft.added
+        quoteDraft.readAt?.let { y -> follow = false; list.keepInView(y - listTop[0]) }
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalQuoteDraft provides quoteDraft) {
     // Contratto 1.72: una scatola attorno alla scheda, perché la vista «Modifiche» le stia sopra (nella colonna, sul tablet).
     // Gruppo 2: Alt+1…5 sceglie la scheda ed Esc chiude la tendina, col fuoco in questa sessione (il campo, di solito).
@@ -724,7 +733,7 @@ fun SessionSheet(
                 // 09/11 23:02): la conversazione vera arriva col dito ancora sulla pagina, l'ancora riparte e il primo fotogramma
                 // mostrava l'inizio («Carica i messaggi precedenti») prima dell'ultimo messaggio.
                 // Negli snapshot fermi gli effetti non girano e la chat non si ancora: lì si disegna com'è.
-                Modifier.fillMaxSize().then(if (still) Modifier else Modifier.graphicsLayer { alpha = if (!anchored && (chat.isNotEmpty() || !feed.isNullOrEmpty())) 0f else chatAlpha.value }).nestedScroll(reading)
+                Modifier.fillMaxSize().then(if (still) Modifier else Modifier.graphicsLayer { alpha = if (!anchored && (chat.isNotEmpty() || !feed.isNullOrEmpty())) 0f else chatAlpha.value }).onGloballyPositioned { c -> listTop[0] = c.positionInRoot().y }.nestedScroll(reading)
                     // Un tasto con il fuoco nella chat (tastiera del tablet o del Chromebook) conta come un tocco: il fuoco che scende fra le
                     // voci le porta in vista anche mentre si rilegge (app-scroll-master-lavoro-27-11).
                     .onPreviewKeyEvent { tapAt[0] = android.os.SystemClock.uptimeMillis(); false }.pointerInput(Unit) {
@@ -1259,6 +1268,7 @@ private fun Composer(
         // app (Franz, 05/10 22:29), che vanno fra gli allegati come dal +. La bozza resta sincronizzata nei due versi.
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val fieldState = rememberDraftField(draftState, onDraft)
+        QuoteTakesField(quoteDraft, fieldState, focusReq)
         // Voce 6a (Suggerimento nel campo), col moto fedele di GhostHop.kt: preso con «Usa», le lettere vere del suggerimento, sopra il
         // campo, passano dal grigio al colore pieno e fanno un piccolo salto da sinistra a destra; intanto il testo del campo è
         // trasparente, poi torna lui. Con le animazioni spente è subito pieno.

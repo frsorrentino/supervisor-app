@@ -26,6 +26,7 @@ import it.pixelbox.cmwatch.rules.SceltaTesto
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -42,7 +43,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -50,12 +55,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -78,7 +87,16 @@ class QuoteDraft {
     data class Item(val id: Long, val text: String, val at: Long?)
     val items = mutableStateListOf<Item>()
     private var next = 0L
-    fun add(text: String, at: Long?) { Quotes.cut(text).takeIf { it.isNotEmpty() }?.let { t -> items += Item(next++, t, at) } }
+    /** Quante citazioni aggiunte da qui: a ognuna il campo prende il cursore (app-cita-cursore-28-12). Quelle salvate non contano. */
+    var added by mutableIntStateOf(0)
+        private set
+    /** Dove finiva la selezione citata, in px dalla cima della finestra: il punto da tenere in vista quando sale la tastiera. */
+    var readAt: Float? = null
+        private set
+    fun add(text: String, at: Long?, readAt: Float? = null) {
+        val t = Quotes.cut(text).takeIf { it.isNotEmpty() } ?: return
+        items += Item(next++, t, at); this.readAt = readAt; added++
+    }
     fun remove(id: Long) { items.removeAll { it.id == id } }
     /** Il testo da mandare con la risposta; svuota le citazioni. */
     fun take(reply: String): String = Quotes.markdown(items.map { it.text }, reply).also { items.clear() }
@@ -157,6 +175,9 @@ internal class SelectionMenu(
 
     /** Dove sta il messaggio nella finestra: il riquadro della selezione si misura da qui. */
     var root: LayoutCoordinates? = null
+    /** Dove finisce la selezione al tocco su una voce, in px dalla cima della finestra. */
+    var bottom: Float? = null
+        private set
 
     /** Le voci, nell'ordine in cui si vedono; `close` chiude il menu. */
     fun entries(data: TextContextMenuData, selected: String?, url: String?, close: () -> Unit): List<Entry> {
@@ -189,7 +210,10 @@ internal class SelectionMenu(
         val mode = view.startActionMode(object : ActionMode.Callback2() {
             override fun onCreateActionMode(m: ActionMode, menu: Menu): Boolean { fill(menu); return true }
             override fun onPrepareActionMode(m: ActionMode, menu: Menu): Boolean { fill(menu); return true }
-            override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean { shown.getOrNull(item.itemId)?.run?.invoke(); return true }
+            override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean {
+                bottom = root?.takeIf { it.isAttached }?.let { c -> dataProvider.contentBounds(c).bottom + c.positionInRoot().y }
+                shown.getOrNull(item.itemId)?.run?.invoke(); return true
+            }
             override fun onDestroyActionMode(m: ActionMode) { closed.complete(Unit) }
             override fun onGetContentRect(m: ActionMode, v: View, out: android.graphics.Rect) {
                 val c = root?.takeIf { it.isAttached } ?: return
@@ -229,10 +253,39 @@ internal fun Quotable(text: String, at: Long?, content: @Composable () -> Unit) 
     val focus = LocalFocusManager.current
     val menu = remember(view, clip, text, at, labels, focus) {
         // Senza il fuoco la selezione si toglie, come fa «Copia»: se resta, il menu ricompare da solo.
-        SelectionMenu(view, clip, places, labels, { t -> focus.clearFocus(); draft.add(t, at) }, { focus.clearFocus(); draft.add(text, at) }, { u -> focus.clearFocus(); runCatching { uri.openUri(u) } })
+        lateinit var m: SelectionMenu
+        m = SelectionMenu(view, clip, places, labels, { t -> focus.clearFocus(); draft.add(t, at, m.bottom) }, { focus.clearFocus(); draft.add(text, at, m.bottom) }, { u -> focus.clearFocus(); runCatching { uri.openUri(u) } })
+        m
     }
     CompositionLocalProvider(LocalClipboard provides clip, LocalTextContextMenuToolbarProvider provides menu, LocalTextPlaces provides places) {
         Box(Modifier.onGloballyPositioned { menu.root = it }, propagateMinConstraints = true) { content() }
+    }
+}
+
+/** Quanto dura la salita della tastiera, con margine. */
+private const val KEEP_MS = 1_000L
+
+/**
+ * app-cita-cursore-28-12: la tastiera che sale accorcia la chat dal basso. Il punto a `bottom` px dalla cima della lista, se finirebbe
+ * sotto, sale quanto basta; uno che resta in vista non si muove.
+ */
+internal suspend fun LazyListState.keepInView(bottom: Float) {
+    var at = bottom
+    withTimeoutOrNull(KEEP_MS) {
+        snapshotFlow { layoutInfo.viewportSize.height }.collect { h -> if (h > 0 && at > h) at -= scrollBy(at - h) }
+    }
+}
+
+/** Dopo ogni citazione il campo prende il cursore, in fondo alla bozza: sul telefono si apre la tastiera (app-cita-cursore-28-12). */
+@Composable
+internal fun QuoteTakesField(draft: QuoteDraft?, field: TextFieldState, focus: FocusRequester) {
+    val n = draft?.added ?: return
+    val seen = remember(draft) { intArrayOf(n) }
+    LaunchedEffect(draft, n) {
+        if (n == seen[0]) return@LaunchedEffect
+        seen[0] = n
+        field.edit { placeCursorAtEnd() }
+        runCatching { focus.requestFocus() }
     }
 }
 

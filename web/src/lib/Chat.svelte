@@ -44,7 +44,7 @@
   import { reducedMotion, swapOnChange } from './motion'
   import { minePosition, mineStep, mineStops } from './mineJump'
   import { turns } from './chatTurns'
-  import { cut, type Quote } from './quotes'
+  import { withQuote, type Quote } from './quotes'
   import { panelDraft, savePanelDraft, takesKeyboard } from './panelEmbed'
   import { dragHold } from './dragHold'
   import StatusBar from './StatusBar.svelte'
@@ -174,9 +174,9 @@
   }
   $effect(() => { document.addEventListener('selectionchange', selected); return () => document.removeEventListener('selectionchange', selected) })
   function quote(text: string, at: number | null) {
-    const c = cut(text)
-    if (c) quotes = [...quotes, { id: quoteId++, text: c, at }]
     document.getSelection()?.removeAllRanges(); qsel = null
+    // Subito, non a fine giro: sul telefono la tastiera si apre solo dentro il tocco.
+    quotes = withQuote(quotes, text, at, quoteId++, () => composer?.focus())
   }
   // Con pagine più vecchie da caricare i messaggi mandati prima della pagina aspettano la loro: sotto «Carica i messaggi
   // precedenti» c'erano solo i prompt di Franz con «elaborato», senza le risposte (04/11 20:31, inventario-serra).
