@@ -134,7 +134,7 @@ fun LaunchSheet(
                     }
                     // app-preferiti-12-12: la stella aggiunge o toglie il preferito; l'elenco dei preferiti sta in coda a Sessioni.
                     favs?.takeIf { Favorites.canFav(state) }?.let { f ->
-                        val on = Favorites.isFav(state, p.path)
+                        val on = f.marks.isOn(state, p.path)
                         androidx.compose.material3.IconButton(onClick = { if (on) f.remove(p.path, p.name, false) else f.add(p.path, false, p.name) }, modifier = Modifier.size(40.dp).testTag("lancia-stella")) {
                             Icon(
                                 if (on) androidx.compose.material.icons.Icons.Rounded.Star else androidx.compose.material.icons.Icons.Rounded.StarOutline,

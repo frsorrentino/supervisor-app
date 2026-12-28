@@ -615,12 +615,15 @@ class MainActivity : ComponentActivity() {
         // app-preferiti-12-12 (contratto 1.176): aggiungere e togliere un preferito partono subito, con l'Annulla di 5 s che fa il contrario
         // (gemello di App.svelte); il tocco su una voce entra, riprende la sessione chiusa più recente della cartella o la lancia (Favorites.tapOf).
         val favActs = remember {
-            suspend fun favSend(op: CmdOp, path: String, group: Boolean?) {
+            val marks = it.pixelbox.cmwatch.mobile.ui.FavMarks()
+            suspend fun favSend(op: CmdOp, path: String, group: Boolean?) = marks.follow(path, op == CmdOp.FAV_ADD, app.repo.snapshot.map { s -> s.state }) {
                 val id = runCatching { app.repo.command(op, null, path, group = group) }.getOrNull()
                 val r = id?.let { i -> kotlinx.coroutines.withTimeoutOrNull(30_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
                 if (r != null && !r.ok) android.widget.Toast.makeText(this@MainActivity, r.text, android.widget.Toast.LENGTH_LONG).show()
+                r?.ok == true
             }
             it.pixelbox.cmwatch.mobile.ui.FavActions(
+                marks = marks,
                 add = { path, group, name ->
                     scope.launch { favSend(CmdOp.FAV_ADD, path, group) }
                     it.pixelbox.cmwatch.mobile.ui.Undo.later(scope, getString(R.string.fav_added, name), {}, { scope.launch { favSend(CmdOp.FAV_REMOVE, path, null) } })

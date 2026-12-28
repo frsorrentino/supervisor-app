@@ -57,6 +57,7 @@ import it.pixelbox.cmwatch.contract.CmdResult
 import it.pixelbox.cmwatch.contract.Favorite
 import it.pixelbox.cmwatch.contract.FavoriteChild
 import it.pixelbox.cmwatch.contract.State
+import kotlinx.coroutines.flow.first
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.Favorites
 import kotlinx.coroutines.launch
@@ -73,7 +74,31 @@ class FavActions(
     val newPratica: (suspend (parent: String, name: String, first: String, confirm: Boolean) -> CmdResult?)? = null,
     /** Contratto 1.177 (app-ospite-12-12): «Condividi con accesso limitato» sulla cartella; null fuori dall'app. */
     val share: ((path: String) -> Unit)? = null,
+    /** Le stelle toccate che il PC non ha ancora confermato. */
+    val marks: FavMarks = FavMarks(),
 )
+
+/**
+ * app-lancia-tocchi-28-12: lo stato nuovo arriva dal PC dopo diversi secondi; intanto la stella mostra quello che si è chiesto. Il segno se ne
+ * va quando lo stato lo conferma, oppure subito se il comando è rifiutato o non parte: allora la stella torna com'era.
+ */
+class FavMarks {
+    private class Mark(val on: Boolean)
+    private val marks = androidx.compose.runtime.mutableStateMapOf<String, Mark>()
+
+    fun isOn(st: State, path: String): Boolean = marks[path]?.on ?: Favorites.isFav(st, path)
+
+    suspend fun follow(path: String, on: Boolean, states: kotlinx.coroutines.flow.Flow<State?>, send: suspend () -> Boolean) {
+        val mine = Mark(on)
+        marks[path] = mine
+        try {
+            if (send()) kotlinx.coroutines.withTimeoutOrNull(30_000) { states.first { Favorites.isFav(it, path) == on } }
+        } finally {
+            // Un tocco più recente sulla stessa stella ha già messo il suo segno: quello resta.
+            if (marks[path] === mine) marks.remove(path)
+        }
+    }
+}
 
 /** Null fuori dall'app (i golden, le anteprime): allora le voci non fanno niente. */
 val LocalFavActions = staticCompositionLocalOf<FavActions?> { null }
