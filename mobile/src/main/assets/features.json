@@ -753,8 +753,8 @@
     "en": "Work"
    },
    "what": {
-    "it": "I compiti in corso, chi aspetta te e chi altri, con la linea del tempo; il fatto per giorno.",
-    "en": "Tasks in progress, who waits for you or others, with a timeline; what is done by day."
+    "it": "Tutte le sessioni insieme: chi lavora adesso, i lavori fatti oggi e quelli da finire ai due lati della stessa barra.",
+    "en": "All sessions together: who is working now, today's finished work and what is left on the two sides of one bar."
    },
    "where": {
     "it": "Home, Lavori",
@@ -767,8 +767,8 @@
     "en": "Useful to see where each task stands and who is holding it up."
    },
    "how": {
-    "it": "Apri Lavori e passa da Elenco a Tempo con l'interruttore in «In corso».",
-    "en": "Open Work and move between List and Time with the switch in «In progress»."
+    "it": "Apri Lavori e tocca una sessione per vedere i suoi lavori; «Ieri» apre i giorni prima.",
+    "en": "Open Work and tap a session to see its work; Yesterday opens the days before."
    },
    "route": "lavori",
    "section": "lavori",
