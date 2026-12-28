@@ -188,6 +188,13 @@ export class DemoTransport implements Transport {
           this.set({ ...this.st, attention: (this.st.attention ?? []).filter(a => a.session !== ses.name || a.kind === 'question') })
           return ok('delivered')
         }
+        // Contratto 1.194: la demo «legge» sempre le stesse due frasi, inventate; servono a vedere il foglio del filmato.
+        case 'film_words': {
+          if (!cmd.arg || !this.shared.has(cmd.arg)) return ko('video missing or unreadable')
+          return ok(JSON.stringify({ id: cmd.arg, duration: null, voice: true, why: null, words: lang === 'it'
+            ? [{ from: 0, to: 2.6, text: 'La pagina del negozio è aperta.' }, { from: 4, to: 8.9, text: 'Quando tocco il carrello, il totale in basso trema.' }]
+            : [{ from: 0, to: 2.6, text: 'The shop page is open.' }, { from: 4, to: 8.9, text: 'When I tap the cart, the total at the bottom shakes.' }] }))
+        }
         case 'report': {
           const ids = (cmd.arg ?? '').split(',').map(x => x.trim()).filter(Boolean)
           const saved = (i: string) => `docs/segnalazioni/demo-${i.slice(0, 8)}.jpg`

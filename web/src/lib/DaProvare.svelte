@@ -131,7 +131,7 @@
     <div class="c ko">
       <b>{ko.short ?? ko.task}</b>
       <!-- app-allegati-carta-27-11: il + del campo delle sessioni accanto al campo, al posto dello screenshot solo. -->
-      <CardAttach bind:files share={onFiles ? share : null} {busy} failed={upErr}>
+      <CardAttach nome={`prova-${ko.id}`} bind:files share={onFiles ? share : null} {busy} failed={upErr}>
         <textarea bind:value={text} maxlength="2000" rows="3" placeholder={t.proveKoHint} data-testid="prova-non-va-testo"></textarea>
       </CardAttach>
       <div class="ac"><span class="sp"></span><button class="text" disabled={busy} onclick={() => (ko = null)}>{t.cancel}</button><button class="tonal" disabled={!text.trim() || busy} data-testid="prova-non-va-manda" onclick={sendKo}>{t.proveKoSend}</button></div>

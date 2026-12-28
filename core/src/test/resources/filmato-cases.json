@@ -1,0 +1,36 @@
+{
+  "_": "app-filma-28-12 (contratto 1.194): i casi di filmato.ts e Filmato.kt",
+  "film": [
+    {"mime": "video/mp4", "name": "a", "is": true},
+    {"mime": "video/quicktime", "name": "IMG_1.MOV", "is": true},
+    {"mime": "", "name": "schermo.mkv", "is": true},
+    {"mime": "application/octet-stream", "name": "VID.MP4", "is": true},
+    {"mime": "image/png", "name": "a.mp4.png", "is": false},
+    {"mime": "application/pdf", "name": "a.pdf", "is": false},
+    {"mime": "audio/mp4", "name": "voce.mp4", "is": false}
+  ],
+  "on": [
+    {"ops": ["report", "film_words"], "any": true, "on": true},
+    {"ops": ["report"], "any": true, "on": false},
+    {"ops": ["film_words"], "any": false, "on": false},
+    {"ops": null, "any": true, "on": false}
+  ],
+  "minute": [
+    {"s": 0, "is": "0:00"}, {"s": 4.9, "is": "0:04"}, {"s": 71, "is": "1:11"}, {"s": 3725, "is": "62:05"}
+  ],
+  "state": [
+    {"what": "parole", "voice": true, "words": 2, "why": null, "is": "words"},
+    {"what": "senza voce", "voice": false, "words": 0, "why": null, "is": "silent"},
+    {"what": "voce che non dice niente", "voice": true, "words": 0, "why": null, "is": "silent"},
+    {"what": "nessun modello", "voice": null, "words": 0, "why": "no_model", "is": "unread"},
+    {"what": "troppo tardi", "voice": null, "words": 0, "why": "late", "is": "unread"}
+  ],
+  "clean": [
+    {"what": "gli spazi e le frasi vuote", "in": ["  Il bordo trema. ", "", "   "], "out": ["Il bordo trema."]},
+    {"what": "tutte tolte: un elenco vuoto, non assente", "in": [], "out": []}
+  ],
+  "fresh": [
+    {"read": true, "age": 60, "is": true}, {"read": true, "age": 1499, "is": true}, {"read": true, "age": 1501, "is": false},
+    {"read": false, "age": 60, "is": true}, {"read": false, "age": 481, "is": false}
+  ]
+}

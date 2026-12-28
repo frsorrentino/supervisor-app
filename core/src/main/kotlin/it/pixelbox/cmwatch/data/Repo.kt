@@ -289,6 +289,8 @@ class Repo(
         group: Boolean? = null,
         /** Contratto 1.177, `share_create` e `share_set`: le impostazioni dell'accesso. */
         settings: kotlinx.serialization.json.JsonObject? = null,
+        /** Contratto 1.194, `report`: le parole rilette di un filmato. */
+        words: List<FilmWord>? = null,
     ): String {
         // Contratto 1.52: la risposta vale per la domanda aperta adesso, anche se parte dalla coda dopo minuti.
         val question = if (op == CmdOp.ANSWER || op == CmdOp.ALLOW_ALL)
@@ -297,7 +299,7 @@ class Repo(
             id, op, session, arg, now(), by, text = text, device = device, voice = voice, via = via, confirmations = confirmations,
             action = action, until = until, blocks = blocks, question = question, at = at, confirm = confirm, prompt = prompt, reopen = reopen,
             kind = kind, since = since, choice = choice, sid = sid, content = content, result = result, hours = hours, reason = reason, also = also, value = value, product = product, key = key, project = project, posS = posS,
-            closeWhen = closeWhen, save = save, tech = tech, share = share, screenshotOk = share?.let { true }, hash = hash, archive = archive, on = on, group = group, settings = settings,
+            closeWhen = closeWhen, save = save, tech = tech, share = share, screenshotOk = share?.let { true }, hash = hash, archive = archive, on = on, group = group, settings = settings, words = words,
         )
         question?.let { q -> _answered[cmd.id] = q }
         if (!online()) {
@@ -352,7 +354,7 @@ class Repo(
      * Contratto 1.19, «Condividi»: prima l'immagine cifrata in /share/<id>, poi `report` con quell'id; senza immagine solo il
      * comando. Senza rete non si accoda: l'immagine non avrebbe dove stare, e il chiamante lo dice all'utente.
      */
-    suspend fun report(session: String, text: String?, mime: String?, image: ByteArray?, maxBytes: Int, id: String = UUID.randomUUID().toString(), name: String? = null, partsMax: Long? = null): String {
+    suspend fun report(session: String, text: String?, mime: String?, image: ByteArray?, maxBytes: Int, id: String = UUID.randomUUID().toString(), name: String? = null, partsMax: Long? = null, words: List<FilmWord>? = null): String {
         // Il caricamento dell'immagine è un passaggio visibile, e un rifiuto si dice subito con il motivo (30/09 22:13).
         val fail = { e: Exception -> _uploads.update { it + (id to ChatRules.Upload.Failed(e.message ?: "upload failed")) } }
         if (!online()) { val e = TransportException.Network("offline"); fail(e); throw e }
@@ -363,7 +365,7 @@ class Repo(
             _uploads.update { it - id }
             sid
         }
-        return command(CmdOp.REPORT, session, shareId, text?.takeIf { it.isNotBlank() }, id = id)
+        return command(CmdOp.REPORT, session, shareId, text?.takeIf { it.isNotBlank() }, id = id, words = words)
     }
 
     /**
@@ -379,8 +381,25 @@ class Repo(
     /** Il reinvio si ferma prima di caricare: la voce torna fallita, con il motivo. */
     fun failUpload(id: String, reason: String) { _uploads.update { it + (id to ChatRules.Upload.Failed(reason)) } }
 
-    /** Un allegato di `reportMany`: il tipo, i byte e, per un file che non è un'immagine, il nome. */
-    class SharePart(val mime: String, val bytes: ByteArray, val name: String? = null)
+    /**
+     * Un allegato di `reportMany`: il tipo, i byte e, per un file che non è un'immagine, il nome. [shared] (app-filma-28-12): un filmato già
+     * in /share con quell'id, che non si carica di nuovo; [words] le sue parole rilette.
+     */
+    class SharePart(val mime: String, val bytes: ByteArray, val name: String? = null, val shared: String? = null, val words: List<FilmWord>? = null)
+
+    /** app-filma-28-12: un filmato in /share appena scelto, prima di mandarlo; torna l'id, da usare per `film_words` e poi nel `report`. */
+    suspend fun shareFilm(mime: String, bytes: ByteArray, name: String?, maxBytes: Int, partsMax: Long?): String {
+        if (!online()) throw TransportException.Network("offline")
+        return UUID.randomUUID().toString().also { transport.share(it, mime, bytes, maxBytes, name, partsMax) }
+    }
+
+    /** Contratto 1.194: le parole di un filmato già caricato; null senza risposta o con un rifiuto (il filmato si manda lo stesso). */
+    suspend fun filmWords(shareId: String): it.pixelbox.cmwatch.contract.FilmWords? {
+        val id = UUID.randomUUID().toString()
+        val d = deliver(CmdOp.FILM_WORDS, null, shareId, id)
+        forget(id)
+        return (d as? Delivery.Done)?.result?.takeIf { it.ok }?.let { r -> runCatching { ContractJson.decodeFilmWords(r.text) }.getOrNull() }
+    }
 
     /**
      * Contratto 1.50 (Franz, 10/10 16:52: «due allegati insieme vengono mostrati ancora su 2 post»): più allegati in un
@@ -392,12 +411,13 @@ class Repo(
         if (!online()) { val e = TransportException.Network("offline"); fail(e); throw e }
         _uploads.update { it + (id to ChatRules.Upload.Going) }
         val ids = parts.map { p ->
+            p.shared?.let { return@map it }
             val sid = UUID.randomUUID().toString()
             try { transport.share(sid, p.mime, p.bytes, maxBytes, p.name, partsMax) } catch (e: Exception) { fail(e); throw e }
             sid
         }
         _uploads.update { it - id }
-        return command(CmdOp.REPORT, session, ids.joinToString(",").ifEmpty { null }, text?.takeIf { it.isNotBlank() }, id = id)
+        return command(CmdOp.REPORT, session, ids.joinToString(",").ifEmpty { null }, text?.takeIf { it.isNotBlank() }, id = id, words = it.pixelbox.cmwatch.rules.Filmato.sole(parts.map { p -> p.words }))
     }
 
     /** Contratto 1.24: l'esito di aprire un file della chat. */
@@ -490,8 +510,9 @@ class Repo(
             if (r == null) {
                 _snapshot.update { it.copy(pending = it.pending.map { p -> if (p.cmd.id == cmd.id) p.copy(status = PendingStatus.FAILED) else p }) }
             } else {
-                _snapshot.update { it.copy(pending = it.pending.filter { p -> p.cmd.id != cmd.id }) }
+                // Prima l'esito, poi fuori dall'attesa: chi aspetta (`deliver`) si sveglia lì e lo legge subito.
                 _resultsById.update { m -> (m + (r.id to r)).entries.toList().takeLast(MAX_RESULTS).associate { e -> e.key to e.value } }
+                _snapshot.update { it.copy(pending = it.pending.filter { p -> p.cmd.id != cmd.id }) }
                 _results.emit(r)
                 // Contratto 1.112: una lettura rimpiazzata non è un rifiuto dell'utente.
                 if (cmd.op !in PASSIVE && !it.pixelbox.cmwatch.rules.QuestionRules.superseded(r)) _userResults.emit(r)
@@ -567,7 +588,7 @@ class Repo(
         private val OPTIMISTIC = setOf(CmdOp.ANSWER, CmdOp.PROMPT, CmdOp.FOLLOW, CmdOp.UNFOLLOW)
         /** Le letture che le schermate fanno da sole (terminale, chat): i loro risultati non sono azioni dell'utente. */
         // Contratto 1.72: anche la vista «Modifiche» e «Mostra tutto»; 1.74: l'elenco delle notti; 1.95 e 1.96: plugin e KPI.
-        private val PASSIVE = setOf(CmdOp.SCREEN, CmdOp.LAST, CmdOp.TRANSCRIPT, CmdOp.PROJECTS, CmdOp.SEARCH, CmdOp.TIMELINE, CmdOp.PAIR_ADD, CmdOp.AGENDA, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.NIGHTS, CmdOp.DONE, CmdOp.PLUGINS, CmdOp.KPI, CmdOp.RESULTS, CmdOp.WORKS, CmdOp.WORKS_ALL, CmdOp.SUBAGENTS,
+        private val PASSIVE = setOf(CmdOp.SCREEN, CmdOp.LAST, CmdOp.TRANSCRIPT, CmdOp.PROJECTS, CmdOp.SEARCH, CmdOp.TIMELINE, CmdOp.PAIR_ADD, CmdOp.AGENDA, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.NIGHTS, CmdOp.DONE, CmdOp.PLUGINS, CmdOp.KPI, CmdOp.RESULTS, CmdOp.WORKS, CmdOp.WORKS_ALL, CmdOp.SUBAGENTS, CmdOp.FILM_WORDS,
             // app-root-approva-07-12: una firma non si mette in coda (la richiesta scade in dieci minuti) e il rifiuto lo dice il foglio.
             CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO,
             // app-doppioni-08-12: «Chiudi il doppione» si fa adesso o non si fa; l'esito lo dice l'avviso.

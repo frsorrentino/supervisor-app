@@ -553,6 +553,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
    *  `share_revoke` text = nome); `conversations` solo nel canale dell'ospite. */
   | 'share_create' | 'shares' | 'share_set' | 'share_revoke' | 'conversations'
   /** Contratto 1.97: arg = array JSON delle chiavi, vuoto = predefinito. */
+  /** Contratto 1.194: arg = l'id di un filmato già in /share; le sue parole, prima di mandarlo. */
+  | 'film_words'
   | 'works_all' | 'home_order' | 'prove' | 'prova' | 'decisioni' | 'decisione' | 'prima_raccolta' | 'prima_raccolta_azione' | 'seguiti' | 'seguiti_azione' | 'conti' | 'conti_azione' | 'feedback_consent' | 'feedback_send' | 'feedback_text' | 'feedback_app' | 'results' | 'result_seen' | 'result_note' | 'works'
   /** Contratto 1.83: la risposta a una domanda di un server MCP; arg = id, `action` e `content`. */
   | 'elicit'
@@ -592,8 +594,12 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
 export type FeedbackDraft = { hash: string; kind: string; label: string; title: string; body: string; screenshot: boolean; screenshot_notice?: string | null; github_ok?: boolean; options: { id: string; label: string; description: string }[] }
 /** Contratto 1.123: `screenshot_url`, il link dell'immagine per github, null altrimenti. */
 export type FeedbackChoice = { choice: 'github' | 'anonymous' | 'later'; url: string | null; text: string; screenshot_url: string | null }
+/** Contratto 1.194: una frase del filmato, coi secondi. */
+export type FilmWord = { from: number; to: number; text: string }
 export type Cmd = {
   id: string; op: CmdOp; session?: string | null; arg?: string | null; issued: number; by: string; text?: string; device?: string; parts?: boolean
+  /** Contratto 1.194, `report` con un solo filmato: le parole rilette, al posto di quelle automatiche. */
+  words?: FilmWord[]
   /** Contratto 1.171: `file` con la riduzione scelta dall'utente, dopo un rifiuto che porta `fit`. */
   fit?: boolean
   /** Contratto 1.135: l'etag dell'ultima risposta a questa stessa lettura (LightTransport). */

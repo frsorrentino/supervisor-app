@@ -62,6 +62,25 @@ class PhoneApp : Application() {
     /** La lettura vocale vive con l'app e non con la schermata: continua a schermo spento, dal player (app-player-lettura-03-11). */
     val speech by lazy { Speech(this) }
     private val watch by lazy { WatchPresence(this) }
+    /** app-filma-28-12: i filmati scelti, col loro caricamento e le parole rilette; nell'app perché ruotare il telefono non li perda. */
+    val filmati by lazy {
+        val share = { repo.snapshot.value.state?.share }
+        Filmati(
+            scope, on = { it.pixelbox.cmwatch.rules.Filmato.on(repo.snapshot.value.state) }, limit = { it.pixelbox.cmwatch.rules.ShareLimits.maxFileBytes(share()) },
+            size = { uri -> runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { d -> d.length } }.getOrNull() ?: -1L },
+            upload = { uri ->
+                val sh = share() ?: throw java.io.IOException(getString(R.string.film_offline))
+                val bytes = kotlinx.coroutines.withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.use { s -> s.readBytes() } } ?: throw java.io.IOException(getString(R.string.share_unreadable))
+                try { repo.shareFilm(filmMime(uri), bytes, fileName(uri), sh.maxBytes, sh.takeIf { it.parts }?.maxPartsBytes) }
+                catch (e: it.pixelbox.cmwatch.transport.TransportException.Network) { throw java.io.IOException(getString(R.string.film_offline), e) }
+            },
+            read = { id -> repo.filmWords(id) },
+        )
+    }
+    fun filmMime(uri: android.net.Uri): String = contentResolver.getType(uri)?.takeIf { it.startsWith("video/") } ?: "video/mp4"
+    fun fileName(uri: android.net.Uri): String = runCatching {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull() ?: "file"
     /** P6 (21/10): l'aggiornamento dentro l'app, dalle release di GitHub. */
     val updater by lazy { it.pixelbox.cmwatch.mobile.update.AppUpdater(this, scope) }
     @Volatile private var lastState: State? = null

@@ -15,7 +15,7 @@ sealed class TransportException(msg: String) : Exception(msg) {
     class NotPaired : TransportException("not paired")
     class Network(msg: String) : TransportException(msg)
     /** Contratto 1.19: l'immagine cifrata supera `share.max_bytes`. */
-    class TooLarge(size: Int, max: Int) : TransportException("share $size > $max")
+    class TooLarge(val size: Int, max: Int) : TransportException("share $size > $max")
 }
 
 /** Contratto 1.24: un file della conversazione, già decifrato. */
@@ -72,7 +72,8 @@ interface Transport {
         fun resultTimeoutMs(op: CmdOp): Long = when (op) {
             // Anche `done` (1.77): col PC sotto carico il registro risponde in 14-23 s (dal vivo 23/10 14:00) e a 20 s la
             // home restava a «fatto oggi 0» fino al cambio di scheda.
-            CmdOp.SLASH, CmdOp.DONE -> SLASH_RESULT_TIMEOUT_MS
+            // Le parole di un filmato (1.194): fino a 20 s di lettura, più la fila.
+            CmdOp.SLASH, CmdOp.DONE, CmdOp.FILM_WORDS -> SLASH_RESULT_TIMEOUT_MS
             CmdOp.FILE -> FILE_RESULT_TIMEOUT_MS
             // Un allegato grande: il relay ricompone i pezzi prima di rispondere (dal vivo 31/10 15:50: 19 s per 10 MB).
             CmdOp.REPORT -> FILE_RESULT_TIMEOUT_MS

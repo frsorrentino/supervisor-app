@@ -34,7 +34,7 @@ import it.pixelbox.cmwatch.rules.AllegatiCarta
  * immagini. [send] carica gli allegati e manda il `report` alla sessione del compito (AllegatiCarta.target): null se sono arrivati,
  * altrimenti il motivo, e allora la risposta non parte e il campo tiene testo e allegati.
  */
-class CardAttach(val files: Boolean, val send: suspend (List<Uri>) -> String?)
+class CardAttach(val files: Boolean, /** Il titolo della carta: un filmato in attesa torna alla sua. */ val key: String = "", val send: suspend (List<Uri>) -> String?)
 
 /** I nuovi allegati in coda a quelli che ci sono, senza doppioni, fino al tetto del campo delle sessioni. */
 internal fun cardAttachAdd(have: List<Uri>, picked: List<Uri>): List<Uri> = (have + picked).distinct().take(AllegatiCarta.MAX)
@@ -42,7 +42,7 @@ internal fun cardAttachAdd(have: List<Uri>, picked: List<Uri>): List<Uri> = (hav
 /** Il + del campo delle sessioni, con le stesse voci: foto dalla galleria, foto scattata ora e, con `share.any`, un file. */
 @Composable
 internal fun CardAttachPlus(attach: CardAttach, onPicked: (List<Uri>) -> Unit) {
-    Box(Modifier.testTag("carta-allega")) { AttachButton(files = attach.files, attach = true, onPicked = onPicked) }
+    Box(Modifier.testTag("carta-allega")) { AttachButton(files = attach.files, attach = true, film = FilmTarget(it.pixelbox.cmwatch.mobile.Filmati.card(attach.key), null, { "" }) { uri -> onPicked(listOf(uri)) }, onPicked = onPicked) }
 }
 
 /** Le anteprime sopra il campo, come nel campo delle sessioni: l'immagine ridotta (o l'icona e il nome di un file) con la × per toglierla. */

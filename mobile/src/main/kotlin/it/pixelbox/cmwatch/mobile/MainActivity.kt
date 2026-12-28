@@ -350,7 +350,7 @@ class MainActivity : ComponentActivity() {
             // app-download-fuori-scheda-04-11: i link a file (APK, video, archivi) vanno al gestore dei download, non al browser.
             val baseUri = androidx.compose.ui.platform.LocalUriHandler.current
             val uriHandler = remember { DownloadLinks(this@MainActivity, baseUri) }
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides uriHandler, it.pixelbox.cmwatch.mobile.ui.LocalFavicons provides favicons) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides uriHandler, it.pixelbox.cmwatch.mobile.ui.LocalFavicons provides favicons, it.pixelbox.cmwatch.mobile.ui.LocalFilmati provides app.filmati) {
             CmPhoneTheme {
                 val settings by app.prefs.flow.collectAsStateWithLifecycle(initialValue = null)
                 val ui by app.pairing.ui.collectAsStateWithLifecycle()
@@ -1561,6 +1561,7 @@ class MainActivity : ComponentActivity() {
             val n = open ?: return@LaunchedEffect
             if (wide) { saveCols(it.pixelbox.cmwatch.rules.Tablet.add(tabletCols, n)); open = null }
         }
+        it.pixelbox.cmwatch.mobile.ui.FilmReturn(app.filmati) { n -> open = n }
         // Le bozze del campo sopra l'interruttore dei 840 dp (standard della master, 04/10): restano quando la finestra del
         // Chromebook cambia larghezza, in tutte e due le direzioni.
         val drafts = rememberSaveable(saver = DraftStore.Saver) { DraftStore() }
@@ -1994,7 +1995,7 @@ class MainActivity : ComponentActivity() {
         // Gli allegati vanno, prima della risposta, alla sessione del compito della carta (AllegatiCarta.target), col titolo della carta.
         val cardAttach: (String?, String?, String) -> CardAttach? = { session, task, title ->
             state?.share?.let { sh ->
-                CardAttach(sh.any) { uris -> cardFiles(it.pixelbox.cmwatch.rules.AllegatiCarta.target(session, task, state), uris, getString(R.string.card_attach_note, title), sh) }
+                CardAttach(sh.any, title) { uris -> cardFiles(it.pixelbox.cmwatch.rules.AllegatiCarta.target(session, task, state), uris, getString(R.string.card_attach_note, title), sh) }
             }
         }
         val proveAttach: (it.pixelbox.cmwatch.contract.ProveItem) -> CardAttach? = { p -> cardAttach(p.session, p.task, p.short ?: p.title ?: p.task) }
@@ -2764,7 +2765,7 @@ class MainActivity : ComponentActivity() {
                                             val f = m.file!!
                                             val src = java.io.File(f.path)
                                             // Stessa voce, stesso id: lo stato parte al tocco e il secondo tocco non manda niente (Franz 31/10 16:08).
-                                            if (src.isFile) { if (app.repo.beginUpload(id)) { app.chatLog.clearFailed(id); app.scope.launch { sendFile(session.name, src.readBytes(), f.name, f.mime, f.text, state?.share, retryId = id) } } }
+                                            if (src.isFile) { if (app.repo.beginUpload(id)) { app.chatLog.clearFailed(id); app.scope.launch { sendFile(session.name, src.readBytes(), f.name, f.mime, f.text, state?.share, retryId = id, words = f.words) } } }
                                             else android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_gone), android.widget.Toast.LENGTH_LONG).show()
                                         }
                                         // Un file mandato prima del 07/10 sera non ha la copia: rimandare il testo «File: nome» come prompt
@@ -3953,6 +3954,7 @@ class MainActivity : ComponentActivity() {
     private fun attachAny(session: String, uri: Uri, text: String, share: it.pixelbox.cmwatch.contract.Share?) {
         val mime = contentResolver.getType(uri) ?: "application/octet-stream"
         if (mime.startsWith("image/")) { attachImage(session, uri, text, share); return }
+        app.filmati.chosen(uri)?.let { film -> sendFilm(session, uri, text, film, share); return }
         if (share?.any != true) {
             android.widget.Toast.makeText(this, getString(R.string.share_file_unsupported), android.widget.Toast.LENGTH_LONG).show()
             return
@@ -3976,10 +3978,31 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * app-filma-28-12: un filmato dal suo foglio. È già sul PC e non sale di nuovo, salvo che lì sia scaduto; le parole rilette vanno col
+     * `report`, e restano con la copia nella cache per «Riprova».
+     */
+    private fun sendFilm(session: String, uri: Uri, text: String, film: Filmati.Chosen, share: it.pixelbox.cmwatch.contract.Share?) {
+        val id = java.util.UUID.randomUUID().toString()
+        val name = app.fileName(uri)
+        val mime = app.filmMime(uri)
+        app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val copy = runCatching {
+                java.io.File(java.io.File(cacheDir, "sent-files").apply { mkdirs() }, id).also { f -> contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } } }
+            }.getOrNull()
+            val shown = listOfNotNull(getString(R.string.attached_file, name), text.takeIf { it.isNotBlank() }).joinToString("\n")
+            app.chatLog.add(Sent(id, session, shown, System.currentTimeMillis() / 1000, file = copy?.let { c -> it.pixelbox.cmwatch.rules.SentFile(c.path, name, mime, text, film.words) }))
+            val shared = film.id
+            if (shared != null) runCatching { app.repo.reportMany(session, text, listOf(Repo.SharePart(mime, ByteArray(0), name, shared, film.words)), share?.maxBytes ?: 0, id = id) }
+            else if (copy == null) app.repo.failUpload(id, getString(R.string.share_unreadable))
+            else runCatching { app.repo.report(session, text, mime, copy.readBytes(), share?.maxBytes ?: 0, id = id, name = name, partsMax = share?.takeIf { it.parts }?.maxPartsBytes, words = film.words) }
+        }
+    }
+
+    /**
      * Un file verso una sessione, con una copia nella cache per «Riprova» (07/10 20:21: senza copia, Riprova rimandava solo
      * il testo «File: nome»). Il messaggio compare subito nella chat; caricamento, invio e rifiuto sono suoi passaggi.
      */
-    private suspend fun sendFile(session: String, bytes: ByteArray, name: String, mime: String, text: String, share: it.pixelbox.cmwatch.contract.Share?, retryId: String? = null) {
+    private suspend fun sendFile(session: String, bytes: ByteArray, name: String, mime: String, text: String, share: it.pixelbox.cmwatch.contract.Share?, retryId: String? = null, words: List<it.pixelbox.cmwatch.contract.FilmWord>? = null) {
         val maxBytes = share?.maxBytes ?: 0
         val limit = it.pixelbox.cmwatch.rules.ShareLimits.maxFileBytes(share)
         if (bytes.size > limit) {
@@ -3998,7 +4021,7 @@ class MainActivity : ComponentActivity() {
         app.chatLog.add(Sent(id, session, shown, System.currentTimeMillis() / 1000, file = copy?.let { c -> it.pixelbox.cmwatch.rules.SentFile(c.path, name, mime, text) }))
         }
         // Contratto 1.48: a pezzi solo se il relay lo dice nello stato.
-        runCatching { app.repo.report(session, text, mime, bytes, maxBytes, id = id, name = name, partsMax = share?.takeIf { it.parts }?.maxPartsBytes) }
+        runCatching { app.repo.report(session, text, mime, bytes, maxBytes, id = id, name = name, partsMax = share?.takeIf { it.parts }?.maxPartsBytes, words = words) }
     }
 
     /**
@@ -4088,10 +4111,13 @@ class MainActivity : ComponentActivity() {
                     val name = runCatching {
                         contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
                     }.getOrNull() ?: "file"
+                    // app-filma-28-12: un filmato dal suo foglio è già sul PC, con le parole rilette.
+                    val film = app.filmati.chosen(uri)
+                    if (film?.id != null) { parts += Repo.SharePart(mime, ByteArray(0), name, film.id, film.words); names += name; continue }
                     val bytes = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contentResolver.openInputStream(uri)?.use { s -> s.readBytes() } }.getOrNull() }
                         ?: return getString(R.string.share_unreadable)
                     if (bytes.size > limit) return getString(R.string.file_too_big, android.text.format.Formatter.formatShortFileSize(this, limit))
-                    parts += Repo.SharePart(mime, bytes, name)
+                    parts += Repo.SharePart(mime, bytes, name, words = film?.words)
                     names += name
                 }
             }

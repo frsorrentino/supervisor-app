@@ -162,7 +162,7 @@ class FakeTransport(
     private val refreshed = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private fun demoSummary(): MonitorsSummary? = runCatching { ContractJson.decodeMonitors(sampleText("monitors")).items }.getOrNull()?.let { l -> MonitorsSummary(l.size, l.count { it.status == "watch" }, l.mapNotNull { it.at }.maxOrNull()) }
     // Contratti 1.158 e 1.159: le op dei sottoagenti e del silenzio assenso, finché le fixture del relay non le portano.
-    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("works", "works_all", "monitor_refresh", "subagents", "silence", "root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato").filter { it !in o } }
+    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("works", "works_all", "film_words", "monitor_refresh", "subagents", "silence", "root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato").filter { it !in o } }
 
     /**
      * app-root-approva-07-12: la richiesta «Comando di root» della demo, la stessa di demo.ts della web: un apt install consueto di
@@ -506,6 +506,12 @@ class FakeTransport(
             }
             // Contratto 1.19 (R5): i testi del relay; la sessione deve essere viva.
             // Contratto 1.50: fino a 5 id separati da virgola, letti tutti prima di salvarne uno.
+            // Contratto 1.194: la demo «legge» sempre le stesse due frasi, inventate, come demoTransport.ts.
+            CmdOp.FILM_WORDS -> if (cmd.arg == null || cmd.arg !in shared) ko("video missing or unreadable")
+                else ok(ContractJson.json.encodeToString(it.pixelbox.cmwatch.contract.FilmWords.serializer(), it.pixelbox.cmwatch.contract.FilmWords(voice = true, words = listOf(
+                    it.pixelbox.cmwatch.contract.FilmWord(0.0, 2.6, "La pagina del negozio è aperta."),
+                    it.pixelbox.cmwatch.contract.FilmWord(4.0, 8.9, "Quando tocco il carrello, il totale in basso trema."),
+                ))))
             CmdOp.REPORT -> {
                 val ids = cmd.arg?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
                 val saved = { i: String -> "docs/segnalazioni/demo-${i.take(8)}.jpg" }

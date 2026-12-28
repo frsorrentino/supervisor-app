@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -74,19 +75,39 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun VideoPreview(path: String, onPosition: ((Double) -> Unit)? = null) {
     var playing by remember(path) { mutableStateOf(false) }
-    val meta by produceState<VideoMeta?>(null, path) { value = withContext(Dispatchers.IO) { videoMeta(path) } }
+    val meta by produceState<VideoMeta?>(null, path) { value = withContext(Dispatchers.IO) { videoMeta { setDataSource(path) } } }
     val ratio = meta?.ratio ?: (16f / 9f)
     if (!playing) VideoPoster(meta?.poster, meta?.durationMs, ratio) { playing = true }
-    else VideoPlayer(path, ratio, onPosition)
+    else VideoPlayer(Uri.fromFile(java.io.File(path)), ratio, onPosition)
+}
+
+/** app-filma-28-12: il filmato del telefono prima di mandarlo, alto al massimo [maxHeight]; [onDuration] la durata in secondi, appena si legge. */
+@Composable
+internal fun FilmPreview(uri: Uri, maxHeight: androidx.compose.ui.unit.Dp, onDuration: (Double) -> Unit) {
+    val context = LocalContext.current
+    var playing by remember(uri) { mutableStateOf(false) }
+    val meta by produceState<VideoMeta?>(null, uri) {
+        value = withContext(Dispatchers.IO) { videoMeta { setDataSource(context, uri) } }
+        value?.durationMs?.let { onDuration(it / 1000.0) }
+    }
+    val ratio = meta?.ratio ?: (16f / 9f)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().clip(frameShape).background(Color.Black), contentAlignment = Alignment.Center) {
+        val high = minOf(maxHeight, maxWidth / frameRatio(ratio))
+        // Mentre va prende tutta la larghezza alla stessa altezza: nei 150 dp di un filmato verticale i comandi non ci stanno.
+        val wide = minOf(maxWidth, high * frameRatio(Float.MAX_VALUE))
+        Box(Modifier.width(if (playing) wide else high * frameRatio(ratio))) {
+            if (!playing) VideoPoster(meta?.poster, null, ratio) { playing = true } else VideoPlayer(uri, wide / high)
+        }
+    }
 }
 
 internal class VideoMeta(val poster: ImageBitmap?, val durationMs: Long?, val ratio: Float?)
 
 /** Il primo fotogramma ridotto a 720 px, la durata e le proporzioni (con la rotazione dei video girati in verticale). */
-private fun videoMeta(path: String): VideoMeta? = runCatching {
+private fun videoMeta(source: MediaMetadataRetriever.() -> Unit): VideoMeta? = runCatching {
     val r = MediaMetadataRetriever()
     try {
-        r.setDataSource(path)
+        r.source()
         val num = { k: Int -> r.extractMetadata(k)?.toIntOrNull() }
         val w = num(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) ?: 0
         val h = num(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) ?: 0
@@ -139,12 +160,12 @@ internal fun VideoPoster(poster: ImageBitmap?, durationMs: Long?, ratio: Float, 
  * passa da un riquadro all'altro senza ricominciare. Si ferma quando l'app va in secondo piano e si chiude con la card.
  */
 @Composable
-private fun VideoPlayer(path: String, ratio: Float, onPosition: ((Double) -> Unit)? = null) {
+private fun VideoPlayer(uri: Uri, ratio: Float, onPosition: ((Double) -> Unit)? = null) {
     val context = LocalContext.current
-    val player = remember(path) {
+    val player = remember(uri) {
         ExoPlayer.Builder(context).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(java.io.File(path))))
+            setMediaItem(MediaItem.fromUri(uri))
             prepare()
             playWhenReady = true
         }

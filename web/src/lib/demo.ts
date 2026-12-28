@@ -330,7 +330,7 @@ export function world(now: number): World {
       { kind: 'turn_blocking', session: 'blog', ref: 'blog', title: stopOk.text, since: stopOk.at },
     ].sort((a, b) => a.since - b.since),
     // Contratto 1.84: suggerimenti, anteprima e chiusura salvando lo stato.
-    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'works', 'works_all', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'handoffs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
+    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'works', 'works_all', 'film_words', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'handoffs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
     // app-root-approva-07-12: una richiesta di root in attesa, come FakeTransport.kt (demo specchio).
     root: [demoRoot(now)],
     // app-root-dispositivo-28-12: approva il telefono della demo; la web è l'altro dispositivo e mostra l'avviso.

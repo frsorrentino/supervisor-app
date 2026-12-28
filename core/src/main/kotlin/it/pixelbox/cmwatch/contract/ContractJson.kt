@@ -24,6 +24,8 @@ object ContractJson {
     fun decodeWorks(raw: String): WorksPage = json.decodeFromString(WorksPage.serializer(), raw)
     /** Op `works_all`: i lavori di tutte le sessioni (app-lavori-insieme-28-12). */
     fun decodeWorksAll(raw: String): WorksAll = json.decodeFromString(WorksAll.serializer(), raw)
+    /** Op `film_words`: le parole di un filmato (app-filma-28-12). */
+    fun decodeFilmWords(raw: String): FilmWords = json.decodeFromString(FilmWords.serializer(), raw)
     fun decodePrimaRaccolta(raw: String): PrimaRaccoltaPage = json.decodeFromString(PrimaRaccoltaPage.serializer(), raw)
     fun decodeProve(raw: String): ProvePage = json.decodeFromString(ProvePage.serializer(), raw)
     fun decodeDecisions(raw: String): DecisionsPage = json.decodeFromString(DecisionsPage.serializer(), raw)

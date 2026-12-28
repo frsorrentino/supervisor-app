@@ -244,7 +244,7 @@
           {#if silenceErr}<p class="note" role="status">{silenceErr}</p>{/if}
           {#if writing != null}{@const a = acts[writing]}
             <!-- app-allegati-carta-27-11: il + del campo delle sessioni accanto al campo; gli allegati partono prima della risposta. -->
-            <CardAttach bind:files={picked} {share} {busy} failed={upErr}>
+            <CardAttach nome={w.id} bind:files={picked} {share} {busy} failed={upErr}>
               <textarea class="field" rows="2" placeholder={a?.label} bind:value={written} data-testid="ti-aspetta-testo"></textarea>
             </CardAttach>
             <div class="pills">

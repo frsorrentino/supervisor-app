@@ -163,7 +163,7 @@
       <label for="scelta-motivo">{isRedo ? t.sceltaReasonLabel : wa.label}</label>
       {#if isRedo}<p class="hint">{t.sceltaReasonHint}</p>{/if}
       <!-- app-allegati-carta-27-11: il + del campo delle sessioni accanto al motivo; gli allegati partono prima della risposta. -->
-      <CardAttach bind:files {share} {busy} failed={upErr}>
+      <CardAttach nome={item.id} bind:files {share} {busy} failed={upErr}>
         <textarea id="scelta-motivo" rows="3" maxlength={isRedo ? REDO_MAX : undefined} bind:value={written} use:focus enterkeyhint="send" data-testid="scelta-motivo"></textarea>
       </CardAttach>
       <div class="ac">

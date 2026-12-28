@@ -186,7 +186,7 @@ describe('contratto 1.72, il diff dal telefono (gli stessi casi di DiffContractT
     // Contratto 1.172: le note «Heads up» come suggerimenti heads_up, lette come gli altri (kind è una stringa).
     const heads = (JSON.parse(fixture('suggestion-heads-up.json')) as { suggestions: Suggestion[] }).suggestions
     expect(heads.map((x) => [x.id, x.kind, x.at])).toEqual([['s-022b61c0ad', 'heads_up', 1789217060], ['s-5211a7ea43', 'heads_up', 1789217040]])
-    expect(root.cmd.slice(-3).map((c: Cmd) => [c.op, c.action, c.arg, root.result.find((r: CmdResult) => r.id === c.id).text])).toEqual([
+    expect(root.cmd.filter((c: Cmd) => heads.some((x) => x.id === c.arg)).map((c: Cmd) => [c.op, c.action, c.arg, root.result.find((r: CmdResult) => r.id === c.id).text])).toEqual([
       ['suggestion', 'discuss', 's-022b61c0ad', 'sent to atlas-shop to talk it over'],
       ['suggestion', 'accept', 's-022b61c0ad', 'sent to atlas-shop'],
       ['suggestion', 'never', 's-5211a7ea43', 'never again'],

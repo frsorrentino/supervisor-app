@@ -1035,6 +1035,9 @@ private fun Columns(
     val recent = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     androidx.compose.runtime.LaunchedEffect(columns) { columns.filter { it !in recent }.reversed().forEach { recent.add(0, it) }; recent.retainAll(columns) }
     fun touch(name: String) { if (recent.firstOrNull() != name) { val next = Tablet.Strips.touch(recent, name); recent.clear(); recent.addAll(next) } }
+    // app-filma-28-12: la colonna col filmato da rileggere si vede intera, non a striscia.
+    val film = LocalFilmati.current?.waiting
+    androidx.compose.runtime.LaunchedEffect(film, columns) { if (film != null && film in columns) touch(film) }
     val off = animationsOff()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Il margine delle card della home (13) dai due lati: la linea della corsia sta a metà (app-gutter-centrato-04-11), e con la

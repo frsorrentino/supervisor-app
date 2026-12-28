@@ -57,7 +57,7 @@
   import FoldHead from './lib/FoldHead.svelte'
   import type { PlanciaFold } from './lib/masterSheet'
   import { fly, retractNeck } from './lib/director'
-  import type { AgendaPage, Cmd, CmdOp, CmdResult, DonePage, Event, FdRuns, KpiData, PluginsPage, Project, SearchPage, Session, State, TimelinePage, TranscriptEntry, TranscriptPage } from './lib/contract'
+  import type { AgendaPage, Cmd, CmdOp, CmdResult, DonePage, Event, FdRuns, FilmWord, KpiData, PluginsPage, Project, SearchPage, Session, State, TimelinePage, TranscriptEntry, TranscriptPage } from './lib/contract'
   import { older } from './lib/chatFeed'
   import { blankState, decodeChanges, decodeDiff, transcriptArg, afterOnto, withAfterPage, withFirstPage, withTail } from './lib/contract'
   import { cleanEvent } from './lib/alertEvents'
@@ -139,6 +139,8 @@
   import Feedback from './lib/Feedback.svelte'
   import LinkMenu from './lib/LinkMenu.svelte'
   import ShrinkOffer from './lib/ShrinkOffer.svelte'
+  import FilmSheet from './lib/FilmSheet.svelte'
+  import { FILMATO, filmsOn, pronto, readWords, rilette, soleWords, type Foglio } from './lib/filmato'
   import { incoming as attachKind, maxFileBytes, shrinkJpeg } from './lib/shareLimits'
   import { bytesOf, deviceOf, grabTab, parseChoice, parseDraft, relayKind, relayTech, type Draft } from './lib/feedback'
   import AddDevice from './lib/AddDevice.svelte'
@@ -1770,6 +1772,30 @@
     if (!yes) return null
     return { mime: 'image/jpeg', bytes: new Uint8Array(await (await shrinkJpeg(f)).arrayBuffer()) }
   }
+  // app-filma-28-12 (contratto 1.194): il foglio di un filmato, per ogni campo che allega (contesto FILMATO). Il filmato sale appena scelto;
+  // mandato, `report` usa lo stesso id, e le parole rilette solo se è l'unico allegato, come vuole il relay.
+  let filmDlg: FilmSheet | undefined = $state()
+  setContext<Foglio>(FILMATO, { on: () => !!tr && filmsOn(st), ask: async (f, o) => (await filmDlg?.ask(f, o)) ?? null,
+    shoot: (take) => filmDlg?.shoot(take), send: (to, f, text) => void attach(to, [f], text) })
+  async function filmUp(f: File): Promise<string> {
+    if (!tr) throw new Error(t.noAnswer)
+    const sid = crypto.randomUUID()
+    // fetch dà TypeError quando la rete manca: il suo testo è in inglese e non dice niente.
+    try { await tr.share(sid, f.type || 'video/mp4', new Uint8Array(await f.arrayBuffer()), f.name) } catch (e) { throw e instanceof TypeError || !navigator.onLine ? new Error(t.filmOffline) : e }
+    return sid
+  }
+  async function filmRead(id: string) { const r = await tr!.send(newCmd('film_words', null, id)); return r.ok ? readWords(r.text) : null }
+  /** Un allegato in /share: un filmato già caricato non sale di nuovo. Null se era da ridurre e la persona ha detto no. */
+  async function up(f: File): Promise<{ id: string; words?: FilmWord[] } | null> {
+    const film = pronto(f, nowS())
+    if (film) return { id: film.id, ...(film.words ? { words: film.words } : {}) }
+    const p = await payload(f)
+    if (!p) return null
+    const sid = crypto.randomUUID()
+    await tr!.share(sid, p.mime, p.bytes, f.name)
+    const words = rilette(f)
+    return { id: sid, ...(words ? { words } : {}) }
+  }
   // Allegati: un messaggio per file, il testo con l'ultimo; ogni file va prima in /share/<id>, poi `report` con quell'id.
   // Contratto 1.50 (Franz, 10/10 16:52): se il relay lo sa fare, un messaggio solo per gruppo, col testo nel primo.
   async function attach(name: string, files: File[], text: string) {
@@ -1781,12 +1807,11 @@
       const m: Sent = { id: crypto.randomUUID(), session: name, text: i === files.length - 1 ? text : '', sentAt: nowS(), attachment: f.name }
       msgs = [...msgs, m]
       if (!tr) continue
-      const sid = crypto.randomUUID()
+      let sent: Awaited<ReturnType<typeof up>>
       uploads = { ...uploads, [m.id]: { type: 'going' } }
       try {
-        const p = await payload(f)
-        if (!p) { uploads = { ...uploads, [m.id]: { type: 'failed', reason: t.shrinkDeclined } }; continue }
-        await tr.share(sid, p.mime, p.bytes, f.name)
+        sent = await up(f)
+        if (!sent) { uploads = { ...uploads, [m.id]: { type: 'failed', reason: t.shrinkDeclined } }; continue }
       } catch (e) {
         uploads = { ...uploads, [m.id]: { type: 'failed', reason: e instanceof Error ? e.message : String(e) } }
         continue
@@ -1795,7 +1820,7 @@
       uploads = rest
       pend = { ...pend, [m.id]: 'sending' }
       try {
-        res = { ...res, [m.id]: await tr.send({ ...newCmd('report', name, sid, m.text || undefined), id: m.id }) }
+        res = { ...res, [m.id]: await tr.send({ ...newCmd('report', name, sent.id, m.text || undefined), id: m.id, ...(sent.words ? { words: sent.words } : {}) }) }
       } catch { pend = { ...pend, [m.id]: 'failed' } }
     }
   }
@@ -1804,24 +1829,24 @@
     msgs = [...msgs, m]
     if (!tr) return
     uploads = { ...uploads, [m.id]: { type: 'going' } }
-    const ids: string[] = []
+    const ids: string[] = [], words: (FilmWord[] | undefined)[] = []
     for (const f of files) {
-      const sid = crypto.randomUUID()
+      let sent: Awaited<ReturnType<typeof up>>
       try {
-        const p = await payload(f)
-        if (!p) { uploads = { ...uploads, [m.id]: { type: 'failed', reason: t.shrinkDeclined } }; return }
-        await tr.share(sid, p.mime, p.bytes, f.name)
+        sent = await up(f)
+        if (!sent) { uploads = { ...uploads, [m.id]: { type: 'failed', reason: t.shrinkDeclined } }; return }
+        words.push(sent.words)
       } catch (e) {
         uploads = { ...uploads, [m.id]: { type: 'failed', reason: e instanceof Error ? e.message : String(e) } }
         return
       }
-      ids.push(sid)
+      ids.push(sent.id)
     }
     const { [m.id]: _, ...rest } = uploads
     uploads = rest
     pend = { ...pend, [m.id]: 'sending' }
     try {
-      res = { ...res, [m.id]: await tr.send({ ...newCmd('report', name, ids.join(','), text || undefined), id: m.id }) }
+      res = { ...res, [m.id]: await tr.send({ ...newCmd('report', name, ids.join(','), text || undefined), id: m.id, ...soleWords(words) }) }
     } catch { pend = { ...pend, [m.id]: 'failed' } }
   }
   // app-allegati-carta-27-11: gli allegati del campo di risposta di una carta (Ti aspetta, Banco prova), prima della risposta, alla
@@ -1832,19 +1857,17 @@
     if (!tr) return t.noAnswer
     const name = allegatiTarget(session, task, st)
     for (const [g, group] of groups(files, st.share).entries()) {
-      const ids: string[] = []
+      const ids: string[] = [], words: (FilmWord[] | undefined)[] = []
       for (const f of group) {
-        const sid = crypto.randomUUID()
         try {
-          const p = await payload(f)
-          if (!p) return t.shrinkDeclined
-          await tr.share(sid, p.mime, p.bytes, f.name)
+          const sent = await up(f)
+          if (!sent) return t.shrinkDeclined
+          ids.push(sent.id); words.push(sent.words)
         } catch (e) { return e instanceof Error ? e.message : String(e) }
-        ids.push(sid)
       }
       const m: Sent = { id: crypto.randomUUID(), session: name, text: g === 0 ? t.cardAttachNote(title) : '', sentAt: nowS(), attachments: group.map(f => f.name) }
       let r: CmdResult
-      try { r = await tr.send({ ...newCmd('report', name, ids.join(','), m.text || undefined), id: m.id }) } catch { return t.noAnswer }
+      try { r = await tr.send({ ...newCmd('report', name, ids.join(','), m.text || undefined), id: m.id, ...soleWords(words) }) } catch { return t.noAnswer }
       if (!r.ok) return r.text.trim() || t.noAnswer
       msgs = [...msgs, m]
       res = { ...res, [m.id]: r }
@@ -2542,6 +2565,7 @@
 <!-- app-copia-url-link-01-12: il menu dei link dei messaggi (clic destro o pressione lunga), uno solo, sopra tutto. -->
 <LinkMenu />
 <ShrinkOffer bind:this={shrinkDlg} />
+<FilmSheet bind:this={filmDlg} upload={filmUp} read={filmRead} limit={maxFileBytes(st.share)} />
 
 <style>
   /* La pagina «Lavori» (app-lavori-insieme-28-12): la vista di una sessione chiusa, e l'attesa della prima risposta. */

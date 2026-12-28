@@ -12,7 +12,8 @@
   import { parseMention, suggestMention } from './mention'
   import Badge from './Badge.svelte'
   import Icon from './Icon.svelte'
-  import { onDestroy, tick } from 'svelte'
+  import { getContext, onDestroy, tick } from 'svelte'
+  import { FILMATO, isFilm, segna, type Foglio, type Origine } from './filmato'
   import { crescita, invio, saltaLettere } from './molla'
   import { lang } from './lang'
   import { dictate, dictLang, speechCtor, type Dictation, type DictError } from './dictation'
@@ -85,19 +86,38 @@
   let any: HTMLInputElement | undefined = $state()
   let area: HTMLTextAreaElement | undefined = $state()
 
+  // app-filma-28-12: un filmato non va fra gli allegati in attesa ma nel suo foglio, dove si rileggono le parole; «Manda» parte da lì, col
+  // testo scritto nel campo. Più filmati, uno alla volta. Con un PC che non legge le parole resta un file come gli altri.
+  const foglio = getContext<Foglio | undefined>(FILMATO)
+  const films = $derived(canFiles && !!st.ops?.includes('film_words') && !!foglio)
+  // Girando il telefono questo campo viene rifatto mentre la fotocamera o il foglio sono aperti: nome e testo si leggono prima, e manda l'app.
+  const filma = () => { const to = s.name, text = draft; foglio!.shoot(list => void filmati(list, 'film', to, text)) }
+  async function filmati(list: File[], from: Origine, to = s.name, text = draft) {
+    for (const f of list) {
+      const p = await foglio!.ask(f, { to, text, from })
+      if (p === 'again') { if (from === 'film') foglio!.shoot(again => void filmati(again, 'film', to, text)); else (from === 'gallery' ? images : any)?.click(); return }
+      if (!p) continue
+      segna(f, p)
+      foglio!.send(to, f, withQuotes(text.trim())); draft = ''; text = ''
+    }
+  }
   function picked(e: Event) {
-    addFiles([...((e.currentTarget as HTMLInputElement).files ?? [])])
-    ;(e.currentTarget as HTMLInputElement).value = ''
+    const el = e.currentTarget as HTMLInputElement
+    addFiles([...(el.files ?? [])], el === images ? 'gallery' : 'file')
+    el.value = ''
   }
   /**
    * Allegati anche incollati nel campo e trascinati sulla chat (Franz, 05/10 22:29): le immagini se il relay accetta
    * allegati, gli altri file solo con `share.any` (contratto 1.28). Torna quanti ne ha presi.
    */
-  export function addFiles(list: File[]): number {
+  export function addFiles(all: File[], from: Origine = null): number {
+    const shots = films ? all.filter(f => isFilm(f.type, f.name)) : []
+    if (shots.length) void filmati(shots, from)
+    const list = all.filter(f => !shots.includes(f))
     const ok = list.filter(f => (f.type.startsWith('image/') ? !!st.share : canFiles))
-    if (!ok.length) return 0
+    if (!ok.length) return shots.length
     files = [...files, ...ok.map(file => ({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : null }))].slice(0, MAX_FILES)
-    return ok.length
+    return ok.length + shots.length
   }
   function paste(e: ClipboardEvent) {
     const list = [...(e.clipboardData?.files ?? [])]
@@ -202,8 +222,9 @@
           <div class="pop" popover="manual" use:inCima>
             <button type="button" class="scrim" aria-label={t.closeWord} onclick={() => (menu = false)}></button>
             <div class="menu" transition:growFromPress role="menu">
-              <button type="button" role="menuitem" onclick={() => { menu = false; images?.click() }}><Icon name="image" color="var(--icon)" size={22} />{t.attachGallery}</button>
+              <button type="button" role="menuitem" onclick={() => { menu = false; images?.click() }}><Icon name="image" color="var(--icon)" size={22} />{films ? t.attachGalleryFilm : t.attachGallery}</button>
               <button type="button" role="menuitem" onclick={() => { menu = false; camera?.click() }}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" /><circle cx="12" cy="13" r="3" /></svg>{t.attachCamera}</button>
+              {#if films}<button type="button" role="menuitem" data-testid="allega-filma" onclick={() => { menu = false; filma() }}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12.5" height="12" rx="2.5" /><path d="m15.5 11 5.5-3v8l-5.5-3" /></svg>{t.attachFilm}</button>{/if}
               {#if canFiles}<button type="button" role="menuitem" onclick={() => { menu = false; any?.click() }}><Icon name="file" color="var(--icon)" size={22} />{t.attachFile}</button>{/if}
               {#if onRecurring}
                 <hr />
@@ -217,7 +238,7 @@
           </div>
         {/if}
       </span>
-      <input bind:this={images} type="file" accept="image/*" multiple hidden onchange={picked} />
+      <input bind:this={images} type="file" accept={films ? 'image/*,video/*' : 'image/*'} multiple hidden onchange={picked} />
       <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={picked} />
       <input bind:this={any} type="file" multiple hidden onchange={picked} />
       <textarea bind:this={area} use:crescita={draft} data-fix="sugg-focus" rows="1" class:sug={!!inField} class:one={(!toMaster || oneLine) && !draft && !inField} bind:value={draft} onkeydown={key} onpaste={paste} {placeholder}></textarea>

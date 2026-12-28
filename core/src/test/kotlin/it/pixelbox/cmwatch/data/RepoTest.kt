@@ -118,6 +118,39 @@ class RepoTest {
         assertTrue(r.text, r.ok); assertEquals(2, r.text.substringAfter("images saved as ").split(", ").size)
     }
 
+    /** app-filma-28-12 (contratto 1.194): il filmato sale una volta, il PC ne legge le parole, e il report usa lo stesso id con quelle rilette. */
+    @Test fun aFilmGoesUpOnceAndItsWordsGoWithTheReport() = runTest {
+        val sent = mutableListOf<Cmd>(); val shares = mutableListOf<String>()
+        val base = fake()
+        val tr = object : Transport by base {
+            override suspend fun send(cmd: Cmd, onWritten: () -> Unit): CmdResult { sent += cmd; return base.send(cmd, onWritten) }
+            override suspend fun share(id: String, mime: String, data: ByteArray, maxBytes: Int, name: String?, partsMax: Long?) { shares += id; base.share(id, mime, data, maxBytes, name, partsMax) }
+        }
+        val repo = Repo(MemoryStore(), tr, bg(), { clock }, { online }, "test", freshnessTickMs = 0)
+        repo.start(); idle()
+        val id = repo.shareFilm("video/mp4", byteArrayOf(1, 2), "a.mp4", 1_500_000, null)
+        val words = repo.filmWords(id)!!.words
+        assertEquals(2, words.size)
+        val mine = words.take(1)
+        val m = repo.reportMany("atlas-shop", "look", listOf(Repo.SharePart("video/mp4", ByteArray(0), "a.mp4", id, mine)), maxBytes = 1_500_000); idle()
+        assertTrue(repo.resultsById.value.getValue(m).ok)
+        val r = sent.single { it.op == CmdOp.REPORT }
+        assertEquals(listOf(id), shares); assertEquals(id, r.arg); assertEquals(mine, r.words)
+        assertNull(repo.filmWords("never uploaded"))
+    }
+
+    /**
+     * app-filma-28-12: chi aspetta un esito si sveglia appena il comando esce dall'attesa, anche su un altro thread (qui Unconfined, subito):
+     * a quel punto l'esito c'è già. Prima usciva dall'attesa e poi si scriveva l'esito: sull'emulatore le parole di un filmato risultavano mancate.
+     */
+    @Test fun theResultIsThereWhenTheWaitEnds() = runTest {
+        val repo = Repo(MemoryStore(), Slow(1_000, fake()), bg(), { clock }, { online }, "test", freshnessTickMs = 0)
+        repo.start(); idle()
+        val d = async(kotlinx.coroutines.Dispatchers.Unconfined) { repo.deliver(CmdOp.PROMPT, "atlas-shop", "x", "r1") }
+        idle()
+        assertTrue(d.await() is Repo.Delivery.Done)
+    }
+
     @Test fun reportWithoutNetworkFailsInsteadOfQueueing() = runTest {
         val repo = Repo(MemoryStore(), fake(), bg(), { clock }, { online }, "test", freshnessTickMs = 0)
         repo.start(); idle(); online = false

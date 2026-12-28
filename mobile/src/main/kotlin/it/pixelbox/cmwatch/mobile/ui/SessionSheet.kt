@@ -1145,6 +1145,9 @@ private fun Composer(
     // (MasterSheet.FIELD_GAP_DP; prima 10), e gli angoli in basso del piede sono concentrici ai suoi (piedeFoglio).
     val bar = Modifier.fillMaxWidth().background(if (toMaster) MasterHigh else LocalPageBg.current ?: Cm.bg)
         .imePadding().padding(start = 12.dp, end = 12.dp, top = COMPOSER_TOP_DP.dp, bottom = if (toMaster) MasterSheet.FIELD_GAP_DP.dp else 10.dp)
+    // app-filma-28-12: un filmato, dal + o incollato, passa dal suo foglio e parte da lì, col testo del campo; le immagini restano dove sono.
+    val filmati = LocalFilmati.current?.takeIf { canAttachFiles && it.on() }
+    val filmTarget = FilmTarget(it.pixelbox.cmwatch.mobile.Filmati.session(s.name), s.name, { draft }) { uri -> actions.attach(uri, quoteDraft?.take(draft) ?: draft.trim()); onSent() }
     // Contratto 1.65: anche una sessione chiusa ha il campo; scrivendo, Invia la riapre e le consegna il messaggio.
     Column(bar, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         quoteDraft?.let { QuoteChips(it) }
@@ -1300,6 +1303,7 @@ private fun Composer(
                         val u = item.uri ?: return@consume false
                         val mime = ctx.contentResolver.getType(u).orEmpty()
                         if (!mime.startsWith("image/") && !canAttachFiles) return@consume false
+                        if (filmati != null && it.pixelbox.cmwatch.rules.Filmato.isFilm(mime, u.lastPathSegment)) { filmati.add(filmTarget.key, listOf(u), FilmFrom.OTHER); return@consume true }
                         images = (images + u).distinct().take(MAX_IMAGES)
                         true
                     }
@@ -1331,7 +1335,7 @@ private fun Composer(
             else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
             // Le azioni ricorrenti della master stanno nel menu del + (Franz, 05/10 07:27: il ⟳ nel campo stringeva troppo).
             leadingIcon = if (canAttach || onRecurring != null || onMine != null) ({
-                Box(Modifier.onSizeChanged { leadW = it.width }) { AttachButton(files = canAttachFiles, attach = canAttach, onRecurring = onRecurring, onMine = onMine) { picked -> images = (images + picked).distinct().take(MAX_IMAGES) } }
+                Box(Modifier.onSizeChanged { leadW = it.width }) { AttachButton(files = canAttachFiles, attach = canAttach, onRecurring = onRecurring, onMine = onMine, film = filmTarget) { picked -> images = (images + picked).distinct().take(MAX_IMAGES) } }
             }) else null,
             trailingIcon = { Row(Modifier.onSizeChanged { trailW = it.width }, verticalAlignment = Alignment.CenterVertically) {
                 // Il promemoria «Invio manda» con la tastiera fisica non c'è più (Invio manda sempre, Maiusc+Invio va a capo).
@@ -1595,34 +1599,62 @@ internal fun UriThumb(uri: Uri, modifier: Modifier) {
  * (Paparazzi) non c'è, e il tasto resta disegnato senza selettore.
  */
 @Composable
-internal fun AttachButton(files: Boolean = false, attach: Boolean = true, onRecurring: (() -> Unit)? = null, onMine: (() -> Unit)? = null, onPicked: (List<Uri>) -> Unit) {
+internal fun AttachButton(
+    files: Boolean = false, attach: Boolean = true, onRecurring: (() -> Unit)? = null, onMine: (() -> Unit)? = null,
+    /** app-filma-28-12: dove va un filmato, col suo foglio; null = un filmato si allega come un file. */
+    film: FilmTarget? = null,
+    onPicked: (List<Uri>) -> Unit,
+) {
     val icon: @Composable () -> Unit = { Icon(Icons.Rounded.Add, stringResource(R.string.attach_image), tint = Cm.actionIcon) }
     if (androidx.activity.compose.LocalActivityResultRegistryOwner.current == null) { IconButton(onClick = {}, content = icon); return }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_IMAGES)) { uris -> if (uris.isNotEmpty()) onPicked(uris) }
+    val filmati = LocalFilmati.current?.takeIf { film != null && files && it.on() }
+    // I filmati vanno in fila per il foglio, uno alla volta; il resto fra gli allegati, come prima.
+    val sort = { uris: List<Uri>, road: FilmFrom ->
+        val shots = if (filmati == null || film == null) emptyList() else uris.filter { u -> it.pixelbox.cmwatch.rules.Filmato.isFilm(ctx.contentResolver.getType(u), u.lastPathSegment) }
+        if (filmati != null && film != null) filmati.add(film.key, shots, road)
+        (uris - shots.toSet()).takeIf { it.isNotEmpty() }?.let(onPicked)
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_IMAGES)) { uris -> sort(uris, FilmFrom.GALLERY) }
     // Franz, 03/10 17:34: anche una foto scattata ora. La fotocamera di sistema la scrive nella cache dell'app, dietro il
     // FileProvider; poi segue la strada delle immagini (ridotta, caricata, `report`).
     var shot by rememberSaveable { mutableStateOf<String?>(null) }
     // Contratto 1.28: file di qualunque formato, solo con un relay che li accetta (`share.any`); più d'uno insieme, fino
     // al limite delle immagini (Franz, 07/10 19:46).
-    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) onPicked(uris.take(MAX_IMAGES)) }
+    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> sort(uris.take(MAX_IMAGES), FilmFrom.FILE) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> shot?.let { u -> if (ok) onPicked(listOf(Uri.parse(u))) }; shot = null }
+    val filmer = rememberLauncherForActivityResult(remember(filmati) { CaptureFilm { filmati?.limit?.invoke() ?: 0L } }) { ok -> shot?.let { u -> if (ok) sort(listOf(Uri.parse(u)), FilmFrom.CAMERA) }; shot = null; filmati?.shotDone() }
+    // La fotocamera scrive nella cache dell'app, dietro il FileProvider; le riprese di ieri, già mandate o lasciate, si tolgono qui.
+    val capture = { ext: String, launch: (Uri) -> Unit ->
+        val dir = java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }
+        dir.listFiles { f -> f.extension == "mp4" && System.currentTimeMillis() - f.lastModified() > 86_400_000L }?.forEach { it.delete() }
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", java.io.File(dir, java.util.UUID.randomUUID().toString() + "." + ext))
+        shot = uri.toString()
+        runCatching { launch(uri) }.onFailure { shot = null }
+        Unit
+    }
+    val shootFilm = { capture("mp4") { u -> filmati?.shoot(film!!.key, u); filmer.launch(u) } }
+    val openGallery = { pick.launch(PickVisualMediaRequest(if (filmati != null) ActivityResultContracts.PickVisualMedia.ImageAndVideo else ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val openFiles = { runCatching { document.launch(arrayOf("*/*")) }; Unit }
+    if (filmati != null && film != null) filmati.queue(film.key).firstOrNull()?.let { (uri, from) ->
+        androidx.compose.runtime.key(uri) {
+            FilmSheet(
+                filmati, uri, from, FilmTarget(film.key, film.to, film.text) { u -> filmati.next(film.key, uri); film.done(u) }, onClose = { filmati.drop(uri); filmati.next(film.key, uri) },
+                onAgain = { filmati.drop(uri); filmati.next(film.key, uri); when (from) { FilmFrom.CAMERA -> shootFilm(); FilmFrom.GALLERY -> openGallery(); FilmFrom.FILE -> openFiles(); FilmFrom.OTHER -> {} } },
+            )
+        }
+    }
     Box {
         IconButton(onClick = { menu = true }, modifier = Modifier.handCursor(), content = icon)
         PressMenu(expanded = menu, onDismiss = { menu = false }) {
             AttachMenuItems(
                 attach = attach, files = files, onRecurring = onRecurring?.let { r -> { menu = false; r() } },
                 onMine = onMine?.let { m -> { menu = false; m() } },
-                onGallery = { menu = false; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                onCamera = {
-                    menu = false
-                    val file = java.io.File(java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }, java.util.UUID.randomUUID().toString() + ".jpg")
-                    val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
-                    shot = uri.toString()
-                    runCatching { camera.launch(uri) }.onFailure { shot = null }
-                },
-                onFile = { menu = false; runCatching { document.launch(arrayOf("*/*")) } },
+                onGallery = { menu = false; openGallery() },
+                onCamera = { menu = false; capture("jpg") { u -> camera.launch(u) } },
+                onFile = { menu = false; openFiles() },
+                onFilm = if (filmati != null) ({ menu = false; shootFilm() }) else null,
             )
         }
     }
@@ -1638,10 +1670,13 @@ internal fun AttachButton(files: Boolean = false, attach: Boolean = true, onRecu
 internal fun AttachMenuItems(
     attach: Boolean, files: Boolean, onRecurring: (() -> Unit)?, onGallery: () -> Unit, onCamera: () -> Unit, onFile: () -> Unit,
     onMine: (() -> Unit)? = null,
+    /** app-filma-28-12: «Filma» accanto alla foto, e la galleria mostra anche i filmati; null con un PC che non legge le parole. */
+    onFilm: (() -> Unit)? = null,
 ) {
     if (attach) {
-        DropdownMenuItem(text = { Text(stringResource(R.string.attach_gallery)) }, leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Cm.actionIcon) }, onClick = onGallery)
+        DropdownMenuItem(text = { Text(stringResource(if (onFilm != null) R.string.attach_gallery_film else R.string.attach_gallery)) }, leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Cm.actionIcon) }, onClick = onGallery)
         DropdownMenuItem(text = { Text(stringResource(R.string.attach_camera)) }, leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null, tint = Cm.actionIcon) }, onClick = onCamera)
+        if (onFilm != null) DropdownMenuItem(text = { Text(stringResource(R.string.attach_film)) }, leadingIcon = { Icon(Icons.Rounded.Videocam, null, tint = Cm.actionIcon) }, onClick = onFilm, modifier = Modifier.testTag("allega-filma"))
         if (files) DropdownMenuItem(text = { Text(stringResource(R.string.attach_file)) }, leadingIcon = { Icon(Icons.Rounded.AttachFile, null, tint = Cm.actionIcon) }, onClick = onFile)
     }
     if (onRecurring != null) {

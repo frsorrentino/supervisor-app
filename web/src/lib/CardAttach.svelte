@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { getContext, onDestroy, untrack, type Snippet } from 'svelte'
+  import { FILMATO, consegna, isFilm, posto, segna, type Foglio, type Origine } from './filmato'
   import type { State } from './contract'
   import Icon from './Icon.svelte'
   import { growFromPress } from './motion'
@@ -11,7 +12,9 @@
   // nel campo. `share` null (un relay che non li accetta, o niente da dove mandarli): solo il campo. Il menu si apre verso il basso:
   // la carta sta in una pagina che scorre, e verso l'alto finirebbe sotto la testata. Sotto, le parole della chat: «carico l'allegato»
   // mentre partono, «non consegnato» col motivo se non arrivano.
-  let { files = $bindable([]), share, busy = false, failed = null, children }: {
+  let { nome, files = $bindable([]), share, busy = false, failed = null, children }: {
+    /** Di quale carta è il campo: un filmato pronto dopo che la carta è stata rifatta torna qui. */
+    nome: string
     files?: Allegato[]; share: State['share'] | null | undefined; busy?: boolean; failed?: string | null; children: Snippet
   } = $props()
   const images = $derived(!!share)
@@ -20,16 +23,37 @@
   let gallery: HTMLInputElement | undefined = $state()
   let camera: HTMLInputElement | undefined = $state()
   let other: HTMLInputElement | undefined = $state()
+  // app-filma-28-12: un filmato passa dal suo foglio, come in chat; qui «Allega» lo mette fra gli allegati della risposta.
+  const foglio = getContext<Foglio | undefined>(FILMATO)
+  const films = $derived(any && !!foglio?.on())
+  const prendi = (f: File) => { files = [...files, { file: f, url: null }].slice(0, MAX_ALLEGATI) }
+  let vivo = true
+  onDestroy(() => { vivo = false })
+  $effect(() => { const n = nome; return untrack(() => posto(n, prendi)) })
+  const filma = () => { const n = nome; foglio!.shoot(list => void filmati(list, 'film', n)) }
+  async function filmati(list: File[], from: Origine, n = nome) {
+    for (const f of list) {
+      const p = await foglio!.ask(f, { to: null, text: '', from, attach: true })
+      if (p === 'again') { if (from === 'film') foglio!.shoot(again => void filmati(again, 'film', n)); else (from === 'gallery' ? gallery : other)?.click(); return }
+      if (!p) continue
+      segna(f, p)
+      if (vivo && n === nome) prendi(f); else consegna(n, f)
+    }
+  }
 
-  function add(list: File[]): number {
+  function add(all: File[], from: Origine = null): number {
+    const shots = films && !busy ? all.filter(f => isFilm(f.type, f.name)) : []
+    if (shots.length) void filmati(shots, from)
+    const list = all.filter(f => !shots.includes(f))
     const ok = list.filter(f => (f.type.startsWith('image/') ? images : any))
-    if (!ok.length || busy) return 0
+    if (!ok.length || busy) return shots.length
     files = [...files, ...ok.map(file => ({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : null }))].slice(0, MAX_ALLEGATI)
-    return ok.length
+    return ok.length + shots.length
   }
   function picked(e: Event) {
-    add([...((e.currentTarget as HTMLInputElement).files ?? [])])
-    ;(e.currentTarget as HTMLInputElement).value = ''
+    const el = e.currentTarget as HTMLInputElement
+    add([...(el.files ?? [])], el === gallery ? 'gallery' : 'file')
+    el.value = ''
   }
   function paste(e: ClipboardEvent) {
     const list = [...(e.clipboardData?.files ?? [])]
@@ -57,13 +81,14 @@
       {#if menu}
         <button type="button" class="scrim" aria-label={t.closeWord} onclick={() => (menu = false)}></button>
         <div class="menu" transition:growFromPress role="menu">
-          <button type="button" role="menuitem" onclick={() => { menu = false; gallery?.click() }}><Icon name="image" color="var(--icon)" size={22} />{t.attachGallery}</button>
+          <button type="button" role="menuitem" onclick={() => { menu = false; gallery?.click() }}><Icon name="image" color="var(--icon)" size={22} />{films ? t.attachGalleryFilm : t.attachGallery}</button>
           <button type="button" role="menuitem" onclick={() => { menu = false; camera?.click() }}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" /><circle cx="12" cy="13" r="3" /></svg>{t.attachCamera}</button>
+          {#if films}<button type="button" role="menuitem" data-testid="allega-filma" onclick={() => { menu = false; filma() }}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12.5" height="12" rx="2.5" /><path d="m15.5 11 5.5-3v8l-5.5-3" /></svg>{t.attachFilm}</button>{/if}
           {#if any}<button type="button" role="menuitem" onclick={() => { menu = false; other?.click() }}><Icon name="file" color="var(--icon)" size={22} />{t.attachFile}</button>{/if}
         </div>
       {/if}
     </span>
-    <input bind:this={gallery} type="file" accept="image/*" multiple hidden onchange={picked} />
+    <input bind:this={gallery} type="file" accept={films ? 'image/*,video/*' : 'image/*'} multiple hidden onchange={picked} />
     <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={picked} />
     <input bind:this={other} type="file" multiple hidden onchange={picked} />
   {/if}

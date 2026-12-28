@@ -208,6 +208,8 @@ enum class CmdOp {
     @SerialName("results") RESULTS, @SerialName("result_seen") RESULT_SEEN, @SerialName("result_note") RESULT_NOTE, @SerialName("works") WORKS,
     /** Contratto 1.188 (app-lavori-insieme-28-12): i lavori aperti e quelli chiusi oggi di tutte le sessioni, senza argomento. */
     @SerialName("works_all") WORKS_ALL,
+    /** Contratto 1.194 (app-filma-28-12): le parole di un filmato già in /share, prima di mandarlo; `arg` = il suo id. */
+    @SerialName("film_words") FILM_WORDS,
     /** Contratto 1.99: Da provare e Da decidere. */
     @SerialName("prove") PROVE, @SerialName("prova") PROVA, @SerialName("decisioni") DECISIONI, @SerialName("decisione") DECISIONE,
     @SerialName("plugins") PLUGINS,
@@ -1075,6 +1077,12 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
 
 @Serializable data class EventPreview(val title: String, val body: String = "")
 
+/** Contratto 1.194: una frase del filmato, coi secondi. */
+@Serializable data class FilmWord(val from: Double = 0.0, val to: Double = 0.0, val text: String = "")
+
+/** Contratto 1.194: la risposta di `film_words`. `voice` null = non si sa; `why` = perché le parole mancano (no_model, busy, memory, failed, late, no_ffmpeg). */
+@Serializable data class FilmWords(val duration: Double? = null, val voice: Boolean? = null, val words: List<FilmWord> = emptyList(), val why: String? = null)
+
 @Serializable data class Cmd(
     val id: String, val op: CmdOp, val session: String? = null, val arg: String? = null,
     val issued: Long, val by: String,
@@ -1093,6 +1101,10 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val parts: Boolean? = null,
+    /** Contratto 1.194, `report` con un filmato solo: le parole rilette, al posto di quelle automatiche; un elenco vuoto = nessuna. Assente, non scritto. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val words: List<FilmWord>? = null,
     /**
      * Contratto 1.171 (app-file-originali-ricevuti-02-12): `file` con la riduzione chiesta dall'utente, solo dopo un rifiuto «too large»
      * che porta `fit`. Assente, non scritto: senza, il relay manda l'originale o lo rifiuta.

@@ -33,8 +33,9 @@ import kotlinx.serialization.Serializable
 /**
  * La copia di un file allegato, nella cache dell'app, con il nome, il tipo e il testo scritto con lui. Nella cache perché
  * un file può arrivare a 5,6 MB e il sistema la può svuotare; se manca, «Riprova» chiede di allegarlo di nuovo.
+ * [words]: le parole rilette di un filmato (app-filma-28-12), perché «Riprova» non rimetta quelle tolte.
  */
-@Serializable data class SentFile(val path: String, val name: String, val mime: String, val text: String)
+@Serializable data class SentFile(val path: String, val name: String, val mime: String, val text: String, val words: List<it.pixelbox.cmwatch.contract.FilmWord>? = null)
 
 /**
  * Lo stato dei messaggi della chat (design 30/09): dalla conferma del comando e dai turni della sessione. Lo stato del
