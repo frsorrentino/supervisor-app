@@ -17,12 +17,22 @@ type Opts = {
   pollMs?: number
   timeoutMs?: (op: Cmd['op']) => number
   backoffMs?: number[]
+  /**
+   * Contratto 1.195 (app-firebase-leggero-28-12): risposte, stato e chat compressi. Falso per un ospite: nel suo canale non vale.
+   */
+  compact?: boolean
+  /** Adesso, in secondi. */
+  now?: () => number
   /** 1 MiB come sul telefono (contratto 1.48: consigliato, non obbligatorio). */
   partBytes?: number
 }
 
 const PART_BYTES = 1_048_576
 const MAX_PARTS = 50
+/** I nodi compressi stanno sotto /tail, che i dispositivi leggono già: nessuna regola nuova del database. */
+const Z = 'tail/~z/'
+/** Uno stato compresso fermo da più di così può essere rimasto da un relay tornato indietro: vale quello intero. */
+const Z_OLD_S = 600
 const BACKOFF_MS = [1000, 2000, 5000, 15000, 30000]
 
 const isBlob = (v: unknown): v is { v: unknown; enc: string } => !!v && typeof v === 'object' && 'enc' in v
@@ -34,7 +44,7 @@ export class RemoteTransport implements Transport {
   private readonly o: Required<Opts>
 
   constructor(private readonly bus: Bus, o: Opts) {
-    this.o = { pollMs: 1000, timeoutMs: resultTimeoutMs, backoffMs: BACKOFF_MS, partBytes: PART_BYTES, ...o }
+    this.o = { pollMs: 1000, timeoutMs: resultTimeoutMs, backoffMs: BACKOFF_MS, partBytes: PART_BYTES, compact: true, now: () => Date.now() / 1000, ...o }
   }
 
   private open = async (doc: unknown) => {
@@ -56,7 +66,18 @@ export class RemoteTransport implements Transport {
     try { await this.bus.get('state'); return false } catch (e) { return e instanceof BusError && [400, 401, 403].includes(e.status) }
   }
 
+  /** Lo stato compresso, o null se non c'è, è fermo o non si apre: allora si legge quello intero. */
+  private async compactState(doc: unknown): Promise<string | null> {
+    if (!isBlob(doc)) return null
+    try {
+      const plain = await this.open(doc)
+      return this.o.now() - (JSON.parse(plain) as State).ts <= Z_OLD_S ? plain : null
+    } catch { return null }
+  }
+
   async fetchState(): Promise<State> {
+    const z = this.o.compact ? await this.compactState(await this.bus.get(`${Z}state`).catch(() => null)) : null
+    if (z != null) { const s = this.decodeState(z); this.markSeen(); return s }
     const doc = await this.bus.get('state')
     if (!doc) throw new TransportError(0, 'no state on the bus')
     const s = this.decodeState(await this.open(doc))
@@ -74,10 +95,15 @@ export class RemoteTransport implements Transport {
     let close = () => {}
     let timer: ReturnType<typeof setTimeout> | undefined
     let marked = false
+    // Uno stream solo per volta: prima quello compresso; se non dà uno stato di adesso si chiude e si ascolta /state.
+    let compact = this.o.compact, first = true
+    const plainNow = () => { if (stopped) return; close(); compact = false; start() }
     const reopen = () => {
       if (stopped) return
       close()
       onDown?.()
+      // Caduto prima di dare qualcosa: il giro dopo prova l'altro.
+      compact = this.o.compact && !(compact && first)
       const base = this.o.backoffMs[Math.min(attempt++, this.o.backoffMs.length - 1)]
       timer = setTimeout(start, base + base * (Math.random() - 0.5) * 0.4)
     }
@@ -86,16 +112,22 @@ export class RemoteTransport implements Transport {
       if (e.event !== 'put' && e.event !== 'patch') return
       let m: { path?: string; data?: unknown }
       try { m = JSON.parse(e.data) } catch { return }
-      if (m.path !== '/' || !isBlob(m.data)) return
-      this.open(m.data).then(plain => {
-        if (stopped) return
+      if (m.path !== '/') return
+      const opening = compact && first
+      if (!isBlob(m.data)) { if (opening) plainNow(); return }
+      const mine = round
+      ;(opening ? this.compactState(m.data) : this.open(m.data)).then(plain => {
+        if (stopped || mine !== round) return
+        if (plain == null) { plainNow(); return }
+        first = false
         const s = this.decodeState(plain)
         attempt = 0
         if (!marked) { marked = true; this.markSeen() }
         onState(s)
       }, () => { /* uno stato che non si apre si salta */ })
     }
-    const start = () => { if (!stopped) close = this.bus.stream('state', {}, on, reopen) }
+    let round = 0
+    const start = () => { if (stopped) return; round++; first = true; close = this.bus.stream(compact ? `${Z}state` : 'state', {}, on, reopen) }
     start()
     // Con la scheda nascosta da più di HIDDEN_PAUSE_MS lo stream si chiude, senza dirlo come una caduta; al ritorno riparte e Firebase
     // manda subito lo stato di adesso (app-letture-leggere-11-11: 26 KB a ogni stato anche con la scheda dietro). Le notifiche
@@ -108,7 +140,7 @@ export class RemoteTransport implements Transport {
         pauseT = setTimeout(() => { if (document.hidden && !stopped && !paused) { paused = true; clearTimeout(timer); close(); close = () => {} } }, HIDDEN_PAUSE_MS)
       } else {
         clearTimeout(pauseT)
-        if (paused) { paused = false; attempt = 0; start() }
+        if (paused) { paused = false; attempt = 0; compact = this.o.compact; start() }
       }
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', vis)
@@ -118,9 +150,11 @@ export class RemoteTransport implements Transport {
   /** Gli ultimi 200 del bus, come il telefono; qui solo quelli dopo `since`, dal più recente. */
   /** Contratto 1.59: le ultime voci di una sessione viva, dal bus senza passare dal relay; null se il nodo non c'è. */
   async fetchTail(sessionId: string): Promise<Tail | null> {
-    const doc = await this.bus.get(`tail/${tailKey(sessionId)}`).catch(() => null)
-    if (!isBlob(doc)) return null
-    try { return JSON.parse(await this.open(doc)) as Tail } catch { return null }
+    for (const path of [...(this.o.compact ? [Z] : []), 'tail/']) {
+      const doc = await this.bus.get(path + tailKey(sessionId)).catch(() => null)
+      if (isBlob(doc)) try { return JSON.parse(await this.open(doc)) as Tail } catch { /* si prova quella intera */ }
+    }
+    return null
   }
 
   /**
@@ -150,7 +184,7 @@ export class RemoteTransport implements Transport {
 
   async send(cmd: Cmd): Promise<CmdResult> {
     // Contratto 1.89: l'uid dell'abbinamento in ogni comando, per l'ultimo segno di vita del browser.
-    await this.bus.put(`cmd/${cmd.id}`, await this.seal(JSON.stringify({ ...cmd, uid: cmd.uid ?? this.o.uid })))
+    await this.bus.put(`cmd/${cmd.id}`, await this.seal(JSON.stringify({ ...cmd, uid: cmd.uid ?? this.o.uid, ...(this.o.compact ? { z: 1 } : {}) })))
     const deadline = Date.now() + this.o.timeoutMs(cmd.op)
     while (Date.now() <= deadline) {
       const doc = await this.bus.get(`result/${cmd.id}`).catch(() => null)

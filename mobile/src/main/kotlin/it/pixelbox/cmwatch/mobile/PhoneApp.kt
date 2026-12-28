@@ -283,6 +283,8 @@ class PhoneApp : Application() {
                 rtdb = Rtdb(fb!!.databaseUrl.removeSuffix("/"), token = { FirebaseAuthToken.token() }, route = { p -> it.pixelbox.cmwatch.transport.BusRoute.of(fb.gid, p) }),
                 key = { key }, uid = { FirebaseAuthToken.uid() }, deviceKeyPair = { Pairing.newKeyPair() },
                 now = { System.currentTimeMillis() / 1000 },
+                compact = fb.gid == null,
+                eventCursor = it.pixelbox.cmwatch.transport.EventCursor.of(this, key!!) { repo.events.value.isEmpty() },
             ))
         }
     }

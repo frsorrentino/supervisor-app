@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.zip.InflaterInputStream
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -36,7 +37,12 @@ object Blob {
         return Json.encodeToString(JsonObject.serializer(), JsonObject(mapOf("v" to JsonPrimitive(VERSION), "enc" to JsonPrimitive(enc))))
     }
 
-    fun open(doc: String, key: ByteArray): String = String(openBytes(doc, key))
+    /** Contratto 1.195: con `z: 1` il JSON è compresso (zlib, RFC 1950) prima della cifratura. Lo dice la busta, non ciò che si era chiesto. */
+    fun open(doc: String, key: ByteArray): String {
+        val b = openBytes(doc, key)
+        if (Json.parseToJsonElement(doc).jsonObject["z"]?.jsonPrimitive?.content != "1") return String(b)
+        return try { String(InflaterInputStream(b.inputStream()).use { it.readBytes() }) } catch (e: java.io.IOException) { throw BlobException("cannot decompress", e) }
+    }
 
     /** Contratto 1.34: un pezzo di file è una busta dei byte grezzi, senza JSON in chiaro. */
     fun openBytes(doc: String, key: ByteArray): ByteArray {

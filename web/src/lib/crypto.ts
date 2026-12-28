@@ -45,7 +45,16 @@ export async function openBlobBytes(doc: string, key: Bytes): Promise<Bytes> {
   } catch { throw new BlobError('cannot open') }
 }
 
-export const openBlob = async (doc: string, key: Bytes) => new TextDecoder().decode(await openBlobBytes(doc, key))
+/** Contratto 1.195: con `z: 1` il JSON è compresso (zlib, RFC 1950) prima della cifratura. Lo dice la busta, non ciò che si era chiesto. */
+async function inflate(b: Bytes): Promise<Bytes> {
+  try { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()) }
+  catch { throw new BlobError('cannot decompress') }
+}
+
+export async function openBlob(doc: string, key: Bytes): Promise<string> {
+  const b = await openBlobBytes(doc, key)
+  return new TextDecoder().decode((JSON.parse(doc) as { z?: unknown }).z === 1 ? await inflate(b) : b)
+}
 
 export const generatePair = () => subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']) as Promise<CryptoKeyPair>
 

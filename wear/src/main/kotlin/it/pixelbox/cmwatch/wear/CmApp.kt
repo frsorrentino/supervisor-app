@@ -154,6 +154,7 @@ class CmApp : Application() {
                 rtdb = Rtdb(fb!!.databaseUrl.removeSuffix("/"), token = { FirebaseAuthToken.token() }),
                 key = { key }, uid = { FirebaseAuthToken.uid() }, deviceKeyPair = { Pairing.newKeyPair() },
                 now = { System.currentTimeMillis() / 1000 },
+                eventCursor = it.pixelbox.cmwatch.transport.EventCursor.of(this, key!!) { repo.events.value.isEmpty() },
             ))
         }
     }

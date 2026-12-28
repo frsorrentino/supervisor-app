@@ -19,8 +19,12 @@ object PushState {
     fun etagOf(enc: String): String =
         MessageDigest.getInstance("SHA-1").digest(enc.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }.take(16)
 
-    /** L'etag del documento di /state così com'è sul bus, o null se non è una busta cifrata. */
+    /**
+     * L'etag del documento di /state così com'è sul bus, o null se non è una busta cifrata. Contratto 1.195: lo stato compresso porta in
+     * chiaro quello di /state, che è l'etag delle sveglie; il suo `enc` ne darebbe un altro.
+     */
     fun etagOfDoc(doc: JsonElement): String? =
+        ((doc as? JsonObject)?.get(ETAG) as? JsonPrimitive)?.takeIf { it.isString }?.content ?:
         ((doc as? JsonObject)?.get("enc") as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::etagOf)
 
     /**

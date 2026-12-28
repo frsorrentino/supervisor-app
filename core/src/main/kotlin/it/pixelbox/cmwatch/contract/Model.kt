@@ -1101,6 +1101,10 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val parts: Boolean? = null,
+    /** Contratto 1.195: 1 = la risposta in /result compressa. Lo mette FirebaseTransport; assente, non scritto. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val z: Int? = null,
     /** Contratto 1.194, `report` con un filmato solo: le parole rilette, al posto di quelle automatiche; un elenco vuoto = nessuna. Assente, non scritto. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)

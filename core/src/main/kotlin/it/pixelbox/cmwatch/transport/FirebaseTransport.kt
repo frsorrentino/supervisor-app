@@ -35,6 +35,9 @@ class FirebaseTransport(
     private val pollMs: Long = 1000,
     private val backoffMs: List<Long> = listOf(1000, 2000, 5000, 15000, 30000),
     private val pairTimeoutMs: Long = 30_000,
+    /** Contratto 1.195 (app-firebase-leggero-28-12): risposte, stato e chat compressi. Falso per un ospite: nel suo canale non vale. */
+    private val compact: Boolean = true,
+    private val eventCursor: EventCursor = EventCursor.InMemory(),
     /** Dove parte la ricevuta di /seen, a lato della lettura (piano prestazioni, Task 2). */
     private val seenScope: kotlinx.coroutines.CoroutineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
 ) : Transport {
@@ -87,14 +90,31 @@ class FirebaseTransport(
      */
     private fun endsTheStream(ev: SseEvent) = ev.event == "auth_revoked" || ev.event == "cancel"
 
+    /** Il nodo compresso non c'è, è fermo o non si apre: si ascolta /state. */
+    private class NoCompactState : Exception()
+
+    /** Contratto 1.195: lo stato dal nodo compresso; null se manca, non si apre, o è fermo perché il relay è tornato indietro. */
+    private fun compactState(doc: JsonElement): State? {
+        if (!isBlob(doc)) return null
+        return runCatching { ContractJson.decodeState(open(doc)) }.getOrNull()?.takeIf { now() - it.ts <= Z_OLD_S }
+    }
+
+    /** Uno stream solo per volta: quello compresso, e se non dà uno stato di adesso quello intero, come prima. */
     override val state: Flow<State> = resilient {
         var marked = false
-        rtdb.stream("state").collect { ev ->
-            if (endsTheStream(ev)) throw TransportException.Network("stream state: ${ev.event}")
-            if (ev.event != "put" && ev.event != "patch") return@collect
-            val (path, d) = putEvent(ev.data) ?: return@collect
-            if (path == "/" && isBlob(d)) {
-                val st = ContractJson.decodeState(open(d))
+        suspend fun listen(path: String, compactOnly: Boolean, first: () -> Unit) {
+            var opening = compactOnly
+            rtdb.stream(path).collect { ev ->
+                if (endsTheStream(ev)) throw TransportException.Network("stream state: ${ev.event}")
+                if (ev.event != "put" && ev.event != "patch") return@collect
+                val (at, d) = putEvent(ev.data) ?: return@collect
+                if (at != "/") return@collect
+                val st = when {
+                    opening -> compactState(d) ?: throw NoCompactState()
+                    isBlob(d) -> ContractJson.decodeState(open(d))
+                    else -> return@collect
+                }
+                opening = false; first()
                 lastStateEtag = it.pixelbox.cmwatch.rules.PushState.etagOfDoc(d)
                 // Lanciata prima di emit e fuori dal flusso: chi prende solo il primo stato lo chiude, e la ricevuta non deve
                 // nemmeno ritardarlo (piano prestazioni, Task 2: una PUT lenta di /seen teneva fermo il primo stato).
@@ -102,6 +122,13 @@ class FirebaseTransport(
                 emit(st)
             }
         }
+        if (compact) {
+            var got = false
+            try { listen(Z + "state", compactOnly = true) { got = true }; if (got) return@resilient }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (got) throw e /* caduto prima di dare qualcosa, anche per un rifiuto: si ascolta l'altro */ }
+        }
+        listen("state", compactOnly = false) {}
     }
 
     /**
@@ -122,21 +149,30 @@ class FirebaseTransport(
         // Gli ultimi 200 in un solo stream filtrato: prima un GET degli ultimi 200 e poi lo stream dell'intero nodo, cioè
         // tutta la cronologia scaricata e decifrata a ogni apertura (piano prestazioni, Task 10). Il primo `put` porta i 200,
         // i successivi le voci nuove; le uscite dalla finestra (`null`) non tolgono niente: restano in Room.
-        rtdb.stream("events", mapOf("orderBy" to "\"\$key\"", "limitToLast" to "200")).collect { ev ->
+        // app-firebase-leggero-28-12: dopo la prima volta si riparte da poco prima dell'ultima chiave letta, non dai 200.
+        val from = eventCursor.last()?.let { mapOf("startAt" to "\"$it\"") } ?: emptyMap()
+        val keys = java.util.TreeSet<String>()
+        rtdb.stream("events", mapOf("orderBy" to "\"\$key\"", "limitToLast" to "200") + from).collect { ev ->
             if (endsTheStream(ev)) throw TransportException.Network("stream events: ${ev.event}")
             if (ev.event != "put" && ev.event != "patch") return@collect
             val (path, d) = putEvent(ev.data) ?: return@collect
             when {
-                path == "/" && d is JsonObject -> { all.clear(); d.forEach { (key, v) -> decode(v)?.let { all[key] = it } } }
-                path.count { it == '/' } == 1 -> decode(d)?.let { all[path.removePrefix("/")] = it }
+                path == "/" && d is JsonObject -> { all.clear(); d.forEach { (key, v) -> keys += key; decode(v)?.let { all[key] = it } } }
+                path.count { it == '/' } == 1 -> { if (isBlob(d)) keys += path.removePrefix("/"); decode(d)?.let { all[path.removePrefix("/")] = it } }
                 else -> return@collect
             }
             emit(snapshot())
+            while (keys.size > EVENTS_OVERLAP + 1) keys.pollFirst()
+            keys.firstOrNull()?.let(eventCursor::save)
         }
     }
 
     override suspend fun fetchState(): State {
         k()   // non accoppiato: errore subito, senza rete
+        if (compact) runCatching { rtdb.get(Z + "state") }.getOrNull()?.let { body ->
+            val doc = Json.parseToJsonElement(body)
+            compactState(doc)?.let { st -> lastStateEtag = it.pixelbox.cmwatch.rules.PushState.etagOfDoc(doc); markSeenLater(); return st }
+        }
         val body = rtdb.get("state") ?: throw TransportException.Network("no state on the bus")
         val doc = Json.parseToJsonElement(body)
         return ContractJson.decodeState(open(doc)).also { _ -> lastStateEtag = it.pixelbox.cmwatch.rules.PushState.etagOfDoc(doc); markSeenLater() }
@@ -144,9 +180,13 @@ class FirebaseTransport(
 
     override suspend fun fetchTail(sessionId: String): it.pixelbox.cmwatch.contract.Tail? {
         k()
-        val body = rtdb.get("tail/" + it.pixelbox.cmwatch.contract.Tail.key(sessionId)) ?: return null
-        val e = Json.parseToJsonElement(body)
-        return if (isBlob(e)) runCatching { ContractJson.json.decodeFromString(it.pixelbox.cmwatch.contract.Tail.serializer(), open(e)) }.getOrNull() else null
+        val node = it.pixelbox.cmwatch.contract.Tail.key(sessionId)
+        fun decode(body: String?): it.pixelbox.cmwatch.contract.Tail? {
+            val e = Json.parseToJsonElement(body ?: return null)
+            return if (isBlob(e)) runCatching { ContractJson.json.decodeFromString(it.pixelbox.cmwatch.contract.Tail.serializer(), open(e)) }.getOrNull() else null
+        }
+        if (compact) decode(runCatching { rtdb.get(Z + node) }.getOrNull())?.let { return it }
+        return decode(rtdb.get("tail/$node"))
     }
 
     override suspend fun fetchEvent(key: String): Event? {
@@ -214,7 +254,8 @@ class FirebaseTransport(
     override suspend fun send(cmd: Cmd, onWritten: () -> Unit): CmdResult {
         k()
         // Contratto 1.89: l'uid dell'abbinamento in ogni comando, per l'ultimo segno di vita del dispositivo.
-        val sent = if (cmd.uid == null) uid()?.let { cmd.copy(uid = it) } ?: cmd else cmd
+        val withUid = if (cmd.uid == null) uid()?.let { cmd.copy(uid = it) } ?: cmd else cmd
+        val sent = if (compact) withUid.copy(z = 1) else withUid
         rtdb.put("cmd/${cmd.id}", seal(ContractJson.encode(sent)))
         onWritten()
         val r = withTimeoutOrNull(when (cmd.op) { CmdOp.SLASH, CmdOp.DONE, CmdOp.FILM_WORDS -> slashTimeoutMs; CmdOp.FILE, CmdOp.REPORT -> fileTimeoutMs; else -> resultTimeoutMs }) {
@@ -268,5 +309,14 @@ class FirebaseTransport(
             ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
         } ?: if (o["mode"]?.jsonPrimitive?.content == "add") throw TransportException.Network("add without the relay key") else shared
         return PairingInfo(uid = myUid, host = ok["host"]?.jsonPrimitive?.content ?: host, key = key)
+    }
+
+    private companion object {
+        /** Contratto 1.195: i nodi compressi stanno sotto /tail, che i dispositivi leggono già. */
+        const val Z = "tail/~z/"
+        /** Uno stato compresso fermo da più di così può essere rimasto da un relay tornato indietro: vale quello intero. */
+        const val Z_OLD_S = 600
+        /** Quante voci si rileggono alla ripresa: se l'app si chiude mentre le salva, al giro dopo tornano. */
+        const val EVENTS_OVERLAP = 10
     }
 }

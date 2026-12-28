@@ -32,6 +32,7 @@ class FirebaseTransportTest {
     private val store = java.util.concurrent.ConcurrentHashMap<String, String>()          // path → JSON (RTDB finto)
     private val requests = java.util.concurrent.CopyOnWriteArrayList<RecordedRequest>()
     @Volatile private var streamBody = ""
+    private val streams = java.util.concurrent.ConcurrentHashMap<String, String>()        // path → corpo dello stream, se diverso
     private var clock = 1789210800L
     private var refuseSeen = false
     private var slowSeenMs = 0L
@@ -43,7 +44,7 @@ class FirebaseTransportTest {
                 val path = request.requestUrl!!.encodedPath.removePrefix("/").removeSuffix(".json")
                 assertEquals("t0k", request.requestUrl!!.queryParameter("auth"))
                 if (request.getHeader("Accept") == "text/event-stream") {
-                    return MockResponse().setHeader("Content-Type", "text/event-stream").setBody(streamBody)
+                    return MockResponse().setHeader("Content-Type", "text/event-stream").setBody(streams[path] ?: streamBody)
                 }
                 if (refuseSeen && path.startsWith("seen/")) return MockResponse().setResponseCode(401)
                 if (slowSeenMs > 0 && path.startsWith("seen/")) {
@@ -64,10 +65,10 @@ class FirebaseTransportTest {
     @After fun down() = server.shutdown()
 
     private fun blobOf(json: String) = Blob.seal(json, key)
-    private fun transport(timeout: Long = 20_000, key: ByteArray? = this.key, slashTimeout: Long = 60_000, fileTimeout: Long = 180_000) = FirebaseTransport(
+    private fun transport(timeout: Long = 20_000, key: ByteArray? = this.key, slashTimeout: Long = 60_000, fileTimeout: Long = 180_000, compact: Boolean = true, cursor: EventCursor = EventCursor.InMemory()) = FirebaseTransport(
         rtdb = Rtdb(server.url("/").toString().removeSuffix("/"), token = { "t0k" }),
         key = { key }, uid = { "u1" }, deviceKeyPair = { Pairing.newKeyPair() }, now = { clock },
-        resultTimeoutMs = timeout, slashTimeoutMs = slashTimeout, fileTimeoutMs = fileTimeout, pollMs = 10, backoffMs = listOf(10),
+        resultTimeoutMs = timeout, slashTimeoutMs = slashTimeout, fileTimeoutMs = fileTimeout, pollMs = 10, backoffMs = listOf(10), compact = compact, eventCursor = cursor,
     )
 
     @Test fun stateArrivesFromTheStreamDecrypted() = runBlocking {
@@ -76,10 +77,11 @@ class FirebaseTransportTest {
         assertEquals(4, s.sessions.size); assertEquals("ledger-api", s.sessions[0].name)
     }
 
-    @Test fun fetchStateIsOneGet() = runBlocking {
+    // Contratto 1.195: prima il nodo compresso; con un relay di prima non c'è e si legge /state.
+    @Test fun fetchStateFallsBackToThePlainNode() = runBlocking {
         store["state"] = blobOf(Fixtures.stateIdle)
         assertEquals(1, transport().fetchState().sessions.size)
-        assertEquals(listOf("/state.json"), requests.filter { it.method == "GET" }.map { it.requestUrl!!.encodedPath })
+        assertEquals(listOf("/tail/~z/state.json", "/state.json"), requests.filter { it.method == "GET" }.map { it.requestUrl!!.encodedPath })
     }
 
     @Test fun wrongKeyIsANetworkError() {
@@ -110,7 +112,7 @@ class FirebaseTransportTest {
         val written = Json.parseToJsonElement(store.getValue("cmd/id-1")).jsonObject
         assertEquals(1, written.getValue("v").jsonPrimitive.content.toInt())
         // Contratto 1.89: il comando porta l'uid con cui il dispositivo si è abbinato, per il suo ultimo segno di vita.
-        assertEquals(cmd.copy(uid = "u1"), ContractJson.json.decodeFromString(Cmd.serializer(), Blob.open(store.getValue("cmd/id-1"), key)))
+        assertEquals(cmd.copy(uid = "u1", z = 1), ContractJson.json.decodeFromString(Cmd.serializer(), Blob.open(store.getValue("cmd/id-1"), key)))
     }
 
     @Test fun noResultIsATimeout() {
@@ -374,5 +376,101 @@ class FirebaseTransportTest {
         val got = kotlinx.coroutines.withTimeout(3_000) { t.state.take(3).toList() }
         assertEquals(3, got.size)   // con il conto che non ripartiva, la terza ripresa avrebbe aspettato 5 s
     }
-}
 
+    // app-firebase-leggero-28-12 (contratto 1.195): risposte, stato e chat compressi; il campione è quello del relay, con la sua chiave.
+    private val sample = Json.parseToJsonElement(Fixtures.read("bus-compressed-sample.json")).jsonObject
+    private val sampleKey = sample.getValue("key").jsonPrimitive.content.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+    private fun zipped(json: String, etag: String? = null): String {
+        val out = java.io.ByteArrayOutputStream(); java.util.zip.DeflaterOutputStream(out).use { it.write(json.toByteArray()) }
+        val o = Json.parseToJsonElement(Blob.sealBytes(out.toByteArray(), key)).jsonObject
+        return JsonObject(o + mapOf("z" to JsonPrimitive(1)) + (etag?.let { mapOf("etag" to JsonPrimitive(it)) } ?: emptyMap())).toString()
+    }
+    private fun sse(data: String) = "event: put\ndata: {\"path\":\"/\",\"data\":$data}\n\n"
+    private fun gets() = requests.filter { it.method == "GET" && !it.requestUrl!!.encodedPath.startsWith("/seen") }.map { it.requestUrl!!.encodedPath }
+
+    @Test fun theCompressedSampleOfTheRelayOpens() {
+        for (n in listOf("result", "state")) {
+            val x = sample.getValue(n).jsonObject
+            assertEquals(x.getValue("plain"), Json.parseToJsonElement(Blob.open(x.getValue("doc").toString(), sampleKey)))
+        }
+    }
+
+    @Test fun anEnvelopeThatSaysCompressedAndIsNotIsAnError() {
+        val o = Json.parseToJsonElement(blobOf("{}")).jsonObject
+        assertThrows(it.pixelbox.cmwatch.crypto.BlobException::class.java) { Blob.open(JsonObject(o + ("z" to JsonPrimitive(1))).toString(), key) }
+    }
+
+    @Test fun aCommandAsksForTheCompressedResultAndReadsIt() = runBlocking {
+        store["result/id-z"] = zipped("""{"id":"id-z","ok":true,"text":"perché","at":1}""")
+        assertEquals("perché", transport().send(Cmd("id-z", CmdOp.TRANSCRIPT, "ledger-api", null, clock, "watch")).text)
+        assertEquals("1", Json.parseToJsonElement(Blob.open(store.getValue("cmd/id-z"), key)).jsonObject.getValue("z").jsonPrimitive.content)
+    }
+
+    @Test fun theCompressedStateIsReadAloneWithItsEtag() = runBlocking {
+        store["tail/~z/state"] = zipped(Fixtures.stateQuestion, etag = "0123456789abcdef"); store["state"] = blobOf(Fixtures.stateIdle)
+        val t = transport()
+        assertEquals(4, t.fetchState().sessions.size)
+        assertEquals("0123456789abcdef", t.stateEtag)   // quello delle sveglie FCM, non quello calcolato sulla busta compressa
+        assertEquals(listOf("/tail/~z/state.json"), gets())
+    }
+
+    @Test fun aCompressedStateLeftBehindIsNotBelieved() = runBlocking {
+        store["tail/~z/state"] = zipped(Fixtures.stateQuestion); store["state"] = blobOf(Fixtures.stateIdle)
+        clock += 601   // stateQuestion è di 1789210800
+        assertEquals(1, transport().fetchState().sessions.size)
+    }
+
+    @Test fun theStreamListensToTheCompressedStateOnly() = runBlocking {
+        streams["tail/~z/state"] = sse(zipped(Fixtures.stateQuestion, etag = "e1")); streams["state"] = sse(blobOf(Fixtures.stateIdle))
+        val t = transport()
+        assertEquals(4, t.state.first().sessions.size)
+        assertEquals("e1", t.stateEtag)
+        assertEquals(listOf("/tail/~z/state.json"), gets())
+    }
+
+    @Test fun withoutTheCompressedStateTheStreamIsThePlainOne() = runBlocking {
+        streams["tail/~z/state"] = sse("null"); streams["state"] = sse(blobOf(Fixtures.stateIdle))
+        assertEquals(1, transport().state.first().sessions.size)
+        streams["tail/~z/state"] = sse(zipped(Fixtures.stateQuestion)); clock += 601
+        assertEquals(1, transport().state.first().sessions.size)
+    }
+
+    @Test fun aGuestNeverAsksForTheCompressedNodes() = runBlocking {
+        streams["state"] = sse(blobOf(Fixtures.stateIdle)); store["state"] = blobOf(Fixtures.stateIdle)
+        store["result/g"] = blobOf("""{"id":"g","ok":true,"text":"","at":1}""")
+        val t = transport(compact = false)
+        t.state.first(); t.fetchState(); t.fetchTail("S-1"); t.send(Cmd("g", CmdOp.SCREEN, "s", null, clock, "phone"))
+        assertTrue(gets().toString(), gets().none { "~z" in it })
+        assertNull(Json.parseToJsonElement(Blob.open(store.getValue("cmd/g"), key)).jsonObject["z"])
+    }
+
+    @Test fun theFreshChatIsTheCompressedOneWhenThereIs() = runBlocking {
+        fun tail(sid: String) = """{"session":"$sid","id":"S-1","at":1,"entries":[]}"""
+        val node = Tail.key("S-1")
+        store["tail/$node"] = blobOf(tail("plain"))
+        assertNotNull(transport().fetchTail("S-1"))
+        assertEquals(listOf("/tail/~z/$node.json", "/tail/$node.json"), gets())
+        requests.clear(); store["tail/~z/$node"] = zipped(tail("z"))
+        assertNotNull(transport().fetchTail("S-1"))
+        assertEquals(listOf("/tail/~z/$node.json"), gets())
+    }
+
+    // Gli ultimi 200 pesano 82 KB e si riscaricavano a ogni ripresa dello stream: dopo la prima volta si riparte dall'ultima chiave.
+    @Test fun eventsStartAgainFromTheLastKeySeen() = runBlocking {
+        val ev = ContractJson.decodeEvents(Fixtures.events).sortedBy { it.key }
+        fun body(l: List<Event>) = sse(JsonObject(l.associate { it.key to Json.parseToJsonElement(blobOf(ContractJson.json.encodeToString(Event.serializer(), it))) }).toString())
+        streams["events"] = body(ev)
+        val cursor = EventCursor.InMemory()
+        // Due giri: la chiave si salva quando chi ascolta ha preso gli eventi, non prima.
+        assertEquals(ev.size, transport(cursor = cursor).events.take(2).toList()[0].size)
+        // Dieci voci di margine: se l'app si chiude mentre le salva, al giro dopo tornano (Repo scarta quelle che ha).
+        val from = ev[ev.size - 11].key
+        assertEquals(from, cursor.last())
+        val new = ev.last().copy(key = "9999999999_001", ts = 9_999_999_999)
+        streams["events"] = body(ev.takeLast(11) + new); requests.clear()
+        // Un trasporto nuovo, come dopo un riavvio dell'app: conta la chiave salvata.
+        assertEquals(new.key, transport(cursor = cursor).events.take(2).toList()[0].first().key)
+        assertEquals("\"$from\"", requests.first { it.requestUrl!!.encodedPath == "/events.json" }.requestUrl!!.queryParameter("startAt"))
+        assertEquals(ev[ev.size - 10].key, cursor.last())
+    }
+}

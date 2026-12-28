@@ -36,7 +36,7 @@ describe('strada remota: stato', () => {
   it('subscribe: un put alla radice è uno stato; auth_revoked riapre lo stream', async () => {
     const bus = new StreamBus({})
     const got: string[] = []
-    const stop = transport(bus, { backoffMs: [1] }).subscribe(s => got.push(s.host), () => got.push('down'))
+    const stop = transport(bus, { backoffMs: [1], compact: false }).subscribe(s => got.push(s.host), () => got.push('down'))
     expect(bus.streams[0].path).toBe('state')
     bus.streams[0].on({ event: 'put', data: JSON.stringify({ path: '/', data: await env(raw('state-1-question.json')) }) })
     // Si aspetta la condizione, non un tempo fisso: sotto carico la decifrazione supera i 5 ms (15/10, falliva nel giro intero).
@@ -106,8 +106,8 @@ describe('strada remota: comandi', () => {
     const bus = new MemoryBus({})
     bus.onPut = async (path, v) => {
       if (path !== 'cmd/c1') return
-      // Contratto 1.89: il comando porta l'uid dell'abbinamento, per l'ultimo segno di vita del browser.
-      expect(JSON.parse(await openBlob(JSON.stringify(v), KEY))).toEqual({ ...cmd, uid: 'webUid' })
+      // Contratto 1.89: il comando porta l'uid dell'abbinamento, per l'ultimo segno di vita del browser; 1.195: `z`, la risposta compressa.
+      expect(JSON.parse(await openBlob(JSON.stringify(v), KEY))).toEqual({ ...cmd, uid: 'webUid', z: 1 })
       bus.data['result/c1'] = await env(JSON.stringify({ id: 'c1', ok: true, text: 'sent', at: 2 }))
     }
     expect(await transport(bus).send(cmd)).toMatchObject({ id: 'c1', ok: true, text: 'sent' })

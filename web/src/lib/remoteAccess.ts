@@ -102,7 +102,7 @@ export function remoteTransport(c: RemoteConfig, store: Store): RemoteTransport 
   const auth = new AnonAuth(c.apiKey, c.session, s => saveRemote(store, { ...c, session: s }))
   const rest = new RestBus(c.db, () => auth.token())
   // Contratto 1.177: un browser d'ospite legge e scrive solo nel suo canale.
-  return new RemoteTransport(c.gid ? new GuestBus(rest, c.gid) : rest, { key: c.key, uid: c.uid })
+  return new RemoteTransport(c.gid ? new GuestBus(rest, c.gid) : rest, { key: c.key, uid: c.uid, compact: !c.gid })
 }
 
 /** Safari su iPhone o iPad (anche l'iPad che si presenta come Mac, riconosciuto dal tocco) fuori dall'app della Home. */
