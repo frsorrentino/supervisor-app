@@ -185,7 +185,7 @@
   {@const p = moving?.includes(a) ? pairs(a, box) : { shut: [], list: [] }}
   {@const fresh = unseenArea(page, a)}
   {@const shown = cover[a] ?? c[0]?.file.id}
-  <div class="a" class:box class:on style:view-transition-name={vn('a', a)} style:view-transition-class={vn('a', a) ? (moving?.includes(a) ? 'lv-a lv-su' : 'lv-a') : null} data-testid="area-{a}">
+  <div class="a" class:casella={box} class:on style:view-transition-name={vn('a', a)} style:view-transition-class={vn('a', a) ? (moving?.includes(a) ? 'lv-a lv-su' : 'lv-a') : null} data-testid="area-{a}">
     {#if c.length}
       <!-- Chiusa apre l'area, come il nome; aperta apre il file nel visore. -->
       <button class="q" type="button" tabindex={on ? 0 : -1} aria-hidden={on ? undefined : 'true'} aria-label={on ? t.worksKind[kindOf(c.find(x => x.file.id === shown)?.file.kind ?? 'image')] : undefined} data-testid="copertina-{a}" onclick={() => (on ? onFile(shown) : toggle(a))}>
@@ -254,29 +254,30 @@
 
   /* La griglia: le caselle in alto, mai stirate; la misura della copertina non dipende dall'immagine. */
   .gri { display: grid; gap: 12px; align-items: start; margin-bottom: 12px; }
-  .a.box { min-width: 0; }
-  .a.box.on { grid-column: 1 / -1; }
+  /* Non «box»: la chat della master colora ogni .box che contiene (app-lavori-riquadro-master-28-12). */
+  .a.casella { min-width: 0; }
+  .a.casella.on { grid-column: 1 / -1; }
   .q { position: relative; display: block; width: 100%; }
   .qi { position: relative; display: block; aspect-ratio: 186 / 88; border-radius: 12px; overflow: hidden; }
   .on .qi { aspect-ratio: 384 / 160; border-radius: 14px; }
   .nuovo { position: absolute; top: -4px; right: -4px; width: 13px; height: 13px; border-radius: 50%; background: var(--wait); border: 2.5px solid var(--bg); }
   .t { display: block; width: 100%; }
-  .box .t { padding-top: 7px; }
+  .casella .t { padding-top: 7px; }
   .tn { display: flex; align-items: center; gap: 9px; }
   .t b { font: 600 18px/22px var(--display); color: var(--tx); overflow-wrap: anywhere; }
   .on .t b { font-size: 20px; line-height: 24px; }
   .fr { width: 11px; height: 7px; flex: none; fill: var(--tx3); }
   .on .fr { transform: rotate(180deg); }
-  .box.on .t { min-height: 44px; padding: 9px 4px 6px 0; }
-  .box.on .tn { justify-content: space-between; }
+  .casella.on .t { min-height: 44px; padding: 9px 4px 6px 0; }
+  .casella.on .tn { justify-content: space-between; }
   .ln { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
   .et { font: 400 14px/18px var(--sans); color: var(--tx2); white-space: nowrap; }
-  .box .t > .et { display: block; margin-top: 2px; }
+  .casella .t > .et { display: block; margin-top: 2px; }
   /* Senza immagini: una riga. */
-  .a:not(.box) { border-top: 1px solid var(--line); }
-  .a:not(.box) .t { min-height: 62px; padding: 9px 0; }
-  .a:not(.box).on .t { min-height: 44px; }
-  .a:not(.box) .ln { margin-top: 5px; }
+  .a:not(.casella) { border-top: 1px solid var(--line); }
+  .a:not(.casella) .t { min-height: 62px; padding: 9px 0; }
+  .a:not(.casella).on .t { min-height: 44px; }
+  .a:not(.casella) .ln { margin-top: 5px; }
 
   /* L'elenco: la linea in verticale, una fermata per lavoro. */
   .l { margin: 0; padding: 6px 0 4px; list-style: none; }
@@ -330,9 +331,9 @@
   /* Largo (una colonna del PC, il tablet): la copertina a sinistra e l'elenco a destra. */
   .largo .img { min-height: 150px; }
   .largo .oi { width: min(60%, 440px); }
-  .largo .box.on { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto 1fr; gap: 0 20px; padding: 14px 0; border-top: 1px solid var(--line); }
-  .largo .box.on:not(:last-child) { border-bottom: 1px solid var(--line); }
-  .largo .box.on .t { align-self: start; }
-  .largo .box.on .li { grid-column: 2; grid-row: 1 / span 2; }
-  .largo .box.on .l { padding-top: 0; }
+  .largo .casella.on { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto 1fr; gap: 0 20px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .largo .casella.on:not(:last-child) { border-bottom: 1px solid var(--line); }
+  .largo .casella.on .t { align-self: start; }
+  .largo .casella.on .li { grid-column: 2; grid-row: 1 / span 2; }
+  .largo .casella.on .l { padding-top: 0; }
 </style>

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
 import type { ResultsPage, WorksPage } from './contract'
@@ -135,5 +136,17 @@ describe('app-lavori-immagini-27-12: le immagini dentro un lavoro', () => {
     let asked = 0
     const b = html(page([file('a', 'image')]), { run: async () => { asked++; return null } })
     expect(ids(b, 'lavoro-miniatura-')).toEqual([]); expect(asked).toBe(0)
+  })
+})
+
+describe('app-lavori-riquadro-master-28-12: nella barra della master le caselle stanno sul fondo del pannello', () => {
+  it('nessuna classe della vista «Lavori» è fra quelle che la chat della master colora dovunque', async () => {
+    const chat = readFileSync(new URL('./Chat.svelte', import.meta.url), 'utf8')
+    const painted = new Set([...chat.matchAll(/\.chat\.master :global\(\.([a-z]+)/g)].map(m => m[1]))
+    expect(painted).toContain('box')
+    const body = html(await works(demo(), 'storefront'))
+    const used = new Set([...body.matchAll(/class="([^"]*)"/g)].flatMap(m => m[1].split(/\s+/)))
+    expect(ids(body, 'area-').length).toBeGreaterThan(1)
+    expect([...used].filter(c => painted.has(c))).toEqual([])
   })
 })
