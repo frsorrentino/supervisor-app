@@ -13,6 +13,14 @@
   let name = $state(initialName)
   // svelte-ignore state_referenced_locally
   let s = $state<ShareSettings>({ ...initial, alerts: [...initial.alerts] })
+  // app-condividi-nome-28-12: il tasto resta acceso; toccato senza nome porta al campo e dice che cosa manca.
+  let nameEl: HTMLInputElement | undefined = $state()
+  let tried = $state(false)
+  const missing = $derived(tried && !name.trim())
+  function submit() {
+    if (!name.trim()) { tried = true; nameEl?.focus(); return }
+    onSubmit(name.trim(), $state.snapshot(s))
+  }
   const rel = $derived(folder.split('/').filter(Boolean).slice(-2).join('/'))
   const last = $derived(folder.split('/').filter(Boolean).pop() ?? folder)
   const alert = (k: 'apertura' | 'tetto', on: boolean) => { s.alerts = on ? [...new Set([...s.alerts, k])] : s.alerts.filter(a => a !== k) }
@@ -23,7 +31,8 @@
   <div class="body">
     {#if !editing}<p class="intro">{t.aclIntro('\u0000').split('\u0000')[0]}<b>{rel}</b>{t.aclIntro('\u0000').split('\u0000')[1]}</p>{/if}
     <div class="card">
-      {#if !editing}<label class="row"><span class="k">{t.aclName}</span><input data-testid="condividi-nome" bind:value={name} maxlength="40" autocomplete="off" /></label>{/if}
+      {#if !editing}<label class="row"><span class="k">{t.aclName}</span><input data-testid="condividi-nome" bind:this={nameEl} bind:value={name} maxlength="40" autocomplete="off" required aria-invalid={missing ? 'true' : 'false'} aria-describedby={missing ? 'condividi-nome-manca' : undefined} /></label>
+        {#if missing}<p class="miss" id="condividi-nome-manca">{t.aclNameMissing}</p>{/if}{/if}
       <div class="cap">
         <div class="ct"><b>{t.aclCap}</b><span class="lil">{s.quota_week ? `${s.quota_week}%` : t.aclCapNone}</span></div>
         <small>{t.aclCapSub}</small>
@@ -49,7 +58,7 @@
       <label class="sw"><span><b>{t.aclAlertCap}</b></span><input type="checkbox" role="switch" checked={s.alerts.includes('tetto')} onchange={(e) => alert('tetto', (e.currentTarget as HTMLInputElement).checked)} /></label>
     </div>
   </div>
-  <button class="main" data-testid="condividi-crea" disabled={busy || !name.trim()} onclick={() => onSubmit(name.trim(), $state.snapshot(s))}>{editing ? t.aclSave : t.aclMakeQr}</button>
+  <button class="main" data-testid="condividi-crea" disabled={busy} onclick={submit}>{editing ? t.aclSave : t.aclMakeQr}</button>
 </div>
 
 <style>
@@ -63,9 +72,11 @@
   h2 { font: 600 13px/1.2 var(--display, inherit); letter-spacing: .1em; text-transform: uppercase; color: var(--text2); margin: 20px 6px 8px; }
   .card { background: var(--low); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
   .row, .sw { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
-  .row + .cap, .sw + .sw { border-top: 1px solid var(--line); }
+  .row + .cap, .miss + .cap, .sw + .sw { border-top: 1px solid var(--line); }
   .row .k { flex: 1; font-weight: 500; }
   .row input { width: 50%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  .row input[aria-invalid='true'] { border-color: var(--red); }
+  .miss { margin: -6px 18px 12px; text-align: right; color: var(--red); font-size: 14px; line-height: 1.35; }
   .sw span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .sw b { font-weight: 500; }
   small { color: var(--text2); font-size: 13.5px; }

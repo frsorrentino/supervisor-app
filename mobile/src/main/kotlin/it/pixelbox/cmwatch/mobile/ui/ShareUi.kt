@@ -64,6 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -170,6 +172,10 @@ fun ShareFormScreen(
     var alertOpen by rememberSaveable(folder) { mutableStateOf(ShareSettings.APERTURA in initial.alerts) }
     var alertCap by rememberSaveable(folder) { mutableStateOf(ShareSettings.TETTO in initial.alerts) }
     var picking by remember { mutableStateOf(false) }
+    // app-condividi-nome-28-12: il tasto resta acceso; toccato senza nome porta al campo e dice che cosa manca.
+    var tried by rememberSaveable(folder) { mutableStateOf(false) }
+    val nameFocus = remember { FocusRequester() }
+    val missing = tried && name.isBlank()
     val last = folder.trimEnd('/').substringAfterLast('/')
     V3Theme { Column(Modifier.fillMaxSize().background(V3.Bg).systemBarsPadding().testTag("condividi-modulo")) {
         PageHead(if (editing) name else stringResource(R.string.acl_title), back = editing, onBack = onClose)
@@ -185,9 +191,11 @@ fun ShareFormScreen(
                         Icon(Icons.Outlined.Person, null, tint = V3.Tx2)
                         Spacer(Modifier.width(14.dp))
                         Text(stringResource(R.string.acl_name), style = V3.Name, color = V3.Tx, modifier = Modifier.weight(1f))
-                        OutlinedTextField(name, { name = it.take(40) }, singleLine = true, modifier = Modifier.widthIn(max = 180.dp).testTag("condividi-nome"),
+                        OutlinedTextField(name, { name = it.take(40) }, singleLine = true, isError = missing, modifier = Modifier.widthIn(max = 180.dp).focusRequester(nameFocus).testTag("condividi-nome"),
                             keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
                     }
+                    if (missing) Text(stringResource(R.string.acl_name_missing), style = V3.Small, color = V3.Red, textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 12.dp))
                     HorizontalDivider(color = V3.Line)
                 }
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -231,15 +239,14 @@ fun ShareFormScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
-        val ok = name.isNotBlank() && !busy
         Button(
             onClick = {
-                onSubmit(name.trim(), ShareSettings(
+                if (name.isBlank()) { tried = true; nameFocus.requestFocus() } else onSubmit(name.trim(), ShareSettings(
                     quotaWeek = cap, atCap = if (stop) ShareSettings.STOP else ShareSettings.AVVISO, newSessions = newSessions, newPratiche = newPratiche,
                     past = past, expires = expires, alerts = listOfNotNull(ShareSettings.APERTURA.takeIf { alertOpen }, ShareSettings.TETTO.takeIf { alertCap }),
                 ))
             },
-            enabled = ok, shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = V3.Tx, contentColor = V3.Bg),
+            enabled = !busy, shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = V3.Tx, contentColor = V3.Bg),
             modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp).testTag("condividi-crea"),
         ) {
             if (!editing) { Icon(Icons.Outlined.QrCode2, null); Spacer(Modifier.width(10.dp)) }

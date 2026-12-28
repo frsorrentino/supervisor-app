@@ -118,7 +118,7 @@ const it = {
   // app-preferiti-12-12: la sezione «Preferiti» in coda a «Sessioni», il foglio del gruppo, le voci di menu e la stella in Lancia.
   // Contratto 1.177 (app-ospite-12-12): l'accesso limitato, lato di Franz e modo ospite.
   aclTitle: 'Accesso limitato', aclIntro: (f: string) => `Chi scansiona il QR vede e usa solo le sessioni di ${f}. Quando scrive lui, le sessioni girano limitate alla cartella.`,
-  aclName: 'Nome', aclCap: 'Tetto della settimana', aclCapSub: 'della tua quota settimanale, solo per le sue sessioni', aclCapNone: 'senza tetto',
+  aclName: 'Nome', aclNameMissing: 'Manca il nome di chi userà il QR.', aclCap: 'Tetto della settimana', aclCapSub: 'della tua quota settimanale, solo per le sue sessioni', aclCapNone: 'senza tetto',
   aclAtCapWarn: 'Al tetto: avvisami', aclAtCapStop: 'Al tetto: si ferma', aclCan: 'Cosa può fare', aclNewSessions: 'Aprire sessioni nuove',
   aclNewPratiche: 'Creare pratiche nuove', aclNewPraticheSub: (f: string) => `sottocartelle di ${f}`, aclPast: 'Riprendere le conversazioni passate',
   aclPastSub: 'anche le tue, ripulite dai recap', aclTime: 'Durata e avvisi', aclExpires: 'Scadenza', aclNever: 'mai',
@@ -769,7 +769,7 @@ const en: typeof it = {
   docExpand: 'Expand',
   // Contract 1.177 (app-ospite-12-12): the restricted access, maintainer's side and guest mode.
   aclTitle: 'Restricted access', aclIntro: (f: string) => `Whoever scans the QR sees and uses only the sessions of ${f}. When they write, the sessions run restricted to the folder.`,
-  aclName: 'Name', aclCap: 'Weekly cap', aclCapSub: 'of your weekly quota, only for their sessions', aclCapNone: 'no cap',
+  aclName: 'Name', aclNameMissing: 'The name of who will use the QR is missing.', aclCap: 'Weekly cap', aclCapSub: 'of your weekly quota, only for their sessions', aclCapNone: 'no cap',
   aclAtCapWarn: 'At the cap: tell me', aclAtCapStop: 'At the cap: it stops', aclCan: 'What they can do', aclNewSessions: 'Open new sessions',
   aclNewPratiche: 'Create new matters', aclNewPraticheSub: (f: string) => `subfolders of ${f}`, aclPast: 'Resume past conversations',
   aclPastSub: 'yours too, cleaned of the recaps', aclTime: 'Duration and alerts', aclExpires: 'Expires', aclNever: 'never',

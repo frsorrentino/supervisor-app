@@ -2384,6 +2384,7 @@ It starts at your last message to the master.</string>
     <string name="acl_title">Restricted access</string>
     <string name="acl_intro">Whoever scans the QR sees and uses only the sessions of %1$s. When they write, the sessions run restricted to the folder.</string>
     <string name="acl_name">Name</string>
+    <string name="acl_name_missing">The name of who will use the QR is missing.</string>
     <string name="acl_cap">Weekly cap</string>
     <string name="acl_cap_sub">of your weekly quota, only for their sessions</string>
     <string name="acl_cap_none">no cap</string>

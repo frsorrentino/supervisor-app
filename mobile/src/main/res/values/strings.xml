@@ -2451,6 +2451,7 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="acl_title">Accesso limitato</string>
     <string name="acl_intro">Chi scansiona il QR vede e usa solo le sessioni di %1$s. Quando scrive lui, le sessioni girano limitate alla cartella.</string>
     <string name="acl_name">Nome</string>
+    <string name="acl_name_missing">Manca il nome di chi userà il QR.</string>
     <string name="acl_cap">Tetto della settimana</string>
     <string name="acl_cap_sub">della tua quota settimanale, solo per le sue sessioni</string>
     <string name="acl_cap_none">senza tetto</string>
