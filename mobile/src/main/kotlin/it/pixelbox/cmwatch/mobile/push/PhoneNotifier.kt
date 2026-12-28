@@ -190,6 +190,15 @@ class PhoneNotifier(private val ctx: Context) {
 
     /** Contratto 1.68: il promemoria del relay a 10 e 30 minuti, lo stesso avviso forte in una riga. */
     fun reminder(e: it.pixelbox.cmwatch.contract.Event, mode: PhoneAlert.Mode) {
+        // app-schede-urgenti-28-12 (contratto 1.193): una scheda urgente suona sempre, sul canale forte, ogni volta che il relay la ripete, e
+        // prende il posto del suo avviso di prima (stesso ref). Dice cosa succede intanto, in parole semplici, mai il titolo tecnico.
+        it.pixelbox.cmwatch.rules.Urgenti.noticeOf(e)?.let { line ->
+            post(("reminder-" + e.ref).hashCode(), NotificationCompat.Builder(ctx, CH_STRONG).setSmallIcon(R.drawable.ic_n_alert)
+                .setContentTitle(e.session?.let { s -> ctx.getString(R.string.notif_urgent, s) } ?: ctx.getString(R.string.urgent_title))
+                .setContentText(line).setStyle(NotificationCompat.BigTextStyle().bigText(line)).setOnlyAlertOnce(false)
+                .setContentIntent(openSession(e.session)).setAutoCancel(true))
+            return
+        }
         post(("reminder-" + e.ref).hashCode(), NotificationCompat.Builder(ctx, if (e.quiet) CH_QUIET else strong(mode)).setSmallIcon(icon(e.kind))
             .setContentTitle(e.shareTitle).setContentIntent(openSession(e.session)).setAutoCancel(true))
     }

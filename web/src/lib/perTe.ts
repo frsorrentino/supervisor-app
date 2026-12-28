@@ -113,7 +113,8 @@ export function voci(waits: readonly WaitItem[], session: string): Voce[] {
   }
   return out.sort(byOrder)
 }
-const byOrder = (a: Voce, b: Voce) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.since - b.since
+// app-schede-urgenti-28-12: le urgenti per prime, dalla più vecchia.
+const byOrder = (a: Voce, b: Voce) => +!a.wait.urgency - +!b.wait.urgency || ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.since - b.since
 
 /** Un gruppo di Dalla master: le voci di una sessione, o quelle senza sessione (`session` null). */
 export type Gruppo = { session: string | null; voci: Voce[] }
@@ -137,18 +138,22 @@ export function groupsOf(waits: readonly WaitItem[], answered: ReadonlySet<strin
  * Per te in ordine (app-per-te-ordine-23-11, Franz 23/11 19:00 e 19:01; contratto 1.160): in alto, aperte, le carte che bloccano un
  * compito in corso (`blocking`), dalla più vecchia, ognuna con la sua sessione; sotto i gruppi per sessione con il resto (pause,
  * domande), chiusi di base. Un gruppo che resta senza voci non c'è. La stessa regola di PerTe.splitBlocking.
+ * app-schede-urgenti-28-12 (contratto 1.193): sopra tutte le urgenti, dalla più vecchia; una che blocca anche un lavoro sta solo lì.
  */
 export type Bloccante = Voce & { session: string | null }
-export function splitBlocking(groups: readonly Gruppo[]): { top: Bloccante[]; groups: Gruppo[] } {
+export function splitBlocking(groups: readonly Gruppo[]): { urgent: Bloccante[]; top: Bloccante[]; groups: Gruppo[] } {
+  const urgent: Bloccante[] = []
   const top: Bloccante[] = []
   const rest: Gruppo[] = []
   for (const g of groups) {
-    const mine = g.voci.filter(v => v.wait.blocking === true)
+    urgent.push(...g.voci.filter(v => v.wait.urgency).map(v => ({ ...v, session: g.session })))
+    const mine = g.voci.filter(v => !v.wait.urgency && v.wait.blocking === true)
     top.push(...mine.map(v => ({ ...v, session: g.session })))
-    const left = g.voci.filter(v => v.wait.blocking !== true)
+    const left = g.voci.filter(v => !v.wait.urgency && v.wait.blocking !== true)
     if (left.length) rest.push({ session: g.session, voci: left })
   }
-  return { top: top.sort((a, b) => a.since - b.since), groups: rest }
+  const old = (a: Voce, b: Voce) => a.since - b.since
+  return { urgent: urgent.sort(old), top: top.sort(old), groups: rest }
 }
 
 /**

@@ -92,6 +92,7 @@
   import SiteAvatar from './SiteAvatar.svelte'
   import { favicons, ringOf } from './favicons.svelte'
   import CatIcon from './CatIcon.svelte'
+  import { withUrgent } from './urgenti'
   import { BOARD_MAX, DEFAULT_CATS, EDGE, FOLDING, board as boardKeys, catFor, catKeys, catOrder, toTop as toBoard, fromTop as offBoard, decode as decodeCats, dragCats, encode as encodeCats, flat as flatCats, settle, toggle as toggleCat, top as topOf, type Cat, type CatId, type HomeKey } from './homeCats'
   import { DEFAULT_ORDER, dragTarget, normalize as normalizeOrder, orderArg, overSlot, pinnable, pinned, release, slotKey, type HomeSection } from './homeOrder'
   import { monthName, pagellaRows } from './conti'
@@ -117,7 +118,7 @@
   import type { MonitorCard, MonitorsSummary } from './contract'
   import { agganciaHost } from './aggancio'
   import { entrataHome, type Entrata } from './entrataHome'
-  let { works = null, perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeReplies = {}, onWait = () => {}, onAgents = null, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
+  let { works = null, urgentOpen = false, onUrgentShut = () => {}, perTeRows = 0, perTeOpen = false, onPerTeToggle = () => {}, perTeFirst = null, perTeFocus = null, perTeBySession = {}, perTeWait = {}, perTeReplies = {}, onWait = () => {}, onAgents = null, perTeTasks = new Set<string>(), newBody, suggestionNames = [], suggestionsAt, onHomeOrder = null, st, selected, onPick, onAnswer, onStep, withMaster = false, footer, onApprove = () => {}, todo = {}, sessionTodo = null, onApprovalClose = null, onDone = () => {}, onOk = () => {}, onClose = () => {}, closeSave = false, onSessionCmd = () => {}, night, nightTitle = '', onNight = () => {}, usage, justClosed = null, closing = null, closeRefused = null, onCloseSeen = () => {}, onCloseArm = null, elicitations = [], onElicit = () => {}, agenda = null, onLavori = () => {}, onEdit = () => {}, onStart = () => {}, onDoneForPerson = () => {}, showLavori = true, showUsage = true, usageFocus = 0, onUsageFocused = () => {}, onSpeak = null, donePages = {}, events = [], sent = [], read = new Set<string>(), now = st.ts, onService = () => {}, onReopen = null, onJump = null, lastNight = null, suggestions, onClosePreview = null, onCloseMany = () => {}, onSystem = null, kpiPage = null, kpiData = null, fdRuns = null, onSubagents = null, onBox = () => {}, onQuota = () => {}, part = null, afterSessions, pluginsLoad = null, pluginsRun = null, suggestionsN = 0, suggestionsTotal, usageBlock, onMine = null, onRestart = null, monitors = null, conti = null, monitorsSum = null, onMonitor = () => {}, onNewMonitor = () => {}, entrata = null, band = null }: {
     suggestionNames?: string[]
     /** I corpi delle voci del programma del 01/11, gli stessi delle pagine: si aprono sul posto (Franz 02/11 08:05). */
     newBody?: Snippet<[string]>
@@ -127,6 +128,8 @@
      * app-riall-2-viste-16-11 (direzione A): con la lista unica Decidi e Verifica diventano «Per te», Dalla master per sessione. Le righe
      * (anche i risultati da guardare), aperta o chiusa e la prima voce le calcola l'app, che le ha per tutte le viste.
      */
+    /** app-schede-urgenti-28-12: c'è un'urgente non ancora vista: Bacheca si mostra aperta, senza cambiare l'ordine salvato; chiusa a mano, `onUrgentShut`. */
+    urgentOpen?: boolean; onUrgentShut?: () => void
     perTeRows?: number; perTeOpen?: boolean; onPerTeToggle?: () => void; perTeFirst?: string | null
     /** «anche in Dalla master ›» da una sessione: Dalla master si apre; il gruppo lo porta in vista PerTeGruppi. */
     perTeFocus?: { session: string; n: number; at: number } | null
@@ -410,7 +413,15 @@
   let catDrag = $state<string[] | null>(null)
   let catHeld = $state<CatId | null>(null)
   let catArmed: CatId | null = null, catStartY = 0, catTimer: ReturnType<typeof setTimeout> | undefined, catLast = 0
-  const shownCats = $derived(catDrag ? catOrder(cats, catDrag) : cats)
+  // Aperta da un'urgente resta aperta anche dopo la risposta: se no si richiuderebbe sotto il dito.
+  let urgentHeld = $state(false)
+  $effect(() => { if (urgentOpen) urgentHeld = true })
+  const shownCats = $derived(withUrgent(catDrag ? catOrder(cats, catDrag) : cats, urgentOpen || urgentHeld))
+  function tapCat(id: CatId) {
+    const forced = id === 'you' && (urgentOpen || urgentHeld)
+    if (forced) { if (urgentOpen) onUrgentShut(); urgentHeld = false }
+    if (!forced || cats.some(c => c.id === id && c.open)) setCats(toggleCat(cats, id))
+  }
   function catDown(id: CatId, e: PointerEvent) {
     if (!onHomeOrder || part || e.button !== 0) return
     catStartY = e.clientY
@@ -1327,12 +1338,12 @@
   {#each shownCats as c (c.id)}
     <div class="hcat" class:held={catHeld === c.id} data-testid="cat-{c.id}">
       <!-- app-entrata-home-27-11: la testata della categoria e ogni sua voce sono blocchi dell'entrata. -->
-      {#if c.open}<button class="catlabel cathead" class:amber={c.id === 'you' && catSignal(c.id).amber} aria-expanded="true" data-entra data-counter={c.id} onpointerdown={(e) => catDown(c.id, e)} onclick={() => setCats(toggleCat(cats, c.id))}><span>{#if c.id === 'you' && catSignal(c.id).amber}<span class="catic">{#if CATS_ICON[c.id].startsWith('svg:')}<CatIcon name={CATS_ICON[c.id].slice(4)} />{:else}<span class="ms" aria-hidden="true">{CATS_ICON[c.id]}</span>{/if}</span>{/if}{t.catName[c.id]}</span><span class="ms arr up" aria-hidden="true">expand_more</span></button>
+      {#if c.open}<button class="catlabel cathead" class:amber={c.id === 'you' && catSignal(c.id).amber} aria-expanded="true" data-entra data-counter={c.id} onpointerdown={(e) => catDown(c.id, e)} onclick={() => tapCat(c.id)}><span>{#if c.id === 'you' && catSignal(c.id).amber}<span class="catic">{#if CATS_ICON[c.id].startsWith('svg:')}<CatIcon name={CATS_ICON[c.id].slice(4)} />{:else}<span class="ms" aria-hidden="true">{CATS_ICON[c.id]}</span>{/if}</span>{/if}{t.catName[c.id]}</span><span class="ms arr up" aria-hidden="true">expand_more</span></button>
       {:else}
         {@const sig = catSignal(c.id)}
         <!-- Chiusa, la stessa testata di una aperta, col riepilogo accanto (app-categorie-testate-06-11, scelta A di Franz 06/11
              «allinea anche da pwa»): prima era una riga come le sottosezioni e sembrava una voce dentro la categoria sopra. -->
-        <button class="catlabel cathead shut" class:amber={sig.amber} aria-expanded="false" data-entra data-counter={c.id} onpointerdown={(e) => catDown(c.id, e)} onclick={() => setCats(toggleCat(cats, c.id))}>
+        <button class="catlabel cathead shut" class:amber={sig.amber} aria-expanded="false" data-entra data-counter={c.id} onpointerdown={(e) => catDown(c.id, e)} onclick={() => tapCat(c.id)}>
           <span>{t.catName[c.id]}</span>
           <span class="catsig"><OneLine parts={sig.bits.map(b => ({ text: b.text, tone: b.red ? 'red' as const : b.mute ? 'mute' as const : undefined }))} /></span>
           <span class="ms arr" aria-hidden="true">expand_more</span>

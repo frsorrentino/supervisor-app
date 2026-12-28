@@ -72,7 +72,30 @@ class FakeTransport(
     private fun waitsShift(): Long = now() - ContractJson.decodeWaits(sampleText("attese")).at
     private fun waitsNow(): String = ContractJson.decodeWaits(sampleText("attese")).let { p ->
         val d = now() - p.at
-        ContractJson.json.encodeToString(WaitsPage.serializer(), p.copy(at = p.at + d, items = p.items.filter { w -> w.task?.let { t -> standby.containsKey(t) } != true }.map { w -> silenced(w.copy(at = w.at + d)) }))
+        ContractJson.json.encodeToString(WaitsPage.serializer(), p.copy(at = p.at + d, items = listOfNotNull(demoUrgent().takeIf { w -> !urgentDone && !standby.containsKey(w.task!!) }) + p.items.filter { w -> w.task?.let { t -> standby.containsKey(t) } != true }.map { w -> silenced(w.copy(at = w.at + d)) }))
+    }
+    /** app-schede-urgenti-28-12 (contratto 1.193): la scheda urgente della demo, inventata: una falla aperta di storefront da 20 ore. La stessa di demo.ts. */
+    @Volatile private var urgentDone = false
+    private fun demoUrgent(): WaitItem {
+        val it = java.util.Locale.getDefault().language == "it"
+        val at = now() - 72_600
+        fun act(label: String, style: String, op: String, field: String? = null) = WaitAction(
+            label, style = style, recommended = style == "primary", textField = field,
+            cmd = kotlinx.serialization.json.JsonObject(mapOf("op" to kotlinx.serialization.json.JsonPrimitive(op), "arg" to kotlinx.serialization.json.JsonPrimitive(DEMO_URGENT))),
+        )
+        return WaitItem(
+            id = "w00000000f6", type = "carta", kind = "ok", label = "decide", labelText = if (it) "Decidi" else "Decide", session = current.value.sessions.getOrNull(1)?.name, task = DEMO_URGENT,
+            title = if (it) "Pagine degli ordini: falla aperta" else "Order pages: open hole",
+            text = if (it) "Chiudo le pagine degli ordini a chi non è entrato?" else "Do I close the order pages to whoever is not signed in?",
+            at = at, state = "open", cardId = "w00000000f6", blocking = true, link = "#/attesa/w00000000f6", answer = WaitAnswer("approve", DEMO_URGENT),
+            card = WaitCard(
+                what = if (it) "il controllo sulle pagine degli ordini" else "the check on the order pages", where = if (it) "il sito di storefront" else "storefront's site",
+                undo = "si", undoHow = if (it) "tornano le pagine di prima" else "the pages of before come back",
+            ),
+            urgency = Urgency("falla", if (it) "Chiunque può leggere gli ordini, senza entrare" else "Anyone can read the orders, without signing in", at),
+            advice = WaitAdvice(if (it) "Sì: la correzione è pronta e provata in staging." else "Yes: the fix is ready and tried on staging.", approve = true),
+            actions = listOf(act(if (it) "Approva" else "Approve", "primary", "approve"), act(if (it) "Chiudi senza ok" else "Close without ok", "secondary", "approval_close", "text")),
+        )
     }
     private fun waitNow(raw: String): String = runCatching { ContractJson.decodeWait(raw) }.getOrNull()
         ?.let { w -> ContractJson.json.encodeToString(WaitItem.serializer(), silenced(w.copy(at = w.at + waitsShift()))) } ?: raw
@@ -124,6 +147,8 @@ class FakeTransport(
     }
 
     companion object {
+        /** app-schede-urgenti-28-12: il compito della scheda urgente della demo. */
+        const val DEMO_URGENT = "demo-order-pages"
         /** app-root-dispositivo-28-12: il telefono della demo, quello che approva i comandi di root (l'uid di contract/state-1-question.json). */
         const val DEMO_PHONE = "phoneUid00000000000000000000"
     }
@@ -678,6 +703,7 @@ class FakeTransport(
                 val a = s.approvals.firstOrNull { it.task == cmd.arg }
                 val opts = a?.options.orEmpty()
                 when {
+                    a == null && cmd.arg == DEMO_URGENT && !urgentDone -> { urgentDone = true; ok("approved $DEMO_URGENT") }
                     a == null -> ko("${cmd.arg}: no task waiting for an ok")
                     // Contratto 1.81: una scelta fra le opzioni, con i rifiuti del relay.
                     cmd.choice != null && opts.isEmpty() -> ko("${cmd.arg}: no options to choose from")
@@ -691,7 +717,9 @@ class FakeTransport(
             }
             // Contratto 1.129: chiusa come superata; ok anche se il compito non aspettava più (closed false).
             CmdOp.APPROVAL_CLOSE -> if (cmd.arg.isNullOrBlank()) ko("no task") else {
-                val was = s.approvals.any { it.task == cmd.arg }
+                val urgent = cmd.arg == DEMO_URGENT && !urgentDone
+                if (urgent) urgentDone = true
+                val was = urgent || s.approvals.any { it.task == cmd.arg }
                 current.value = current.value.let { st -> st.copy(approvals = st.approvals.filter { it.task != cmd.arg }) }
                 ok("""{"task": "${cmd.arg}", "closed": $was, "state": "${if (was) "superseded" else "unknown"}"}""")
             }
@@ -712,7 +740,7 @@ class FakeTransport(
             // Contratto 1.130: le attese della fixture; `attesa` con l'id della fixture ha il pezzo di trascrizione, le altre sono chiuse.
             CmdOp.ATTESE -> ok(waitsNow())
             // Contratto 1.137: con `archive` la voce dell'archivio (anche di un giro vecchio); un id che la fixture non ha è un rifiuto.
-            CmdOp.ATTESA -> attesaSample(cmd.arg, cmd.archive == true).let { r -> CmdResult(cmd.id, r.first, if (r.first) waitNow(r.second) else r.second, now()) }
+            CmdOp.ATTESA -> if (cmd.arg == "w00000000f6" && !urgentDone) ok(ContractJson.json.encodeToString(WaitItem.serializer(), demoUrgent())) else attesaSample(cmd.arg, cmd.archive == true).let { r -> CmdResult(cmd.id, r.first, if (r.first) waitNow(r.second) else r.second, now()) }
             // Contratto 1.132: l'elenco dei Monitoraggi della fixture; con un id la sua scheda, un id che non c'è più è un errore.
             CmdOp.MONITORS -> if (cmd.arg == null) ok(ContractJson.json.encodeToString(MonitorsPage.serializer(), demoMonitors())) else demoMonitors().items.firstOrNull { it.id == cmd.arg }?.let { c -> ok(cardJson(c)) }
                 ?: sampleResult("monitors", cmd.arg).let { r -> CmdResult(cmd.id, r.first, r.second, now()) }

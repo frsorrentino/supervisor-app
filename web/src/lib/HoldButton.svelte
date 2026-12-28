@@ -21,8 +21,8 @@
     disabled = false, stop = false, cls = '', testid = 'tieni-premuto',
   }: {
     label: string; onDone: () => void; mode?: 'hold' | 'tap'; ms?: number
-    /** red: chi chiude; ink: il colore del testo; amber: l'ambra dei tasti principali; grey: un tasto tonale. */
-    tone?: 'red' | 'ink' | 'amber' | 'grey'
+    /** red: chi chiude; ink: il colore del testo; amber: l'ambra dei tasti principali; full: l'ambra piena, il primo tasto di una scheda urgente; grey: un tasto tonale. */
+    tone?: 'red' | 'ink' | 'amber' | 'grey' | 'full'
     /** pill: la pillola da 52 larga quanto il posto; key: un tasto della carta; mini: il tasto di una riga. */
     size?: 'pill' | 'key' | 'mini'
     /** Il tracciato 24×24 dell'icona davanti alla scritta, a solo contorno. */
@@ -175,6 +175,7 @@
   .amber { background: color-mix(in srgb, var(--wait) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 50%, transparent); }
   .amber .base { color: var(--wait); } .amber .fill { background: var(--wait); }
   .grey { background: var(--s3); box-shadow: none; }
+  .full { background: var(--wait); box-shadow: none; } .full .base { color: var(--bg); } .full .fill { background: var(--tx); }
   .hold:focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }
   .hold:disabled { opacity: .45; cursor: default; }
   /* Fatto: il cerchio verde, la scritta che sfuma e si sfoca, la spunta che si disegna. */

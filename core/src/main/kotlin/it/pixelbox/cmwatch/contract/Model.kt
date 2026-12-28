@@ -298,7 +298,12 @@ enum class CmdOp {
     @SerialName("expires_at") val expiresAt: Long? = null,
     /** Contratto 1.180 e 1.181: da fare adesso; una domanda il cui dialogo non si riconosce. */
     val urgent: Boolean = false, val unreadable: Boolean = false,
+    /** Contratto 1.193: la scheda (kind card) è urgente; assente = no. */
+    val urgency: Urgency? = null,
 )
+
+/** Contratto 1.193: `reason` falla, fermo o scadenza; `meanwhile` cosa succede intanto, in parole semplici (al più 90 caratteri); `at` quando è stata segnata. */
+@Serializable data class Urgency(val reason: String = "", val meanwhile: String = "", val at: Long = 0)
 
 /** Contratto 1.55: una domanda uscita dallo stato senza risposta da un dispositivo; resta 5 minuti. */
 @Serializable data class Resolved(val id: String, val text: String, val at: Long, val by: String = "terminal")
@@ -1060,6 +1065,8 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     val wid: String? = null,
     /** Relay 0.8.30: il `turn_failed` chiuso, riscritto senza `continue_text` e con l'ora della chiusura. */
     @SerialName("settled_at") val settledAt: Long? = null,
+    /** Contratto 1.193, `attention_reminder` di una scheda urgente (mai quiet): il motivo e la riga semplice. */
+    val urgent: Boolean = false, val urgency: Urgency? = null,
 ) {
     /** Titolo e corpo per notifiche e schermata di blocco (contratto 1.56), senza emoji né simboli di stato (Franz, 22/10). */
     val shareTitle: String get() = it.pixelbox.cmwatch.rules.Emoji.strip(preview?.title ?: title)
@@ -1571,6 +1578,8 @@ const val LEGACY_HANDOFF = "/fable-director:handoff --here"
     val blocking: Boolean? = null,
     /** Contratto 1.182: gli altri compiti compresi nell'ok della carta; null quando non ce ne sono. */
     val also: List<@Serializable(with = AlsoSerializer::class) ApprovalAlso>? = null,
+    /** Contratto 1.193: la scheda è urgente, solo su ok e scelte; assente = no. */
+    val urgency: Urgency? = null,
 )
 @Serializable data class WaitDecision(val key: String = "", val title: String? = null, val cause: String? = null, val where: String? = null, val weight: Double? = null, val unblocks: List<String>? = null, val note: String? = null, val since: Long? = null)
 @Serializable data class WaitTest(val id: Long = 0, val build: String = "", val dove: String? = null, val fai: String = "", val atteso: String = "", val state: String = "todo", val text: String? = null, val at: Long? = null)

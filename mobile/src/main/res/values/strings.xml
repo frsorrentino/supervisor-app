@@ -2307,6 +2307,22 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="per_te_group_open">apri</string>
     <string name="per_te_group_this">questa</string>
     <!-- app-per-te-ordine-23-11: in alto le carte che bloccano un lavoro; i gruppi chiusi dicono quante voci hanno. -->
+    <!-- app-schede-urgenti-28-12 (contratto 1.193): la fascia «Urgente» in cima a «Per te» e il suo avviso. -->
+    <string name="urgent_title">Urgente</string>
+    <string name="urgent_falla">Falla aperta</string>
+    <string name="urgent_fermo">Sito o servizio fermo</string>
+    <string name="urgent_scadenza">Scade oggi</string>
+    <string name="urgent_details">Dettagli</string>
+    <plurals name="urgent_open_min"><item quantity="one">aperta da %d minuto</item><item quantity="other">aperta da %d minuti</item></plurals>
+    <plurals name="urgent_open_h"><item quantity="one">aperta da %d ora</item><item quantity="other">aperta da %d ore</item></plurals>
+    <plurals name="urgent_open_g"><item quantity="one">aperta da %d giorno</item><item quantity="other">aperta da %d giorni</item></plurals>
+    <string name="urgent_advice">Consiglio: %1$s</string>
+    <string name="urgent_approve">approva</string>
+    <string name="urgent_reject">non approvare</string>
+    <string name="urgent_undo_yes">si può annullare</string>
+    <string name="urgent_undo_partly">si annulla in parte</string>
+    <string name="urgent_undo_no">non si annulla</string>
+    <string name="notif_urgent">Urgente: %1$s</string>
     <string name="per_te_blocking">Bloccano un lavoro</string>
     <plurals name="per_te_group_n">
         <item quantity="one">1 voce</item>

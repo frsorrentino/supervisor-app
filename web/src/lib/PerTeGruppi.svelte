@@ -9,6 +9,7 @@
   import { age } from './tiAspetta'
   import { t } from './t'
   import Voce from './Voce.svelte'
+  import Urgente from './Urgente.svelte'
   // Dalla master per sessione (app-riall-2-viste-16-11, direzione A scelta da Franz il 16/11; mockup a-master e a-largo in
   // docs/mockup/2026-11-16-chiarezza): le stesse voci e gli stessi tasti di «Per te» nella sessione, un gruppo per sessione. Il titolo
   // del gruppo porta alla sessione; sullo schermo largo il gruppo della sessione aperta accanto è acceso («questa»). In fondo le voci
@@ -75,7 +76,9 @@
     testid="voce-{v.key}" onOpen={() => open(v)} onMain={() => act(v)} onPick={(p) => act(v, p)} />
 {/snippet}
 
-{#if groups.length || shown.length}
+<!-- app-schede-urgenti-28-12: le urgenti in una scheda loro, sopra; senza urgenti qui non c'è niente. -->
+{#if split.urgent.length}<Urgente items={split.urgent} {now} {act} {open} gap={!!(split.top.length || split.groups.length || shown.length)} />{/if}
+{#if split.top.length || split.groups.length || shown.length}
   <div class="pg" bind:this={box} data-testid="per-te-gruppi">
     {#if split.top.length}
       <div class="grp top" data-testid="per-te-bloccanti">

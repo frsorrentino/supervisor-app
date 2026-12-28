@@ -1,0 +1,22 @@
+{
+  "openFor": [
+    {"name": "sotto il minuto è 1 minuto", "s": 20, "n": 1, "unit": "min"},
+    {"name": "44 minuti", "s": 2640, "n": 44, "unit": "min"},
+    {"name": "un'ora", "s": 3600, "n": 1, "unit": "h"},
+    {"name": "30 ore restano ore, non «1 giorno»", "s": 108000, "n": 30, "unit": "h"},
+    {"name": "da due giorni in poi i giorni", "s": 172800, "n": 2, "unit": "g"},
+    {"name": "un orologio avanti non dà tempi negativi", "s": -50, "n": 1, "unit": "min"}
+  ],
+  "undo": [
+    {"name": "approvare, si annulla", "approve": true, "undo": "si", "out": "si"},
+    {"name": "approvare, in parte", "approve": true, "undo": "in-parte", "out": "in-parte"},
+    {"name": "approvare, non si annulla: si dice", "approve": true, "undo": "no", "out": "no"},
+    {"name": "un'opzione consigliata porta anche lei l'annullo", "option": "B", "undo": "si", "out": "si"},
+    {"name": "non approvare: niente da annullare", "approve": false, "undo": "si", "out": null},
+    {"name": "senza consiglio niente", "undo": "si", "out": null},
+    {"name": "un valore che l'app non conosce non si mostra", "approve": true, "undo": "boh", "out": null}
+  ],
+  "reason": [
+    {"in": "falla", "out": "falla"}, {"in": "fermo", "out": "fermo"}, {"in": "scadenza", "out": "scadenza"}, {"in": "nuovo-motivo", "out": "altro"}
+  ]
+}

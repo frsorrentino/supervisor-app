@@ -12,6 +12,8 @@
   import { stackEdges } from './animazioni'
   import Blocco from './Blocco.svelte'
   import Voce from './Voce.svelte'
+  import Urgente from './Urgente.svelte'
+  import { splitUrgent } from './urgenti'
   // «Per te» in cima alla chat di una sessione (app-formato-unico-12-11, Franz 12/11 07:29: formato A e blocchi B): una voce per
   // tutto ciò che aspetta la persona in questa sessione, nell'ordine Ti aspetta, Decidi, Prova. Ridotto è una riga con la
   // prima voce e il suo tasto; aperto, l'elenco, ogni voce col tasto principale. Il tocco su una voce apre la sua scheda: quella di
@@ -40,6 +42,8 @@
   $effect(() => { void session; void sig; read() })
   // Le voci a cui è già partita la risposta, da qui o da un'altra vista: l'insieme è uno solo (attese.svelte.ts).
   const items = $derived(voci(given ?? waits, session).filter(v => !store.answered.has(v.key)))
+  // app-schede-urgenti-28-12: le urgenti per prime, nella loro fascia; le altre sotto, come prima.
+  const parts = $derived(splitUrgent(items))
   $effect(() => { const n = items.length; untrack(() => onCount?.(n)) })
   $effect(() => () => untrack(() => onCount?.(0)))
   // app-riquadri-chiusi-16-11: chiuso è una pillola; si apre da solo quando c'è una voce che aspetta la persona, e chiuso a mano resta chiuso finché non ne arriva una nuova. Lo stato resta per sessione.
@@ -52,18 +56,20 @@
 
   const openOf = (v: Item) => onOpenWait(v.key)
   // La riga e il suo tasto, gli stessi di Dalla master (voceRow.ts).
-  const act = (v: Item, p?: Scelta) => actVoce(run, v, { open: openOf, reread: read, onAnswered }, p)
+  const act = (v: Item, p?: Scelta) => void actVoce(run, v, { open: openOf, reread: read, onAnswered }, p)
 </script>
 
 {#if bare}
   {#if items.length && onMaster}<button class="also first" data-testid="per-te-in-master" onclick={() => onMaster(session)}>{t.perTeAlsoMaster}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>{/if}
-  {#each items as v (v.key)}
+  {#if parts.urgent.length}<Urgente items={parts.urgent} {now} {act} open={openOf} flat />{/if}
+  {#each parts.rest as v (v.key)}
     <div><Voce group={v.group} title={v.title} sub={subOf(v)} ago={agoOf(v, now)} silence={silenceOf(v, now)} advice={adviceText(v.advice)} main={mainLabelOf(v)} rec={!!v.main?.recommended} tap={!!v.main?.tap} wait={v.wait} picks={v.picks} testid="voce-{v.key}" onOpen={() => openOf(v)} onMain={() => void act(v)} onPick={(p) => void act(v, p)} /></div>
   {/each}
 {:else if items.length}{@const top = items[0]}
   <Blocco pill stack={stackEdges(items.length)} fan={items.slice(1, 3).map((x) => x.title)} icon="hand" title={t.forYou} n={items.length} first={top.title} hint={t.perTeHint} open={wide ? here : open} amber testid="chat-per-te" onToggle={tap}>
     {#if onMaster && !wide}<button class="also" data-testid="per-te-in-master" onclick={() => onMaster(session)}>{t.perTeAlsoMaster}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>{/if}
-    {#each items as v, i (v.key)}
+    {#if parts.urgent.length}<Urgente items={parts.urgent} {now} {act} open={openOf} flat />{/if}
+    {#each parts.rest as v, i (v.key)}
       <div use:cala={i}><Voce group={v.group} title={v.title} sub={subOf(v)} ago={agoOf(v, now)} silence={silenceOf(v, now)} advice={adviceText(v.advice)} main={mainLabelOf(v)} rec={!!v.main?.recommended} tap={!!v.main?.tap} wait={v.wait} picks={v.picks} testid="voce-{v.key}" onOpen={() => openOf(v)} onMain={() => void act(v)} onPick={(p) => void act(v, p)} /></div>
     {/each}
   </Blocco>

@@ -726,11 +726,31 @@ const deployCard = (now: number): WaitItem => ({
   description: null, card_id: 'w00000000e5', state: 'open', answered: null,
 })
 
+/**
+ * app-schede-urgenti-28-12 (contratto 1.193): la scheda urgente della demo, inventata: una falla aperta di storefront da 20 ore. La stessa
+ * di FakeTransport.kt.
+ */
+const urgentCard = (now: number): WaitItem => ({
+  id: 'w00000000f6', type: 'carta', kind: 'ok', label: 'decide', label_text: en ? 'Decide' : 'Decidi', session: 'storefront', task: 'demo-order-pages',
+  title: en ? 'Order pages: open hole' : 'Pagine degli ordini: falla aperta',
+  text: en ? 'Do I close the order pages to whoever is not signed in?' : 'Chiudo le pagine degli ordini a chi non è entrato?',
+  options: null, at: now - 72600, card: { what: en ? 'the check on the order pages' : 'il controllo sulle pagine degli ordini', where: en ? "storefront's site" : 'il sito di storefront', undo: 'si', undo_how: en ? 'the pages of before come back' : 'tornano le pagine di prima', deploy: false },
+  link: '#/attesa/w00000000f6', answer: { op: 'approve', arg: 'demo-order-pages' }, blocking: true,
+  urgency: { reason: 'falla', meanwhile: en ? 'Anyone can read the orders, without signing in' : 'Chiunque può leggere gli ordini, senza entrare', at: now - 72600 },
+  advice: { text: en ? 'Yes: the fix is ready and tried on staging.' : 'Sì: la correzione è pronta e provata in staging.', option: null, approve: true },
+  actions: [
+    { label: en ? 'Approve' : 'Approva', style: 'primary', recommended: true, cmd: { op: 'approve', session: null, arg: 'demo-order-pages', text: 'ok' } },
+    { label: en ? 'Close without ok' : 'Chiudi senza ok', style: 'secondary', cmd: { op: 'approval_close', session: null, arg: 'demo-order-pages' }, text_field: 'text' },
+  ],
+  description: null, card_id: 'w00000000f6', state: 'open', answered: null,
+})
+
 // Contratto 1.163 (app-standby-per-te-26-11): ogni voce di un compito (ok, scelta, pausa, prova) finisce con «Stand by», come la manda il relay.
 const withStandby = (items: WaitItem[]): WaitItem[] => items.map(w => (w.task && w.actions && ['ok', 'choice', 'pausa', 'prova'].includes(w.kind)
   ? { ...w, actions: [...w.actions, { label: 'Stand by', style: 'secondary' as const, cmd: { op: 'standby', session: null, arg: w.task, on: true } }] } : w))
 
 export const waitsDemo = (now: number): WaitItem[] => withStandby([
+  urgentCard(now),
   cartChoice(now),
   cartProva(now),
   deployCard(now),

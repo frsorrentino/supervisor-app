@@ -134,6 +134,8 @@ fun SummaryList(
      * (anche i risultati da guardare) e l'aperto o chiuso li tiene l'Activity, che ha le voci per tutte le viste.
      */
     perTeRows: Int = 0, perTeOpen: androidx.compose.runtime.MutableState<Boolean>? = null,
+    /** app-schede-urgenti-28-12: c'è un'urgente non ancora vista: Bacheca si mostra aperta, senza cambiare l'ordine salvato. */
+    urgentFold: UrgentFold? = null,
     /** app-riall-3-doppioni-16-11: le righe di «Per te» di ogni sessione, per la chip sulla sua scheda; null senza la lista unica. */
     perTeBySession: Map<String, Int>? = null,
     /** Cosa è aperto, tenuto dall'Activity perché resti quando la lista si rifà (app-frecce-plancia-tablet-07-11). */
@@ -335,6 +337,9 @@ fun SummaryList(
         sentOrder.send(full); saveOrder?.invoke(full)
     }
     val f = folds ?: remember { HomeFolds(HomeFolds.cardOf(initiallyOpen)) }
+    // Bacheca aperta da un'urgente resta aperta anche dopo la risposta: se no si richiuderebbe sotto il dito.
+    var urgentHeld by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(urgentFold?.open) { if (urgentFold?.open == true) urgentHeld = true }
     var openWork by rememberSaveable { mutableStateOf<String?>(null) }
     // Sezioni richiudibili (Franz, 08/10 12:30): restano come le hai lasciate anche alla prossima apertura. File nuovo col
     // riordino (app-home-riordino-29-10): Utilizzo parte chiusa anche per chi l'aveva aperta, come nella web.
@@ -1295,7 +1300,12 @@ fun SummaryList(
             }
             if (k == "lavori") renderLavori()
         }
-        val shownCats = if (catDrag) it.pixelbox.cmwatch.rules.HomeCats.catOrder(cats, dragOrder.orEmpty()) else cats
+        val shownCats = it.pixelbox.cmwatch.rules.Urgenti.withUrgent(if (catDrag) it.pixelbox.cmwatch.rules.HomeCats.catOrder(cats, dragOrder.orEmpty()) else cats, urgentFold?.open == true || urgentHeld)
+        fun tapCat(id: String) {
+            val forced = id == "you" && (urgentFold?.open == true || urgentHeld)
+            if (forced) { urgentFold?.takeIf { it.open }?.shut?.invoke(); urgentHeld = false }
+            if (!forced || catsNow.any { c -> c.id == id && c.open }) setCats(it.pixelbox.cmwatch.rules.HomeCats.toggle(catsNow, id))
+        }
         fun moveCatTo(i: Int, to: Int) = setCats(it.pixelbox.cmwatch.rules.HomeCats.moveCat(cats, i, to))
         // Una colonna della plancia (Home.svelte con `part`): le voci in cima di questa categoria, poi le sue sezioni.
         if (parts != null) parts.forEach { part ->
@@ -1324,11 +1334,11 @@ fun SummaryList(
         item(key = "top-edge") { Box(Modifier.animateItem()) { TopEdge(false, false, sectionDrag(edge)) } }
         shownCats.forEachIndexed { ci, c ->
             val catZone = sectionDrag("cat:${c.id}")
-            if (c.open) item(key = "cat-${c.id}") { Box(movingIn("cat:${c.id}")()) { if (catHas[c.id] == true) CatLabel(c.id, catZone.catMoveActions(catName(c.id), ci, shownCats.size, ::moveCatTo), amber = c.id == "you" && catBits(c.id).second, divider = true) { if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) setCats(it.pixelbox.cmwatch.rules.HomeCats.toggle(catsNow, c.id)) } } }
+            if (c.open) item(key = "cat-${c.id}") { Box(movingIn("cat:${c.id}")()) { if (catHas[c.id] == true) CatLabel(c.id, catZone.catMoveActions(catName(c.id), ci, shownCats.size, ::moveCatTo), amber = c.id == "you" && catBits(c.id).second, divider = true) { if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) tapCat(c.id) } } }
             else item(key = "cat-${c.id}") {
                 Box(movingIn("cat:${c.id}")()) {
                     val (bits, amber) = catBits(c.id)
-                    CatLabel(c.id, catZone.catMoveActions(catName(c.id), ci, shownCats.size, ::moveCatTo), amber = amber, divider = true, bits = bits){ if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) setCats(it.pixelbox.cmwatch.rules.HomeCats.toggle(catsNow, c.id)) }
+                    CatLabel(c.id, catZone.catMoveActions(catName(c.id), ci, shownCats.size, ::moveCatTo), amber = amber, divider = true, bits = bits){ if (!it.pixelbox.cmwatch.rules.Leave.settling(System.currentTimeMillis())) tapCat(c.id) }
                 }
             }
             if (!c.open) return@forEachIndexed

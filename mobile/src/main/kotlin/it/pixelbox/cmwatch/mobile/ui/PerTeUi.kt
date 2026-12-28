@@ -354,7 +354,10 @@ fun PerTeBlock(
         }
         // app-va-dopo-animazione-28-11 (video di Franz del 28/11 21:58): ogni riga con la sua chiave, così lo stato del tasto (il cerchio
         // verde e la spunta) resta della sua voce; senza, uscita la riga, la spunta passava alla riga sotto.
-        items.forEachIndexed { i, v -> androidx.compose.runtime.key(v.key) {
+        // app-schede-urgenti-28-12: le urgenti per prime, nella loro fascia; le altre sotto, come prima.
+        val (urgent, rest) = items.partition { v -> v.wait.urgency != null }
+        if (urgent.isNotEmpty()) { HorizontalDivider(color = V3.Line); UrgentCards(urgent.map { v -> PerTe.Bloccante(null, v) }, now, onOpen, onMain, flat = true) }
+        rest.forEachIndexed { i, v -> androidx.compose.runtime.key(v.key) {
             Column(Modifier.stackDrop(i)) {
                 HorizontalDivider(color = V3.Line)
                 VoceItem(v, now, onOpen, onMain)
@@ -380,9 +383,15 @@ fun PerTeRows(items: List<PerTe.Voce>, now: Long, onOpen: (PerTe.Voce) -> Unit, 
             Text(stringResource(R.string.per_te_also_master), style = V3.Small.copy(fontSize = 13.sp, color = V3.Tx2), maxLines = 1, softWrap = false)
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = V3.Tx2, modifier = Modifier.size(16.dp))
         }
-        items.forEachIndexed { i, v -> androidx.compose.runtime.key(v.key) {
-            Column(Modifier.tendinaRow(first + i)) {
-                if (i > 0 || onMaster != null) HorizontalDivider(color = V3.Line)
+        val (urgent, rest) = items.partition { v -> v.wait.urgency != null }
+        if (urgent.isNotEmpty()) Column(Modifier.tendinaRow(first)) {
+            if (onMaster != null) HorizontalDivider(color = V3.Line)
+            UrgentCards(urgent.map { v -> PerTe.Bloccante(null, v) }, now, onOpen, onMain, flat = true)
+        }
+        val from = first + if (urgent.isEmpty()) 0 else 1
+        rest.forEachIndexed { i, v -> androidx.compose.runtime.key(v.key) {
+            Column(Modifier.tendinaRow(from + i)) {
+                if (from + i > 0) HorizontalDivider(color = V3.Line)
                 VoceItem(v, now, onOpen, onMain)
             }
         } }
@@ -470,6 +479,10 @@ fun PerTeGroupsBody(
         saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>({ it.toList() }, { androidx.compose.runtime.mutableStateListOf(*it.toTypedArray()) }),
     ) { androidx.compose.runtime.mutableStateListOf<String>().apply { if (standbyOpen) add(STANDBY_KEY) } }
     val shape = RoundedCornerShape(16.dp)
+    // app-schede-urgenti-28-12 (contratto 1.193): le urgenti in una scheda loro, sopra; senza urgenti qui non c'è niente.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (order.urgent.isNotEmpty()) UrgentCards(order.urgent, now, onOpen, onMain)
+    if (order.top.isNotEmpty() || order.groups.isNotEmpty() || standby.isNotEmpty())
     Column(Modifier.fillMaxWidth().clip(shape).background(V3.S1).border(1.dp, V3.Line, shape).testTag("per-te-gruppi")) {
         if (order.top.isNotEmpty()) {
             Row(
@@ -563,6 +576,7 @@ fun PerTeGroupsBody(
                 }
             }
         }
+    }
     }
 }
 

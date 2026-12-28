@@ -119,7 +119,7 @@ describe('Per te in ordine', () => {
   })
   it('un relay prima della 1.160: niente in alto, tutto nei gruppi', () => {
     const groups = groupsOf([w('a1', 'albo', 100), w('s1', 'shop', 300)])
-    expect(splitBlocking(groups)).toEqual({ top: [], groups })
+    expect(splitBlocking(groups)).toEqual({ urgent: [], top: [], groups })
   })
 })
 

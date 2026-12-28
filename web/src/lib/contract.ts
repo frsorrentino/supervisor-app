@@ -749,7 +749,11 @@ export type WaitItem = {
   also?: (string | { task: string; short?: string | null; title?: string | null })[] | null
   /** Contratto 1.149: il consiglio di chi chiede, su una carta ok o choice; null sulle carte nate prima e sulle altre voci. */
   advice?: WaitAdvice | null
+  /** Contratto 1.193: la scheda è urgente, solo su ok e scelte; assente = no. */
+  urgency?: Urgency | null
 }
+/** Contratto 1.193: `reason` falla, fermo o scadenza; `meanwhile` cosa succede intanto, in parole semplici (al più 90 caratteri); `at` quando è stata segnata. */
+export type Urgency = { reason: string; meanwhile: string; at: number }
 export type WaitAction = { label: string; style: 'primary' | 'option' | 'secondary'; cmd: Record<string, unknown> & { op: string; session?: string | null; arg?: string | null }; text_field?: string | null; recommended?: boolean }
 export type WaitsPage = { at: number; items: WaitItem[]; rev?: string | null }
 

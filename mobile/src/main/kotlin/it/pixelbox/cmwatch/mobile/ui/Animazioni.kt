@@ -283,7 +283,7 @@ internal fun RollNumber(value: String, roll: Boolean, onChange: Boolean = false,
 }
 
 /** Il colore del tasto «tieni premuto» (app-tieni-premuto-28-11): rosso per chiudere, il colore del testo, l'ambra dei tasti principali, un tonale grigio. */
-internal enum class HoldTone { RED, INK, AMBER, GREY }
+internal enum class HoldTone { RED, INK, AMBER, GREY, /** L'ambra piena: il primo tasto di una scheda urgente (app-schede-urgenti-28-12). */ FULL }
 
 /** La forma del tasto: la pillola da 52 larga quanto il posto, un tasto della carta, il tasto di una riga. */
 internal enum class HoldForm { PILL, KEY, MINI }
@@ -406,10 +406,10 @@ internal fun HoldButton(
     val labelA = if (still) (if (done) 0f else 1f) else labelA0
     val checkA = if (still) (if (done) 1f else 0f) else checkA0
     val draw = if (still) (if (done) 1f else 0f) else draw0
-    val fg = when (tone) { HoldTone.RED -> V3.Red; HoldTone.INK -> V3.Tx; HoldTone.AMBER -> V3.Wait; HoldTone.GREY -> V3.Tx }
+    val fg = when (tone) { HoldTone.RED -> V3.Red; HoldTone.INK -> V3.Tx; HoldTone.AMBER -> V3.Wait; HoldTone.GREY -> V3.Tx; HoldTone.FULL -> V3.Bg }
     val fillTone = when (tone) { HoldTone.RED -> V3.Red; HoldTone.AMBER -> V3.Wait; else -> V3.Tx }
-    val bg = when (tone) { HoldTone.AMBER -> V3.Wait.copy(alpha = 0.12f); HoldTone.GREY -> V3.S3; else -> V3.S2 }
-    val rim: Color? = when (tone) { HoldTone.AMBER -> V3.Wait.copy(alpha = 0.5f); HoldTone.GREY -> null; else -> V3.Line }
+    val bg = when (tone) { HoldTone.AMBER -> V3.Wait.copy(alpha = 0.12f); HoldTone.GREY -> V3.S3; HoldTone.FULL -> V3.Wait; else -> V3.S2 }
+    val rim: Color? = when (tone) { HoldTone.AMBER -> V3.Wait.copy(alpha = 0.5f); HoldTone.GREY, HoldTone.FULL -> null; else -> V3.Line }
     val good = V3.Good
     val ink = V3.Bg
     val pad = when (form) { HoldForm.PILL -> 20.dp; HoldForm.KEY -> 16.dp; HoldForm.MINI -> 14.dp }

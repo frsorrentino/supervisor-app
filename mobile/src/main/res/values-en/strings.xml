@@ -2245,6 +2245,21 @@ It starts at your last message to the master.</string>
     <string name="per_te_no_session">No session</string>
     <string name="per_te_group_open">open</string>
     <string name="per_te_group_this">this one</string>
+    <string name="urgent_title">Urgent</string>
+    <string name="urgent_falla">Open security hole</string>
+    <string name="urgent_fermo">Site or service down</string>
+    <string name="urgent_scadenza">Due today</string>
+    <string name="urgent_details">Details</string>
+    <plurals name="urgent_open_min"><item quantity="one">open for %d minute</item><item quantity="other">open for %d minutes</item></plurals>
+    <plurals name="urgent_open_h"><item quantity="one">open for %d hour</item><item quantity="other">open for %d hours</item></plurals>
+    <plurals name="urgent_open_g"><item quantity="one">open for %d day</item><item quantity="other">open for %d days</item></plurals>
+    <string name="urgent_advice">Advice: %1$s</string>
+    <string name="urgent_approve">approve</string>
+    <string name="urgent_reject">don\'t approve</string>
+    <string name="urgent_undo_yes">it can be undone</string>
+    <string name="urgent_undo_partly">it can be undone in part</string>
+    <string name="urgent_undo_no">it cannot be undone</string>
+    <string name="notif_urgent">Urgent: %1$s</string>
     <string name="per_te_blocking">Holding up work</string>
     <plurals name="per_te_group_n">
         <item quantity="one">1 item</item>

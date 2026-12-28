@@ -130,7 +130,8 @@ object PerTe {
         return out.sortedWith(byOrder)
     }
 
-    private val byOrder = compareBy<Voce> { it.group.ordinal }.thenBy { it.since }
+    /** app-schede-urgenti-28-12: le urgenti per prime, dalla più vecchia. */
+    private val byOrder = compareBy<Voce> { it.wait.urgency == null }.thenBy { it.group.ordinal }.thenBy { it.since }
 
     /** Un gruppo di Dalla master: le voci di una sessione, o quelle senza sessione (`session` null). */
     data class Gruppo(val session: String?, val voci: List<Voce>)
@@ -139,13 +140,17 @@ object PerTe {
      * Per te in ordine (app-per-te-ordine-23-11, Franz 23/11 19:00 e 19:01; contratto 1.160): in alto, aperte, le carte che bloccano
      * un compito in corso (`blocking`), dalla più vecchia, ognuna con la sua sessione; sotto i gruppi per sessione col resto (pause,
      * domande), chiusi di base. Un gruppo che resta senza voci non c'è. La stessa regola di splitBlocking in perTe.ts.
+     * app-schede-urgenti-28-12 (contratto 1.193): sopra tutte le urgenti ([Ordine.urgent]), dalla più vecchia; una che blocca anche un
+     * lavoro sta solo lì.
      */
     data class Bloccante(val session: String?, val voce: Voce)
-    data class Ordine(val top: List<Bloccante>, val groups: List<Gruppo>)
+    data class Ordine(val top: List<Bloccante>, val groups: List<Gruppo>, val urgent: List<Bloccante> = emptyList())
     fun splitBlocking(groups: List<Gruppo>): Ordine {
-        val top = groups.flatMap { g -> g.voci.filter { v -> v.wait.blocking == true }.map { v -> Bloccante(g.session, v) } }.sortedBy { it.voce.since }
-        val rest = groups.mapNotNull { g -> g.voci.filter { v -> v.wait.blocking != true }.takeIf { it.isNotEmpty() }?.let { Gruppo(g.session, it) } }
-        return Ordine(top, rest)
+        fun pick(on: (Voce) -> Boolean) = groups.flatMap { g -> g.voci.filter(on).map { v -> Bloccante(g.session, v) } }.sortedBy { it.voce.since }
+        val urgent = pick { v -> v.wait.urgency != null }
+        val top = pick { v -> v.wait.urgency == null && v.wait.blocking == true }
+        val rest = groups.mapNotNull { g -> g.voci.filter { v -> v.wait.urgency == null && v.wait.blocking != true }.takeIf { it.isNotEmpty() }?.let { Gruppo(g.session, it) } }
+        return Ordine(top, rest, urgent)
     }
 
     /**
