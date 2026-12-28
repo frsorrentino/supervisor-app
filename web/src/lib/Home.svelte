@@ -32,6 +32,7 @@
   import PluginsSection from './PluginsSection.svelte'
   import type { FdRuns, KpiData, PluginsPage, Subagents } from './contract'
   import { day as kpiDay, dayFigures, HANDOFF, boardFold, boardMatch, boardShown, boardTap, head as kpiHead, serveHead, resultsOf, hourly, midnight, outcomes as kpiOutcomes, split as kpiSplit, todayShare, turnsOf, waitingSince } from './kpi'
+  import { going, sessione } from './insieme'
   import LavoriBrevi from './LavoriBrevi.svelte'
   import { head as worksHead } from './lavoriAree'
   import { daQuando } from './lavoriTesti'
@@ -1132,7 +1133,8 @@
     <!-- Gli ok ai compiti senza una sessione aperta (Franz 02/11 23:57): in cima ai lavori, con la loro card ambra. -->
     <!-- Franz 16/12: tornano qui da «Serve te», salvo quelli che «Per te» elenca già. -->
     {#each looseShown as r, i (workKey(r, i))}{@render workCard(r, i, !primary && i === 0)}{/each}
-    {#if laterRows.length && !part}
+    <!-- Anche nelle colonne del PC (app-lavori-insieme-28-12): la pagina Lavori non le elenca più, senza questa riga lì non si vedrebbero. -->
+    {#if laterRows.length}
       <button class="all later" aria-expanded={laterOpen} onclick={() => (laterOpen = !laterOpen)}><span class="wic"></span><span class="otext"><b>{t.lavoriLater(laterRows.length)}</b></span>
         <span class="ms tog">{laterOpen ? 'expand_less' : 'expand_more'}</span></button>
       {#if laterOpen}{#each laterRows as r, i (workKey(r, i))}{@render workCard(r, i, false)}{/each}{/if}
@@ -1713,7 +1715,7 @@
           {#if pv && !pvHere}
             <section class="kg ksec" data-testid="k-verifica"><h4>{t.kVerify}</h4><div class="ktk"><b>{pvTitle}</b></div><StepBar steps={pv} /></section>
           {/if}
-          {#if works && s.works_rev}<LavoriBrevi run={works.run} session={s.name} rev={s.works_rev} {now} onOpen={(a) => works.open(s.name, a)} />{/if}
+          {#if works && s.works_rev}<LavoriBrevi run={works.run} session={s.name} rev={s.works_rev} {now} still={!going(sessione(s, now))} onOpen={(a) => works.open(s.name, a)} />{/if}
           {#if kn || waitsHere || kRest.length || (!unified && sessionTodo && (todo[s.name]?.d || todo[s.name]?.v))}
             <section class="kg ksec you" data-testid="k-prossimo"><h4>{t.kYourTurn}</h4>
               {#if kn}<div class="kline strong"><LongText text={kn} /></div>{/if}

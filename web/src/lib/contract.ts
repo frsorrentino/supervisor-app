@@ -169,9 +169,18 @@ export type WorkWaits = { on?: string | null; who?: string | null; until?: numbe
 export type Work = {
   id: string; area?: string | null; short: string; text?: string | null; state: 'done' | 'now' | 'queued' | 'waiting' | 'failed' | string
   place?: number | null; at?: number | null; since?: number | null; waits?: WorkWaits | null; files?: WorkFile[] | null; chat_at?: number | null
+  /** Contratto 1.188: da quando gira il controllo del lavoro (epoch s), e true se è nella coda della notte; assenti se non valgono. */
+  checking?: number | null; night?: boolean | null
 }
 export type WorkCounts = { done: number; now: number; queued: number; waiting: number; failed: number }
 export type WorksPage = { at: number; session: string; counts: WorkCounts; areas?: (WorkCounts & { name: string })[] | null; works: Work[]; files_total?: number | null; more?: boolean | null }
+/**
+ * Contratto 1.188, op `works_all` (app-lavori-insieme-28-12): una risposta per tutte le sessioni con un lavoro aperto o chiuso oggi; di ognuna
+ * i soli aperti e quelli chiusi oggi. `name` = come si chiama in `sessions[]` dello stato, `session` il nome del registro. `cover` = il file dell'ultimo lavoro finito che ha un'immagine; `yesterday` = i finiti di ieri. `session`
+ * può essere di una sessione chiusa o di un altro host. Si rilegge quando cambia `works_all_rev` dello stato, non la `rev` di qui.
+ */
+export type WorksOf = { session: string; name?: string | null; works: Work[]; cover?: WorkFile | null }
+export type WorksAll = { at: number; rev?: string | null; yesterday?: number | null; more?: boolean | null; sessions: WorksOf[] }
 
 /** Contratto 1.102: `state.seguiti`, assente quando è tutto a zero. */
 export type SeguitiSummary = { rimasto: number; altrove: number; promemoria: number }
@@ -434,6 +443,8 @@ export type State = {
   published_at?: number | null
   sessions: Session[]; quota: Record<string, QuotaAccount>
   projects: Project[]; night: Night; recap: Recap
+  /** Contratto 1.188: cambia quando cambia la risposta di `works_all`; assente se il PC non l'ha letta. */
+  works_all_rev?: string | null
   ops?: string[] | null; slash?: string[] | null
   /** Contratto 1.175 (app-link-pc-09-12): gli uid dei dispositivi che sono finestre dell'app su questo PC; assente senza. */
   pc_devices?: string[] | null
@@ -540,7 +551,7 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
    *  `share_revoke` text = nome); `conversations` solo nel canale dell'ospite. */
   | 'share_create' | 'shares' | 'share_set' | 'share_revoke' | 'conversations'
   /** Contratto 1.97: arg = array JSON delle chiavi, vuoto = predefinito. */
-  | 'home_order' | 'prove' | 'prova' | 'decisioni' | 'decisione' | 'prima_raccolta' | 'prima_raccolta_azione' | 'seguiti' | 'seguiti_azione' | 'conti' | 'conti_azione' | 'feedback_consent' | 'feedback_send' | 'feedback_text' | 'feedback_app' | 'results' | 'result_seen' | 'result_note' | 'works'
+  | 'works_all' | 'home_order' | 'prove' | 'prova' | 'decisioni' | 'decisione' | 'prima_raccolta' | 'prima_raccolta_azione' | 'seguiti' | 'seguiti_azione' | 'conti' | 'conti_azione' | 'feedback_consent' | 'feedback_send' | 'feedback_text' | 'feedback_app' | 'results' | 'result_seen' | 'result_note' | 'works'
   /** Contratto 1.83: la risposta a una domanda di un server MCP; arg = id, `action` e `content`. */
   | 'elicit'
   /** Contratto 1.84: la risposta a un suggerimento della master; arg = id, `action` = accept | later | never. */

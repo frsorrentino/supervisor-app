@@ -7,7 +7,7 @@ import { lang } from './lang'
 import { decisionsDemo, waitsDemo, kpiDemo, demoSearch, pluginsDemo, primaDemo, proveDemo, resultsDemo, seguitiDemo, contiDemo, demoFavicons, subagentsDemo, fdRunsDemo, handoffsDemo, world, type World } from './demo'
 import type { DecisionsPage, PrimaRaccoltaPage, ProvePage, ResultsPage, SeguitiPage, WaitAnswered, WaitItem } from './contract'
 import { NIGHT_TARGET } from './recapAgenda'
-import { olderDemo, sessionResults, worksDemo } from './demoWorks'
+import { doneDemo, olderDemo, sessionResults, worksAllDemo, worksDemo } from './demoWorks'
 
 // La demo che risponde, porta di FakeTransport.kt (Franz, 15/10 20:36: «la demo deve rispecchiare al 100% l'app»): i
 // comandi cambiano lo stato come li cambierebbe il PC, con i testi del relay, di successo e di rifiuto. Niente rete.
@@ -324,6 +324,9 @@ export class DemoTransport implements Transport {
         }
         // Contratto 1.184 (app-lavori-per-aree-27-12): i lavori di una sessione.
         case 'works': return cmd.arg ? ok(JSON.stringify(worksDemo(cmd.arg, this.resultsPage ??= resultsDemo(this.now()), this.olderGroups, this.now()))) : ko('no session')
+        // Contratto 1.188 (app-lavori-insieme-28-12): quelli di tutte le sessioni.
+        case 'works_all': return ok(JSON.stringify(worksAllDemo(this.resultsPage ??= resultsDemo(this.now()), this.olderGroups, this.now(), this.st.works_all_rev ?? '')))
+        case 'done': return ok(JSON.stringify(doneDemo(this.resultsPage ??= resultsDemo(this.now()), this.olderGroups, this.now(), cmd.arg ?? null)))
         // Contratto 1.136: l'anteprima di una consegna della demo; le prime righe per i testi, una prima pagina disegnata per gli altri.
         case 'thumb': {
           const it = [...(this.resultsPage ??= resultsDemo(this.now())).groups, ...this.olderGroups].flatMap(g => g.items).find(i => i.id === cmd.arg)
@@ -355,7 +358,7 @@ ${it.caption ?? ''}`.trim() }))
           const left = p.groups.filter(x => x.unseen)
           p.n_unseen = left.length
           // Il visto cambia anche i lavori della sessione: `works_rev` nuovo.
-          this.set({ ...this.st, sessions: this.st.sessions.map(x => (x.name === g.session && x.works_rev ? { ...x, works_rev: `demo${left.length}${it.id}` } : x)), results: left.length ? { n_unseen: left.length, items: left.map(x => { const { caption: _c, files: _f, notes: _n, replaced: _r, ...i } = x.items[0]; return i }) } : null })
+          this.set({ ...this.st, works_all_rev: `demo${left.length}${it.id}`, sessions: this.st.sessions.map(x => (x.name === g.session && x.works_rev ? { ...x, works_rev: `demo${left.length}${it.id}` } : x)), results: left.length ? { n_unseen: left.length, items: left.map(x => { const { caption: _c, files: _f, notes: _n, replaced: _r, ...i } = x.items[0]; return i }) } : null })
           return ok('seen')
         }
         case 'seguiti_azione': {

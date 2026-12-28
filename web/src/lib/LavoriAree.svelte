@@ -3,7 +3,7 @@
   import type { CmdResult, Work, WorkFile, WorksPage } from './contract'
   import { kindOf } from './guardare'
   import { midnight } from './kpi'
-  import { covers, dated, fileIcon, filesOf, firstOpen, head, looks, marks, mine, mode, order, picsOf, rows, slots, stopOf, stops, tally, unseenArea, unseenWork, when } from './lavoriAree'
+  import { covers, dated, fileIcon, filesOf, firstOpen, head, looks, marks, mine, mode, order, picsOf, rows, segni, slots, stillN, stopOf, stops, tally, unseenArea, unseenWork, when } from './lavoriAree'
   import { reducedMotion } from './motion'
   import { t } from './t'
   import Copertina from './Copertina.svelte'
@@ -15,8 +15,10 @@
   // lavoro in corso, poi il totale, poi una casella per area con la sua ultima immagine e una linea di fermate, una per lavoro; le aree senza
   // immagini in riga, le finite in fondo. Toccata, un'area si apre a tutta larghezza e la linea diventa verticale, coi nomi. Senza aree la
   // linea è una sola, già verticale. Le regole in lavoriAree.ts, uguali sul telefono (LavoriAree.kt). Colori solo per lo stato; niente testi tagliati.
-  let { page, now, asked = null, run = null, openWork = null, onFile, onAll, onChat }: {
+  let { page, now, asked = null, run = null, openWork = null, still = false, onFile, onAll, onChat }: {
     page: WorksPage; now: number
+    /** La sessione è chiusa o non si muove da mezz'ora: i suoi lavori in corso sono fermi (app-lavori-insieme-28-12). */
+    still?: boolean
     /** L'area toccata nella scheda della lista: si apre quella. */
     asked?: string | null
     /** Per le miniature (op `thumb`); `openWork`, solo per le prove: il lavoro già aperto. */
@@ -27,7 +29,9 @@
   } = $props()
   const kind = $derived(mode(page))
   const day = $derived(midnight(now))
-  const top = $derived(head(page, 1))
+  // In alto solo un lavoro su cui si sta lavorando, o che è in verifica: uno fermo sta nella sua area, con l'anello grigio.
+  const top = $derived(head(still ? { ...page, works: page.works.filter(w => w.state !== 'now' || w.checking) } : page, 1))
+  const stop = (w: Work) => stopOf(w, still)
   const all = $derived(tally(page, null))
   const see = $derived(looks(page))
   const names = $derived((page.areas ?? []).map(a => a.name))
@@ -110,6 +114,9 @@
   const why = (w: Work) => (mine(w) || w.state !== 'waiting' ? null : [w.waits?.until && !dated(waitsFor(w), dm(w.waits.until)) ? t.worksFrom(dm(w.waits.until)) : null, waitsFor(w)].filter(Boolean).join(', ') || null)
   function under(w: Work): string | null {
     const x = when(w, day)
+    if (w.state === 'now' && w.checking) return t.worksChecking(daQuando(w.checking, now))
+    if (w.state === 'now' && still) return w.since ? t.worksStill(daQuando(w.since, now)) : t.worksStillOne
+    if (w.night && w.state === 'queued') return t.worksTonight
     return w.state === 'now' ? t.worksGoing : mine(w) ? t.worksYou : w.state === 'failed' ? t.worksFailed : w.state === 'waiting' ? why(w) : x.kind === 'time' ? hm(x.value) : x.kind === 'day' ? dm(x.value) : null
   }
   const more = (w: Work) => !!(w.text?.trim() || (mine(w) && waitsFor(w)) || w.files?.length || (w.chat_at && onChat))
@@ -117,11 +124,11 @@
   /** La linea chiusa di un'area, con le parole accanto (riga) o sotto (casella). */
   function shut(a: string, box: boolean) {
     const x = tally(page, a), say = entrano(parole(x, !box), box ? cell : W - 80), text = say.map(p => p.text).join(', ')
-    return { x, say, line: stops(x, box ? slots(cell, STEP) : slots(W - (text ? largo(text) + 8 : 0), ROW_STEP)) }
+    return { x, say, line: segni(page, a, stops(x, box ? slots(cell, STEP) : slots(W - (text ? largo(text) + 8 : 0), ROW_STEP)), still) }
   }
   /** Da quale fermata della linea parte ognuna dell'elenco; una sola per segno, l'ultima, le altre si scoprono con l'elenco. */
   function pairs(a: string, box: boolean) {
-    const line = shut(a, box).line, r = rows(page, a, older[a]), from = marks(line, [...(r.older ? ['f'] : []), ...r.works.map(stopOf)])
+    const line = shut(a, box).line, r = rows(page, a, older[a]), from = marks(line, [...(r.older ? ['f'] : []), ...r.works.map(stop)])
     const own = from.map((m, i) => (line[m] !== '-' && from.lastIndexOf(m) === i))
     const n = names.indexOf(a)
     return { shut: [...line].map((_, m) => { const i = from.lastIndexOf(m); return i >= 0 && own[i] ? `lv-s-${n}-${i}` : null }), list: from.map((_, i) => (own[i] ? `lv-s-${n}-${i}` : null)) }
@@ -140,12 +147,12 @@
 {#snippet row(w: Work, next: Work | undefined, name: string | null, big: string | null)}
   {@const on = work === w.id}
   {@const pics = picsOf(w)}
-  {@const k = stopOf(w)}
+  {@const k = stop(w)}
   {@const sub = under(w)}
   <li class="w {k}" class:g={next && stopOf(next) !== 'p'} class:u={next} data-testid="lavoro-{w.id}">
     <i class="s {k}" style:view-transition-name={name} style:view-transition-class={name ? 'lv-stop' : null}></i>
     <button class="r" type="button" disabled={!more(w)} aria-expanded={more(w) ? on : undefined} onclick={() => (work = on ? null : w.id)}>
-      <span class="n"><b>{w.short}</b>{#if sub}<small>{sub}</small>{/if}</span>
+      <span class="n"><b>{w.short}</b>{#if sub}<small>{#if w.night && w.state === 'queued'}<svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" /></svg>{/if}{sub}</small>{/if}</span>
       {#if unseenWork(w)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}
       {#if w.state === 'queued' && w.place}<span class="pn">{t.worksPlace(w.place)}</span>{/if}
       {#if !on}{#if pics.length}{#if big !== w.id}<span class="mini"><Copertina files={pics.slice(0, 3)} {run} small /></span>{/if}{:else if fileIcon(w)}{@render icon(fileIcon(w)!)}{/if}{/if}
@@ -193,7 +200,7 @@
         {#if fresh && !on}<i class="nuovo"></i>{/if}
       </button>
     {/if}
-    <button class="t" type="button" aria-expanded={on} aria-label={[a, ...quanti(s.x), fresh ? t.worksNew : ''].filter(Boolean).join(', ')} onclick={() => toggle(a)}>
+    <button class="t" type="button" aria-expanded={on} aria-label={[a, ...quanti(s.x, stillN(page, a, still)), fresh ? t.worksNew : ''].filter(Boolean).join(', ')} onclick={() => toggle(a)}>
       <span class="tn"><b style:view-transition-name={vn('n', a)} style:view-transition-class={vn('n', a) ? 'lv-n' : null}>{a}</b>{#if !box || on}{@render arrow()}{/if}{#if fresh && !on && !c.length}<i class="dot"></i>{/if}</span>
       {#if !on}<span class="ln"><Fermate line={s.line} step={box ? STEP : ROW_STEP} names={p.shut} />{#if !box && s.say.length}<span class="et">{@render say(s.say)}</span>{/if}</span>
         {#if box && s.say.length}<span class="et">{@render say(s.say)}</span>{/if}{/if}
@@ -206,8 +213,8 @@
 <div class="lv lavori-vista" class:largo={W >= 640} data-rows data-testid="lavori-aree" bind:this={lv} bind:clientWidth={width} onpointerdowncapture={skip}>
   {#if top.now}
     <button class="ora" class:img={hero.length} type="button" data-testid="lavori-ora" onclick={heroGo}>
-      {#if hero.length}<span class="oi"><Copertina files={hero} {run} big /></span>{:else}<i class="anello" aria-hidden="true"></i>{/if}
-      <span class="ot"><b>{top.now.short}</b><span class="busy">{top.now.since ? t.worksGoingSince(daQuando(top.now.since, now)) : t.worksGoing}</span></span>
+      {#if hero.length}<span class="oi"><Copertina files={hero} {run} big /></span>{:else}<i class="anello" class:v={top.now.checking} aria-hidden="true"></i>{/if}
+      <span class="ot"><b>{top.now.short}</b><span class="busy">{top.now.checking ? t.worksChecking(daQuando(top.now.checking, now)) : top.now.since ? t.worksGoingSince(daQuando(top.now.since, now)) : t.worksGoing}</span></span>
     </button>
   {/if}
   {#if top.next.length}<p class="poi" data-testid="lavori-poi">{t.worksThen} <em>{top.next[0].short}</em>{#if all.queue > 1}{' '}{t.worksOthers(all.queue - 1)}{/if}</p>{/if}
@@ -243,6 +250,8 @@
   .ora b { display: block; font: 600 24px/27px var(--display); color: var(--tx); text-wrap: balance; overflow-wrap: anywhere; }
   .ora .busy { font-size: 14.5px; line-height: 19px; }
   .anello { position: absolute; left: 16px; top: 19px; width: 17px; height: 17px; border: 2.5px solid var(--busy); border-radius: 50%; background: radial-gradient(circle, var(--busy) 0 2.7px, transparent 3.2px); }
+  .anello.v { background: none; }
+  .anello.v::after, .s.v::after { content: ''; position: absolute; left: 3.7px; top: 1.3px; width: 4px; height: 7px; border: solid var(--busy); border-width: 0 2.1px 2.1px 0; transform: rotate(42deg); }
   .img { display: flex; align-items: flex-end; min-height: 114px; overflow: hidden; background: var(--bg); box-shadow: none; }
   .img .ot { position: relative; z-index: 1; width: 54%; padding: 13px 0 13px 16px; }
   .oi { position: absolute; top: 0; bottom: 0; right: 0; width: 74%; --taglio: 60% 20%; }
@@ -291,6 +300,10 @@
   .s.m { background: var(--wait); }
   .s.p { border: 1.75px solid var(--tx3); background: var(--bg); }
   .s.c { width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border: 2.4px solid var(--busy); background: radial-gradient(circle, var(--busy) 0 2.7px, var(--bg) 3.2px); }
+  .s.h { width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border: 2.4px solid var(--tx3); background: radial-gradient(circle, var(--tx3) 0 2.7px, var(--bg) 3.2px); }
+  .s.v { width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border: 2.4px solid var(--busy); background: var(--bg); }
+  .v .n small { color: var(--busy); }
+  .luna { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; fill: var(--tx2); }
   .r { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 46px; padding: 0 0 8px; }
   .r:disabled { min-height: 34px; }
   .n { flex: 1; min-width: 0; }

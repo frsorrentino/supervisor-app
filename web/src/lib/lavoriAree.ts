@@ -46,7 +46,7 @@ export function tally(p: WorksPage, area: string | null): Tally {
  * la data del primo non si sa. `fold` = un tocco ne apre altri; falso quando quelli che mancano non sono arrivati.
  */
 export function rows(p: WorksPage, area: string | null, all = false): { older: number; from: number | null; fold: boolean; works: Work[] } {
-  const l = inArea(p, area), done = l.filter(w => w.state === 'done'), rest = l.filter(w => w.state !== 'done').sort((a, b) => LINE.indexOf(stopOf(a)) - LINE.indexOf(stopOf(b)))
+  const l = inArea(p, area), done = l.filter(w => w.state === 'done'), rest = l.filter(w => w.state !== 'done').sort((a, b) => placeOf(a) - placeOf(b))
   const missing = Math.max(0, (area == null ? p.counts.done : p.areas?.find(a => a.name === area)?.done ?? 0) - done.length)
   const can = done.length - LAST
   const closed = all || (area == null && p.works.length < FLAT_MAX) || can < 1 || can + missing < 2 ? 0 : can
@@ -104,10 +104,23 @@ export function dated(text: string | null | undefined, d: string): boolean {
   return new RegExp(`(?<!\\d)0?${day}/0?${month}(?!\\d)`).test(text ?? '')
 }
 
-/** La fermata di un lavoro: f fatto, x non riuscito, m aspetta te, c in corso, p in coda o in attesa d'altro. */
-export type Stop = 'f' | 'x' | 'm' | 'c' | 'p'
-const LINE = 'xmcp'
-export const stopOf = (w: Work): Stop => (w.state === 'done' ? 'f' : w.state === 'failed' ? 'x' : w.state === 'now' ? 'c' : mine(w) ? 'm' : 'p')
+/**
+ * La fermata di un lavoro: f fatto, x non riuscito, m aspetta te, c in corso, v in verifica (il suo controllo sta girando), h fermo (a metà, e
+ * nessuno ci lavora: `still`, lo dice la sessione), p in coda o in attesa d'altro.
+ */
+export type Stop = 'f' | 'x' | 'm' | 'c' | 'v' | 'h' | 'p'
+/** L'ordine dopo i fatti; in corso, in verifica e fermo stanno nello stesso posto. */
+const LINE = ['x', 'm', 'cvh', 'p']
+const placeOf = (w: Work) => { const k = stopOf(w); return LINE.findIndex(x => x.includes(k)) }
+export const stopOf = (w: Work, still = false): Stop => (w.state === 'done' ? 'f' : w.state === 'failed' ? 'x' : w.state === 'now' ? (w.checking ? 'v' : still ? 'h' : 'c') : mine(w) ? 'm' : 'p')
+/** Quanti dei suoi lavori in corso sono fermi. */
+export const stillN = (p: WorksPage, area: string | null, still: boolean): number => (still ? inArea(p, area).filter(w => stopOf(w, true) === 'h').length : 0)
+/** La linea di un'area coi segni veri dei suoi lavori in corso (app-lavori-insieme-28-12): `stops` li conta soltanto. */
+export function segni(p: WorksPage, area: string | null, line: string, still: boolean): string {
+  const now = inArea(p, area).filter(w => w.state === 'now')
+  let i = 0
+  return line.replace(/c/g, () => { const w = now[i++]; return w ? stopOf(w, still) : still ? 'h' : 'c' })
+}
 
 /** Quante fermate entrano in `width`, una ogni `step`: la prima e l'ultima hanno il loro raggio, l'anello di quella in corso è il più largo. */
 export const slots = (width: number, step: number): number => Math.max(0, Math.floor((width - 11) / step)) + 1

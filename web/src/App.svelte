@@ -13,7 +13,9 @@
   import { ofSession, seenByPath, withUnseen } from './lib/guardare'
   import { newResults } from './lib/sessionTabs'
   import LavoriSessione from './lib/LavoriSessione.svelte'
-  import { keepWorks } from './lib/worksStore.svelte'
+  import { keepWorks, loadWorksAll, worksAll, worksAllFailed } from './lib/worksStore.svelte'
+  import Insieme from './lib/Insieme.svelte'
+  import { going, sessione } from './lib/insieme'
   import type { MenuKind } from './lib/sessionMenu'
   import { coming, failed, media, missed, moving, pages as pageSources, texts, wholes } from './lib/mediaCache.svelte'
   import { capable, moves } from './lib/anteprimeAnimate'
@@ -1566,6 +1568,12 @@
   const worksOn = $derived(!!st.ops?.includes('works'))
   let areaOf = $state<Record<string, string | null>>({})
   function openWorks(name: string, area: string | null = null) { areaOf = { ...areaOf, [name]: area }; openPage(null); openIn(name, 'risultati') }
+  // app-lavori-insieme-28-12: la pagina «Lavori» è la vista d'insieme, se il PC ha l'op `works_all` (contratto 1.188); se no resta quella di prima.
+  // Dentro, due pagine sue: i giorni prima, e i lavori di una sessione che lo stato non elenca più.
+  const allOn = $derived(!!st.ops?.includes('works_all'))
+  let lavoriSub = $state<{ kind: 'days' } | { kind: 'session'; name: string; session: string } | null>(null)
+  $effect(() => { if (page !== 'lavori' && page !== 'guardare') lavoriSub = null })
+  $effect(() => { if (page === 'lavori' && allOn) { const r = st.works_all_rev; untrack(() => void loadWorksAll(run, r)) } })
   const resultsFresh = (name: string) => newResults(ofSession({ groups: withUnseen([], st.results?.items) }, name).groups)
   const subagentsOf = (name: string) => run(newCmd('subagents', name, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))
   const handoffsOf = (name: string) => run(newCmd('handoffs', name, null)).then(r => (r?.ok ? parseHandoffs(r.text) : null))
@@ -1636,7 +1644,7 @@
   }
   // Il gesto Indietro del telefono (PredictiveBackHandler dell'app): una pagina, una sessione o la master aperta sono un
   // passo nella cronologia del browser, così Indietro torna alla home invece di uscire dalla web app.
-  const depth = $derived((page ? 1 : 0) + (panel ? 0 : (!wide && open ? 1 : 0) + (masterOpen && !masterCol ? 1 : 0)))
+  const depth = $derived((page ? 1 : 0) + (page === 'lavori' && lavoriSub ? 1 : 0) + (panel ? 0 : (!wide && open ? 1 : 0) + (masterOpen && !masterCol ? 1 : 0)))
   // Nel pannello la sessione resta quella: chiudere una pagina torna alla sua chat, mai alla home.
   $effect(() => { if (panel && panel !== MASTER && open !== panel) open = panel; else if (panel === MASTER) { if (!masterOpen) masterOpen = true; if (open) open = null } })
   untrack(() => { if (panel) showPanel(true) })
@@ -1659,6 +1667,7 @@
     if (page === 'attesa') closeWait()
     else if (page === 'monitor') closeMonitor()
     else if (page === 'prova') closeProva()
+    else if (page === 'lavori' && lavoriSub) lavoriSub = null
     else if (page) openPage(null)
     else if (!wide && open) smooth(() => { open = null })
     else if (masterOpen && !masterCol) smooth(() => { masterOpen = false })
@@ -2156,7 +2165,7 @@
 {#snippet chatOf(name: string, inColumn: boolean, sheet = false)}
   {@const s = st.sessions.find(x => x.name === name) ?? ghost(name)}
   <!-- app-posizioni-sistema-27-11 gruppo 2: nella sessione «Risultati» e «Per te» stanno nella tendina (`bare`) e dicono i loro numeri alla riga di icone. -->
-  {#snippet resultsRow(bare: boolean, onCount: ((fresh: number, all: number) => void) | null, active: boolean, close: () => void)}{#if worksOn && bare}<LavoriSessione {run} look={quiet} session={name} rev={s.works_rev ?? null} fresh={resultsFresh(name)} summary={st.results} {active} now={st.ts} asked={areaOf[name] ?? null} {onCount}
+  {#snippet resultsRow(bare: boolean, onCount: ((fresh: number, all: number) => void) | null, active: boolean, close: () => void)}{#if worksOn && bare}<LavoriSessione {run} look={quiet} session={name} rev={s.works_rev ?? null} fresh={resultsFresh(name)} summary={st.results} {active} now={st.ts} asked={areaOf[name] ?? null} still={!going(sessione(s, st.ts))} {onCount}
     onFile={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} onAll={() => { watchSession = name; watchOpenId = null; openPage('guardare') }} onChat={(at) => { close(); void jumpAt(name, at) }} />{:else if st.ops?.includes('results')}<ResultsRow {run} session={name} summary={st.results} {bare} {onCount} onOpen={(id) => { watchSession = name; watchOpenId = id; openPage('guardare') }} />{/if}{/snippet}
   <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
@@ -2248,13 +2257,22 @@
   <MonitorView {m} {wide} onBack={closeMonitor} onStop={() => { closeMonitor(); talk(t.monitorStopDraft(m.title)) }}
     onAsk={() => { closeMonitor(); talk(t.monitorAskDraft(m.title)) }} onEditAlerts={() => { closeMonitor(); talk(t.monitorAlertsDraft(m.title)) }} />
   {:else}
-  <Page title={pageTitle[p]} v3 onBack={() => openPage(null)}>
+  <Page title={p === 'lavori' && allOn && lavoriSub ? (lavoriSub.kind === 'days' ? t.worksDays : lavoriSub.name) : pageTitle[p]} v3 onBack={() => { if (p === 'lavori' && lavoriSub) lavoriSub = null; else openPage(null) }}>
     {#if p === 'launch'}
       <Launch {st} onSession={(n, reopen) => { if (reopen) cmd(n)('reopen'); else { openPage(null); pick(n) } }}
         onLaunch={(pr, first) => { cmd(pr.name)('launch', pr.path, first || undefined); openPage(null) }}
         onNewProject={st.ops?.includes('project_new') && st.project_parents?.length ? newProject : null} />
+    {:else if p === 'lavori' && allOn && lavoriSub?.kind === 'session'}{@const x = lavoriSub}
+      <!-- I lavori di una sessione che lo stato non elenca più: la stessa vista, senza la chat. -->
+      <div class="lvpage"><LavoriSessione {run} look={quiet} session={x.session} rev={st.works_all_rev ?? null} fresh={0} summary={st.results} active still now={st.ts} onCount={null} onChat={null}
+        onFile={(id) => { watchSession = x.session; watchOpenId = id; openPage('guardare') }} onAll={() => { watchSession = x.session; watchOpenId = null; openPage('guardare') }} /></div>
+    {:else if p === 'lavori' && allOn && !lavoriSub}
+      {#if worksAll()}<Insieme page={worksAll()!} st={stShown} {now} run={quiet} onDays={() => (lavoriSub = { kind: 'days' })} onNight={() => openPage('night')} onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)}
+        onSession={(n, session) => { if (st.sessions.some(s => s.name === n)) openWorks(n); else lavoriSub = { kind: 'session', name: n, session } }} />
+      {:else if worksAllFailed()}<p class="lvnone">{t.worksFailedRead} <button type="button" onclick={() => void loadWorksAll(run, st.works_all_rev)}>{t.watchRetry}</button></p>
+      {:else}<p class="lvnone" role="status">{t.worksReading}</p>{/if}
     {:else if p === 'lavori'}
-      <Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
+      <Lavori onSpeak={(x) => toggle(x)} onWait={unified ? openWait : null} st={stShown} agenda={agenda.page} {events} {now} header="none" part={allOn ? 'days' : 'all'} kpi={kpiData} onApprove={approve} onAgendaEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
         onAddNight={() => nightDlg?.showModal()} onRemoveNight={(id) => cmd('')('night_remove', id)} onNight={() => openPage('night')} onSession={(n) => (worksOn && n !== MASTER ? openWorks(n) : (openPage(null), pick(n)))} {donePages} onLoadDay={loadDone} />
     {:else if p === 'night'}
       <NightPage model={nightModel} error={night.error} loading={night.loading} onRefresh={() => loadNight('user')}
@@ -2507,6 +2525,10 @@
 <ShrinkOffer bind:this={shrinkDlg} />
 
 <style>
+  /* La pagina «Lavori» (app-lavori-insieme-28-12): la vista di una sessione chiusa, e l'attesa della prima risposta. */
+  .lvpage { max-width: 866px; margin-inline: auto; padding: 4px 12px 28px; }
+  .lvnone { margin: 12px; color: var(--tx2); }
+  .lvnone button { min-height: 44px; padding: 0 8px; color: var(--busy); }
   /* app-ospite-12-12: il foglio della pratica chiusa dell'ospite. */
   .gsheet { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; justify-content: flex-end; }
   .gscrim { position: absolute; inset: 0; background: rgb(0 0 0 / .55); }

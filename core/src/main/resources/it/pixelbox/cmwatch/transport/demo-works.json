@@ -217,7 +217,8 @@
      "One field, with results while you type."
     ],
     "state": "queued",
-    "place": 2
+    "place": 2,
+    "night": true
    },
    {
     "id": "demo-w11",
@@ -359,6 +360,20 @@
     }
    },
    {
+    "id": "demo-w24",
+    "area": null,
+    "short": [
+     "Lettera di gennaio",
+     "January letter"
+    ],
+    "text": [
+     "Il riassunto del mese per chi è iscritto.",
+     "The month in short for the subscribers."
+    ],
+    "state": "now",
+    "since": 180000
+   },
+   {
     "id": "demo-video",
     "area": null,
     "short": [
@@ -414,7 +429,8 @@
      "The pages for those who connect to the payments."
     ],
     "state": "now",
-    "since": 10800
+    "since": 10800,
+    "checking": 90
    },
    {
     "id": "demo-w32",
@@ -459,6 +475,105 @@
     ],
     "state": "now",
     "since": 1500
+   }
+  ],
+  "stock-sync": [
+   {
+    "id": "demo-w41",
+    "area": null,
+    "short": [
+     "Giacenze ogni ora",
+     "Stock every hour"
+    ],
+    "text": [
+     "Le quantità si leggono dal magazzino una volta l'ora.",
+     "Quantities are read from the warehouse once an hour."
+    ],
+    "state": "done",
+    "ago": 10800,
+    "files": []
+   },
+   {
+    "id": "demo-w42",
+    "area": null,
+    "short": [
+     "Codici a barre doppi",
+     "Duplicate barcodes"
+    ],
+    "text": [
+     "Due prodotti con lo stesso codice si segnalano.",
+     "Two products with the same code are reported."
+    ],
+    "state": "now",
+    "since": 262800
+   }
+  ],
+  "docs-site": [
+   {
+    "id": "demo-w51",
+    "area": null,
+    "short": [
+     "Guida ai primi passi",
+     "Getting started guide"
+    ],
+    "text": [
+     "Dall'installazione al primo ordine in una pagina.",
+     "From install to first order on one page."
+    ],
+    "state": "done",
+    "ago": 14400,
+    "files": []
+   },
+   {
+    "id": "demo-w52",
+    "area": null,
+    "short": [
+     "Pagina delle versioni",
+     "Versions page"
+    ],
+    "text": [
+     "Che cosa cambia da una versione all'altra.",
+     "What changes from one version to the next."
+    ],
+    "state": "queued",
+    "place": 1
+   },
+   {
+    "id": "demo-w53",
+    "area": null,
+    "short": [
+     "Esempi da copiare",
+     "Examples to copy"
+    ],
+    "text": [
+     "Un esempio pronto per ogni chiamata.",
+     "A ready example for every call."
+    ],
+    "state": "queued",
+    "place": 2
+   }
+  ],
+  "mail-relay": [
+   {
+    "id": "demo-w61",
+    "area": null,
+    "short": [
+     "Dominio nuovo",
+     "New domain"
+    ],
+    "text": [
+     "La posta parte dal dominio nuovo.",
+     "Mail leaves from the new domain."
+    ],
+    "state": "waiting",
+    "waits": {
+     "on": "external",
+     "who": "mail-relay",
+     "text": [
+      "il fornitore attiva il dominio",
+      "the provider turns the domain on"
+     ]
+    }
    }
   ]
  },

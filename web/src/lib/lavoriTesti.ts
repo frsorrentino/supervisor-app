@@ -4,9 +4,9 @@ import { midnight } from './kpi'
 import { locale } from './lang'
 import { t } from './t'
 
-/** «10 fatti · 1 in corso · 2 in coda»: solo ciò che c'è (app-lavori-per-aree-27-12). */
-export const quanti = (x: Tally): string[] => [
-  x.done ? t.worksDone(x.done) : '', x.now ? t.worksGoingN(x.now) : '', x.mine ? t.worksYouN(x.mine) : '', x.queue ? t.worksQueue(x.queue) : '', x.failed ? t.worksFailedN(x.failed) : '',
+/** «10 fatti · 1 in corso · 2 in coda»: solo ciò che c'è (app-lavori-per-aree-27-12); `still` = quanti di quelli in corso sono fermi. */
+export const quanti = (x: Tally, still = 0): string[] => [
+  x.done ? t.worksDone(x.done) : '', x.now > still ? t.worksGoingN(x.now - still) : '', still ? t.worksStillN(still, null) : '', x.mine ? t.worksYouN(x.mine) : '', x.queue ? t.worksQueue(x.queue) : '', x.failed ? t.worksFailedN(x.failed) : '',
 ].filter(Boolean)
 
 export const ora = (s: number) => dtf(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(s * 1000))

@@ -1,0 +1,11 @@
+/* I segni di una linea di fermate, uno per lavoro (Fermate.svelte e Linea.svelte): f fatto, x non riuscito, m aspetta te, c in corso, v in
+   verifica, h fermo, p in coda. Colori solo per lo stato. Mai «box»: la chat della master colora ogni .box che contiene. */
+.segno { position: absolute; top: 50%; width: 8.5px; height: 8.5px; margin: -4.25px 0 0 -4.25px; border-radius: 50%; }
+.segno.f { background: var(--good); }
+.segno.x { background: var(--red); }
+.segno.m { background: var(--wait); }
+.segno.p { border: 1.75px solid var(--tx3); background: var(--fondo, var(--bg)); }
+.segno.c, .segno.h, .segno.v { width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border: 2.4px solid var(--giro, var(--busy)); background: radial-gradient(circle, var(--giro, var(--busy)) 0 2.4px, var(--fondo, var(--bg)) 2.9px); }
+.segno.h { --giro: var(--tx3); }
+.segno.v { background: var(--fondo, var(--bg)); }
+.segno.v::after { content: ''; position: absolute; left: 3.3px; top: 1.1px; width: 3.4px; height: 6.2px; border: solid var(--busy); border-width: 0 1.9px 1.9px 0; transform: rotate(42deg); }

@@ -308,7 +308,7 @@ export function world(now: number): World {
     task('demo-video', en ? 'Promo video' : 'Video promo', 'blog', 'session', { paused: { reason: 'Stand by', at: now - 2 * 86400, by: 'phone', waits: 'standby' } }),
   ]
   const state: State = {
-    ...base, ts: now, published_at: now, sessions: sessions.map(nowSession).map(s => (s.name in DEMO_SHARE ? { ...s, w7_share: DEMO_SHARE[s.name] } : s)).map(s => (demoHasWorks(s.name) ? { ...s, works_rev: 'demo0000' } : s)),
+    ...base, ts: now, published_at: now, works_all_rev: 'demo0000', sessions: sessions.map(nowSession).map(s => (s.name in DEMO_SHARE ? { ...s, w7_share: DEMO_SHARE[s.name] } : s)).map(s => (demoHasWorks(s.name) ? { ...s, works_rev: 'demo0000' } : s)),
     choices: base.choices ? { ...base.choices, models: base.choices.models.map(m => nowModel(m) ?? m) } : base.choices,
     // Contratto 1.75: win acceso e le tre pubblicazioni di state-2-idle, spostate su adesso come il resto.
     ...(() => { const idle = decodeState(dress(idleRaw)), di = now - idle.ts
@@ -330,7 +330,7 @@ export function world(now: number): World {
       { kind: 'turn_blocking', session: 'blog', ref: 'blog', title: stopOk.text, since: stopOk.at },
     ].sort((a, b) => a.since - b.since),
     // Contratto 1.84: suggerimenti, anteprima e chiusura salvando lo stato.
-    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'works', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'handoffs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
+    ops: [...new Set([...(base.ops ?? []), 'suggestion', 'close_preview', 'close', 'home_order', 'prima_raccolta', 'prima_raccolta_azione', 'seguiti', 'seguiti_azione', 'conti', 'conti_azione', 'results', 'result_seen', 'result_note', 'works', 'works_all', 'thumb', 'plugins', 'plugin_check', 'plugin_update', 'plugin_update_all', 'subagents', 'fd_runs', 'handoffs', 'silence', 'standby', 'root_approva', 'root_rifiuta', 'root_reg_info', 'root_registra', 'root_reg_stato', 'fav_add', 'fav_remove', 'share_create', 'shares', 'share_set', 'share_revoke'])],
     // app-root-approva-07-12: una richiesta di root in attesa, come FakeTransport.kt (demo specchio).
     root: [demoRoot(now)],
     // app-preferiti-12-12: tre preferiti e un gruppo di pratiche coi nomi della bozza (gruppo-b-foglio.png), dalla più recente.

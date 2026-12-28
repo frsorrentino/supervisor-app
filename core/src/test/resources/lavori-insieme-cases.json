@@ -1,0 +1,97 @@
+{
+ "_": "app-lavori-insieme-28-12: i casi condivisi di Insieme.kt e insieme.ts. Nomi inventati. day = l'inizio di oggi, now = adesso (epoch). Una sessione che manca da `state` è chiusa.",
+ "day": 1800000000,
+ "now": 1800040000,
+ "page": {
+  "at": 1800040000,
+  "rev": "r1",
+  "yesterday": 24,
+  "sessions": [
+   {
+    "session": "bottega",
+    "cover": {"id": "fb", "kind": "image"},
+    "works": [
+     {"id": "b1", "short": "b1", "state": "done", "files": [], "at": 1800000100},
+     {"id": "b2", "short": "b2", "state": "done", "files": [], "at": 1800005000},
+     {"id": "b3", "short": "b3", "state": "now", "files": [], "since": 1800030000},
+     {"id": "b4", "short": "b4", "state": "now", "files": [], "since": 1800039000},
+     {"id": "b5", "short": "b5", "state": "queued", "files": [], "place": 2},
+     {"id": "b6", "short": "b6", "state": "queued", "files": [], "place": 1},
+     {"id": "b7", "short": "b7", "state": "waiting", "files": [], "waits": {"on": "external", "who": "x", "until": null, "text": "la risposta"}}
+    ]
+   },
+   {
+    "session": "orto",
+    "works": [
+     {"id": "o1", "short": "o1", "state": "done", "files": [], "at": 1800009000},
+     {"id": "o2", "short": "o2", "state": "now", "files": [], "since": 1799910000},
+     {"id": "o3", "short": "o3", "state": "now", "files": [], "since": 1799500000},
+     {"id": "o4", "short": "o4", "state": "queued", "files": [], "place": 1}
+    ]
+   },
+   {
+    "session": "lab-forno", "name": "forno",
+    "cover": {"id": "ff", "kind": "image"},
+    "works": [
+     {"id": "f1", "short": "f1", "state": "failed", "files": [], "at": 1800007000},
+     {"id": "f2", "short": "f2", "state": "waiting", "files": [], "waits": {"on": "person", "who": "x", "until": null, "text": "scegli"}},
+     {"id": "f3", "short": "f3", "state": "waiting", "files": [], "waits": {"on": "person", "who": "x", "until": null, "text": "scegli"}},
+     {"id": "f4", "short": "f4", "state": "queued", "files": [], "place": 1}
+    ]
+   },
+   {"session": "vivaio", "works": [{"id": "v1", "short": "v1", "state": "now", "files": [], "since": 1799800000}]},
+   {"session": "serra", "works": [{"id": "s1", "short": "Permesso del Comune", "state": "waiting", "files": [], "waits": {"on": "external", "who": "x", "until": null, "text": "la risposta"}}]},
+   {"session": "cantina", "works": [{"id": "c1", "short": "c1", "state": "queued", "files": [], "place": 1}, {"id": "c2", "short": "c2", "state": "queued", "files": [], "place": 2}]},
+   {"session": "soffitta", "works": [{"id": "t1", "short": "t1", "state": "queued", "files": [], "place": 1}]},
+   {"session": "mulino", "works": [{"id": "m1", "short": "m1", "state": "waiting", "files": [], "waits": {"on": "person", "who": "x", "until": null, "text": "scegli"}}]},
+   {"session": "teatro", "works": [{"id": "e1", "short": "e1", "state": "done", "files": [], "at": 1800020000}]},
+   {"session": "faro", "cover": {"id": "fa", "kind": "image"}, "works": [{"id": "a1", "short": "a1", "state": "now", "files": [], "since": 1800038000, "checking": 1800039500}]}
+  ]
+ },
+ "state": {
+  "bottega": {"open": true, "busy": true, "idle": null, "note": "Leggo i prezzi"},
+  "orto": {"open": true, "busy": false, "idle": 45, "note": null},
+  "forno": {"open": true, "busy": false, "idle": 2, "note": null},
+  "soffitta": {"open": false, "busy": false, "idle": null, "note": null}
+ },
+ "standby": ["c1", "c2"],
+ "view": {
+  "live": ["bottega", "forno", "mulino", "faro", "orto"],
+  "rows": ["bottega", "forno", "faro", "mulino", "orto"],
+  "busy": ["bottega"],
+  "rest": ["vivaio", "serra", "cantina", "soffitta"],
+  "still": ["vivaio"],
+  "waits": ["serra"],
+  "ready": ["soffitta"],
+  "parked": ["cantina"],
+  "done": ["b1", "b2", "f1", "o1", "e1"],
+  "count": 4,
+  "left": 18
+ },
+ "lines": [
+  {"session": "bottega", "past": "ff", "next": "ccppp", "words": [["queue", 3]]},
+  {"session": "orto", "past": "f", "next": "hhp", "words": [["still", 2], ["queue", 1]]},
+  {"session": "forno", "past": "x", "next": "mmp", "words": [["mine", 2], ["queue", 1]]},
+  {"session": "vivaio", "past": "", "next": "h", "words": [["still", 1]]},
+  {"session": "faro", "past": "", "next": "v", "words": []}
+ ],
+ "going": [[true, true, null, true], [true, false, 29, true], [true, false, 30, false], [true, false, null, true], [false, false, null, false], [false, true, 0, false]],
+ "posti": [["ffc", 3.5, [4, 16, 32]], ["p-p", 3.5, [4, 21, 38]], ["cc", 8.5, [8, 31]], ["", 3.5, []]],
+ "lungo": [["ffc", 3.5, 39.5], ["p", 3.5, 8.25], ["", 3.5, 0]],
+ "next_fit": [
+  ["ccppppp", 200, 3.5, "ccppppp"],
+  ["ccpppppppppppppppppp", 149, 3.5, "ccpppppp-p"],
+  ["ccpppppppppppppppppp", 80, 3.5, "ccp-p"],
+  ["pp", 10, 3.5, "pp"],
+  ["mmmmmmmmmmmmm", 100, 3.5, "mmmmm-m"],
+  ["mmmmmmmmmmmmmpppp", 100, 3.5, "mm-mp-p"],
+  ["hhp", 30, 3.5, "hhp"]
+ ],
+ "past_fit": [["fffff", 80, 3.5, "fffff"], ["fffffffffffffff", 106, 3.5, "f-ffffff"], ["fxff", 20, 3.5, "f"], ["", 20, 3.5, ""]],
+ "signs": [
+  ["ffcp", ["done", "done", "now", "queued"], [], false, "ffcp"],
+  ["ffcp", ["done", "done", "now", "queued"], [], true, "ffhp"],
+  ["fccp", ["done", "now", "now", "queued"], [2], false, "fcvp"],
+  ["fccp", ["done", "now", "now", "queued"], [2], true, "fhvp"]
+ ]
+}

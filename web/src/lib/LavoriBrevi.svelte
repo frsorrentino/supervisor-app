@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import type { CmdResult, Work } from './contract'
   import { midnight } from './kpi'
-  import { mine, mode, recent, slots, stops, tally, unseenArea, unseenWork, when } from './lavoriAree'
+  import { mine, mode, recent, segni, slots, stillN, stops, tally, unseenArea, unseenWork, when } from './lavoriAree'
   import { giorno, ora, quanti } from './lavoriTesti'
   import { t } from './t'
   import { newCmd } from './transport'
@@ -11,7 +11,7 @@
   import LavoriSegno from './LavoriSegno.svelte'
   // app-lavori-per-aree-27-12, disegno 3: i lavori in breve nella scheda della lista, al posto di Prima e Risultati. Una riga per area con la
   // linea di fermate (app-lavori-aspetto-27-12) e «10 di 11»; sotto i sei lavori i tre più recenti. Un tocco apre la sessione su Lavori, con quell'area aperta.
-  let { run, session, rev, now, onOpen }: { run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; session: string; rev: string; now: number; onOpen: (area: string | null) => void } = $props()
+  let { run, session, rev, now, still = false, onOpen }: { run: (c: ReturnType<typeof newCmd>) => Promise<CmdResult | null>; session: string; rev: string; now: number; /** Nessuno ci sta lavorando: gli anelli grigi. */ still?: boolean; onOpen: (area: string | null) => void } = $props()
   const page = $derived(worksOf(session))
   $effect(() => { const r = rev; untrack(() => void loadWorks(run, session, r)) })
   const kind = $derived(page ? mode(page) : 'none')
@@ -23,14 +23,14 @@
 </script>
 
 {#if page && kind !== 'none'}
-  <section class="kg ksec lvb" data-testid="k-lavori"><h4>{t.works}<small>{quanti(tally(page, null)).join(' · ')}</small></h4>
+  <section class="kg ksec lvb" data-testid="k-lavori"><h4>{t.works}<small>{quanti(tally(page, null), stillN(page, null, still)).join(' · ')}</small></h4>
     {#if kind === 'areas'}
       {#each page.areas ?? [] as a (a.name)}{@const x = tally(page, a.name)}
-        <button class="r" type="button" aria-label={[a.name, ...quanti(x)].join(', ')} data-testid="k-area-{a.name}" onclick={(e) => go(e, a.name)}><b>{a.name}{#if unseenArea(page, a.name)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</b><span class="bar" bind:clientWidth={bar}><Fermate line={stops(x, slots(bar || 126, 12))} /></span><span class="n">{t.worksOf(x.done, x.total)}</span></button>
+        <button class="r" type="button" aria-label={[a.name, ...quanti(x, stillN(page, a.name, still))].join(', ')} data-testid="k-area-{a.name}" onclick={(e) => go(e, a.name)}><b>{a.name}{#if unseenArea(page, a.name)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}</b><span class="bar" bind:clientWidth={bar}><Fermate line={segni(page, a.name, stops(x, slots(bar || 126, 12)), still)} /></span><span class="n">{t.worksOf(x.done, x.total)}</span></button>
       {/each}
     {:else if kind === 'flat'}
       {#each recent(page) as w (w.id)}
-        <button class="r" type="button" data-testid="k-lavoro-{w.id}" onclick={(e) => go(e, null)}><span class="when">{left(w)}</span><LavoriSegno {w} /><span class="w" class:off={w.state === 'queued' || w.state === 'waiting'}>{w.short}</span>{#if unseenWork(w)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}{#if w.state === 'now'}<span class="busy">{t.worksGoing}</span>{:else if mine(w)}<span class="wait">{t.worksYou}</span>{/if}</button>
+        <button class="r" type="button" data-testid="k-lavoro-{w.id}" onclick={(e) => go(e, null)}><span class="when">{left(w)}</span><LavoriSegno {w} {still} /><span class="w" class:off={w.state === 'queued' || w.state === 'waiting'}>{w.short}</span>{#if unseenWork(w)}<i class="dot" role="img" aria-label={t.worksNew}></i>{/if}{#if w.state === 'now'}<span class="busy" class:fermo={still && !w.checking}>{w.checking ? t.worksCheckingOne : still ? t.worksStillOne : t.worksGoing}</span>{:else if mine(w)}<span class="wait">{t.worksYou}</span>{/if}</button>
       {/each}
     {:else}<button class="r" type="button" onclick={(e) => go(e, null)}><span class="w">{t.worksFiles}</span><span class="n">{page.files_total}</span></button>{/if}
   </section>
@@ -52,5 +52,6 @@
   .w.off { color: var(--tx2); }
   .busy, .wait { flex: none; font-size: 14px; color: var(--busy); }
   .wait { color: var(--wait); }
+  .busy.fermo { color: var(--tx2); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wait); flex: none; }
 </style>

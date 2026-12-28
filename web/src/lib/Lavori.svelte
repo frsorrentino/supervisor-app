@@ -11,7 +11,7 @@
   import Kpi8 from './Kpi8.svelte'
   import Kpi9 from './Kpi9.svelte'
   import { done as doneOf, doneFromPages, forYou as forYouOf, inProgress as inProgressOf, ymd, type ForYou, type Line } from './lavori'
-  import { getContext } from 'svelte'
+  import { getContext, untrack } from 'svelte'
   import SceltaCards from './SceltaCards.svelte'
   import type { WaitCardsHost } from './scelta'
   import { doIt, mark, type Edit } from './recapAgenda'
@@ -31,8 +31,9 @@
     st: State; agenda?: AgendaPage | null; events?: Event[]; now: number; timeZone?: string | null
     /** bar = ← e titolo; none = la testata la dà chi ospita; desk = nel cruscotto, il titolo come le sezioni. */
     header?: 'bar' | 'none' | 'desk'
-    /** Le due metà del cruscotto: left = Per te e Stanotte, right = In corso e Fatto. */
-    part?: 'all' | 'left' | 'right'
+    /** Le due metà del cruscotto: left = Per te e Stanotte, right = In corso e Fatto. `days` = solo i fatti dei giorni prima, ieri già aperto
+     *  (app-lavori-insieme-28-12: ci porta «Ieri» della vista d'insieme). */
+    part?: 'all' | 'left' | 'right' | 'days'
     today?: string | null
     onBack?: () => void; onApprove?: (task: string, note: string, choice?: string) => void; onAgendaEdit?: (e: Edit) => void
     /** Franz 24/10 09:25: il tasto ▶ nella finestra di conferma di un ok. */
@@ -50,9 +51,15 @@
   const waitHost = getContext<WaitCardsHost | undefined>('wait-cards')
   const choiceCard = (a: Approval | null | undefined): a is Approval & { wid: string } => !!a?.wid && choices(a).length > 0 && !!waitHost && waitHost.read(a.wid) !== 'gone'
   const ip = $derived(inProgressOf(st, agenda, now, zone, day))
-  const dn = $derived(Object.keys(donePages).length ? doneFromPages(donePages, zone) : doneOf(events, zone, day))
-  const left = $derived(part !== 'right')
+  const dnAll = $derived(Object.keys(donePages).length ? doneFromPages(donePages, zone) : doneOf(events, zone, day))
+  const dn = $derived(part === 'days' ? dnAll.filter(d => d.date !== day) : dnAll)
+  const left = $derived(part !== 'right' && part !== 'days')
   const right = $derived(part !== 'left')
+  // Ieri si apre da solo, appena la sua pagina o il suo conto arrivano: richiuso a mano resta chiuso.
+  $effect(() => {
+    const d = part === 'days' ? dn.find(x => x.date === yesterday) : null
+    if (d) untrack(() => { if (open[`day:${d.date}`] == null) { open[`day:${d.date}`] = true; if (!d.rows.length && d.n > 0) onLoadDay(d.date) } })
+  })
   const oldRelay = $derived(st.commitments == null)
   const progressN = $derived(ip.total)
   const later = $derived(fy.outside.length + fy.claude.length)
@@ -169,7 +176,7 @@
     </div></div>{/if}
   {/if}
 
-  {#if right}
+  {#if right && part !== 'days'}
     <h3 class="sec"><span>{t.lavoriProgress} · {progressN}</span><i></i>
       <span class="seg" role="group" aria-label={t.lavoriProgress}>
         <button class:on={!timeView} aria-pressed={!timeView} onclick={() => setView(false)}>{t.lavoriViewList}</button>
@@ -221,8 +228,8 @@
   {/if}
 
   {#if right}
-    <h3 class="sec"><span>{t.lavoriDone}</span><i></i></h3>
-    <p class="expl">{t.lavoriDoneExpl}</p>
+    {#if part !== 'days'}<h3 class="sec"><span>{t.lavoriDone}</span><i></i></h3>
+    <p class="expl">{t.lavoriDoneExpl}</p>{/if}
     {#if !dn.length}<p class="expl bright">{t.lavoriDoneEmpty}</p>{/if}
     {#each dn as d (d.date)}
       {@const isToday = d.date === day}
@@ -247,8 +254,8 @@
       </div></div>{/if}
     {/each}
     <!-- Proposta 9: i controlli verdi e rossi della settimana. -->
-    {#if kpi?.kpi_checks_week?.length}<div class="kpi"><Kpi9 days={kpi.kpi_checks_week} /></div>{/if}
-    <p class="expl quota">{t.lavoriQuotaNote}</p>
+    {#if part !== 'days' && kpi?.kpi_checks_week?.length}<div class="kpi"><Kpi9 days={kpi.kpi_checks_week} /></div>{/if}
+    {#if part !== 'days'}<p class="expl quota">{t.lavoriQuotaNote}</p>{/if}
   {/if}
 </div>
 

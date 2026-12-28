@@ -16,6 +16,14 @@ function nightShort(s: number): string {
 const it = {
   // app-posizioni-sistema-27-11, gruppo 2: le schede della sessione e la tendina.
   // app-lavori-per-aree-27-12: la vista «Lavori» della sessione e la sua forma corta nella scheda della lista.
+  // app-lavori-insieme-28-12: la pagina «Lavori» della home, tutte le sessioni insieme; i tre segni valgono anche nella vista di sessione.
+  worksDoneToday: (n: number) => (n === 1 ? '1 fatto oggi' : `${n} fatti oggi`), worksLeft: (n: number) => `${n} da finire`,
+  worksStill: (s: string) => `fermo ${s}`, worksStillN: (n: number, s: string | null) => (n === 1 ? (s ? `1 fermo ${s}` : '1 fermo') : `${n} fermi`),
+  worksChecking: (s: string) => `in verifica ${s}`, worksStillOne: 'fermo', worksCheckingOne: 'in verifica', worksTonight: 'stanotte', worksAlso: 'In corso anche',
+  worksRest: (n: number) => (n === 1 ? 'Un’altra, ferma o in attesa' : `Altre ${n}, ferme o in attesa`), worksRestOpen: 'Ferme o in attesa',
+  worksHalf: 'A metà, e nessuno ci lavora', worksWaiting: 'Aspettano qualcuno', worksReady: 'Da avviare', worksParked: 'In stand by', worksN: (n: number) => `${n} lavori`,
+  worksNightNone: 'niente in coda', worksNightNow: (x: string) => `${x} in corso`, worksLastNight: 'La notte scorsa', worksToday: 'Fatti oggi',
+  worksEarlier: (n: number, s: string | null) => (n === 1 ? 'Un altro' : `Altri ${n}`) + (s ? `, ${s}` : ''), worksYesterday: 'Ieri', worksDays: 'Fatti nei giorni prima', worksAllNone: 'Nessun lavoro aperto, e niente finito oggi.',
   works: 'Lavori', worksTotal: (n: number, m: number) => (n === 1 ? `1 lavoro fatto su ${m}` : `${n} lavori fatti su ${m}`), worksOthers: (n: number) => (n === 1 ? 'e un altro' : `e altri ${n}`), worksGoingSince: (s: string) => `in corso ${s}`, worksDone: (n: number) => (n === 1 ? '1 fatto' : `${n} fatti`), worksGoing: 'in corso', worksGoingN: (n: number) => `${n} in corso`,
   worksYou: 'aspetta te', worksYouN: (n: number) => (n === 1 ? '1 aspetta te' : `${n} aspettano te`), worksQueue: (n: number) => `${n} in coda`, worksFailed: 'non riuscito',
   worksFailedN: (n: number) => (n === 1 ? '1 non riuscito' : `${n} non riusciti`), worksThen: 'Poi', worksSince: (h: string) => `dalle ${h}`, worksFrom: (d: string) => `${/^(08|11)/.test(d) ? 'dall’' : 'dal '}${d}`,
@@ -672,6 +680,13 @@ function nightLongEn(s: number): string {
 
 // In inglese: le parole di mobile/src/main/res/values-en dove ci sono, il resto nello stesso stile.
 const en: typeof it = {
+  worksDoneToday: (n: number) => `${n} done today`, worksLeft: (n: number) => `${n} to finish`,
+  worksStill: (s: string) => `stopped ${s}`, worksStillN: (n: number, s: string | null) => (n === 1 && s ? `1 stopped ${s}` : `${n} stopped`),
+  worksChecking: (s: string) => `being checked ${s}`, worksStillOne: 'stopped', worksCheckingOne: 'being checked', worksTonight: 'tonight', worksAlso: 'Also in progress',
+  worksRest: (n: number) => `${n} more, stopped or waiting`, worksRestOpen: 'Stopped or waiting',
+  worksHalf: 'Half done, and nobody is on it', worksWaiting: 'Waiting for someone', worksReady: 'To start', worksParked: 'On stand by', worksN: (n: number) => `${n} pieces of work`,
+  worksNightNone: 'nothing queued', worksNightNow: (x: string) => `${x} running`, worksLastNight: 'Last night', worksToday: 'Done today',
+  worksEarlier: (n: number, s: string | null) => `${n} more${s ? `, ${s}` : ''}`, worksYesterday: 'Yesterday', worksDays: 'Done on earlier days', worksAllNone: 'No work open, and nothing finished today.',
   works: 'Work', worksTotal: (n: number, m: number) => `${n} of ${m} done`, worksOthers: (n: number) => `and ${n} more`, worksGoingSince: (s: string) => `in progress ${s}`, worksDone: (n: number) => `${n} done`, worksGoing: 'in progress', worksGoingN: (n: number) => `${n} in progress`,
   worksYou: 'waits for you', worksYouN: (n: number) => (n === 1 ? '1 waits for you' : `${n} wait for you`), worksQueue: (n: number) => `${n} queued`, worksFailed: 'failed',
   worksFailedN: (n: number) => `${n} failed`, worksThen: 'Then', worksSince: (h: string) => `since ${h}`, worksFrom: (d: string) => `from ${d}`,

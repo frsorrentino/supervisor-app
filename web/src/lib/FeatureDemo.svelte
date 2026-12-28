@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { world } from './demo'
+  import { resultsDemo, world } from './demo'
   import { head } from './kpi'
   import { page as nightPage } from './night'
   import { visible } from './suggestions'
@@ -13,7 +13,8 @@
   import Home from './Home.svelte'
   import HomeBox from './HomeBox.svelte'
   import Kpi7 from './Kpi7.svelte'
-  import Lavori from './Lavori.svelte'
+  import Insieme from './Insieme.svelte'
+  import { worksAllDemo } from './demoWorks'
   import NightPage from './NightPage.svelte'
   import SuggestionsCard from './SuggestionsCard.svelte'
   import Feed from './Feed.svelte'
@@ -28,7 +29,6 @@
   let slotSt = $state({ ...w.state, sessions: w.state.sessions.filter(s => s.state === 'gone' || s.name === 'admin-panel'), commitments: [], approvals: [], attention: [], suggestions: [], home_order: ['system', 'closed', 'esiti', 'sessions', 'lavori'] })
   const master = st.sessions.find(s => s.name === 'master')
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const today = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now * 1000))
 </script>
 
 <div class="try v3" data-testid="prova-{key}">
@@ -44,7 +44,7 @@
   {:else if key === 'system'}
     <Home part="tools" st={{ ...st, sessions: [] }} {now} selected={[]} onPick={none} onAnswer={none} onStep={none} />
   {:else if key === 'lavori'}
-    <Lavori {st} agenda={w.agenda} events={w.events} {now} header="desk" timeZone={zone} {today} />
+    <Insieme page={worksAllDemo(resultsDemo(now), [], now, '')} {st} {now} run={null} onSession={none} onDays={none} onNight={none} onAddNight={none} onRemoveNight={none} />
   {:else if key === 'suggestions'}
     {@const v = visible(st, sugDone, now)}
     {#if v.shown.length}<SuggestionsCard shown={v.shown} onAnswer={(s) => { sugDone = new Set([...sugDone, s.id]) }} />{:else}<p class="done">{t.sugTitle} · 0</p>{/if}
