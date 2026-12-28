@@ -918,7 +918,7 @@ fun SessionSheet(
                         s, now, choices, canTune, actions, model, effort, modelNext, effortNext, accountQuota, notesInHeader,
                         onCtx = if (canTune && choices != null && s.state != SessionState.GONE) ({ ctxOpen = true }) else null,
                     )
-                    SessionTabs.Key.RISULTATI -> ShadeList { if (lavori != null) LavoriSession(lavori, s.name, s.worksRev, now, onChatOpen = closeTab) else if (results != null) results() else ShadeNone(stringResource(R.string.results_none)) }
+                    SessionTabs.Key.RISULTATI -> ShadeList { if (lavori != null) LavoriSession(lavori, s.name, s.worksRev, now, idle = !it.pixelbox.cmwatch.rules.Insieme.going(it.pixelbox.cmwatch.rules.Insieme.sessione(s, now)), onChatOpen = closeTab) else if (results != null) results() else ShadeNone(stringResource(R.string.results_none)) }
                     // app-header-altre-sessioni-02-12 (Franz 02/12 23:28, proposta E): le altre sessioni che ti aspettano, la più vecchia in alto, ognuna
                     // col suo Rispondi che la apre; senza, il turno finito altrove con Apri; senza niente, una riga.
                     SessionTabs.Key.ALTRE -> ShadeList {

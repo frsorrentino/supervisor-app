@@ -133,7 +133,7 @@ class FakeTransport(
     private val refreshed = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private fun demoSummary(): MonitorsSummary? = runCatching { ContractJson.decodeMonitors(sampleText("monitors")).items }.getOrNull()?.let { l -> MonitorsSummary(l.size, l.count { it.status == "watch" }, l.mapNotNull { it.at }.maxOrNull()) }
     // Contratti 1.158 e 1.159: le op dei sottoagenti e del silenzio assenso, finché le fixture del relay non le portano.
-    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("works", "monitor_refresh", "subagents", "silence", "root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato").filter { it !in o } }
+    private fun demoOps(): List<String>? = ContractJson.decodeState(load("state-1-question")).ops?.let { o -> o + listOf("works", "works_all", "monitor_refresh", "subagents", "silence", "root_approva", "root_rifiuta", "root_reg_info", "root_registra", "root_reg_stato").filter { it !in o } }
 
     /**
      * app-root-approva-07-12: la richiesta «Comando di root» della demo, la stessa di demo.ts della web: un apt install consueto di
@@ -302,7 +302,7 @@ class FakeTransport(
         val d = now() - s.ts
         fun sh(t: Long?) = t?.plus(d)
         // La pubblicazione (1.43) segue `ts`: con quella della fixture la demo era vecchia di mesi e la quota diceva «lettura di 66 g fa».
-        return s.copy(ts = s.ts + d, publishedAt = null, sessions = s.sessions.map { ses ->
+        return s.copy(ts = s.ts + d, publishedAt = null, worksAllRev = s.worksAllRev ?: "demo0000", sessions = s.sessions.map { ses ->
             ses.copy(since = ses.since + d, turnStarted = sh(ses.turnStarted), favicon = ses.favicon ?: faviconOf(ses.name), worksRev = ses.worksRev ?: "demo0000".takeIf { DemoWorks.has(ses.name) },
                 subagents = ses.subagents ?: demoSubagents(ses.name, s.ts + d)?.let { it.copy(items = it.items.take(3)) },
                 question = ses.question?.let { it.copy(askedAt = it.askedAt + d) },
@@ -563,6 +563,7 @@ class FakeTransport(
                 }
             }
             CmdOp.WORKS -> cmd.arg?.let { n -> ok(ContractJson.json.encodeToString(WorksPage.serializer(), DemoWorks.works(n, now(), worksSeen))) } ?: ko("no session")
+            CmdOp.WORKS_ALL -> ok(ContractJson.json.encodeToString(WorksAll.serializer(), DemoWorks.worksAll(now(), worksSeen, current.value.worksAllRev)))
             // Contratto 1.136: l'anteprima di una consegna della demo; un testo per i file di testo, la prima pagina degli esempi per gli altri.
             CmdOp.THUMB -> demoThumb(cmd.arg)?.let { ok(it) } ?: ko("result ${cmd.arg} not found")
             // Contratto 1.153 (app-favicon-siti-18-11): le favicon inventate della demo; un'impronta che non c'è è l'errore del relay.
@@ -651,7 +652,7 @@ class FakeTransport(
             }
             CmdOp.RESULT_SEEN -> {
                 // Un file visto cambia la risposta di `works`: cambia anche il suo `works_rev`, come fa il PC.
-                if (cmd.arg != null && worksSeen.add(cmd.arg)) current.value = current.value.let { st -> st.copy(sessions = st.sessions.map { x -> if (x.worksRev == null) x else x.copy(worksRev = "demo%04d".format(worksSeen.size)) }) }
+                if (cmd.arg != null && worksSeen.add(cmd.arg)) current.value = current.value.let { st -> st.copy(sessions = st.sessions.map { x -> if (x.worksRev == null) x else x.copy(worksRev = "demo%04d".format(worksSeen.size)) }, worksAllRev = "demo%04d".format(worksSeen.size)) }
                 current.value = current.value.let { st -> st.copy(results = st.results?.items?.filterNot { it.id == cmd.arg }?.takeIf { it.isNotEmpty() }?.let { ResultsSummary(it.size, it) }) }
                 ok("seen")
             }
@@ -731,8 +732,8 @@ class FakeTransport(
                 .getOrElse { ok("""{"nights": []}""") }
             // Contratto 1.73: la pagina Studio sta nella PWA Studio, non in questa app.
             CmdOp.STUDIO -> ko("unknown op studio")
-            // Contratto 1.77: la demo non ha il registro dei compiti; il blocco Fatto nasce dagli eventi task_check.
-            CmdOp.DONE -> ko("no task registry")
+            // Contratto 1.77: i giorni prima, dai lavori della demo (app-lavori-insieme-28-12: ci porta «Ieri»).
+            CmdOp.DONE -> ok(ContractJson.json.encodeToString(DonePage.serializer(), DemoWorks.done(now(), worksSeen, cmd.arg)))
             // Contratto 1.80: la demo non ha voci da chiudere.
             CmdOp.ATTENTION_DONE -> ko("${cmd.kind} ${cmd.arg}: nothing to close")
             // Contratto 1.145: da 1 a 20, intero in testo; la risposta buona porta il numero.

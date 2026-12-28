@@ -13,6 +13,7 @@ import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.ResultItem
 import it.pixelbox.cmwatch.contract.ResultsPage
 import it.pixelbox.cmwatch.contract.State
+import it.pixelbox.cmwatch.contract.WorksAll
 import it.pixelbox.cmwatch.contract.WorksPage
 import it.pixelbox.cmwatch.data.Repo
 import it.pixelbox.cmwatch.mobile.R
@@ -36,6 +37,17 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
     private var keep = false
     private var source: String? = null
 
+    /** Il PC ha l'op `works_all` (contratto 1.188): la pagina «Lavori» della home è la vista d'insieme (app-lavori-insieme-28-12). */
+    var allOn by mutableStateOf(false)
+    /** Le due pagine dentro «Lavori»: i giorni prima, e i lavori di una sessione che lo stato non elenca più. */
+    sealed interface Sub {
+        data object Days : Sub
+        /** [name] come nello stato, [session] come nel registro. */
+        data class Session(val name: String, val session: String) : Sub
+    }
+    var sub by mutableStateOf<Sub?>(null)
+
+    var readAll: suspend () -> String? = { null }
     var readWorks: suspend (session: String) -> String? = { null }
     var readFiles: suspend (arg: String) -> String? = { null }
     var readThumb: suspend (id: String) -> String? = { null }
@@ -52,9 +64,10 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
 
     /** Le letture dal PC, con le op `works` e `results` (contratto 1.184) e `thumb` (1.136). */
     fun read(repo: Repo) {
-        suspend fun ask(op: CmdOp, arg: String): String? = PatientRead.result(
+        suspend fun ask(op: CmdOp, arg: String?): String? = PatientRead.result(
             send = { repo.command(op, null, arg) }, results = repo.resultsById, forget = { i -> repo.forget(i) }, giveUpOnRefusal = true,
         )?.takeIf { r -> r.ok }?.text
+        readAll = { ask(CmdOp.WORKS_ALL, null) }
         readWorks = { ask(CmdOp.WORKS, it) }
         readFiles = { ask(CmdOp.RESULTS, it) }
         readThumb = { ask(CmdOp.THUMB, it) }
@@ -64,6 +77,8 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
         source(demo, who)
         val now = ops?.contains("works") == true
         if (on != now) on = now
+        val all = ops?.contains("works_all") == true
+        if (allOn != all) allOn = all
     }
 
     private val pages = mutableStateMapOf<String, WorksPage>()
@@ -87,27 +102,35 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
     fun failed(session: String): Boolean = failed[session] == true && page(session) == null
 
     /** Legge `works` se quella che c'è è di un'altra [rev]. Una lettura per sessione alla volta, nello scope dell'app: chi la chiede può chiudersi. */
-    fun load(session: String, rev: String?) {
+    fun load(session: String, rev: String?) = read(session, rev, { readWorks(session) }, ContractJson::decodeWorks) { pages[session] = it }
+    private fun <T> read(key: String, rev: String?, ask: suspend () -> String?, decode: (String) -> T, put: (T) -> Unit) {
         val want = rev.orEmpty()
-        wanted[session] = want
-        if (have[session] == want || !flying.add(session)) return
+        wanted[key] = want
+        if (have[key] == want || !flying.add(key)) return
         scope.launch {
             var ok = false
             try {
-                val text = withTimeoutOrNull(WAIT_MS) { readWorks(session) }
-                val p = text?.let { runCatching { ContractJson.decodeWorks(it) }.getOrNull() }
-                if (p == null) { failed[session] = true; return@launch }
+                val text = withTimeoutOrNull(WAIT_MS) { ask() }
+                val p = text?.let { runCatching { decode(it) }.getOrNull() }
+                if (p == null) { failed[key] = true; return@launch }
                 ok = true
-                have[session] = want
-                failed.remove(session)
-                pages[session] = p
-                if (keep) prefs?.let { x -> x.edit().apply { if (x.all.size >= KEEP && !x.contains(session)) clear() }.putString(session, text).apply() }
-            } finally { flying.remove(session) }
+                have[key] = want
+                failed.remove(key)
+                put(p)
+                if (keep) prefs?.let { x -> x.edit().apply { if (x.all.size >= KEEP && !x.contains(key)) clear() }.putString(key, text).apply() }
+            } finally { flying.remove(key) }
             // Cambiata mentre si leggeva: si legge ancora.
-            wanted[session]?.takeIf { ok && it != want }?.let { load(session, it) }
+            wanted[key]?.takeIf { ok && it != want }?.let { read(key, it, ask, decode, put) }
         }
     }
     fun retry(session: String, rev: String?) { failed.remove(session); load(session, rev) }
+
+    private var allPage by mutableStateOf<WorksAll?>(null)
+    private var allSaved: Result<WorksAll?>? = null
+    /** I lavori di tutte le sessioni insieme, con la stessa regola: subito l'ultima risposta salvata, poi una lettura per ogni `works_all_rev`. */
+    fun all(): WorksAll? = allPage ?: if (!keep) null else (allSaved ?: Result.success(prefs?.getString(ALL, null)?.let { runCatching { ContractJson.decodeWorksAll(it) }.getOrNull() }).also { allSaved = it }).getOrNull()
+    fun allFailed(): Boolean = failed[ALL] == true && all() == null
+    fun loadAll(rev: String?) = read(ALL, rev, { readAll() }, ContractJson::decodeWorksAll) { allPage = it }
 
     fun files(session: String): ResultsPage? = files[session]
     fun filesFailed(session: String): Boolean = filesFailed[session] == true && files[session] == null
@@ -180,6 +203,7 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
         source = next
         keep = !demo
         pages.clear(); failed.clear(); files.clear(); filesFailed.clear(); thumbs.clear(); refused.clear(); have.clear(); wanted.clear(); saved.clear(); area.clear()
+        allPage = null; allSaved = null; sub = null
     }
 
     /** Il file di un lavoro può essere più vecchio di ogni pagina letta: allora si chiede lui solo. */
@@ -210,6 +234,8 @@ class LavoriHost(private val scope: CoroutineScope, private val prefs: SharedPre
         /** Quante sessioni restano salvate. */
         const val KEEP = 16
         private const val WAIT_MS = 60_000L
+        /** La chiave della risposta d'insieme, accanto a quelle delle sessioni: nessuna sessione si chiama così. */
+        private const val ALL = "*"
         const val PREFS = "works"
     }
 }

@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -126,11 +127,12 @@ private fun fromDay(epoch: Long): String = ddmm(epoch).let { d -> stringResource
 @Composable
 internal fun worksSince(epoch: Long, now: Long): String = if (epoch >= dayOf(now)) stringResource(R.string.works_since, hhmmOf(epoch)) else fromDay(epoch)
 
-/** «10 fatti · 1 in corso · 2 in coda»: solo ciò che c'è. Dentro ogni voce lo spazio non va a capo: una riga stretta si spezza fra le voci. */
+/** «10 fatti · 1 in corso · 2 in coda»: solo ciò che c'è; [idle] = quanti di quelli in corso sono fermi. Dentro ogni voce lo spazio non va a capo: una riga stretta si spezza fra le voci. */
 @Composable
-private fun counts(x: LavoriAree.Tally): String = listOfNotNull(
+private fun counts(x: LavoriAree.Tally, idle: Int = 0): String = listOfNotNull(
     if (x.done > 0) pluralStringResource(R.plurals.works_done, x.done, x.done) else null,
-    if (x.now > 0) stringResource(R.string.works_going_n, x.now) else null,
+    if (x.now > idle) stringResource(R.string.works_going_n, x.now - idle) else null,
+    if (idle > 0) pluralStringResource(R.plurals.works_still_n, idle, idle) else null,
     if (x.mine > 0) pluralStringResource(R.plurals.works_you_n, x.mine, x.mine) else null,
     if (x.queue > 0) stringResource(R.string.works_queue, x.queue) else null,
     if (x.failed > 0) pluralStringResource(R.plurals.works_failed_n, x.failed, x.failed) else null,
@@ -176,16 +178,17 @@ private fun fileName(f: WorkFile): String {
 
 /** Il segno dello stato: fermo anche quello in corso, le animazioni accese pesano sul processore. */
 @Composable
-internal fun LavoriMark(w: Work, modifier: Modifier = Modifier) {
+internal fun LavoriMark(w: Work, modifier: Modifier = Modifier, idle: Boolean = false) {
     val mine = LavoriAree.mine(w)
-    val color = when { w.state == "done" -> V3.Good; w.state == "now" -> V3.Busy; w.state == "failed" -> V3.Red; mine -> V3.Wait; else -> V3.Tx3 }
+    val checking = w.state == "now" && w.checking != null
+    val color = when { w.state == "done" -> V3.Good; w.state == "now" -> if (idle && !checking) V3.Tx3 else V3.Busy; w.state == "failed" -> V3.Red; mine -> V3.Wait; else -> V3.Tx3 }
     Canvas(modifier.size(18.dp)) {
         val u = size.width / 24f
         val s = (if (w.state == "queued" || (w.state == "waiting" && !mine)) 1.6f else 2f) * u
         fun line(vararg p: Float) { for (i in 0 until p.size - 2 step 2) drawLine(color, Offset(p[i] * u, p[i + 1] * u), Offset(p[i + 2] * u, p[i + 3] * u), s, StrokeCap.Round) }
         when (w.state) {
             "done" -> line(20f, 6f, 9f, 17f, 4f, 12f)
-            "now" -> {
+            "now" -> if (checking) { drawCircle(color, 8.5f * u, style = Stroke(s)); line(8.5f, 12.2f, 10.9f, 14.6f, 15.5f, 9.7f) } else {
                 drawCircle(color.copy(alpha = 0.35f), 8.5f * u, style = Stroke(s))
                 drawArc(color, -90f, 90f, false, Offset(3.5f * u, 3.5f * u), Size(17f * u, 17f * u), style = Stroke(s, cap = StrokeCap.Round))
             }
@@ -282,7 +285,7 @@ private fun pixels(x: Thumbs.Shown?) = (x as? Thumbs.Shown.Image)?.bytes?.let { 
  * quella da 1080 px. Gemella di Copertina.svelte.
  */
 @Composable
-private fun AreaCover(files: List<WorkFile>, host: LavoriHost?, modifier: Modifier = Modifier, big: Boolean = false, small: Boolean = false, corner: Dp = 12.dp, cut: Alignment = Alignment.TopCenter) {
+internal fun AreaCover(files: List<WorkFile>, host: LavoriHost?, modifier: Modifier = Modifier, big: Boolean = false, small: Boolean = false, corner: Dp = 12.dp, cut: Alignment = Alignment.TopCenter) {
     val ids = files.map { it.id }
     var near by remember { mutableStateOf(false) }
     LaunchedEffect(near, ids, host) { if (near) host?.loadFirst(ids) }
@@ -315,7 +318,7 @@ private fun AreaCover(files: List<WorkFile>, host: LavoriHost?, modifier: Modifi
 private fun NowCard(w: Work, now: Long, wide: Boolean, host: LavoriHost?, onClick: () -> Unit) {
     val pics = LavoriAree.picsOf(w).take(3)
     val shape = RoundedCornerShape(18.dp)
-    val since = w.since?.let { stringResource(R.string.works_going_since, worksSince(it, now)) } ?: stringResource(R.string.works_going)
+    val since = w.checking?.let { stringResource(R.string.works_checking, worksSince(it, now)) } ?: w.since?.let { stringResource(R.string.works_going_since, worksSince(it, now)) } ?: stringResource(R.string.works_going)
     val name = V3.Name.copy(fontSize = 24.sp, lineHeight = 27.sp, lineBreak = LineBreak.Heading)
     val base = Modifier.fillMaxWidth().padding(top = 2.dp).clip(shape)
     if (pics.isEmpty()) Row(
@@ -323,7 +326,7 @@ private fun NowCard(w: Work, now: Long, wide: Boolean, host: LavoriHost?, onClic
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         val bg = V3.S2
-        Canvas(Modifier.padding(top = 5.dp).size(17.dp)) { drawStop('c', center, 17f, bg) }
+        Canvas(Modifier.padding(top = 5.dp).size(17.dp)) { drawStop(LavoriAree.stopOf(w), center, 17f, bg) }
         Column(Modifier.weight(1f)) { Text(w.short, style = name); Text(since, style = V3.Small.copy(color = V3.Busy, fontSize = 14.5.sp)) }
         return
     }
@@ -350,10 +353,10 @@ private fun NowCard(w: Work, now: Long, wide: Boolean, host: LavoriHost?, onClic
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (String) -> Unit = {}, onAll: () -> Unit = {}, onChat: ((Long) -> Unit)? = null, /** Solo per le immagini di prova: il lavoro già aperto. */ openWork: String? = null, /** Le miniature; null = l'icona del tipo. */ thumbs: LavoriHost? = null, /** Solo per le immagini di prova: il passaggio fermo a questi millisecondi, dall'area chiusa a [asked]. */ still: Float? = null) {
+fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (String) -> Unit = {}, onAll: () -> Unit = {}, onChat: ((Long) -> Unit)? = null, /** Solo per le immagini di prova: il lavoro già aperto. */ openWork: String? = null, /** Le miniature; null = l'icona del tipo. */ thumbs: LavoriHost? = null, /** Solo per le immagini di prova: il passaggio fermo a questi millisecondi, dall'area chiusa a [asked]. */ still: Float? = null, /** Nessuno ci sta lavorando (app-lavori-insieme-28-12): i lavori in corso sono fermi, in grigio. */ idle: Boolean = false) {
     val day = dayOf(now)
     val kind = LavoriAree.mode(page)
-    val top = remember(page) { LavoriAree.head(page, 1) }
+    val top = remember(page, idle) { LavoriAree.head(if (idle) page.copy(works = page.works.filter { it.state != "now" || it.checking != null }) else page, 1) }
     val total = remember(page) { LavoriAree.tally(page, null) }
     val see = remember(page) { LavoriAree.looks(page) }
     // Aperta all'inizio solo quella chiesta; poi decide la persona, e una risposta nuova non le chiude niente.
@@ -419,14 +422,14 @@ fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (S
             val r = LavoriAree.rows(page, area, area.orEmpty() in all)
             val tops = place.topsOf(area.orEmpty())
             tops.ids = (if (r.older > 0) listOf("") else emptyList()) + r.works.map { it.id }
-            StopsList((if (r.older > 0) "f" else "") + r.works.joinToString("") { LavoriAree.stopOf(it).toString() }, tops, if (wide && area in see.grid) 0.dp else 6.dp, moving) {
+            StopsList((if (r.older > 0) "f" else "") + r.works.joinToString("") { LavoriAree.stopOf(it, idle).toString() }, tops, if (wide && area in see.grid) 0.dp else 6.dp, moving) {
                 // `fold` falso: i più vecchi non sono nella risposta del PC, la riga dice solo quanti sono.
                 if (r.older > 0) Text(
                     r.from?.let { stringResource(R.string.works_older_from, r.older, fromDay(it)) } ?: stringResource(R.string.works_older, r.older),
                     style = V3.Name.copy(fontSize = 15.sp, lineHeight = 21.sp, color = if (r.fold) V3.Busy else V3.Tx2),
                     modifier = Modifier.fillMaxWidth().then(if (r.fold) Modifier.handCursor().clickable(role = Role.Button) { all = all + area.orEmpty() }.heightIn(min = 48.dp) else Modifier.heightIn(min = 34.dp)).testTag("lavori-altri").padding(start = 32.dp),
                 )
-                r.works.forEach { w -> key(w.id) { WorkRow(w, day, work == w.id, { work = if (work == w.id) null else w.id }, onFile, onChat, thumbs, big != w.id) } }
+                r.works.forEach { w -> key(w.id) { WorkRow(w, day, now, idle, work == w.id, { work = if (work == w.id) null else w.id }, onFile, onChat, thumbs, big != w.id) } }
             }
         }
 
@@ -456,9 +459,9 @@ fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (S
                     // Le parole intere, o solo «1 aspetta te»: mai tagliate.
                     val says = if (textWidth(words(every).text) <= room) every else every.filter { it.second == V3.Wait }
                     val taken = if (cover || says.isEmpty()) 0f else textWidth(words(says).text) + 8
-                    val line = LavoriAree.stops(x, LavoriAree.slots((if (cover) dp(size.cell) else dp(size.width)) - taken, if (cover) CELL_STEP else ROW_STEP))
+                    val line = LavoriAree.segni(page, a, LavoriAree.stops(x, LavoriAree.slots((if (cover) dp(size.cell) else dp(size.width)) - taken, if (cover) CELL_STEP else ROW_STEP)), idle)
                     val r = if (a == open || (moving && a == motion.from)) LavoriAree.rows(page, a, a in all) else null
-                    AreaShape(a, cover, line, r?.let { (if (it.older > 0) "f" else "") + it.works.joinToString("") { w -> LavoriAree.stopOf(w).toString() } }.orEmpty(), says.isNotEmpty()) to says
+                    AreaShape(a, cover, line, r?.let { (if (it.older > 0) "f" else "") + it.works.joinToString("") { w -> LavoriAree.stopOf(w, idle).toString() } }.orEmpty(), says.isNotEmpty()) to says
                 }
                 val grid = see.grid.map { shape(it, true) }
                 val rows = see.rows.map { shape(it, false) }
@@ -483,7 +486,7 @@ fun LavoriAreeView(page: WorksPage, now: Long, asked: String? = null, onFile: (S
                                 if (fresh && !on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).clip(CircleShape).background(V3.Bg).padding(2.5.dp).clip(CircleShape).background(V3.Wait))
                             }
                         }
-                        val label = listOfNotNull(a.name, counts(LavoriAree.tally(page, a.name)).takeIf { it.isNotEmpty() }, if (fresh) stringResource(R.string.works_new) else null).joinToString(", ")
+                        val label = listOfNotNull(a.name, counts(LavoriAree.tally(page, a.name), LavoriAree.stillN(page, a.name, idle)).takeIf { it.isNotEmpty() }, if (fresh) stringResource(R.string.works_new) else null).joinToString(", ")
                         Box(Modifier.layoutId("head:${a.name}"), propagateMinConstraints = true) { AreaHead(a, on, live, says, fresh, label, heads, motion, open) { change(if (on) null else a.name, null) } }
                         if (on || live) Box(Modifier.layoutId("list:${a.name}")) { list(a.name, { motion.moving }, covers.firstOrNull { it.file.id == shown }?.work) }
                     }
@@ -561,9 +564,12 @@ internal fun WorksThen(next: List<Work>, modifier: Modifier = Modifier) {
 
 /** Quello che si dice sotto il nome di un lavoro: lo stato se non è finito, se no quando; chi aspetta altro dice la condizione. */
 @Composable
-private fun underOf(w: Work, day: Long): Pair<String, Color>? {
+private fun underOf(w: Work, day: Long, now: Long, idle: Boolean): Pair<String, Color>? {
     val x = LavoriAree.whenOf(w, day)
     return when {
+        w.state == "now" && w.checking != null -> stringResource(R.string.works_checking, worksSince(w.checking ?: 0, now)) to V3.Busy
+        w.state == "now" && idle -> (w.since?.let { stringResource(R.string.works_still, worksSince(it, now)) } ?: stringResource(R.string.works_still_one)) to V3.Tx2
+        w.night == true && w.state == "queued" -> stringResource(R.string.works_tonight) to V3.Tx2
         w.state == "now" -> stringResource(R.string.works_going) to V3.Busy
         // Le istruzioni della prova possono essere lunghe: stanno nel dettaglio, la riga resta corta.
         LavoriAree.mine(w) -> stringResource(R.string.works_you) to V3.Wait
@@ -577,7 +583,7 @@ private fun underOf(w: Work, day: Long): Pair<String, Color>? {
 /** Una riga dell'elenco; la fermata la disegna [StopsList]. [mini] falso = la sua immagine è già la copertina qui sopra. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkRow(w: Work, day: Long, on: Boolean, onToggle: () -> Unit, onFile: (String) -> Unit, onChat: ((Long) -> Unit)?, thumbs: LavoriHost?, mini: Boolean) {
+private fun WorkRow(w: Work, day: Long, now: Long, idle: Boolean, on: Boolean, onToggle: () -> Unit, onFile: (String) -> Unit, onChat: ((Long) -> Unit)?, thumbs: LavoriHost?, mini: Boolean) {
     val ask = w.waits?.text?.trim()?.takeIf { LavoriAree.mine(w) && it.isNotEmpty() }
     val chat = w.chatAt?.takeIf { it > 0 && onChat != null }
     val more = !w.text.isNullOrBlank() || ask != null || w.files.isNotEmpty() || chat != null
@@ -589,7 +595,12 @@ private fun WorkRow(w: Work, day: Long, on: Boolean, onToggle: () -> Unit, onFil
         ) {
             Column(Modifier.weight(1f)) {
                 Text(w.short, style = V3.Body.copy(fontSize = 16.sp, lineHeight = 21.sp, color = if (later) lerp(V3.Bg, V3.Tx, 0.78f) else V3.Tx))
-                underOf(w, day)?.let { (text, color) -> Text(text, style = V3.Small.copy(fontSize = 13.5.sp, lineHeight = 17.sp, color = color)) }
+                underOf(w, day, now, idle)?.let { (text, color) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (w.night == true && w.state == "queued") Icon(ImageVector.vectorResource(R.drawable.ic_luna), null, tint = V3.Tx2, modifier = Modifier.size(12.dp))
+                        Text(text, style = V3.Small.copy(fontSize = 13.5.sp, lineHeight = 17.sp, color = color))
+                    }
+                }
             }
             if (LavoriAree.unseen(w)) Box(Modifier.padding(top = 7.dp)) { NewDot() }
             w.place?.takeIf { w.state == "queued" && it > 0 }?.let { Text(stringResource(R.string.works_place, it), style = V3.Meter.copy(fontSize = 14.sp, lineHeight = 21.sp, color = V3.Tx3)) }
@@ -672,7 +683,7 @@ private fun WorkPill(text: String, icon: ImageVector?, tag: String, dot: Boolean
 
 /** La scheda «Lavori» nella tendina: legge l'op `works` quando si apre e la mostra; con solo file consegnati, la pagina dei file di prima. */
 @Composable
-fun LavoriSession(host: LavoriHost, session: String, rev: String?, now: Long, onChatOpen: () -> Unit = {}) {
+fun LavoriSession(host: LavoriHost, session: String, rev: String?, now: Long, /** Nessuno ci sta lavorando: gli anelli grigi. */ idle: Boolean = false, /** Null = la sessione non c'è più: niente «Apri in chat». */ onChatOpen: (() -> Unit)? = {}) {
     LaunchedEffect(session, rev) { host.load(session, rev) }
     val page = host.page(session)
     when {
@@ -682,7 +693,7 @@ fun LavoriSession(host: LavoriHost, session: String, rev: String?, now: Long, on
             if (line.groups.isEmpty()) Text(stringResource(R.string.works_reading), style = V3.Small, modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp))
             else ResultsChatRows(line) { id -> if (id != null) host.file(session, id) else host.go(LavoriHost.Go.All(session)) }
         }
-        page != null -> LavoriAreeView(page, now, host.area[session], { host.file(session, it) }, { host.go(LavoriHost.Go.All(session)) }, { onChatOpen(); host.go(LavoriHost.Go.Chat(session, it)) }, thumbs = host)
+        page != null -> LavoriAreeView(page, now, host.area[session], { host.file(session, it) }, { host.go(LavoriHost.Go.All(session)) }, onChatOpen?.let { f -> { at: Long -> f(); host.go(LavoriHost.Go.Chat(session, at)) } }, thumbs = host, idle = idle)
         host.failed(session) -> Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.works_read_failed), style = V3.Small, modifier = Modifier.weight(1f))
             Text(
@@ -696,12 +707,12 @@ fun LavoriSession(host: LavoriHost, session: String, rev: String?, now: Long, on
 
 /** La forma corta nella scheda della lista: una riga per area con la linea di fermate e «10 di 11»; sotto i sei lavori i tre più recenti. */
 @Composable
-fun LavoriBrevi(page: WorksPage?, failed: Boolean, now: Long, onOpen: (String?) -> Unit) {
+fun LavoriBrevi(page: WorksPage?, failed: Boolean, now: Long, idle: Boolean = false, onOpen: (String?) -> Unit) {
     if (page == null) { KSection(stringResource(R.string.works), "k-lavori-attesa", stringResource(if (failed) R.string.works_read_failed else R.string.works_reading)) {}; return }
     val kind = LavoriAree.mode(page)
     if (kind == LavoriAree.Mode.NONE) return
     val day = dayOf(now)
-    KSection(stringResource(R.string.works), "k-lavori", counts(LavoriAree.tally(page, null)).takeIf { it.isNotEmpty() }, wrap = true) {
+    KSection(stringResource(R.string.works), "k-lavori", counts(LavoriAree.tally(page, null), LavoriAree.stillN(page, null, idle)).takeIf { it.isNotEmpty() }, wrap = true) {
         val base = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         when (kind) {
             LavoriAree.Mode.AREAS -> page.areas.forEach { a ->
@@ -714,7 +725,7 @@ fun LavoriBrevi(page: WorksPage?, failed: Boolean, now: Long, onOpen: (String?) 
                         Text(a.name, style = V3.Body, modifier = Modifier.weight(1f, fill = false))
                         if (LavoriAree.unseen(page, a.name)) NewDot()
                     }
-                    BoxWithConstraints(Modifier.weight(2f)) { StopsLine(LavoriAree.stops(x, LavoriAree.slots(maxWidth.value, CELL_STEP)), bg = V3.S1) }
+                    BoxWithConstraints(Modifier.weight(2f)) { StopsLine(LavoriAree.segni(page, a.name, LavoriAree.stops(x, LavoriAree.slots(maxWidth.value, CELL_STEP)), idle), bg = V3.S1) }
                     Text(stringResource(R.string.works_of, x.done, x.total), style = V3.Meter.copy(color = V3.Tx2, textAlign = androidx.compose.ui.text.style.TextAlign.End), maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 66.dp))
                 }
             }
@@ -724,10 +735,10 @@ fun LavoriBrevi(page: WorksPage?, failed: Boolean, now: Long, onOpen: (String?) 
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(leftOf(w, day), style = V3.Meter.copy(color = V3.Tx2), maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = whenWidth()))
-                    LavoriMark(w)
+                    LavoriMark(w, idle = idle)
                     Text(w.short, style = V3.Body.copy(color = if (w.state == "queued" || w.state == "waiting") V3.Tx2 else V3.Tx), modifier = Modifier.weight(1f))
                     if (LavoriAree.unseen(w)) NewDot()
-                    if (w.state == "now") Text(stringResource(R.string.works_going), style = V3.Small.copy(color = V3.Busy))
+                    if (w.state == "now") (idle && w.checking == null).let { off -> Text(stringResource(if (off) R.string.works_still_one else if (w.checking != null) R.string.works_checking_one else R.string.works_going), style = V3.Small.copy(color = if (off) V3.Tx2 else V3.Busy)) }
                     else if (LavoriAree.mine(w)) Text(stringResource(R.string.works_you), style = V3.Small.copy(color = V3.Wait))
                 }
             }

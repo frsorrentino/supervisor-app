@@ -80,8 +80,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Le due metà del cruscotto del tablet: sinistra Per te e Stanotte, destra In corso e Fatto. */
-enum class LavoriPart { ALL, LEFT, RIGHT }
+/** Le due metà del cruscotto del tablet: sinistra Per te e Stanotte, destra In corso e Fatto. DAYS (app-lavori-insieme-28-12): solo i giorni prima di oggi, dentro la vista d'insieme. */
+enum class LavoriPart { ALL, LEFT, RIGHT, DAYS }
 
 enum class LavoriHeader { BAR, NONE, DESK }
 
@@ -116,10 +116,20 @@ fun LavoriScreen(
 ) {
     val fy = remember(state, agenda, now, today) { Lavori.forYou(state, agenda, now, today) }
     val ip = remember(state, agenda, now, zone, today) { Lavori.inProgress(state, agenda, now, zone, today) }
-    val dn = remember(events, donePages, zone, today) { if (donePages.isNotEmpty()) Lavori.doneFromPages(donePages, zone) else Lavori.done(events, zone, today) }
+    val days = part == LavoriPart.DAYS
+    val dn = remember(events, donePages, zone, today, days) { (if (donePages.isNotEmpty()) Lavori.doneFromPages(donePages, zone) else Lavori.done(events, zone, today)).filter { !days || it.date != today } }
     var open by rememberSaveable { mutableStateOf(startOpen) }
     fun toggle(k: String) { open = if (k in open) open - k else open + k }
-    val left = part != LavoriPart.RIGHT
+    // Ieri si apre da solo, appena la sua pagina o il suo conto arrivano: richiuso a mano resta chiuso.
+    var began by rememberSaveable { mutableStateOf(false) }
+    val yesterday = if (days) dn.firstOrNull { it.date == today.minusDays(1) } else null
+    androidx.compose.runtime.LaunchedEffect(yesterday != null) {
+        if (yesterday == null || began) return@LaunchedEffect
+        began = true
+        open = open + "day:${yesterday.date}"
+        if (yesterday.rows.isEmpty() && yesterday.n > 0) onLoadDay(yesterday.date.toString())
+    }
+    val left = part != LavoriPart.RIGHT && !days
     val right = part != LavoriPart.LEFT
     val oldRelay = state.commitments == null
     val hasOk = fy.ok.any { it.approval != null }
@@ -177,7 +187,7 @@ fun LavoriScreen(
                 if (fy.claude.size > 2) item("fold-claude") { Box(foldItem()) { Fold(if ("claude" in open) stringResource(R.string.lavori_less) else stringResource(R.string.lavori_more, fy.claude.size - 2), "claude" in open) { toggle("claude") } } }
             }
         }
-        if (right) {
+        if (right && !days) {
             // ---- In corso: tre gruppi per chi deve muoversi (mockup della master approvato il 22/10 alle 21:16) ----
             item("sec-progress") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -220,8 +230,8 @@ fun LavoriScreen(
         }
         if (right) {
             // ---- Fatto ----
-            item("sec-done") { HomeSection(stringResource(R.string.lavori_done), null, true) {} }
-            item("expl-done") { Expl(stringResource(R.string.lavori_done_expl)) }
+            if (!days) item("sec-done") { HomeSection(stringResource(R.string.lavori_done), null, true) {} }
+            if (!days) item("expl-done") { Expl(stringResource(R.string.lavori_done_expl)) }
             if (dn.isEmpty()) item("done-empty") { Expl(stringResource(R.string.lavori_done_empty), Cm.text) }
             dn.forEach { day ->
                 val key = "day:${day.date}"
@@ -239,8 +249,8 @@ fun LavoriScreen(
                 if (shown) day.rows.forEach { d -> item("dn-${day.date}-${d.task}") { Box(foldItem()) { DoneRow(d, zone, onSession) } } }
             }
             // Proposta 9: i controlli verdi e rossi della settimana.
-            kpi?.checksWeek?.takeIf { it.isNotEmpty() }?.let { d -> item("kpi-9") { Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) { Kpi9(d) } } }
-            item("quota-note") { Expl(stringResource(R.string.lavori_quota_note), Cm.briefGoodInk, top = 14.dp) }
+            kpi?.checksWeek?.takeIf { it.isNotEmpty() && !days }?.let { d -> item("kpi-9") { Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) { Kpi9(d) } } }
+            if (!days) item("quota-note") { Expl(stringResource(R.string.lavori_quota_note), Cm.briefGoodInk, top = 14.dp) }
         }
         if (!hasOk && left && !right) item("end") { Spacer(Modifier.height(1.dp)) }
     }

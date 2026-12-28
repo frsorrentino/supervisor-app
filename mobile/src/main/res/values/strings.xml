@@ -2553,6 +2553,32 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="guest_over_text">Questo telefono è abbinato come dispositivo tuo. Con il QR d\'ospite vedrebbe solo una cartella e smetterebbe di essere tuo: per riaverlo servirà abbinarlo di nuovo dal PC.</string>
     <string name="guest_over_ok">Usa il QR d\'ospite</string>
     <!-- app-lavori-per-aree-27-12: la vista «Lavori» della sessione e la sua forma corta nella scheda della lista; gli stessi testi di t.ts -->
+    <!-- app-lavori-insieme-28-12: la pagina «Lavori» della home, tutte le sessioni insieme. -->
+    <plurals name="works_done_today"><item quantity="one">1 fatto oggi</item><item quantity="many">%1$d fatti oggi</item><item quantity="other">%1$d fatti oggi</item></plurals>
+    <string name="works_left">%1$d da finire</string>
+    <string name="works_still">fermo %1$s</string>
+    <plurals name="works_still_n"><item quantity="one">1 fermo</item><item quantity="many">%1$d fermi</item><item quantity="other">%1$d fermi</item></plurals>
+    <string name="works_still_one">fermo</string>
+    <string name="works_checking">in verifica %1$s</string>
+    <string name="works_checking_one">in verifica</string>
+    <string name="works_tonight">stanotte</string>
+    <string name="works_also">In corso anche</string>
+    <plurals name="works_rest"><item quantity="one">Un’altra, ferma o in attesa</item><item quantity="many">Altre %1$d, ferme o in attesa</item><item quantity="other">Altre %1$d, ferme o in attesa</item></plurals>
+    <string name="works_rest_open">Ferme o in attesa</string>
+    <string name="works_half">A metà, e nessuno ci lavora</string>
+    <string name="works_waiting">Aspettano qualcuno</string>
+    <string name="works_ready">Da avviare</string>
+    <string name="works_parked">In stand by</string>
+    <plurals name="works_n"><item quantity="one">1 lavoro</item><item quantity="many">%1$d lavori</item><item quantity="other">%1$d lavori</item></plurals>
+    <string name="works_night_none">niente in coda</string>
+    <string name="works_night_now">%1$s in corso</string>
+    <string name="works_last_night">La notte scorsa</string>
+    <string name="works_today">Fatti oggi</string>
+    <plurals name="works_earlier"><item quantity="one">Un altro</item><item quantity="many">Altri %1$d</item><item quantity="other">Altri %1$d</item></plurals>
+    <plurals name="works_earlier_since"><item quantity="one">Un altro, %2$s</item><item quantity="many">Altri %1$d, %2$s</item><item quantity="other">Altri %1$d, %2$s</item></plurals>
+    <string name="works_yesterday">Ieri</string>
+    <string name="works_days">Fatti nei giorni prima</string>
+    <string name="works_all_none">Nessun lavoro aperto, e niente finito oggi.</string>
     <string name="works">Lavori</string>
     <plurals name="works_total"><item quantity="one">1 lavoro fatto su %2$d</item><item quantity="many">%1$d lavori fatti su %2$d</item><item quantity="other">%1$d lavori fatti su %2$d</item></plurals>
     <plurals name="works_others"><item quantity="one">e un altro</item><item quantity="many">e altri %1$d</item><item quantity="other">e altri %1$d</item></plurals>

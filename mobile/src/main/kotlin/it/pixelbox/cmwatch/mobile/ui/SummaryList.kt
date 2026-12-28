@@ -1851,7 +1851,7 @@ private fun SummaryCard(
                     KTaskLine(menuState?.commitments?.firstOrNull { c -> c.task == pv.task }?.short ?: pv.task)
                     KStepBar(pv)
                 }
-                if (lavori != null && s.worksRev != null) LavoriBrevi(lavoriPage, lavori.failed(s.name), now) { a -> lavori.open(s.name, a) }
+                if (lavori != null && s.worksRev != null) LavoriBrevi(lavoriPage, lavori.failed(s.name), now, idle = !it.pixelbox.cmwatch.rules.Insieme.going(it.pixelbox.cmwatch.rules.Insieme.sessione(s, now))) { a -> lavori.open(s.name, a) }
                 val waitsHere = waiting || r.approvals.isNotEmpty() || works.isNotEmpty() || okStep0 != null
                 if (next != null || waitsHere || (perTe < 0 && stepList.size > 1)) KSection(stringResource(R.string.k_your_turn), "k-prossimo", you = true) {
                     next?.let { n -> LongText(n, style = V3.Body) }

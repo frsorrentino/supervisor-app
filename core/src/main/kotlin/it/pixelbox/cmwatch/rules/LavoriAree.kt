@@ -61,7 +61,7 @@ object LavoriAree {
         val missing = maxOf(0, (if (area == null) p.counts.done else p.areas.firstOrNull { it.name == area }?.done ?: 0) - done.size)
         val can = done.size - LAST
         val closed = if (all || (area == null && p.works.size < FLAT_MAX) || can < 1 || can + missing < 2) 0 else can
-        return Rows(closed + missing, if (closed > 0 && missing == 0) done.first().at else null, closed > 0, done.drop(closed) + rest.sortedBy { LINE.indexOf(stopOf(it)) })
+        return Rows(closed + missing, if (closed > 0 && missing == 0) done.first().at else null, closed > 0, done.drop(closed) + rest.sortedBy { w -> LINE.indexOfFirst { stopOf(w) in it } })
     }
 
     /** La colonna a sinistra: l'ora se è di oggi, il giorno, il posto nella fila, «dal» di chi aspetta una data. [day] = l'inizio di oggi. */
@@ -120,10 +120,22 @@ object LavoriAree {
         return Regex("(?<!\\d)0?$day/0?$month(?!\\d)").containsMatchIn(text.orEmpty())
     }
 
-    /** L'ordine delle fermate dopo i fatti, nella linea e nell'elenco. */
-    private const val LINE = "xmcp"
-    /** La fermata di un lavoro: f fatto, x non riuscito, m aspetta te, c in corso, p in coda o in attesa d'altro. */
-    fun stopOf(w: Work): Char = when { w.state == "done" -> 'f'; w.state == "failed" -> 'x'; w.state == "now" -> 'c'; mine(w) -> 'm'; else -> 'p' }
+    /** L'ordine delle fermate dopo i fatti, nella linea e nell'elenco; in corso, in verifica e fermo stanno nello stesso posto. */
+    private val LINE = listOf("x", "m", "cvh", "p")
+    /**
+     * La fermata di un lavoro: f fatto, x non riuscito, m aspetta te, c in corso, v in verifica (il suo controllo sta girando), h fermo (a metà, e
+     * nessuno ci lavora: [still], lo dice la sessione), p in coda o in attesa d'altro.
+     */
+    fun stopOf(w: Work, still: Boolean = false): Char = when {
+        w.state == "done" -> 'f'; w.state == "failed" -> 'x'; w.state == "now" -> if (w.checking != null) 'v' else if (still) 'h' else 'c'; mine(w) -> 'm'; else -> 'p'
+    }
+    /** Quanti dei suoi lavori in corso sono fermi. */
+    fun stillN(p: WorksPage, area: String?, still: Boolean): Int = if (still) inArea(p, area).count { stopOf(it, true) == 'h' } else 0
+    /** La linea di un'area coi segni veri dei suoi lavori in corso (app-lavori-insieme-28-12): [stops] li conta soltanto. */
+    fun segni(p: WorksPage, area: String?, line: String, still: Boolean): String {
+        val now = inArea(p, area).filter { it.state == "now" }.iterator()
+        return line.map { k -> if (k != 'c') k else if (now.hasNext()) stopOf(now.next(), still) else if (still) 'h' else 'c' }.joinToString("")
+    }
 
     /** Quante fermate entrano in [width], una ogni [step]: la prima e l'ultima hanno il loro raggio, l'anello di quella in corso è il più largo. */
     fun slots(width: Float, step: Float): Int = maxOf(0, kotlin.math.floor((width - 11) / step).toInt()) + 1

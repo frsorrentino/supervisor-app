@@ -121,4 +121,20 @@ class LavoriHostTest {
         assertNull(host.cover("no"))
         assertTrue(host.thumb("no") is Thumbs.Shown.Image)
     }
+
+    /** app-lavori-insieme-28-12: la vista d'insieme, una lettura per `works_all_rev`; il PC cambiato la butta. */
+    @Test fun `la vista d'insieme si legge una volta per rev`() = isolated {
+        var reads = 0
+        host.readAll = { reads++; ContractJson.json.encodeToString(WorksAll.serializer(), WorksAll(at = reads.toLong())) }
+        host.sync(false, "pc", listOf("works", "works_all")); assertTrue(host.allOn)
+        repeat(3) { host.loadAll("a") }
+        assertEquals(1, reads)
+        host.loadAll("b")
+        assertEquals(2L, host.all()?.at)
+        host.readAll = { null }; host.loadAll("c")
+        assertFalse("una pagina già letta resta", host.allFailed()); assertEquals(2L, host.all()?.at)
+        host.sub = LavoriHost.Sub.Days
+        host.sync(false, "altro", listOf("works")); assertNull(host.all()); assertNull(host.sub); assertFalse(host.allOn)
+        host.loadAll("a"); assertTrue(host.allFailed())
+    }
 }

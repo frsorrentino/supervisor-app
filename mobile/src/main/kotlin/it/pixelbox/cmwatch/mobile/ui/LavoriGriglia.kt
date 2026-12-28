@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -124,14 +125,20 @@ internal val LocalShadeScroll = staticCompositionLocalOf<ShadeScroll?> { null }
 /** Il grigio della linea dove i lavori sono ancora in coda. */
 internal fun railGrey(bg: Color): Color = lerp(bg, V3.Tx3, 0.4f)
 
-/** Una fermata: verde fatto, rosso non riuscito, ambra aspetta te, anello blu in corso, vuota in coda. [ring] = il diametro dell'anello. */
+/** Una fermata: verde fatto, rosso non riuscito, ambra aspetta te, anello blu in corso, con la spunta in verifica, grigio fermo, vuota in coda. [ring] = il diametro dell'anello. */
 internal fun DrawScope.drawStop(k: Char, at: Offset, ring: Float, bg: Color, alpha: Float = 1f) {
     val u = density
     when (k) {
-        'c' -> {
+        'c', 'h', 'v' -> {
+            val ink = if (k == 'h') V3.Tx3 else V3.Busy
             drawCircle(bg, ring / 2 * u, at, alpha)
-            drawCircle(V3.Busy, (ring / 2 - 1.2f) * u, at, alpha, Stroke(2.4f * u))
-            drawCircle(V3.Busy, 2.6f * u, at, alpha)
+            drawCircle(ink, (ring / 2 - 1.2f) * u, at, alpha, Stroke(2.4f * u))
+            if (k != 'v') drawCircle(ink, 2.6f * u, at, alpha)
+            else {
+                val s = ring / 15 * u
+                val tick = Path().apply { moveTo(at.x + 2.5f * s, at.y - 2.7f * s); lineTo(at.x - s, at.y + 1.2f * s); lineTo(at.x - 2.8f * s, at.y - 0.4f * s) }
+                drawPath(tick, ink, alpha, Stroke(1.9f * s))
+            }
         }
         'p' -> {
             drawCircle(bg, 4.25f * u, at, alpha)

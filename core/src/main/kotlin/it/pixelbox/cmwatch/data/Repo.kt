@@ -567,7 +567,7 @@ class Repo(
         private val OPTIMISTIC = setOf(CmdOp.ANSWER, CmdOp.PROMPT, CmdOp.FOLLOW, CmdOp.UNFOLLOW)
         /** Le letture che le schermate fanno da sole (terminale, chat): i loro risultati non sono azioni dell'utente. */
         // Contratto 1.72: anche la vista «Modifiche» e «Mostra tutto»; 1.74: l'elenco delle notti; 1.95 e 1.96: plugin e KPI.
-        private val PASSIVE = setOf(CmdOp.SCREEN, CmdOp.LAST, CmdOp.TRANSCRIPT, CmdOp.PROJECTS, CmdOp.SEARCH, CmdOp.TIMELINE, CmdOp.PAIR_ADD, CmdOp.AGENDA, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.NIGHTS, CmdOp.DONE, CmdOp.PLUGINS, CmdOp.KPI, CmdOp.RESULTS, CmdOp.WORKS, CmdOp.SUBAGENTS,
+        private val PASSIVE = setOf(CmdOp.SCREEN, CmdOp.LAST, CmdOp.TRANSCRIPT, CmdOp.PROJECTS, CmdOp.SEARCH, CmdOp.TIMELINE, CmdOp.PAIR_ADD, CmdOp.AGENDA, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.NIGHTS, CmdOp.DONE, CmdOp.PLUGINS, CmdOp.KPI, CmdOp.RESULTS, CmdOp.WORKS, CmdOp.WORKS_ALL, CmdOp.SUBAGENTS,
             // app-root-approva-07-12: una firma non si mette in coda (la richiesta scade in dieci minuti) e il rifiuto lo dice il foglio.
             CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO,
             // app-doppioni-08-12: «Chiudi il doppione» si fa adesso o non si fa; l'esito lo dice l'avviso.

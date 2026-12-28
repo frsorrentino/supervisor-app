@@ -2485,6 +2485,32 @@ It starts at your last message to the master.</string>
     <string name="guest_over_title">This is a guest QR</string>
     <string name="guest_over_text">This phone is paired as one of your devices. With the guest QR it would see only one folder and stop being yours: to get it back you will need to pair it again from the PC.</string>
     <string name="guest_over_ok">Use the guest QR</string>
+    <!-- app-lavori-insieme-28-12 -->
+    <plurals name="works_done_today"><item quantity="one">1 done today</item><item quantity="other">%1$d done today</item></plurals>
+    <string name="works_left">%1$d to finish</string>
+    <string name="works_still">stopped %1$s</string>
+    <plurals name="works_still_n"><item quantity="one">1 stopped</item><item quantity="other">%1$d stopped</item></plurals>
+    <string name="works_still_one">stopped</string>
+    <string name="works_checking">being checked %1$s</string>
+    <string name="works_checking_one">being checked</string>
+    <string name="works_tonight">tonight</string>
+    <string name="works_also">Also in progress</string>
+    <plurals name="works_rest"><item quantity="one">1 more, stopped or waiting</item><item quantity="other">%1$d more, stopped or waiting</item></plurals>
+    <string name="works_rest_open">Stopped or waiting</string>
+    <string name="works_half">Half done, and nobody is on it</string>
+    <string name="works_waiting">Waiting for someone</string>
+    <string name="works_ready">To start</string>
+    <string name="works_parked">On stand by</string>
+    <plurals name="works_n"><item quantity="one">1 piece of work</item><item quantity="other">%1$d pieces of work</item></plurals>
+    <string name="works_night_none">nothing queued</string>
+    <string name="works_night_now">%1$s running</string>
+    <string name="works_last_night">Last night</string>
+    <string name="works_today">Done today</string>
+    <plurals name="works_earlier"><item quantity="one">1 more</item><item quantity="other">%1$d more</item></plurals>
+    <plurals name="works_earlier_since"><item quantity="one">1 more, %2$s</item><item quantity="other">%1$d more, %2$s</item></plurals>
+    <string name="works_yesterday">Yesterday</string>
+    <string name="works_days">Done on earlier days</string>
+    <string name="works_all_none">No work open, and nothing finished today.</string>
     <string name="works">Work</string>
     <plurals name="works_total"><item quantity="one">%1$d of %2$d done</item><item quantity="other">%1$d of %2$d done</item></plurals>
     <plurals name="works_others"><item quantity="one">and one more</item><item quantity="other">and %1$d more</item></plurals>

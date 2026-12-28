@@ -54,7 +54,8 @@ internal fun FeatureDemoBox(key: String, d: FeatureDemoData) {
                 TwoWaySwitch(second, stringResource(R.string.home_sec_system), stringResource(R.string.home_sec_plugins)) { second = it }
             }
         }
-        "lavori" -> Box(tall) { LavoriScreen(st, null, emptyList(), d.now, onBack = {}, onApprove = { _, _, _ -> }, onAgendaEdit = {}, onStart = {}, onDoneForPerson = {}, onAddNight = {}, onRemoveNight = {}, onNight = {}, onSession = {}, header = LavoriHeader.NONE) }
+        // app-lavori-insieme-28-12: la pagina «Lavori» è la vista d'insieme.
+        "lavori" -> Box(tall) { LavoriInsieme(remember(d) { it.pixelbox.cmwatch.transport.DemoWorks.worksAll(d.now, emptySet(), null) }, st, d.now, null, { _, _ -> }, {}, {}, {}, {}) }
         "suggestions" -> {
             var done by remember { mutableStateOf(emptySet<String>()) }
             val v = Suggestions.visible(st, done, d.now)

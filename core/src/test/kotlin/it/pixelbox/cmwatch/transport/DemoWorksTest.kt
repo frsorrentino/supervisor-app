@@ -3,6 +3,8 @@ package it.pixelbox.cmwatch.transport
 import it.pixelbox.cmwatch.Fixtures
 import it.pixelbox.cmwatch.contract.*
 import it.pixelbox.cmwatch.rules.ChatFeed
+import it.pixelbox.cmwatch.rules.Insieme
+import it.pixelbox.cmwatch.rules.Kpi
 import it.pixelbox.cmwatch.rules.LavoriAree
 import it.pixelbox.cmwatch.rules.Thumbs
 import kotlinx.coroutines.flow.first
@@ -61,5 +63,22 @@ class DemoWorksTest {
     @Test fun `apri in chat chiede la pagina a quel momento`() {
         assertEquals("${ChatFeed.PAGE}:at=1789210800", ChatFeed.whereArg(ChatFeed.moment(1789210800)))
         assertEquals("${ChatFeed.PAGE}:around=a1.0", ChatFeed.whereArg("a1.0"))
+    }
+
+    /** app-lavori-insieme-28-12: tutte le sessioni insieme, e «Ieri» dice quanti ne elenca il giorno prima. */
+    @Test fun `tutte le sessioni insieme`() = runTest {
+        val st = tr.state.first()
+        assertTrue("works_all" in st.ops.orEmpty()); assertNotNull(st.worksAllRev)
+        val p = ContractJson.decodeWorksAll(ask(CmdOp.WORKS_ALL, null).text)
+        val all = p.sessions.flatMap { it.works }
+        assertTrue(all.any { it.checking != null }); assertTrue(all.any { it.night == true })
+        val day = Kpi.midnight(clock, java.time.ZoneId.systemDefault())
+        assertTrue(all.none { (it.state == "done" || it.state == "failed") && it.at!! < day })
+        val v = Insieme.of(p, { n -> Insieme.sessione(st.sessions.firstOrNull { it.name == n }, clock) }, emptySet(), day)
+        assertTrue(v.rows.size > 2); assertTrue(v.rest.size > 1); assertTrue(v.rows.any { it.cover != null })
+        val done = ContractJson.decodeDone(ask(CmdOp.DONE, null).text)
+        val before = java.time.Instant.ofEpochSecond(day - 3600).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+        assertEquals(p.yesterday, done.days.firstOrNull { it.date == before }?.n ?: 0)
+        assertEquals(p.yesterday, ContractJson.decodeDone(ask(CmdOp.DONE, before).text).rows.size)
     }
 }

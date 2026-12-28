@@ -206,6 +206,8 @@ enum class CmdOp {
     @SerialName("feedback_app") FEEDBACK_APP,
     /** Contratto 1.106: i risultati consegnati dalle sessioni (lettura passiva), «Visto» su una versione, la nota alla sessione. */
     @SerialName("results") RESULTS, @SerialName("result_seen") RESULT_SEEN, @SerialName("result_note") RESULT_NOTE, @SerialName("works") WORKS,
+    /** Contratto 1.188 (app-lavori-insieme-28-12): i lavori aperti e quelli chiusi oggi di tutte le sessioni, senza argomento. */
+    @SerialName("works_all") WORKS_ALL,
     /** Contratto 1.99: Da provare e Da decidere. */
     @SerialName("prove") PROVE, @SerialName("prova") PROVA, @SerialName("decisioni") DECISIONI, @SerialName("decisione") DECISIONE,
     @SerialName("plugins") PLUGINS,
@@ -582,6 +584,8 @@ object AlsoSerializer : kotlinx.serialization.json.JsonTransformingSerializer<Ap
 @Serializable data class Work(
     val id: String, val area: String? = null, val short: String = "", val text: String? = null, val state: String = "queued", val place: Int? = null,
     val at: Long? = null, val since: Long? = null, val waits: WorkWaits? = null, val files: List<WorkFile> = emptyList(), @SerialName("chat_at") val chatAt: Long? = null,
+    /** Contratto 1.188: da quando gira il suo controllo; in coda per stanotte. Assenti quando non valgono. */
+    val checking: Long? = null, val night: Boolean? = null,
 )
 @Serializable data class WorkCounts(val done: Int = 0, val now: Int = 0, val queued: Int = 0, val waiting: Int = 0, val failed: Int = 0)
 @Serializable data class WorkArea(val name: String, val done: Int = 0, val now: Int = 0, val queued: Int = 0, val waiting: Int = 0, val failed: Int = 0) {
@@ -591,6 +595,13 @@ object AlsoSerializer : kotlinx.serialization.json.JsonTransformingSerializer<Ap
     val at: Long = 0, val session: String = "", val counts: WorkCounts = WorkCounts(), val areas: List<WorkArea> = emptyList(),
     val works: List<Work> = emptyList(), @SerialName("files_total") val filesTotal: Int = 0, val more: Boolean = false,
 )
+
+/**
+ * Contratto 1.188, op `works_all` (app-lavori-insieme-28-12): i lavori aperti e quelli chiusi oggi, sessione per sessione. `session` = il nome nel
+ * registro, che vale per l'op `works`; `name` = come la chiama lo stato; `cover` = l'ultima immagine consegnata. `yesterday` = i fatti di ieri.
+ */
+@Serializable data class WorksOf(val session: String = "", val name: String? = null, val works: List<Work> = emptyList(), val cover: WorkFile? = null)
+@Serializable data class WorksAll(val at: Long = 0, val rev: String? = null, val yesterday: Int = 0, val more: Boolean = false, val sessions: List<WorksOf> = emptyList())
 
 /** Contratto 1.102, op `seguiti`. */
 /** Contratto 1.103 (app-rendiconti-2-02-11): la pagina di `conti`, il mese coi clienti, il dettaglio di uno e la pagella. */
@@ -909,6 +920,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
     val root: List<RootRequest>? = null,
     /** Contratto 1.185: le uscite in corso, dall'ok più recente, al massimo 6; assente quando non esce niente. */
     val exits: List<Exit>? = null,
+    /** Contratto 1.188: cambia quando cambia la risposta di `works_all`; assente = la lettura non è riuscita, o un relay precedente. */
+    @SerialName("works_all_rev") val worksAllRev: String? = null,
 )
 
 /**

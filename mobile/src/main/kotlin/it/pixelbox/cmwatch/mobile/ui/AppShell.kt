@@ -102,8 +102,10 @@ fun AppShell(
                     // 03/10 20:01: due testate uguali).
                     pagedHeaders && (tab == Tab.OVERVIEW || current != null) -> {}
                     tab == Tab.LAVORI && current == null -> Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { onTab(Tab.OVERVIEW) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Cm.text) }
-                        Text(stringResource(R.string.lavori_title), style = MaterialTheme.typography.titleLarge, color = Cm.text, modifier = Modifier.weight(1f))
+                        // app-lavori-insieme-28-12: le due pagine dentro «Lavori» hanno il loro titolo, e la freccia torna alla pagina.
+                        val lavori = LocalLavori.current
+                        IconButton(onClick = { if (lavori?.sub != null) lavori.sub = null else onTab(Tab.OVERVIEW) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Cm.text) }
+                        Text(lavoriTitle(lavori?.sub), style = MaterialTheme.typography.titleLarge, color = Cm.text, modifier = Modifier.weight(1f))
                         AppMenu(menu, menuStartOpen)
                     }
                     else -> PageHeader(

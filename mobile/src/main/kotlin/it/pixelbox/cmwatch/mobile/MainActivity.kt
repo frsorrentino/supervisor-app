@@ -2141,12 +2141,18 @@ class MainActivity : ComponentActivity() {
         // app-lavori-per-aree-27-12 (contratto 1.184): con un relay senza l'op `works` resta tutto com'era. Letture e regole stanno in
         // LavoriHost: Main è al limite dei 64 KB di un metodo, qui solo dove si va.
         lavori.sync(demo, pairingJson, state?.ops)
+        LaunchedEffect(tab) { if (tab != StartRoute.Tab.LAVORI) lavori.sub = null }
         lavori.go = { g ->
             when (g) {
                 is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.File -> resultOpen = g.item
                 is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.All -> { watchSession = g.session; watchOpen = true }
                 is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.Chat -> searchFocus = g.session to ChatFeed.moment(g.at)
-                is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.Session -> { if (wide) saveCols(it.pixelbox.cmwatch.rules.Tablet.replace(tabletCols, g.name)) else open = g.name; tab = StartRoute.Tab.OVERVIEW }
+                is it.pixelbox.cmwatch.mobile.ui.LavoriHost.Go.Session -> {
+                    // La master ha il suo foglio (app-lavori-insieme-28-12): si apre lì, sui suoi lavori.
+                    val to = StartRoute.go(g.name, it.pixelbox.cmwatch.rules.ContextActions.masterTarget(state))
+                    if (to.masterChat) { open = null; masterChat = true } else if (wide) saveCols(it.pixelbox.cmwatch.rules.Tablet.replace(tabletCols, g.name)) else open = g.name
+                    tab = StartRoute.Tab.OVERVIEW
+                }
             }
         }
         // Tocca a te dentro le sessioni (app-sessioni-compatte-06-11, Franz 06/11 20:25): le decisioni e le verifiche di una sessione
@@ -3265,20 +3271,25 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(chatZoom) { delay(400); uiPrefs.edit().putFloat("chat_zoom", chatZoom).apply() }
         val lavoriPage: @Composable (it.pixelbox.cmwatch.mobile.ui.LavoriHeader) -> Unit = { header ->
             stateShown?.let { st ->
+                val toHome = { tab = StartRoute.Tab.OVERVIEW }
+                val noNight: (String) -> Unit = { id -> tapResult(scope, getString(R.string.tap_done)) { app.repo.command(CmdOp.NIGHT_REMOVE, null, id) } }
+                // app-lavori-insieme-28-12: la vista d'insieme se il PC ha l'op `works_all`; se no, e per i giorni prima, la pagina di prima.
+                it.pixelbox.cmwatch.mobile.ui.LavoriPage(lavori, st, now, header, toHome, { nightOpen = true }, { nightAdding = true }, noNight) { h, part ->
                 it.pixelbox.cmwatch.mobile.ui.LavoriScreen(
                     st, agenda, events, now, onWait = if (uItems != null) ({ id -> waitOpen = id }) else null,
-                    onBack = { tab = StartRoute.Tab.OVERVIEW }, onApprove = approveTask, onAgendaEdit = editAgenda,
+                    onBack = toHome, onApprove = approveTask, onAgendaEdit = editAgenda,
                     onStart = { a -> sendPrompt(a.to, a.send) }, onDoneForPerson = doneForPerson,
-                    onAddNight = { nightAdding = true }, onRemoveNight = { id -> tapResult(scope, getString(R.string.tap_done)) { app.repo.command(CmdOp.NIGHT_REMOVE, null, id) } },
+                    onAddNight = { nightAdding = true }, onRemoveNight = noNight,
                     onNight = { nightOpen = true },
                     // Una riga di Lavori apre la sessione del progetto, se è viva.
                     onSession = { n -> if (st.sessions.any { s -> s.name == n && s.state != it.pixelbox.cmwatch.contract.SessionState.GONE }) {
                         if (!lavori.openIfWork(n, st)) { open = n; tab = StartRoute.Tab.OVERVIEW }
                     } },
-                    header = header, today = lavoriToday, zone = lavoriZone,
+                    header = h, part = part, today = lavoriToday, zone = lavoriZone,
                     donePages = donePages, onLoadDay = { d -> askDone(d) },
                     kpi = kpiData,
                 )
+                }
             }
         }
         // Contratto 1.29: la cronologia di oggi della sessione al centro, per l'ispettore del tablet. Una lettura passiva al

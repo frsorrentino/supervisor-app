@@ -25,4 +25,16 @@ class WorksContractTest {
         val row = buildJsonObject { put("id", "x"); put("account", "a"); put("project", "p"); put("state", "idle"); put("since", 0); f.getValue("session_row").jsonObject.forEach { (k, v) -> put(k, v) } }
         assertEquals("0a1b2c3d", ContractJson.json.decodeFromJsonElement(Session.serializer(), row).worksRev)
     }
+
+    /** Contratto 1.188 (app-lavori-insieme-28-12): `works_all` sull'esempio del relay copiato intero in `contract/works-all-sample.json`. */
+    @Test fun `works_all, coi tre campi nuovi`() {
+        val a = Json.parseToJsonElement(Fixtures.read("works-all-sample.json")).jsonObject
+        val p = ContractJson.decodeWorksAll(a.getValue("answer").toString())
+        assertEquals(24, p.yesterday); assertEquals(listOf("orbit-docs" to "orbit-docs", "stu-atlas-shop" to "atlas-shop"), p.sessions.map { it.session to it.name })
+        assertEquals("image", p.sessions[0].cover?.kind); assertNull(p.sessions[1].cover)
+        assertEquals(listOf(null, 1798389960L, null, null), p.sessions[0].works.map { it.checking }); assertEquals(listOf(null, null, true, null), p.sessions[0].works.map { it.night })
+        assertEquals(p.rev, a.getValue("state").jsonObject.getValue("works_all_rev").jsonPrimitive.content)
+        val st = ContractJson.decodeState("""{"v":1,"ts":0,"host":"h","works_all_rev":"0a1b2c3d"}""")
+        assertEquals("0a1b2c3d", st.worksAllRev)
+    }
 }
