@@ -55,6 +55,8 @@ import kotlinx.coroutines.runBlocking
 class PhoneApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     lateinit var prefs: Prefs
+    /** «Nascondi quando condivido lo schermo» (app-nascosta-condivisa-28-12). */
+    val riservatezza by lazy { Riservatezza(this) }
     lateinit var pairing: PairingController
     lateinit var transport: SwitchableTransport
     lateinit var repo: Repo
@@ -132,6 +134,7 @@ class PhoneApp : Application() {
         super.onCreate()
         // Il registro dei crash e degli ANR, per primo: copre anche quello che succede dopo (Franz, 05/10 14:08).
         CrashLog.install(this)
+        riservatezza.parti()
         prefs = Prefs(this)
         val settings = runBlocking { prefs.current() }
         FirebaseBoot.start(this, FirebaseConfig.fromJson(settings.firebaseJson))

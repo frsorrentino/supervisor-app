@@ -2623,4 +2623,9 @@ It starts at your last message to the master.</string>
     <string name="exit_stay_many">%s are fine.</string>
     <string name="exit_fixes">The session fixes it and starts again by itself.</string>
     <string name="box_exits">GOING OUT</string>
+    <!-- app-nascosta-condivisa-28-12 -->
+    <string name="hide_shared">Hide when I share the screen</string>
+    <string name="hide_shared_sub">Viewers see black, also while recording: Android can\'t tell the two apart. The preview in recents is empty.</string>
+    <string name="hidden_band">Hidden from viewers</string>
+    <string name="hidden_show">Show</string>
 </resources>

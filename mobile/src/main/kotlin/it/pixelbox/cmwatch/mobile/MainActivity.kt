@@ -399,7 +399,7 @@ class MainActivity : ComponentActivity() {
                         onInstallOnWatch = { scope.launch { app.pairing.installOnWatch() } },
                         onDone = { app.pairing.reset() },
                     )
-                    s.paired || s.demoMode -> key(launchId) {
+                    s.paired || s.demoMode -> it.pixelbox.cmwatch.mobile.ui.ConNascosta(app.riservatezza.nascosta, app.riservatezza::mostra) { key(launchId) {
                         Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                             androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalReadingOverlay provides readingOverlay, it.pixelbox.cmwatch.mobile.ui.LocalTopLayer provides topLayer) {
                                 androidx.compose.runtime.CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalProvaCards provides provaCards, it.pixelbox.cmwatch.mobile.ui.LocalWaitCards provides waitCards) {
@@ -424,7 +424,7 @@ class MainActivity : ComponentActivity() {
                             }
                             RefusalBanner(refusals, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
                         }
-                    }
+                    } }
                     else -> NotPairedScreen(onPair = ::scan, onPaste = { paste = true }, onDemo = { app.setDemo(true) })
                 }
                 if (paste) PasteDialog(onPair = { t -> paste = false; scope.launch { app.pairing.run(t) } }, onDismiss = { paste = false })
@@ -1259,6 +1259,7 @@ class MainActivity : ComponentActivity() {
                 homeOrder = state?.homeOrder, unified = state?.attese != null,
                 onHomeOrder = if (state?.ops?.contains("home_order") == true) ({ o -> scope.launch { runCatching { app.repo.command(CmdOp.HOME_ORDER, null, it.pixelbox.cmwatch.rules.HomeOrder.arg(o)) } } }) else null,
                 onBack = { settingsOpen = false },
+                hideShared = app.riservatezza.accesa.takeIf { Riservatezza.possibile }, onHideShared = app.riservatezza::accendi,
                 // Contratto 1.145: «Sessioni al massimo»; il numero confermato dal PC vale subito, un rifiuto si legge in un avviso.
                 maxSessions = kpiData?.health?.sessionsMax,
                 onMaxSessions = if (!demo && it.pixelbox.cmwatch.rules.MaxSessions.canSet(state?.ops)) ({ n ->

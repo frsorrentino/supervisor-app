@@ -2692,4 +2692,9 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="exit_stay_many">%s sono a posto.</string>
     <string name="exit_fixes">La sessione corregge e riparte da sola.</string>
     <string name="box_exits">IN USCITA</string>
+    <!-- app-nascosta-condivisa-28-12 -->
+    <string name="hide_shared">Nascondi quando condivido lo schermo</string>
+    <string name="hide_shared_sub">Chi guarda vede nero, anche se registri: Android non distingue le due cose. Nei recenti l\'anteprima è vuota.</string>
+    <string name="hidden_band">Nascosta a chi guarda</string>
+    <string name="hidden_show">Mostra</string>
 </resources>

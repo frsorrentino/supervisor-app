@@ -98,6 +98,8 @@ fun SettingsScreen(
      * `onMaxSessions` lo cambia, ed è null se il relay non ha `max_sessions_set`: allora la voce si legge e basta.
      */
     maxSessions: Int? = null, onMaxSessions: ((Int) -> Unit)? = null,
+    /** app-nascosta-condivisa-28-12: l'app nera per chi guarda lo schermo condiviso; null sotto Android 15, che non avvisa: niente voce. */
+    hideShared: Boolean? = null, onHideShared: (Boolean) -> Unit = {},
 ) {
     var reorder by rememberSaveable { mutableStateOf(false) }
     if (reorder && onHomeOrder != null) {
@@ -187,6 +189,11 @@ fun SettingsScreen(
                     }
                 }
                 SettingsRow(Icons.Outlined.Notifications, stringResource(R.string.notifications), stringResource(R.string.notifications_sub), onNotifications)
+                hideShared?.let { on ->
+                    SettingsRow(Icons.Outlined.VisibilityOff, stringResource(R.string.hide_shared), stringResource(R.string.hide_shared_sub), onClick = { onHideShared(!on) }) {
+                        Switch(checked = on, onCheckedChange = onHideShared, colors = cmSwitchColors())
+                    }
+                }
                 SettingsRow(Icons.Outlined.Science, stringResource(R.string.demo_mode), stringResource(R.string.demo_mode_sub), onClick = { onDemo(!demo) }) {
                     Switch(checked = demo, onCheckedChange = onDemo, colors = cmSwitchColors())
                 }
