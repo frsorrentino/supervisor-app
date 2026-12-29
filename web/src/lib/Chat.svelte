@@ -717,7 +717,7 @@
   .chat.master > :global(header .ib:hover), .chat.master > :global(header .ctxb:not(:disabled):hover),
   .chat.master :global(.bar :is(.plus, .use, .chip, .sugrow):hover), .chat.master .lines :global(.sm:hover) { background: var(--master-highest); }
   /* La griglia di puntini dietro la casa della master (TechStyle.dotGrid): un'immagine ripetuta, niente ridisegni. */
-  .lines.dots { padding: 16px max(10px, calc((100% - 760px) / 2)); }
+  .lines.dots { padding: 16px max(10px, calc((100% - var(--chatw, 760px)) / 2)); }
   .dots { background-image: radial-gradient(rgb(255 255 255 / .07) 1px, transparent 1.4px); background-size: 16px 16px; }
   /* «Torna all'ultimo messaggio»: incollato al fondo visibile della lista, alto zero per non cambiarne la misura. */
   .toend { position: sticky; bottom: 0; height: 0; margin-top: -16px; align-self: flex-end; }
@@ -750,7 +750,7 @@
      tutta l'altezza della risposta appena inserita, un salto prima della sua corsa (arriva, molla.ts). Rileggendo più su resta acceso. */
   .lines.atend { overflow-anchor: none; }
   .lines:not(.dots) > :global(:first-child) { margin-top: auto; }
-  .qlimit { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; padding: 16px; border-radius: 24px; border: 2px solid var(--gone); background: var(--high); max-width: 760px; }
+  .qlimit { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; padding: 16px; border-radius: 24px; border: 2px solid var(--gone); background: var(--high); max-width: var(--chatw, 760px); }
   .qlimit p { margin: 0 0 4px; }
   .qlimit.fail { border-color: var(--wait); }
   .qway { min-height: 44px; padding: 10px 18px; border-radius: 22px; background: var(--surface); color: var(--text); font-size: 15.5px; font-weight: 500; text-align: left; }

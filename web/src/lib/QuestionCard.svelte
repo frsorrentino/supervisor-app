@@ -51,7 +51,7 @@
 </div>
 
 <style>
-  .qcard { background: var(--s2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+  .qcard { background: var(--s2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-width: var(--chatw, 760px); }
   .qtext { display: flex; gap: 10px; align-items: flex-start; }
   .gl { flex: none; display: flex; padding-top: 3px; }
   .qtext p { flex: 1; font-size: 15.5px; line-height: 1.5; letter-spacing: .03em; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import type { Session, State, TranscriptEntry } from './contract'
 import { merge } from './chatFeed'
-import { keepViews, panelDraft, panelSession, panelUrl, savePanelDraft, takesKeyboard } from './panelEmbed'
+import { keepViews, panelDraft, panelSession, panelUrl, panelWide, savePanelDraft, takesKeyboard } from './panelEmbed'
 import { newCmd } from './transport'
 import Chat from './Chat.svelte'
 import { t } from './t'
@@ -92,5 +92,17 @@ describe('la chat nel pannello', () => {
   it('nel browser resta com\'è', () => {
     const h = html(s, false)
     expect(h).toMatch(/<header/); expect(h).toContain('ib back'); expect(h).toContain('testata-schede')
+  })
+})
+
+// app-chat-larga-pannello-29-12: nella tendina di Plasma la chat riempie la larghezza se il pannello lo chiede con `wide=1`.
+describe('la chat larga del pannello', () => {
+  it('solo con panel=1, una sessione e wide=1: nel browser e sul telefono il parametro non fa niente', () => {
+    expect(panelWide('?s=shop&panel=1&wide=1')).toBe(true)
+    expect(panelWide('?panel=1&wide=1', '#shop')).toBe(true)
+    for (const q of ['?s=shop&panel=1', '?s=shop&wide=1', '?wide=1', '?s=shop&panel=1&wide=0', '?panel=1&wide=1']) expect(panelWide(q), q).toBe(false)
+  })
+  it('passando a un\'altra sessione resta larga', () => {
+    expect(panelWide(panelUrl('blog', '?s=shop&panel=1&wide=1').slice(1))).toBe(true)
   })
 })

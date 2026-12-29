@@ -626,7 +626,7 @@
   .k { color: var(--text2); }
   /* Ogni allegato a tutta larghezza, con la sua anteprima (Franz, 15/10 22:20). */
   .files { display: flex; flex-direction: column; gap: 10px; }
-  .fcard { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; container-type: inline-size; }
+  .fcard { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; max-width: var(--filew, none); container-type: inline-size; }
   .fchip { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 12px; padding: 12px 14px; text-align: left; width: 100%; }
   .fchip .fname { flex: 1; min-width: 0; }
   /* La riga del gruppo: il conto a sinistra, i due tasti tonali a destra; su un telefono stretto i tasti vanno sotto insieme. */
@@ -685,7 +685,7 @@
   .funt svg { flex: none; margin-top: 3px; color: var(--tx3); }
   /* La scheda unica (app-chat-scheda-unica-13-11, mockup F3 su base E1). I veli stanno sotto il 12 %: la richiesta prende il blu di
      «al lavoro», il piede il colore del tipo dell'esito, il resto sono i grigi della scala v3. Fra gli strati cambia solo il fondo. */
-  .turn { width: 100%; max-width: 780px; align-self: center; font-size: 16px; line-height: 25px; color: var(--tx);
+  .turn { width: 100%; max-width: var(--chatw, 780px); align-self: center; font-size: 16px; line-height: 25px; color: var(--tx);
           --fyou: color-mix(in srgb, var(--busy) 13%, var(--bg)); --fok: color-mix(in srgb, var(--good) 10%, var(--bg)); --fseam: #131313; --fpaper: var(--s2); --ftile: var(--bg); }
   :global(html.theme-day) .turn { --fyou: color-mix(in srgb, var(--busy) 9%, #FFFFFF); --fok: color-mix(in srgb, var(--good) 9%, #FFFFFF); --fseam: #F7F7F7; --fpaper: #FFFFFF; --ftile: #FFFFFF; }
   .bubble { background: var(--fyou); width: fit-content; max-width: 86%; margin-left: auto; border-radius: var(--angolo) var(--angolo) 6px var(--angolo); padding: 10px 16px 12px; }

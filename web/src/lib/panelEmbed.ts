@@ -18,6 +18,9 @@ export function panelUrl(name: string, search: string): string {
   return `/?${q}`
 }
 
+/** app-chat-larga-pannello-29-12: la chat riempie la larghezza se lo chiede il pannello, che dal 29/12 si può tirare dai lati. */
+export const panelWide = (search: string, hash = ''): boolean => new URLSearchParams(search).get('wide') === '1' && panelSession(search, hash) != null
+
 /** Da dove partono i comandi di questa pagina (contratto 1.183): «pc» dal pannello, «web» dal browser. */
 export const pageDevice = (): 'pc' | 'web' => (typeof location !== 'undefined' && panelSession(location.search ?? '', location.hash ?? '') ? 'pc' : 'web')
 

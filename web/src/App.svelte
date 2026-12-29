@@ -95,7 +95,7 @@
   import MasterSheet from './lib/MasterSheet.svelte'
   import { PREF as SHEET_PREF, readStop, type Stop as SheetStop } from './lib/masterSheet'
   import DockEmbed from './lib/DockEmbed.svelte'
-  import { keepViews, panelSession, panelUrl } from './lib/panelEmbed'
+  import { keepViews, panelSession, panelUrl, panelWide } from './lib/panelEmbed'
   import { askTab, leaveTab, NO_TABS, tabLine, tabName, tabShown, tabTaken } from './lib/panelTabs'
   import { DOCK_CACHE, dockCacheOf, dockWanted, readDockCache } from './lib/dockEmbed'
   import Lavori from './lib/Lavori.svelte'
@@ -725,6 +725,7 @@
   // app-pannello-schede-29-12: la testata del pannello chiede una tendina e legge dalla console quale è aperta (regole in panelTabs.ts).
   // La funzione c'è da subito, prima dello stato: la richiesta aspetta la chat.
   let panelTabs = $state.raw(NO_TABS)
+  const panelLarge = panelWide(location.search, location.hash)
   const panelTab = $derived(panel ? tabShown(panelTabs, panel) : 'chat')
   $effect(() => { if (panel) console.info(tabLine(panel, panelTab)) })
   untrack(() => {
@@ -2449,7 +2450,7 @@
 {:else if panel}
   <!-- Le ultime chat viste restano montate e nascoste: sempre nello stesso ordine, perché un nodo spostato perde il suo scorrimento, e con
        `visibility`, non `content-visibility: hidden`: con quello al ritorno la lista parte alta quanto lo schermo e lo scorrimento si azzera. Una pagina aperta (un file, una scheda) copre la chat e la ritrova com'era. -->
-  <div class="phone panelpage" data-testid="pannello" data-tab={tabName(panelTab)}>{#if page}{@render pageView(page)}{/if}
+  <div class="phone panelpage" class:larga={panelLarge} data-testid="pannello" data-tab={tabName(panelTab)}>{#if page}{@render pageView(page)}{/if}
     {#each [...panelViews].sort() as n (n)}{@const on = n === panel && !page}<div class="cbody" class:pback={!on} inert={!on} data-panel={n}>{@render chatOf(n, true)}</div>{/each}
   </div>
 {:else if wide}
@@ -2607,7 +2608,7 @@
   .gbody > b { font: 600 22px/1.2 var(--display, inherit); }
   .gbody small { color: var(--text2); }
   .gbody button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px; border-radius: 20px; background: var(--low); color: var(--text); text-align: left; }
-  .phone { height: 100%; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; }
+  .phone { height: 100%; display: flex; flex-direction: column; max-width: var(--chatw, 760px); margin: 0 auto; }
   .list { flex: 1; min-height: 0; }
   .strip { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
   .strip::-webkit-scrollbar { display: none; }
@@ -2655,6 +2656,9 @@
   @keyframes boot-fade { from { opacity: 0; } }
   .cbody { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
   .panelpage { position: relative; }
+  /* `--chatw` è il limite di larghezza di tutta la chat (Feed, Chat, QuestionCard): qui quanto la finestra, cioè nessuno. Immagini e file
+     restano come nella chat stretta (`--filew`, scelta di Franz del 29/12): una schermata del telefono occuperebbe tre videate. */
+  .panelpage.larga { --chatw: 100vw; --filew: 660px; }
   .cbody.pback { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
   .soon { color: var(--text2); padding: 24px; }
   .sheet { margin: auto; border: 0; color: var(--text); background: var(--surface); padding: 20px 0 0; width: min(600px, 100vw); max-height: 90vh; border-radius: 28px; }
