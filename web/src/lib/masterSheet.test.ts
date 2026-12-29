@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ANGOLO_PX } from './bordoMaster'
+import { ANGOLO } from './angoli'
 import { anchors, band, chevron, COLUMN_TOP, CORNER, cues, FIELD_GAP, DIM_MAX, freezeAt, GAP_PX, HEAD_TOP, INSET_PX, lift, LIFT, HALF_SHARE, nearest, PLANCIA_COL, PLANCIA_GAP, planciaCols, planciaSide, progress, project, RATE, READER_CORNER, READER_GAP, readStop, RECEDE, rubber, settleAt, SHADE_MAX, SHADE_MIN, snap, tap, toRow, up } from './masterSheet'
 import { landSpring } from './gesture'
 
@@ -67,18 +67,17 @@ describe('foglio della master', () => {
   })
 
   // app-bordo-master-30-11 (Franz 30/11 11:35): il campo alla stessa distanza dal bordo sui tre lati. app-angoli-uniformi-03-12 (Franz 03/12):
-  // campo, foglio e colonna della master col raggio unico.
-  it('il campo sta a 12 px dal bordo su tre lati e foglio, colonna e campo hanno il raggio unico', () => {
+  // foglio e colonna della master col raggio unico; il campo dal 29/12 è una pillola (app-campo-pillola-29-12, angoli.test.ts).
+  it('il campo sta a 12 px dal bordo su tre lati e foglio e colonna hanno il raggio unico', () => {
     expect(FIELD_GAP).toBe(12)
-    expect(ANGOLO_PX).toBe(14)
-    expect(CORNER).toBe(ANGOLO_PX)
+    expect(CORNER).toBe(ANGOLO)
     expect(COLUMN_TOP).toBe(CORNER)
   })
 
   // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore sopra il campo, coi suoi angoli concentrici al foglio.
-  it('il lettore della voce ha gli angoli del campo e sta a 12 px dal campo', () => {
+  it('il lettore della voce ha gli angoli del foglio e sta a 12 px dal campo', () => {
     expect(READER_CORNER).toBe(14)
-    expect(READER_CORNER).toBe(ANGOLO_PX)
+    expect(READER_CORNER).toBe(CORNER)
     expect(READER_GAP).toBe(FIELD_GAP)
   })
 

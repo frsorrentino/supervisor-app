@@ -171,9 +171,11 @@
   --steps-bg: var(--s1); --steps-fail: color-mix(in srgb, var(--red) 12%, var(--s1)); --steps-dot: var(--tx3);
   --sans: Barlow, system-ui, sans-serif; --display: 'Barlow Semi Condensed', Barlow, system-ui, sans-serif;
   --mono: 'Geist Mono', ui-monospace, monospace;
-  /* app-angoli-uniformi-03-12: il raggio unico di colonne, foglio della master, schede, fascia degli avvisi, bolle e casella di testo; tasti
-     e pastiglie restano a pillola. Lo stesso in angoli.ts e nell'app (Angoli.DP). */
+  /* app-angoli-uniformi-03-12: il raggio unico di colonne, foglio della master, schede, fascia degli avvisi e bolle; tasti e
+     pastiglie restano a pillola. Lo stesso in angoli.ts e nell'app (Angoli.DP). */
   --angolo: 14px;
+  /* app-campo-pillola-29-12: la casella di testo, concentrica al suo tasto di destra (20 + 8). ANGOLO_CAMPO, Angoli.CAMPO_DP. */
+  --angolo-campo: 28px;
   font-family: var(--sans); color: var(--tx); background: var(--bg); -webkit-font-smoothing: antialiased;
 }
 /* I dialoghi, ovunque si aprano (app-menu-v3-30-10): stesso fondo, titoli in Barlow Semi Condensed. La doppia :root vince sui

@@ -1247,6 +1247,9 @@ private fun Composer(
         // sistema più grande la barra cresce, e un margine fisso non era più uguale a quelli sopra e sotto).
         val density = androidx.compose.ui.platform.LocalDensity.current
         var lineH by remember { mutableIntStateOf(0) }
+        // app-campo-pillola-29-12: l'altezza del campo e quella che si vede mentre cresce, per tenere i tasti in basso (CampoPillola).
+        var fieldH by remember { mutableIntStateOf(0) }
+        var seenH by remember { mutableIntStateOf(0) }
         var fieldW by remember { mutableIntStateOf(0) }
         // In un campo stretto (le colonne del tablet col carattere grande) il suggerimento accanto a «Usa» e all'invio andava
         // in frammenti di una parola: lì sta su una riga sua sopra il campo, intero, e il tocco lo mette nel campo.
@@ -1281,14 +1284,21 @@ private fun Composer(
         val tookOff = animationsOff()
         val take = { x: String -> onDraft(x); if (!tookOff) hop = x }
         val baseStyle = androidx.compose.material3.LocalTextStyle.current
+        // La riga sola è quella misurata; finché non si è vista (il campo si apre già con una bozza di più righe) la stima del testo più i
+        // 16 dp sopra e sotto, almeno 56. Oltre una riga e mezza il campo ne ha di più.
+        val textH = with(density) { if (baseStyle.lineHeight.isSp) baseStyle.lineHeight.toPx() else 0f }
+        val oneLineH = with(density) { maxOf(56.dp.toPx(), textH + 32.dp.toPx()).roundToInt() }
+        val oneLineMax = with(density) { maxOf(57.dp.toPx(), textH * 1.5f + 32.dp.toPx()) }
+        val rowDp = with(density) { (if (lineH > 0) lineH else oneLineH).toDp() }.value
+        val low = Modifier.offset { androidx.compose.ui.unit.IntOffset(0, if (fieldH == 0) 0 else it.pixelbox.cmwatch.rules.CampoPillola.inBasso(seenH.toFloat(), fieldH.toFloat(), lineH.toFloat()).roundToInt()) }
         // Il suggerimento attenuato resta un'indicazione: un tocco nel campo vuoto ci entra e basta, lo mette nel campo solo
         // «Usa» (sugg-focus, Franz 26/10 19:56: la superficie che lo accettava al tocco copriva tutto il campo vuoto).
         OutlinedTextField(
             state = fieldState, lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             textStyle = if (hop != null) baseStyle.copy(color = androidx.compose.ui.graphics.Color.Transparent) else baseStyle,
             // app-bordo-foglio-28-11: il bordo della master non sta più qui ma attorno al suo foglio (MasterSheetBox).
-            modifier = Modifier.fillMaxWidth().promptHeight()
-                .onSizeChanged { if (lineH == 0 || it.height < lineH) lineH = it.height; fieldW = it.width }
+            modifier = Modifier.fillMaxWidth().onSizeChanged { seenH = it.height }.promptHeight()
+                .onSizeChanged { if (it.height <= oneLineMax) lineH = it.height else if (lineH == 0) lineH = oneLineH; fieldH = it.height; fieldW = it.width }
                 .ghostHop(
                     hop, baseStyle.copy(color = Cm.text), Cm.stale, Cm.text,
                     // La posizione del testo nel campo Material 3: 16 dp senza icona davanti, dopo l'icona (almeno 48 dp) più 4; a destra
@@ -1327,24 +1337,25 @@ private fun Composer(
                     maxLines = if (oneLine) 1 else 2, softWrap = !oneLine, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                 )
             },
-            // app-bordo-master-27-11: una pillola con gli angoli da 24 dp, per la master e per le sessioni; dal 03/12 il raggio unico, 14.
-            shape = RoundedCornerShape(it.pixelbox.cmwatch.rules.BordoMaster.ANGOLO_DP.dp),
+            // app-campo-pillola-29-12: una pillola concentrica al tasto di destra, per la master e per le sessioni; 28 dp con la riga da 56.
+            shape = RoundedCornerShape(it.pixelbox.cmwatch.rules.CampoPillola.raggio(rowDp).dp),
             // app-bordo-foglio-28-11: il campo della master è la pillola delle sessioni (l'anello e il raggio corrono attorno al suo foglio);
             // resta il cursore nel corallo di Claude.
             colors = if (toMaster) androidx.compose.material3.OutlinedTextFieldDefaults.colors(cursorColor = Cm.modelOpus)
             else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
             // Le azioni ricorrenti della master stanno nel menu del + (Franz, 05/10 07:27: il ⟳ nel campo stringeva troppo).
             leadingIcon = if (canAttach || onRecurring != null || onMine != null) ({
-                Box(Modifier.onSizeChanged { leadW = it.width }) { AttachButton(files = canAttachFiles, attach = canAttach, onRecurring = onRecurring, onMine = onMine, film = filmTarget) { picked -> images = (images + picked).distinct().take(MAX_IMAGES) } }
+                // Anche il + è concentrico alla pillola: il suo tasto è da 48, col centro a mezza riga dal bordo.
+                Box(low.onSizeChanged { leadW = it.width }.padding(start = (rowDp / 2 - 24f).coerceAtLeast(0f).dp)) { AttachButton(files = canAttachFiles, attach = canAttach, onRecurring = onRecurring, onMine = onMine, film = filmTarget) { picked -> images = (images + picked).distinct().take(MAX_IMAGES) } }
             }) else null,
-            trailingIcon = { Row(Modifier.onSizeChanged { trailW = it.width }, verticalAlignment = Alignment.CenterVertically) {
+            trailingIcon = { Row(low.onSizeChanged { trailW = it.width }, verticalAlignment = Alignment.CenterVertically) {
                 // Il promemoria «Invio manda» con la tastiera fisica non c'è più (Invio manda sempre, Maiusc+Invio va a capo).
                 if (inField != null && draft.isBlank()) TextButton(onClick = { take(inField) }) { Text(stringResource(R.string.suggestion_use), color = Cm.actionIcon) }
                 val filled = IconButtonDefaults.filledIconButtonColors(containerColor = Cm.primary, contentColor = Cm.onPrimary)
                 // Il cerchio concentrico all'estremità della barra (segnalazione 03/10 19:18, come ChatGPT): 40 dp nella barra da 56,
                 // quindi 8 dp sopra, sotto e a destra.
-                val endPad = with(density) { ((lineH.toDp() - 40.dp) / 2).coerceAtLeast(6.dp) }
-                val size = Modifier.padding(end = if (lineH > 0) endPad else 8.dp).size(40.dp).handCursor()
+                val endPad = it.pixelbox.cmwatch.rules.CampoPillola.distanza(rowDp).dp
+                val size = Modifier.padding(end = endPad).size(40.dp).handCursor()
                 // Contratto 1.63: «Manda alle…» accanto a Invia, con un testo nel campo e senza allegati.
                 val sendAt = actions.sendAt
                 if (sendAt != null && draft.isNotBlank() && images.isEmpty() && (mode == PhonePrimary.Composer.SEND || mode == PhonePrimary.Composer.SEND_TONAL)) {
@@ -1358,7 +1369,7 @@ private fun Composer(
                         PromptSend(mode, filled, size, onSend = send, onStop = actions.interrupt)
                     PhonePrimary.Composer.REOPEN -> Button(
                         onClick = actions.reopen, colors = ButtonDefaults.buttonColors(containerColor = Cm.primary, contentColor = Cm.onPrimary),
-                        modifier = Modifier.padding(end = if (lineH > 0) endPad else 8.dp).height(40.dp).handCursor(),
+                        modifier = Modifier.padding(end = endPad).height(40.dp).handCursor(),
                     ) { Text(stringResource(R.string.reopen)) }
                     else -> PromptSend(mode, filled, size, onSend = {}, onStop = {})
                 }

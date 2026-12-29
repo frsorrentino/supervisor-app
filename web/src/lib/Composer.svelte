@@ -297,7 +297,7 @@
      sono concentrici ai suoi (MasterSheet.svelte, Desk.svelte). */
   .bar { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
   .reopen { height: 56px; border-radius: 28px; background: var(--primary); color: var(--on-primary); font-weight: 500; font-size: 15px; margin-bottom: 8px; }
-  .reopen.small { height: 40px; padding: 0 18px; border-radius: 20px; margin: 0 4px 0 0; flex: none; }
+  .reopen.small { height: 40px; padding: 0 18px; border-radius: 20px; margin: 0; flex: none; }
   .thumbs, .chips { display: flex; gap: 8px; overflow-x: auto; }
   .thumb { position: relative; flex: none; }
   .thumb img { width: 72px; height: 72px; object-fit: cover; border-radius: 14px; display: block; }
@@ -314,8 +314,14 @@
   .qx { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; }
   .qx:hover { background: var(--s2); }
   /* app-bordo-master-27-11: il campo è una pillola con gli angoli da 24 px, per la master e per le sessioni, come nel mockup. */
-  .field { display: flex; align-items: center; gap: 4px; border: 1px solid rgb(255 255 255 / .25); border-radius: var(--angolo); padding: 0 8px 0 4px; min-height: 56px; }
-  .field:focus-within { border-color: var(--icon); border-width: 2px; padding: 0 7px 0 3px; }
+  /* app-campo-pillola-29-12 (Franz 29/12 13:23): il bordo alla stessa distanza dal tasto di destra, 8 sopra, sotto, a destra e nell'angolo; il +
+     da 44 è concentrico a sinistra, a 6. I tasti stanno in basso, così con più righe la distanza dall'angolo non cambia. `--orlo` è lo spessore
+     del bordo: più spesso col fuoco, e i margini scendono di altrettanto, così niente si sposta. Lo misura scripts/campo-pillola.mjs. */
+  .field { --orlo: 1px; display: flex; align-items: flex-end; gap: 4px; border: var(--orlo) solid rgb(255 255 255 / .25); border-radius: var(--angolo-campo); padding: 0 calc(8px - var(--orlo)) 0 calc(6px - var(--orlo)); min-height: 56px; }
+  .field:focus-within { --orlo: 2px; border-color: var(--icon); }
+  .field > .anchor { margin-bottom: calc(6px - var(--orlo)); }
+  .field > :is(.round, .atwrap, .use, .reopen) { margin-bottom: calc(8px - var(--orlo)); }
+  .field > textarea { align-self: center; }
   /* Il campo della master nel corallo di Claude, come il filo della sua barra (Franz, 06/10 09:45). */
   /* app-bordo-foglio-28-11: il campo della master è la pillola delle sessioni; l'anello e il raggio della master corrono attorno al suo foglio
      (MasterSheet.svelte). Resta il cursore nel corallo di Claude. */

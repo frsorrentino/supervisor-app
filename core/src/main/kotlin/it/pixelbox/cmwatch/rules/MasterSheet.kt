@@ -45,9 +45,9 @@ object MasterSheet {
      * app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto il lettore della voce sta subito sopra il campo,
      * nel suo posto (la conversazione sale, niente resta coperto), a [FIELD_GAP_DP] dal bordo ai lati come il campo; i suoi angoli sono
      * concentrici a quelli del foglio, il raggio del foglio meno la distanza, come quelli del campo: 36 − 12 = 24. Le stesse regole sul web.
-     * app-angoli-uniformi-03-12: gli angoli del campo, il raggio unico.
+     * app-angoli-uniformi-03-12: il raggio unico, come il foglio (il campo dal 29/12 è una pillola, app-campo-pillola-29-12).
      */
-    const val READER_CORNER_DP = BordoMaster.ANGOLO_DP
+    const val READER_CORNER_DP = Angoli.DP
     /** Fra il lettore e il campo sotto di lui la stessa distanza che fra il campo e il bordo. */
     const val READER_GAP_DP = FIELD_GAP_DP
     /**

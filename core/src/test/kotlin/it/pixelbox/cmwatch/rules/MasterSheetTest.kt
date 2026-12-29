@@ -170,18 +170,17 @@ class MasterSheetTest {
     }
 
     // app-bordo-master-30-11 (Franz 30/11 11:35): il campo alla stessa distanza dal bordo sui tre lati. app-angoli-uniformi-03-12 (Franz 03/12):
-    // campo, foglio e colonna della master col raggio unico.
-    @Test fun `il campo sta a 12 dp dal bordo su tre lati e foglio, colonna e campo hanno il raggio unico`() {
+    // foglio e colonna della master col raggio unico; il campo dal 29/12 è una pillola (app-campo-pillola-29-12, CampoPillolaTest).
+    @Test fun `il campo sta a 12 dp dal bordo su tre lati e foglio e colonna hanno il raggio unico`() {
         assertEquals(12f, MasterSheet.FIELD_GAP_DP, 0f)
-        assertEquals(Angoli.DP, BordoMaster.ANGOLO_DP, 0f)
         assertEquals(Angoli.DP, MasterSheet.CORNER_DP, 0f)
         assertEquals(Angoli.DP, MasterSheet.COLUMN_TOP_DP, 0f)
     }
 
     // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): il lettore sopra il campo, coi suoi angoli concentrici al foglio.
-    @Test fun `il lettore della voce ha gli angoli del campo e sta a 12 dp dal campo`() {
+    @Test fun `il lettore della voce ha gli angoli del foglio e sta a 12 dp dal campo`() {
         assertEquals(14f, MasterSheet.READER_CORNER_DP, 0f)
-        assertEquals(BordoMaster.ANGOLO_DP, MasterSheet.READER_CORNER_DP, 0f)
+        assertEquals(MasterSheet.CORNER_DP, MasterSheet.READER_CORNER_DP, 0f)
         assertEquals(MasterSheet.FIELD_GAP_DP, MasterSheet.READER_GAP_DP, 0f)
     }
 

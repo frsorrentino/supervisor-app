@@ -16,8 +16,9 @@ object BordoMaster {
     const val COLORE = 0xFF93A696L
     /** L'anello: 1,5 dp, sempre acceso e fermo. */
     const val SPESSORE_DP = 1.5f
-    /** Il raggio degli angoli del campo, per la master e per le sessioni: era 24, una pillola; dal 03/12 il raggio unico ([Angoli.DP]). */
-    const val ANGOLO_DP = Angoli.DP
+    /** Il raggio degli angoli del campo, per la master e per le sessioni: era 24, una pillola; dal 03/12 il raggio unico, 14; dal 29/12
+     * di nuovo una pillola, concentrica al tasto di destra ([CampoPillola]). */
+    const val ANGOLO_DP = Angoli.CAMPO_DP
     /**
      * L'anello da fermo, e mentre lavora con le animazioni ridotte. app-anello-visibile-28-11 (Franz 28/11 22:22, «anello più visibile
      * da ferma»): al 12 % aveva contrasto 1,19 sul fondo del foglio (#111), meno del bordo grigio delle sessioni (#2A2A2A, 1,32), e

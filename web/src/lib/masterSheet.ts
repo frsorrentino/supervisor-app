@@ -7,7 +7,6 @@
 // campo vuoto o senza fuoco, riportano alla riga. Le stesse regole in Kotlin (rules/MasterSheet.kt). Le misure sono altezze dal
 // fondo del posto che lo contiene, in px CSS (sul telefono in dp); le velocità in px al secondo, positive verso l'alto.
 
-import { ANGOLO_PX } from './bordoMaster'
 import { ANGOLO } from './angoli'
 
 export type Stop = 'row' | 'half' | 'full'
@@ -39,8 +38,8 @@ export const CORNER = ANGOLO
  * suo posto (la conversazione sale, niente resta coperto), a FIELD_GAP dal bordo ai lati come il campo; i suoi angoli sono concentrici a
  * quelli del foglio, il raggio del foglio meno la distanza, come quelli del campo: 36 − 12 = 24. Le stesse regole in Kotlin.
  */
-// app-angoli-uniformi-03-12: gli angoli del campo, il raggio unico.
-export const READER_CORNER = ANGOLO_PX
+// app-angoli-uniformi-03-12: il raggio unico, come il foglio (il campo dal 29/12 è una pillola, app-campo-pillola-29-12).
+export const READER_CORNER = ANGOLO
 /** Fra il lettore e il campo sotto di lui la stessa distanza che fra il campo e il bordo. */
 export const READER_GAP = FIELD_GAP
 /**
