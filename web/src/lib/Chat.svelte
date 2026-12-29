@@ -46,6 +46,7 @@
   import { turns } from './chatTurns'
   import { withQuote, type Quote } from './quotes'
   import { panelDraft, savePanelDraft, takesKeyboard } from './panelEmbed'
+  import { escCloses } from './panelTabs'
   import { dragHold } from './dragHold'
   import StatusBar from './StatusBar.svelte'
   import Tendina from './Tendina.svelte'
@@ -56,7 +57,7 @@
   import RigaAzioni from './RigaAzioni.svelte'
   import { ctxChip, pickedOf, rowShown } from './sessionBottom'
   import type { Snippet } from 'svelte'
-  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, worksOn = false, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, bare = false, front = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {} }: {
+  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, worksOn = false, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, bare = false, front = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {}, askedTab = null, onTab = null }: {
     /**
      * app-posizioni-sistema-27-11 gruppo 4: la master nel suo foglio (MasterSheet). Tiene solo la conversazione: in fondo le Azioni in chip
      * e l'anellino del contesto come le sessioni; la riga dei dati e gli Avvisi vanno nel ⋮ della riga del foglio, niente pillole in cima.
@@ -78,6 +79,8 @@
     focus?: string | null; onFocused?: () => void
     /** Franz 16/12: l'elenco intero dei sottoagenti (op `subagents`); `openTab` apre Dettagli o il Model Picker appena la sessione è aperta. */
     onSubagents?: (() => Promise<import('./contract').Subagents | null>) | null; onHandoffs?: (() => Promise<import('./contract').Handoffs | null>) | null; openTab?: 'dettagli' | 'tune' | 'risultati' | null; onOpened?: () => void
+    /** app-pannello-schede-29-12: la tendina chiesta dalla testata del pannello ('chat' la chiude), e quella che è aperta adesso. */
+    askedTab?: SessionTab | null; onTab?: ((tab: SessionTab) => void) | null
     st: State; s: Session; entries: TranscriptEntry[]; mine: [Sent, Status][]; onSend: (text: string) => void; onBack?: () => void
     onTask?: ((code: string) => void) | null; onHeadsUp?: ((text: string) => void) | null
     onPick: (name: string) => void; onAnswer: (session: string, n: number) => void
@@ -280,6 +283,18 @@
       else requestAnimationFrame(() => h?.openTune())
       onOpened()
     })
+  })
+  $effect(() => {
+    const want = askedTab
+    if (want) untrack(() => { if (want !== tab) { if (want === 'chat') closeTab(); else choose(want) } onTab?.(tab) })
+  })
+  $effect(() => { const now = tab; untrack(() => { if (!askedTab) onTab?.(now) }) })
+  // Nel pannello la barra di stato, che altrove ascolta Esc, non c'è.
+  $effect(() => {
+    if (!bare || !front || tab === 'chat') return
+    const esc = (e: KeyboardEvent) => { if (escCloses(e, tab, !!document.querySelector('dialog[open]'))) { e.preventDefault(); closeTab() } }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
   })
   // Alt+1…6 ed Esc valgono col fuoco in questa sessione: due sessioni affiancate non cambiano insieme.
   let section = $state<HTMLElement>()

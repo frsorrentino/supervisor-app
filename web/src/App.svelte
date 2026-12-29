@@ -96,6 +96,7 @@
   import { PREF as SHEET_PREF, readStop, type Stop as SheetStop } from './lib/masterSheet'
   import DockEmbed from './lib/DockEmbed.svelte'
   import { keepViews, panelSession, panelUrl } from './lib/panelEmbed'
+  import { askTab, leaveTab, NO_TABS, tabLine, tabName, tabShown, tabTaken } from './lib/panelTabs'
   import { DOCK_CACHE, dockCacheOf, dockWanted, readDockCache } from './lib/dockEmbed'
   import Lavori from './lib/Lavori.svelte'
   import { NIGHT_TARGET, night as nightCards, setCmd, todayIso } from './lib/recapAgenda'
@@ -716,9 +717,26 @@
   function showPanel(first = false) {
     const n = panelSession(location.search, location.hash)
     if (!n) return
+    const was = untrack(() => panel)
+    if (was && was !== n) panelTabs = leaveTab(untrack(() => panelTabs), was)
     panel = n; panelViews = keepViews(untrack(() => panelViews), n); if (!first) page = null
     if (!location.hash.startsWith('#/')) history.replaceState(history.state, '', panelUrl(n, location.search))
   }
+  // app-pannello-schede-29-12: la testata del pannello chiede una tendina e legge dalla console quale è aperta (regole in panelTabs.ts).
+  // La funzione c'è da subito, prima dello stato: la richiesta aspetta la chat.
+  let panelTabs = $state.raw(NO_TABS)
+  const panelTab = $derived(panel ? tabShown(panelTabs, panel) : 'chat')
+  $effect(() => { if (panel) console.info(tabLine(panel, panelTab)) })
+  untrack(() => {
+    if (!panel) return
+    (window as unknown as { supervisorPannello?: (name: unknown, tab: unknown) => boolean }).supervisorPannello = (name, tab) => {
+      const next = askTab(panelTabs, name, tab)
+      if (!next) return false
+      panelTabs = next
+      if (name === panel && page) openPage(null) // un file o una scheda sopra la chat coprirebbe la tendina
+      return true
+    }
+  })
   const wide = $derived(isWide(width) && !panel)
   // `?s=nome` (notifiche e Telegram, Franz 21/10 19:04) o `#nome` apre quella sessione (link diretto, e i provini).
   const linked = askedSession(location.search, location.hash)
@@ -2221,7 +2239,7 @@
   <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
     onOpenWait={openWait} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} bare={!!panel} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} bare={!!panel} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} askedTab={panel ? panelTabs.asked[name] ?? null : null} onTab={panel ? (x) => (panelTabs = tabTaken(panelTabs, name, x)) : null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? (x, at) => sendAtTo(name, x, at) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}
@@ -2431,7 +2449,7 @@
 {:else if panel}
   <!-- Le ultime chat viste restano montate e nascoste: sempre nello stesso ordine, perché un nodo spostato perde il suo scorrimento, e con
        `visibility`, non `content-visibility: hidden`: con quello al ritorno la lista parte alta quanto lo schermo e lo scorrimento si azzera. Una pagina aperta (un file, una scheda) copre la chat e la ritrova com'era. -->
-  <div class="phone panelpage" data-testid="pannello">{#if page}{@render pageView(page)}{/if}
+  <div class="phone panelpage" data-testid="pannello" data-tab={tabName(panelTab)}>{#if page}{@render pageView(page)}{/if}
     {#each [...panelViews].sort() as n (n)}{@const on = n === panel && !page}<div class="cbody" class:pback={!on} inert={!on} data-panel={n}>{@render chatOf(n, true)}</div>{/each}
   </div>
 {:else if wide}

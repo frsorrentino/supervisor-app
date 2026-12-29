@@ -125,7 +125,8 @@
 <style>
   /* Sopra la chat e sotto la barra di stato: quello che sale oltre il bordo in alto non si vede. */
   .tdw { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; visibility: hidden; }
-  .tdw.on { visibility: visible; }
+  /* `inherit`, non `visible`: aperta in una chat coperta da una pagina o da un'altra sessione resterebbe disegnata sopra. */
+  .tdw.on { visibility: inherit; }
   .td { position: absolute; left: 0; right: 0; top: 0; max-height: 100%; display: flex; flex-direction: column; background: var(--bg); border-bottom: 1px solid var(--line);
     border-radius: 0 0 18px 18px; box-shadow: 0 10px 24px rgb(0 0 0 / .45); pointer-events: auto; transform: translateY(-100%); will-change: transform; }
   .tdc { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 12px; }
