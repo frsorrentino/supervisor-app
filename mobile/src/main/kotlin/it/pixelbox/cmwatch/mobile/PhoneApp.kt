@@ -116,7 +116,7 @@ class PhoneApp : Application() {
         return kotlinx.coroutines.withTimeoutOrNull(180_000) { repo.resultsById.first { m -> m.containsKey(id) }[id] }
     }
     /** I file chiesti al PC (app-file-una-volta-sola-27-12). */
-    val files by lazy { FileLoads(scope, java.io.File(cacheDir, "files")) { session, path, fit, onProgress -> repo.openFile(session, path, fit, onProgress) } }
+    val files by lazy { FileLoads(scope, java.io.File(cacheDir, "files")) { session, path, w, onProgress -> repo.openFile(session, path, w.fit, w.webp, w.have, onProgress) } }
     val pluginsRun by lazy { it.pixelbox.cmwatch.rules.PluginsRun(scope, ::pluginsLoad, ::pluginsCmd) }
 
     val fake: FakeTransport by lazy { FakeTransport(load = { DemoText.dress(assets.open("contract/$it.json").bufferedReader().readText()) }, publishEveryMs = 30_000) }
@@ -310,6 +310,8 @@ class PhoneApp : Application() {
             val plain = FirebaseConfig.fromJson(prefs.current().firebaseJson)?.copy(gid = null, topic = FirebaseConfig.DEFAULT_TOPIC)
             prefs.update { it.copy(paired = false, wrappedKey = null, pairingJson = null, firebaseJson = plain?.toJson() ?: it.firebaseJson) }
             plain?.let { FirebaseBoot.rechannel(it) }
+            // Anche i suoi file (app-firebase-leggero-28-12).
+            files.clear()
             // I lavori salvati delle sessioni erano di quel PC (app-lavori-per-aree-27-12).
             getSharedPreferences(it.pixelbox.cmwatch.mobile.ui.LavoriHost.PREFS, MODE_PRIVATE).edit().clear().apply()
             transport.switchTo(choose(prefs.current()))

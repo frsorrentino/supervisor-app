@@ -473,4 +473,27 @@ class FirebaseTransportTest {
         assertEquals("\"$from\"", requests.first { it.requestUrl!!.encodedPath == "/events.json" }.requestUrl!!.queryParameter("startAt"))
         assertEquals(ev[ev.size - 10].key, cursor.last())
     }
+
+    private fun putFile(id: String, bytes: ByteArray, mime: String, original: String = "") {
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        store["file/$id/parts/0"] = Blob.sealBytes(bytes, key)
+        store["file/$id/meta"] = blobOf("""{"n":1,"size":${bytes.size},"sha256":"$sha","mime":"$mime","name":"shot.png"$original}""")
+    }
+
+    @Test fun aLighterImageSaysWhatTheOriginalWas() = runBlocking {
+        putFile("w1", "webp".toByteArray(), "image/webp", ""","original":{"mime":"image/png","size":98400}""")
+        val f = transport().fetchFile("w1")!!
+        assertEquals("image/webp", f.mime); assertEquals("image/png", f.original?.mime); assertEquals(98400L, f.original?.size)
+        putFile("w2", "png".toByteArray(), "image/png")
+        assertNull("senza original è il file com'era", transport().fetchFile("w2")!!.original)
+    }
+
+    // Il 28/12, 35 riaperture in 24 ore di file che il telefono aveva già: si legge il manifesto e i pezzi restano sul bus.
+    @Test fun aFileWeAlreadyHaveIsNotDownloadedAgain() = runBlocking {
+        val mine = "già qui".toByteArray(); putFile("h1", mine, "text/plain")
+        val f = transport().fetchFile("h1", have = { mine })!!
+        assertArrayEquals(mine, f.bytes); assertEquals("text/plain", f.mime)
+        assertTrue(gets().none { "/parts/" in it })
+        assertTrue("cancellato come dopo una lettura", store.keys.none { it.startsWith("file/h1") })
+    }
 }

@@ -598,6 +598,8 @@ export type FeedbackChoice = { choice: 'github' | 'anonymous' | 'later'; url: st
 export type FilmWord = { from: number; to: number; text: string }
 export type Cmd = {
   id: string; op: CmdOp; session?: string | null; arg?: string | null; issued: number; by: string; text?: string; device?: string; parts?: boolean
+  /** Contratto 1.195: la risposta compressa (lo mette RemoteTransport); `webp`: una PNG in WebP senza perdita. */
+  z?: 1; webp?: boolean
   /** Contratto 1.194, `report` con un solo filmato: le parole rilette, al posto di quelle automatiche. */
   words?: FilmWord[]
   /** Contratto 1.171: `file` con la riduzione scelta dall'utente, dopo un rifiuto che porta `fit`. */

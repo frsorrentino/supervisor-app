@@ -140,6 +140,7 @@
   import LinkMenu from './lib/LinkMenu.svelte'
   import ShrinkOffer from './lib/ShrinkOffer.svelte'
   import FilmSheet from './lib/FilmSheet.svelte'
+  import { originalKey, seenKey, wantsLight } from './lib/fileLeggeri'
   import { FILMATO, filmsOn, pronto, readWords, rilette, soleWords, type Foglio } from './lib/filmato'
   import { incoming as attachKind, maxFileBytes, shrinkJpeg } from './lib/shareLimits'
   import { bytesOf, deviceOf, grabTab, parseChoice, parseDraft, relayKind, relayTech, type Draft } from './lib/feedback'
@@ -1890,16 +1891,18 @@
   // Un file che il PC dice sparito (app-file-mancante-24-11) resta segnato: non si richiede, e solo il tocco lo dice col nome.
   const goneFiles = new GoneFiles()
   // app-condividi-subito-30-11: `key` porta l'avanzamento dei pezzi in fileProgress, per l'anello sul tasto toccato.
-  const loadFile = (name: string | null, path: string, quiet: boolean, key: string | null = null) => (): Promise<Fetched | null> => fileQueue.run(name ?? WAIT_LANE, async () => {
+  const loadFile = (name: string | null, path: string, quiet: boolean, key: string | null = null, light = false) => (): Promise<Fetched | null> => fileQueue.run(name ?? WAIT_LANE, async () => {
     if (!tr) return null
     if (goneFiles.has(name, path)) { if (!quiet) say(`✗ ${t.fileGonePc(fileName(path))}`); return null }
-    let c = newCmd('file', name, path), r: CmdResult | null = null
+    // app-firebase-leggero-28-12 (contratto 1.195): `light`, una PNG da guardare arriva in WebP senza perdita.
+    const ask = () => { const x = newCmd('file', name, path); if (light) x.webp = true; return x }
+    let c = ask(), r: CmdResult | null = null
     // L'anteprima che nasce da sola non avvisa se il file non arriva. Una lettura rimpiazzata da quella di un altro
     // dispositivo si richiede, al massimo due volte.
     for (let i = 0; ; i++) {
       r = quiet ? await tr.send(c).catch(() => null) : await run(c, false, (x) => fileGone(x) || !!tooLarge(x))
       if (!superseded(r) || i >= 2) break
-      c = newCmd('file', name, path)
+      c = ask()
     }
     if (r && !r.ok && fileGone(r.text)) { goneFiles.add(name, path); if (!quiet) say(`✗ ${t.fileGonePc(fileName(path))}`); return null }
     // app-file-originali-ricevuti-02-12 (contratto 1.171): oltre il tetto il file non arriva; un'immagine che il relay sa ridurre (`fit`)
@@ -1922,9 +1925,12 @@
     if (from && !quiet) say(t.reducedFrom(sizeText(from)))
     const blob = new Blob([f.data as Uint8Array<ArrayBuffer>], { type: f.mime })
     // Il testo letto subito: «Copia» lo scrive negli appunti senza await (Safari).
-    return { blob, name: f.name ?? path.split('/').pop() ?? 'file', mime: f.mime, text: files.copyKind(f.mime) === 'text' ? await blob.text() : undefined }
+    return { blob, name: f.name ?? path.split('/').pop() ?? 'file', mime: f.mime, text: files.copyKind(f.mime) === 'text' ? await blob.text() : undefined, light: f.light }
   }, !quiet, quiet ? PREVIEW_LIMIT_MS : 0)
-  const getFile = (name: string | null, path: string, key: string, quiet = false) => fileStore.get(key, loadFile(name, path, quiet, key))
+  // Per guardare va bene la copia leggera; per ciò che esce dalla pagina serve l'originale (fileLeggeri.ts).
+  const getFile = (name: string | null, path: string, key: string, quiet = false) => fileStore.get(seenKey(fileStore, key), loadFile(name, path, quiet, key, wantsLight(path, tr?.lean === true)))
+  const outKey = (path: string, key: string) => originalKey(fileStore, key, path, tr?.lean === true)
+  const getOriginal = (name: string | null, path: string, key: string) => fileStore.get(outKey(path, key), loadFile(name, path, true, key))
   // Un file aperto in chat è visto anche in Risultati (app-risultati-visti-03-11, Franz: «rimangono presenti anche se li vedo altrove»).
   // Il menu unico della sessione (app-menu-sessione-03-11): una voce di Tocca a te apre la sua pagina; Guarda solo i lavori di quella sessione.
   function mineGo(name: string, kind: MenuKind) {
@@ -1940,16 +1946,20 @@
     else if (kind === 'seguiti') openPage('seguiti')
   }
   function seenPath(path: string) { for (const id of seenByPath(st.results?.items ?? [], path)) void run(newCmd('result_seen', null, id)) }
-  function fileAction(name: string | null, path: string, act: FileAct | 'prepare' | 'preview' | 'seen', key: string) {
+  function fileAction(name: string | null, path: string, act: FileAct | 'prepare' | 'ahead' | 'preview' | 'seen', key: string) {
     if (!tr) return
-    if (act !== 'prepare') seenPath(path)
+    if (act !== 'prepare' && act !== 'ahead') seenPath(path)
     if (act === 'seen') return
-    if (act === 'prepare') { void getFile(name, path, key, true); return }
+    // Il dito o il mouse su un tasto: si prepara ciò che manderà fuori. La scheda a schermo o sotto il mouse: solo quello che si vede, se no
+    // passarci sopra scaricherebbe tutte e due le copie.
+    if (act === 'prepare') { void getOriginal(name, path, key); return }
+    if (act === 'ahead') { void getFile(name, path, key, true); return }
     if (act === 'preview') { void preview(name, path, key); return }
     // Niente await prima dell'azione quando il file è pronto: condividi e copia vogliono il tocco ancora vivo.
     // app-condividi-subito-30-11: il tasto toccato mentre il file arriva mostra l'anello con l'avanzamento finché il file non c'è.
-    if (!fileStore.peek(key)) { say(t.fileOpening(path.split('/').pop() ?? path)); filePending[key] = act }
-    const done = fileStore.tap(key, loadFile(name, path, false, key), f => {
+    const out = outKey(path, key)
+    if (!fileStore.peek(out)) { say(t.fileOpening(path.split('/').pop() ?? path)); filePending[key] = act }
+    const done = fileStore.tap(out, loadFile(name, path, false, key), f => {
       delete filePending[key]
       notice = null
       if (act === 'open') files.open(f)
@@ -1968,9 +1978,9 @@
   // il singolo file, con tutti pronti la condivisione parte senza await.
   function filesAction(name: string, list: { path: string; key: string }[], act: 'save' | 'share' | 'prepare') {
     if (!tr) return
-    if (act === 'prepare') { for (const { path, key } of list) void getFile(name, path, key, true); return }
-    if (!list.every(({ key }) => fileStore.peek(key))) say(t.fileOpening(t.filesGroup(list.length)))
-    const done = fileStore.tapAll(list.map(({ path, key }) => ({ key, load: loadFile(name, path, false) })), fs => {
+    if (act === 'prepare') { for (const { path, key } of list) void getOriginal(name, path, key); return }
+    if (!list.every(({ path, key }) => fileStore.peek(outKey(path, key)))) say(t.fileOpening(t.filesGroup(list.length)))
+    const done = fileStore.tapAll(list.map(({ path, key }) => ({ key: outKey(path, key), load: loadFile(name, path, false) })), fs => {
       notice = null
       return act === 'share' ? files.shareAll(fs) : files.saveAll(fs, zipName(name, new Date()))
     })

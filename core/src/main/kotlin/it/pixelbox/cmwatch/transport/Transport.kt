@@ -19,7 +19,8 @@ sealed class TransportException(msg: String) : Exception(msg) {
 }
 
 /** Contratto 1.24: un file della conversazione, già decifrato. */
-class FileBlob(val mime: String, val bytes: ByteArray)
+/** [original] c'è quando questa è una copia più leggera (contratto 1.195): buona da guardare, non da salvare o condividere. */
+class FileBlob(val mime: String, val bytes: ByteArray, val original: it.pixelbox.cmwatch.contract.FileOriginal? = null)
 
 /** Il bus con il PC. Due implementazioni: FakeTransport (fixture del contratto) e FirebaseTransport (RTDB). */
 interface Transport {
@@ -54,7 +55,8 @@ interface Transport {
     suspend fun share(id: String, mime: String, data: ByteArray, maxBytes: Int, name: String? = null, partsMax: Long? = null)
     /** Contratto 1.24: legge e cancella /file/<id> dopo il comando `file` riuscito; null se non c'è (la Demo non ha file). */
     /** app-condividi-subito-30-11: `onProgress` da 0 a 1 mentre arrivano i pezzi (contratto 1.34), per l'avanzamento sull'icona. */
-    suspend fun fetchFile(id: String, onProgress: (Float) -> Unit = {}): FileBlob? = null
+    /** app-firebase-leggero-28-12: [have] ridà i byte di un file già qui dal suo sha256; allora i pezzi non si scaricano. */
+    suspend fun fetchFile(id: String, have: (String) -> ByteArray? = { null }, onProgress: (Float) -> Unit = {}): FileBlob? = null
 
     companion object {
         const val RESULT_TIMEOUT_MS = 20_000L

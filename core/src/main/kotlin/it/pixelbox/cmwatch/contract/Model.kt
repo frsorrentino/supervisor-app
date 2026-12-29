@@ -1105,6 +1105,10 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val z: Int? = null,
+    /** Contratto 1.195, `file`: una PNG in WebP senza perdita, da guardare. Assente, non scritto: arriva il file com'è. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val webp: Boolean? = null,
     /** Contratto 1.194, `report` con un filmato solo: le parole rilette, al posto di quelle automatiche; un elenco vuoto = nessuna. Assente, non scritto. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
@@ -1292,7 +1296,12 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     val n: Int, val size: Long, val sha256: String, val mime: String, val name: String? = null,
     /** Contratto 1.171: l'immagine ridotta su richiesta (`fit`), la sua misura e i byte dell'originale; null per un file com'era. */
     val fitted: Fitted? = null,
+    /** Contratto 1.195: il file sul PC, quando qui arriva una copia più leggera (`webp`); null per il file com'è. */
+    val original: FileOriginal? = null,
 )
+
+/** Contratto 1.195: tipo e byte del file sul PC. */
+@Serializable data class FileOriginal(val mime: String = "", val size: Long = 0)
 
 /** Contratto 1.171: la misura in pixel dell'immagine ridotta e quanti byte aveva l'originale. */
 @Serializable data class Fitted(val w: Int = 0, val h: Int = 0, @SerialName("from_bytes") val fromBytes: Long = 0)

@@ -47,6 +47,8 @@ export class RemoteTransport implements Transport {
     this.o = { pollMs: 1000, timeoutMs: resultTimeoutMs, backoffMs: BACKOFF_MS, partBytes: PART_BYTES, compact: true, now: () => Date.now() / 1000, ...o }
   }
 
+  get lean() { return this.o.compact }
+
   private open = async (doc: unknown) => {
     try { return await openBlob(JSON.stringify(doc), this.o.key) } catch { throw new TransportError(0, 'cannot decrypt') }
   }
@@ -227,7 +229,7 @@ export class RemoteTransport implements Transport {
     const metaDoc = await this.bus.get(`file/${id}/meta`)
     if (metaDoc) {
       try {
-        const meta = JSON.parse(await this.open(metaDoc)) as { n: number; size: number; sha256: string; mime: string; name?: string | null }
+        const meta = JSON.parse(await this.open(metaDoc)) as { n: number; size: number; sha256: string; mime: string; name?: string | null; original?: object | null }
         const out = new Uint8Array(meta.size)
         let at = 0
         for (let k = 0; k < meta.n; k++) {
@@ -241,14 +243,14 @@ export class RemoteTransport implements Transport {
           onProgress?.((k + 1) / meta.n)
         }
         if (at !== meta.size || await sha256(out) !== meta.sha256) throw new TransportError(0, `file ${id}: size or sha256 mismatch`)
-        return { data: out, mime: meta.mime, name: meta.name ?? null }
+        return { data: out, mime: meta.mime, name: meta.name ?? null, ...(meta.original ? { light: true } : {}) }
       } finally { await this.bus.del(`file/${id}`).catch(() => {}) }
     }
     const doc = await this.bus.get(`file/${id}`)
     if (!doc) return null
-    const plain = JSON.parse(await this.open(doc)) as { mime: string; data: string; name?: string }
+    const plain = JSON.parse(await this.open(doc)) as { mime: string; data: string; name?: string; original?: object | null }
     await this.bus.del(`file/${id}`).catch(() => {})
     onProgress?.(1)
-    return { data: fromB64(plain.data), mime: plain.mime, name: plain.name ?? null }
+    return { data: fromB64(plain.data), mime: plain.mime, name: plain.name ?? null, ...(plain.original ? { light: true } : {}) }
   }
 }

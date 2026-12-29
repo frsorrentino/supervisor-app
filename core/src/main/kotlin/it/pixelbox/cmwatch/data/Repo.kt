@@ -440,12 +440,12 @@ class Repo(
      * Contratto 1.171 (app-file-originali-ricevuti-02-12): [fit] chiede la versione ridotta, solo dopo un rifiuto che la offre. Prima di
      * [onProgress], che resta l'ultimo: chi chiama passa l'avanzamento come lambda finale.
      */
-    suspend fun openFile(session: String?, path: String, fit: Boolean = false, onProgress: (Float) -> Unit = {}): Opened {
+    suspend fun openFile(session: String?, path: String, fit: Boolean = false, webp: Boolean = false, have: (String) -> ByteArray? = { null }, onProgress: (Float) -> Unit = {}): Opened {
         val id = UUID.randomUUID().toString()
         // Contratto 1.34: a pezzi, fino a 25 MB; un relay vecchio ignora `parts` e scrive il nodo unico, letto come prima.
-        return when (val d = deliver(CmdOp.FILE, session, path, id, parts = true, fit = fit)) {
+        return when (val d = deliver(CmdOp.FILE, session, path, id, parts = true, fit = fit, webp = webp)) {
             is Delivery.Done -> if (!d.result.ok) Opened.Refused(d.result.text, d.result.fit)
-                else runCatching { transport.fetchFile(id, onProgress) }.getOrNull()?.let { f -> Opened.Ok(f, it.pixelbox.cmwatch.rules.FileRefusal.reducedFrom(d.result.text)) } ?: Opened.Failed
+                else runCatching { transport.fetchFile(id, have, onProgress) }.getOrNull()?.let { f -> Opened.Ok(f, it.pixelbox.cmwatch.rules.FileRefusal.reducedFrom(d.result.text)) } ?: Opened.Failed
             Delivery.NotSent -> Opened.Failed
         }
     }
@@ -461,10 +461,10 @@ class Repo(
      * rete non entra nella coda offline, che scarta dopo 10 minuti, e il chiamante può riprovare con lo stesso id (il PC
      * ignora i duplicati). Aspetta anche l'apertura da Room, così non sovrascrive i comandi in sospeso salvati.
      */
-    suspend fun deliver(op: CmdOp, session: String?, arg: String?, id: String, parts: Boolean = false, fit: Boolean = false): Delivery {
+    suspend fun deliver(op: CmdOp, session: String?, arg: String?, id: String, parts: Boolean = false, fit: Boolean = false, webp: Boolean = false): Delivery {
         loaded.await()
         if (!online()) return Delivery.NotSent
-        dispatch(Cmd(id, op, session, arg, now(), by, device = device, parts = parts.takeIf { it }, fit = fit.takeIf { it }))
+        dispatch(Cmd(id, op, session, arg, now(), by, device = device, parts = parts.takeIf { it }, fit = fit.takeIf { it }, webp = webp.takeIf { it }))
         snapshot.first { s -> s.pending.none { it.cmd.id == id && (it.status == PendingStatus.SENDING || it.status == PendingStatus.SENT) } }
         val r = _resultsById.value[id]
         if (r == null) forget(id)

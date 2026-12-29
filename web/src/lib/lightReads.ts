@@ -41,6 +41,7 @@ export class LightTransport implements Transport {
     this.taken = inner.taken ? (id) => inner.taken!(id) : undefined
     this.peekResult = inner.peekResult ? (id) => inner.peekResult!(id) : undefined
   }
+  get lean() { return this.inner.lean === true }
   fetchState() { return this.inner.fetchState() }
   subscribe(onState: Parameters<Transport['subscribe']>[0], onDown?: () => void) { return this.inner.subscribe(onState, onDown) }
   fetchEvents(since?: number) { return this.inner.fetchEvents(since) }

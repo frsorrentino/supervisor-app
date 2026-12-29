@@ -225,9 +225,10 @@ class FirebaseTransport(
      * Contratto 1.34: un relay nuovo scrive il file a pezzi, /file/<id>/parts/<k> e per ultimo /file/<id>/meta; si leggono
      * in ordine, si controllano misura e sha256 e si cancella tutto /file/<id> (Franz, 04/10 21:55: oltre 0,8 MB non arrivava).
      */
-    override suspend fun fetchFile(id: String, onProgress: (Float) -> Unit): FileBlob? {
+    override suspend fun fetchFile(id: String, have: (String) -> ByteArray?, onProgress: (Float) -> Unit): FileBlob? {
         rtdb.get("file/$id/meta")?.let { m ->
             val meta = ContractJson.json.decodeFromString(it.pixelbox.cmwatch.contract.FileMeta.serializer(), open(Json.parseToJsonElement(m)))
+            have(meta.sha256)?.let { mine -> runCatching { rtdb.delete("file/$id") }; onProgress(1f); return FileBlob(meta.mime, mine, meta.original) }
             val out = java.io.ByteArrayOutputStream(meta.size.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
             try {
                 for (k in 0 until meta.n) {
@@ -239,13 +240,14 @@ class FirebaseTransport(
             val bytes = out.toByteArray()
             val hex = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { b -> "%02x".format(b) }
             if (bytes.size.toLong() != meta.size || hex != meta.sha256) throw TransportException.Network("file $id: size or sha256 mismatch")
-            return FileBlob(meta.mime, bytes)
+            return FileBlob(meta.mime, bytes, meta.original)
         }
         val body = rtdb.get("file/$id", slow = true) ?: return null
         val plain = Json.parseToJsonElement(open(Json.parseToJsonElement(body))).jsonObject
         runCatching { rtdb.delete("file/$id") }
         onProgress(1f)
-        return FileBlob(plain.getValue("mime").jsonPrimitive.content, java.util.Base64.getDecoder().decode(plain.getValue("data").jsonPrimitive.content))
+        return FileBlob(plain.getValue("mime").jsonPrimitive.content, java.util.Base64.getDecoder().decode(plain.getValue("data").jsonPrimitive.content),
+            (plain["original"] as? JsonObject)?.let { o -> ContractJson.json.decodeFromJsonElement(FileOriginal.serializer(), o) })
     }
 
     override suspend fun taken(id: String): Boolean? = runCatching { k(); rtdb.get("cmd/$id") == null }.getOrNull()

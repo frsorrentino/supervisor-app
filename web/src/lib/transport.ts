@@ -5,9 +5,12 @@ import { pageDevice } from './panelEmbed'
 import { decodeState, type Cmd, type CmdOp, type CmdResult, type Event, type State, type Tail } from './contract'
 import { toB64 } from './crypto'
 
-export type FileBlob = { data: Uint8Array; mime: string; name: string | null }
+/** `light`: il relay ha mandato una copia più leggera dell'originale (contratto 1.195). */
+export type FileBlob = { data: Uint8Array; mime: string; name: string | null; light?: boolean }
 
 export interface Transport {
+  /** Contratto 1.195: su questa strada ogni byte passa da Firebase, conviene chiedere le PNG leggere. */
+  readonly lean?: boolean
   fetchState(): Promise<State>
   /** Ogni cambiamento di stato; restituisce la funzione che chiude. */
   subscribe(onState: (s: State) => void, onDown?: () => void): () => void

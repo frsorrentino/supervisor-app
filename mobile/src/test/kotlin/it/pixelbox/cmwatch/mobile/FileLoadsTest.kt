@@ -106,4 +106,84 @@ class FileLoadsTest {
         assertTrue(key in app.gone)
         assertEquals(3, asked.size)
     }
+
+    // app-firebase-leggero-28-12: un PNG si guarda nella copia WebP senza perdita; quello che esce dall'app è l'originale.
+    private val png = TranscriptFile("/w/shot.png", "image/png", 9)
+    private val pngKey = FileCache.key(png, "a1.0")
+    private val wants = mutableListOf<FileLoads.Want>()
+    private fun pc(dir: File = tmp.root, converts: Boolean = true, bytes: (Boolean) -> String = { if (it) "webp" else "originale" }) =
+        FileLoads(CoroutineScope(Dispatchers.Unconfined), dir, EmptyCoroutineContext) { _, _, w, _ ->
+            wants += w
+            val light = w.webp && converts
+            Repo.Opened.Ok(FileBlob(if (light) "image/webp" else "image/png", bytes(light).toByteArray(), if (light) it.pixelbox.cmwatch.contract.FileOriginal("image/png", 9) else null))
+        }
+    private fun text(g: FileLoads.Got) = (g as FileLoads.Got.Here).file.readText()
+
+    @Test fun anImageIsSeenLightAndLeavesTheAppAsItWas() = isolated {
+        val app = pc()
+        assertEquals("webp", text(runBlocking { app.get("s", pngKey, png).await() }))
+        assertNull("la copia leggera non è l'originale", app.original(pngKey))
+        val out = runBlocking { app.get("s", pngKey, png, original = true).await() }
+        assertEquals("originale", text(out)); assertTrue((out as FileLoads.Got.Here).file.name.endsWith("shot.png"))
+        assertEquals("originale", app.original(pngKey)?.readText())
+        // Arrivato l'originale vale per tutti: niente altre richieste.
+        assertEquals("originale", text(runBlocking { app.get("s", pngKey, png).await() }))
+        assertEquals(listOf(true, false), wants.map { it.webp })
+        // Riaperta l'app, le due copie si ritrovano sul disco.
+        assertEquals("originale", text(runBlocking { pc().get("s", pngKey, png, original = true).await() })); assertEquals(2, wants.size)
+    }
+
+    @Test fun anImageThePcCouldNotLightenIsAlreadyTheOriginal() = isolated {
+        val app = pc(converts = false)
+        runBlocking { app.get("s", pngKey, png).await() }
+        assertEquals("originale", app.original(pngKey)?.readText())
+        runBlocking { app.get("s", pngKey, png, original = true).await() }
+        assertEquals(1, wants.size)
+    }
+
+    @Test fun onlyAPngIsAskedLighter() = isolated {
+        val app = pc(converts = false)
+        val jpg = TranscriptFile("/w/foto.jpg", "image/jpeg", 9)
+        runBlocking { app.get("s", FileCache.key(jpg, "a"), jpg).await() }
+        assertEquals(listOf(false), wants.map { it.webp })
+    }
+
+    @Test fun theSameBytesUnderAnotherKeyAreFoundByTheirHash() = isolated {
+        val app = pc(); runBlocking { app.get("s", pngKey, png, original = true).await() }
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest("originale".toByteArray()).joinToString("") { "%02x".format(it) }
+        assertEquals("originale", app.have(sha)?.let { String(it) })
+        assertNull(app.have("0".repeat(64)))
+        // Un file cambiato sul disco non passa per quello di prima.
+        app.original(pngKey)!!.writeText("altro")
+        assertNull(app.have(sha))
+    }
+
+    @Test fun leavingTheComputerTakesItsFilesAway() = isolated {
+        val app = pc(); runBlocking { app.get("s", pngKey, png).await() }
+        app.clear()
+        assertNull(app.here(pngKey)); assertEquals(emptyList<String>(), tmp.root.listFiles().orEmpty().map { it.name })
+    }
+
+    @Test fun aLightCopyLandingLateDoesNotReplaceTheOriginal() = isolated {
+        val late = CompletableDeferred<Unit>()
+        val app = FileLoads(CoroutineScope(Dispatchers.Unconfined), tmp.root, EmptyCoroutineContext) { _, _, w, _ ->
+            if (w.webp) { late.await(); Repo.Opened.Ok(FileBlob("image/webp", "webp".toByteArray(), it.pixelbox.cmwatch.contract.FileOriginal("image/png", 9))) }
+            else Repo.Opened.Ok(FileBlob("image/png", "originale".toByteArray()))
+        }
+        val seen = app.get("s", pngKey, png)
+        runBlocking { app.get("s", pngKey, png, original = true).await() }
+        assertTrue("la leggera è ancora in arrivo", pngKey in app.loading)
+        late.complete(Unit); runBlocking { seen.await() }
+        assertFalse(pngKey in app.loading)
+        assertEquals("originale", app.original(pngKey)?.readText())
+    }
+
+    @Test fun leavingTheComputerStopsWhatIsStillArriving() = isolated {
+        val pc = CompletableDeferred<Repo.Opened>()
+        answer = { pc.await() }
+        val app = loads(); val coming = app.get("s", key, f)
+        app.clear(); pc.complete(Repo.Opened.Ok(FileBlob("text/html", "ciao".toByteArray())))
+        assertTrue(coming.isCancelled); assertNull(app.here(key)); assertFalse(key in app.loading)
+        assertEquals(0, tmp.root.listFiles().orEmpty().size)
+    }
 }

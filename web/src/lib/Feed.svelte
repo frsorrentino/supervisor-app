@@ -87,7 +87,7 @@
   let { flash = null, focus = null, s, items, now, onFile = () => {}, onFiles = () => {}, onDiff = null, sessions = [], onSession = () => {}, commitments = null, onTask = null }: { flash?: string | null
     /** La voce che Cerca sta portando in vista: il lavoro che la contiene si apre. */
     focus?: string | null
-    s: Session; items: Item[]; now: number; onFile?: (path: string, act: FileAct | 'prepare' | 'preview' | 'seen', key: string) => void; onFiles?: (fs: { path: string; key: string }[], act: 'save' | 'share' | 'prepare') => void
+    s: Session; items: Item[]; now: number; onFile?: (path: string, act: FileAct | 'prepare' | 'ahead' | 'preview' | 'seen', key: string) => void; onFiles?: (fs: { path: string; key: string }[], act: 'save' | 'share' | 'prepare') => void
     /** Contratto 1.72: «Mostra tutto» sotto un passaggio, l'op `diff`; null = il relay non la conosce. */
     onDiff?: ((id: string) => Promise<Load<StepDiff>>) | null
     /** Le sessioni dello stato e l'apertura di una: il link di una di loro nel testo diventa il tasto «Apri in supervisor» (Franz, 21/10 19:04). */
@@ -154,7 +154,7 @@
   function prefetch(node: HTMLElement, { f, key }: { f: TranscriptFile; key: string }) {
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection
     if (!prefetchFile(f.mime, f.size, conn?.saveData !== true && conn?.type !== 'cellular', f.path) || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { io.disconnect(); onFile(f.path, 'prepare', key) } }, { rootMargin: '200px 0px' })
+    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { io.disconnect(); onFile(f.path, 'ahead', key) } }, { rootMargin: '200px 0px' })
     io.observe(node)
     return { destroy: () => io.disconnect() }
   }
@@ -403,10 +403,10 @@
     <!-- Due o più file di seguito (Franz, 16/10 16:01): una riga di gruppo per salvarli o condividerli insieme; le card restano sotto. -->
     {#if fs.length > 1}
       {@const all = fs.map(({ f, entry }) => ({ path: f.path, key: fileKey(s.name, f, entry) }))}
-      <div class="fgroup" role="group" aria-label={t.filesGroup(fs.length)} onpointerenter={() => onFiles(all, 'prepare')} onfocusin={() => onFiles(all, 'prepare')}>
+      <div class="fgroup" role="group" aria-label={t.filesGroup(fs.length)}>
         <Icon name="file" color="var(--icon)" /><span class="fgname">{t.filesGroup(fs.length)}</span>
-        <button class="fgbtn" onclick={() => onFiles(all, 'save')}><Icon name="download" size={18} />{t.saveAll}</button>
-        {#if canShare()}<button class="fgbtn" onclick={() => onFiles(all, 'share')}><Icon name="share" size={18} />{t.shareAll}</button>{/if}
+        <button class="fgbtn" onpointerenter={() => onFiles(all, 'prepare')} onfocusin={() => onFiles(all, 'prepare')} onclick={() => onFiles(all, 'save')}><Icon name="download" size={18} />{t.saveAll}</button>
+        {#if canShare()}<button class="fgbtn" onpointerenter={() => onFiles(all, 'prepare')} onfocusin={() => onFiles(all, 'prepare')} onclick={() => onFiles(all, 'share')}><Icon name="share" size={18} />{t.shareAll}</button>{/if}
       </div>
     {/if}
     {#each fs as { f, entry }}
@@ -415,7 +415,7 @@
       {@const kind = previewKind(f.mime, f.path)}
       {@const fname = f.path.split('/').pop() ?? ''}
       {@const dr = kind === 'image' ? draftOfFile(f, fs) : null}
-      <div class="fcard" role="group" aria-label={f.path.split('/').pop()} use:preview={{ f, key }} use:prefetch={{ f, key }} onpointerenter={() => onFile(f.path, 'prepare', key)} onfocusin={() => onFile(f.path, 'prepare', key)}>
+      <div class="fcard" role="group" aria-label={f.path.split('/').pop()} use:preview={{ f, key }} use:prefetch={{ f, key }} onpointerenter={() => onFile(f.path, 'ahead', key)} onfocusin={() => onFile(f.path, 'ahead', key)}>
         <button class="fchip" title={f.path} onclick={() => onFile(f.path, 'open', key)}><Icon name={fileIcon(f)} color="var(--icon)" /><span class="fname">{f.path.split('/').pop()}</span>{#if f.size != null}<span class="fsize">{size(f.size)}</span>{/if}</button>
         <!-- L'anteprima tra il nome e i tasti, come nell'app (Franz, 13/10 07:16). Un WebP o una GIF animati girano finché sono a schermo,
              fermi col ▶ con le animazioni ridotte (app-anteprime-webp-27-11); con la loro bozza accanto il tocco la apre dal vivo. -->
@@ -437,7 +437,7 @@
         {/if}
         {#if coming[key] && !url && !texts[key]}{@const waited = Math.floor((comingNow - coming[key]) / 1000)}<span class="fcoming">{waited >= COMING_SHOW_S ? t.previewComingFor(waited) : t.previewComing}</span>{/if}
         {#if url && isVideo(f.mime)}<!-- svelte-ignore a11y_media_has_caption --><video class="fvideo" src={url} controls preload="metadata" playsinline></video>{/if}
-        <div class="acts">{#each fileActs.filter(([a]) => a !== 'copy' || canCopy(f.mime ?? '')) as [a, label, icon]}<button class="sm" aria-label={label} title={label} data-testid="file-{a}" onclick={() => onFile(f.path, a, key)}><Icon name={icon} />{#if filePending[key] === a}{@const p = fileProgress[sameFile(key)]}<svg class="ring" class:spin={p == null} viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="16" /><circle class="pr" cx="18" cy="18" r="16" pathLength="1" style:stroke-dashoffset={p == null ? 0.75 : 1 - p} /></svg>{/if}</button>{/each}</div>
+        <div class="acts">{#each fileActs.filter(([a]) => a !== 'copy' || canCopy(f.mime ?? '')) as [a, label, icon]}<button class="sm" aria-label={label} title={label} data-testid="file-{a}" onpointerenter={() => onFile(f.path, 'prepare', key)} onfocusin={() => onFile(f.path, 'prepare', key)} onclick={() => onFile(f.path, a, key)}><Icon name={icon} />{#if filePending[key] === a}{@const p = fileProgress[sameFile(key)]}<svg class="ring" class:spin={p == null} viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="16" /><circle class="pr" cx="18" cy="18" r="16" pathLength="1" style:stroke-dashoffset={p == null ? 0.75 : 1 - p} /></svg>{/if}</button>{/each}</div>
       </div>
     {/each}
   </div>

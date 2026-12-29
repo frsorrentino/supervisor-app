@@ -4,6 +4,9 @@ import { MemoryBus, type SseEvent } from './bus'
 import { fromHex, openBlob, sealBlob } from './crypto'
 import { RemoteTransport } from './remote'
 import { GuestBus } from './busRoute'
+import { originalKey, seenKey, wantsLight } from './fileLeggeri'
+import { FileStore } from './fileStore'
+import { LightTransport } from './lightReads'
 import type { Cmd } from './contract'
 
 // app-firebase-leggero-28-12 (contratto 1.195): risposte, stato e chat compressi. Il campione è quello del relay, con la sua chiave.
@@ -119,5 +122,55 @@ describe('chat fresca', () => {
     expect((await make(due).fetchTail('S-1') as unknown as { name: string }).name).toBe('compressa')
     expect(due.asked).toEqual(['tail/~z/S-1'])
     expect((await make(new StreamBus({ 'tail/S-1': await env(tail('intera')) })).fetchTail('S-1') as unknown as { name: string }).name).toBe('intera')
+  })
+})
+
+describe('immagini leggere', () => {
+  const f = (o: object = {}) => ({ blob: new Blob(['x']), name: 'shot.png', mime: 'image/png', ...o })
+  const K = 'atlas\n/w/shot.png\u0000size=9'
+  it('il manifesto del relay dice che c’è un originale', async () => {
+    const data = new TextEncoder().encode('webp')
+    const { sealBytes, toHex } = await import('./crypto')
+    const sha256 = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))
+    const meta = { ...sample.file_meta, n: 1, size: data.length, sha256 }
+    const bus = new MemoryBus({ 'file/x/meta': await env(JSON.stringify(meta)), 'file/x/parts/0': JSON.parse(await sealBytes(data, KEY)) })
+    expect(await make(bus).fetchFile('x')).toMatchObject({ mime: 'image/webp', name: 'shot.png', light: true })
+  })
+  it('si chiede leggera solo una PNG, solo sul bus di Firebase', () => {
+    expect([wantsLight('/w/a.PNG', true), wantsLight('/w/a.png', false), wantsLight('/w/a.jpg', true)]).toEqual([true, false, false])
+    expect(new LightTransport(make(new MemoryBus({}))).lean).toBe(true)
+    expect(new LightTransport(make(new MemoryBus({}), { compact: false })).lean).toBe(false)
+  })
+  it('ciò che esce usa l’originale: quella leggera che si vede non basta', async () => {
+    const st = new FileStore()
+    await st.get(K, async () => f({ mime: 'image/webp', light: true }))
+    expect(originalKey(st, K, '/w/shot.png', true)).not.toBe(K)
+    expect(st.peek(originalKey(st, K, '/w/shot.png', true))).toBeUndefined()
+    await st.get(originalKey(st, K, '/w/shot.png', true), async () => f())
+    expect(st.peek(originalKey(st, K, '/w/shot.png', true))?.mime).toBe('image/png')
+    // Con l'originale già qui, anche chi guarda prende quello.
+    expect(seenKey(st, 'altra\n/w/nuova.png\u0000size=1')).toBe('altra\n/w/nuova.png\u0000size=1')
+  })
+  it('una PNG che il PC non ha alleggerito è già l’originale', async () => {
+    const st = new FileStore()
+    await st.get(K, async () => f())
+    expect(originalKey(st, K, '/w/shot.png', true)).toBe(K)
+  })
+  it('l’originale preso prima dell’anteprima vale anche per lei, e in un’altra sessione', async () => {
+    const st = new FileStore()
+    await st.get(originalKey(st, K, '/w/shot.png', true), async () => f())
+    expect(st.peek(seenKey(st, K.replace('atlas', 'blog')))?.mime).toBe('image/png')
+  })
+  it('gli altri file e la strada di casa restano come oggi', () => {
+    const st = new FileStore()
+    expect(originalKey(st, 'a\n/w/a.pdf', '/w/a.pdf', true)).toBe('a\n/w/a.pdf')
+    expect(originalKey(st, K, '/w/shot.png', false)).toBe(K)
+  })
+  it('la scheda prepara quello che si vede, i tasti l’originale: passarci sopra col mouse non scarica due copie', () => {
+    const feed = readFileSync(new URL('./Feed.svelte', import.meta.url), 'utf8')
+    const card = feed.split('\n').find(l => l.includes('class="fcard"'))!, btn = feed.split('\n').find(l => l.includes('data-testid="file-{a}"'))!
+    expect(card).toContain("onpointerenter={() => onFile(f.path, 'ahead', key)}"); expect(card).not.toContain("'prepare'")
+    expect(btn).toContain("onpointerenter={() => onFile(f.path, 'prepare', key)}")
+    expect(feed.split('\n').find(l => l.includes('class="fgroup"'))).not.toContain('prepare')
   })
 })

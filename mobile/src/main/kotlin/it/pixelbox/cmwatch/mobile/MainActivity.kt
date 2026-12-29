@@ -360,7 +360,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { app.pairing.resume() }
                 LaunchedEffect(ui.phase) {
                     when (ui.phase) {
-                        Phase.RESTART -> Restarter.restart(this@MainActivity)
+                        Phase.RESTART -> { app.files.clear(); Restarter.restart(this@MainActivity) }
                         Phase.DONE -> { Buzz.done(this@MainActivity); app.reconfigure() }
                         else -> Unit
                     }
@@ -2032,13 +2032,14 @@ class MainActivity : ComponentActivity() {
         // Il file in memoria o sul disco se c'è, se no chiesto al PC; poi `ready` con il file locale e il suo tipo. Il disco
         // conta dal 12/10: chiusa e riaperta la conversazione, un video di 12 MB si riscaricava ogni volta.
         // `quiet`: l'anteprima che nasce da sola (10/10 09:54) non avvisa se il file non arriva.
-        val withFile: (String?, String, it.pixelbox.cmwatch.contract.TranscriptFile, Boolean, (java.io.File, String?) -> Unit) -> Unit = { name, key, f, quiet, ready ->
-            val known = app.files.here(key)
+        // `out`: il file esce dall'app (apri altrove, salva, copia, condividi) e serve com'è sul PC (app-firebase-leggero-28-12).
+        val withFile: (String?, String, it.pixelbox.cmwatch.contract.TranscriptFile, Boolean, Boolean, (java.io.File, String?) -> Unit) -> Unit = { name, key, f, quiet, out, ready ->
+            val known = if (out) app.files.original(key) else app.files.here(key)
             if (known != null) ready(known, f.mime)
             else if (key in fileGone) { if (!quiet) android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_gone_pc, it.pixelbox.cmwatch.rules.FileRefusal.name(f.path)), android.widget.Toast.LENGTH_LONG).show() }
             else {
                 // Già in arrivo, da solo o per un tocco di prima: si aspetta lo stesso scaricamento, poi si agisce (app-condividi-subito-30-11).
-                val coming = app.files.get(name, key, f)
+                val coming = app.files.get(name, key, f, original = out)
                 scope.launch {
                     val got = coming.await()
                     if (got is FileLoads.Got.Here) { ready(got.file, got.mime); return@launch }
@@ -2084,14 +2085,14 @@ class MainActivity : ComponentActivity() {
         val waitFileAsk: (it.pixelbox.cmwatch.contract.WaitFile) -> Unit = { f ->
             val key = it.pixelbox.cmwatch.rules.Scelta.fileKey(f)
             waitMissed.remove(key)
-            withFile(f.session, key, it.pixelbox.cmwatch.rules.Scelta.transcriptFile(f), true) { _, _ -> }
+            withFile(f.session, key, it.pixelbox.cmwatch.rules.Scelta.transcriptFile(f), true, false) { _, _ -> }
             scope.launch {
                 androidx.compose.runtime.snapshotFlow { key !in fileLoading }.first { gone -> gone }
                 if (fileLocal[key] == null && key !in waitMissed) waitMissed.add(key)
             }
         }
         val waitFileOpen: (it.pixelbox.cmwatch.contract.WaitFile) -> Unit = { f ->
-            withFile(f.session, it.pixelbox.cmwatch.rules.Scelta.fileKey(f), it.pixelbox.cmwatch.rules.Scelta.transcriptFile(f), false) { file, mime -> viewFile(file, mime) }
+            withFile(f.session, it.pixelbox.cmwatch.rules.Scelta.fileKey(f), it.pixelbox.cmwatch.rules.Scelta.transcriptFile(f), false, true) { file, mime -> viewFile(file, mime) }
         }
         @Composable fun waitFiles() = it.pixelbox.cmwatch.mobile.ui.WaitFilesHost(fileLocal.toMap(), fileLoading.toSet(), waitMissed.toSet(), waitFileAsk, waitFileOpen)
         // Il risultato con quello che sa la pagina (didascalia, file, note): lo stato porta solo l'essenziale.
@@ -2121,7 +2122,7 @@ class MainActivity : ComponentActivity() {
             },
             file = { r, f, quiet, ready ->
                 val key = it.pixelbox.cmwatch.rules.FileCache.key(f, r.id)
-                withFile(r.session.orEmpty(), key, f, quiet) { file, _ -> ready(file.path) }
+                withFile(r.session.orEmpty(), key, f, quiet, false) { file, _ -> ready(file.path) }
                 // A caricamento finito: il file (anche se lo stava già chiedendo la miniatura, e withFile non richiama), o null se non è
                 // arrivato (rete, PC, file sparito): il visore lo dice invece di girare per sempre (app-bug-notte-03-11).
                 scope.launch { androidx.compose.runtime.snapshotFlow { key in fileLoading }.first { loading -> !loading }; ready(fileLocal[key]) }
@@ -2142,8 +2143,8 @@ class MainActivity : ComponentActivity() {
             } },
             open = { r -> resultOpen = fullResult(r) },
             session = { name -> resultOpen = null; watchOpen = false; open = name },
-            external = { r -> val f = it.pixelbox.cmwatch.rules.Guardare.main(r); withFile(r.session.orEmpty(), it.pixelbox.cmwatch.rules.FileCache.key(f, r.id), f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
-            externalFile = { r, f -> withFile(r.session.orEmpty(), it.pixelbox.cmwatch.rules.FileCache.key(f, r.id), f, false) { file, mime -> viewFile(file, mime ?: f.mime) } },
+            external = { r -> val f = it.pixelbox.cmwatch.rules.Guardare.main(r); withFile(r.session.orEmpty(), it.pixelbox.cmwatch.rules.FileCache.key(f, r.id), f, false, true) { file, mime -> viewFile(file, mime ?: f.mime) } },
+            externalFile = { r, f -> withFile(r.session.orEmpty(), it.pixelbox.cmwatch.rules.FileCache.key(f, r.id), f, false, true) { file, mime -> viewFile(file, mime ?: f.mime) } },
         )
         // app-lavori-per-aree-27-12 (contratto 1.184): con un relay senza l'op `works` resta tutto com'era. Letture e regole stanno in
         // LavoriHost: Main è al limite dei 64 KB di un metodo, qui solo dove si va.
@@ -2576,7 +2577,7 @@ class MainActivity : ComponentActivity() {
         // Il tocco sul chip: un'immagine o un video si vedono sotto il chip (il video con il suo lettore, 10/10 15:24), gli altri
         // file vanno all'app di sistema.
         val openFile: (String, String, it.pixelbox.cmwatch.contract.TranscriptFile) -> Unit = { name, key, f ->
-            withFile(name, key, f, false) { file, mime ->
+            withFile(name, key, f, false, false) { file, mime ->
                 if (mime?.startsWith("image/") != true && !it.pixelbox.cmwatch.rules.MediaPreview.isVideo(mime ?: f.mime)) viewFile(file, mime)
             }
         }
@@ -2607,8 +2608,8 @@ class MainActivity : ComponentActivity() {
         // I tasti sotto il file (Franz, 07/10 16:07): apri, scarica, copia, condividi.
         val fileAct: (String, String, it.pixelbox.cmwatch.contract.TranscriptFile, FileAct) -> Unit = { name, key, f, act ->
             // app-condividi-subito-30-11: finché il file arriva il tasto toccato mostra l'avanzamento, e all'arrivo parte da solo.
-            if (fileLocal[key] == null) filePending[key] = act
-            withFile(name, key, f, false) { file, mime ->
+            if (app.files.original(key) == null) filePending[key] = act
+            withFile(name, key, f, false, true) { file, mime ->
                 filePending.remove(key)
                 when (act) {
                     FileAct.OPEN -> viewFile(file, mime)
@@ -2626,9 +2627,9 @@ class MainActivity : ComponentActivity() {
         // aspettano; quelli che non arrivano restano fuori (l'avviso lo dà withFile).
         val fileActAll: (String, List<Pair<String, it.pixelbox.cmwatch.contract.TranscriptFile>>, FileAct) -> Unit = { name, all, act ->
             scope.launch {
-                for ((key, f) in all) if (fileLocal[key] == null && key !in fileLoading) withFile(name, key, f, false) { _, _ -> }
-                for ((key, _) in all) androidx.compose.runtime.snapshotFlow { fileLocal[key] != null || key !in fileLoading }.first { it }
-                val got = all.mapNotNull { (key, f) -> fileLocal[key]?.let { java.io.File(it) to f } }
+                for ((key, f) in all) if (app.files.original(key) == null) withFile(name, key, f, false, true) { _, _ -> }
+                for ((key, _) in all) androidx.compose.runtime.snapshotFlow { app.files.original(key) != null || key !in fileLoading }.first { it }
+                val got = all.mapNotNull { (key, f) -> app.files.original(key)?.let { it to f } }
                 if (got.isEmpty()) return@launch
                 when (act) {
                     FileAct.SHARE -> shareFiles(got.map { it.first }, it.pixelbox.cmwatch.rules.FileActions.groupType(got.map { it.second.mime }))
@@ -2721,7 +2722,7 @@ class MainActivity : ComponentActivity() {
                         val perTeItems = if (attese) it.pixelbox.cmwatch.rules.PerTe.voci(waitOthers, session.name).filterNot { v -> perTeSent[v.key] == true } else emptyList()
                         val resultsLine = it.pixelbox.cmwatch.rules.Guardare.ofSession(resultsPage, session.name)
                         val openResult: (String?) -> Unit = { id -> val r = id?.let { x -> resultsLine.groups.flatMap { g -> g.items }.firstOrNull { i -> i.id == x } }; if (r != null) resultOpen = r else { watchSession = session.name; watchOpen = true } }
-                        CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalSeenPath provides seenPath, it.pixelbox.cmwatch.mobile.ui.LocalWaitFiles provides waitFiles(), LocalFileOpener provides FileOpener({ k, f -> seenPath(f.path); openFile(session.name, k, f) }, fileLoading.toSet(), fileLocal.toMap(), { k, f, a -> fileAct(session.name, k, f, a) }, { k, f -> withFile(session.name, k, f, true) { _, _ -> } }, unmetered, actAll = { all, a -> fileActAll(session.name, all, a) }, gone = fileGone.toSet(), progress = fileProgress.toMap(), pending = filePending.toMap()), LocalDiffOpener provides readDiff(session.name).copy(got = remember(session.name) { mutableMapOf() })) {
+                        CompositionLocalProvider(it.pixelbox.cmwatch.mobile.ui.LocalSeenPath provides seenPath, it.pixelbox.cmwatch.mobile.ui.LocalWaitFiles provides waitFiles(), LocalFileOpener provides FileOpener({ k, f -> seenPath(f.path); openFile(session.name, k, f) }, fileLoading.toSet(), fileLocal.toMap(), { k, f, a -> fileAct(session.name, k, f, a) }, { k, f -> withFile(session.name, k, f, true, false) { _, _ -> } }, unmetered, actAll = { all, a -> fileActAll(session.name, all, a) }, gone = fileGone.toSet(), progress = fileProgress.toMap(), pending = filePending.toMap()), LocalDiffOpener provides readDiff(session.name).copy(got = remember(session.name) { mutableMapOf() })) {
                         SessionSheet(session, now, snap.pending, ttsMinChars, SheetActions(
                             answer = { n -> tapResult(scope, getString(R.string.tap_answered, session.name)) { app.repo.answer(session.name, n) } },
                             allowAll = { tapResult(scope, getString(R.string.tap_done)) { app.repo.command(CmdOp.ALLOW_ALL, session.name, null) } },

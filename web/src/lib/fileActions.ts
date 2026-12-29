@@ -3,7 +3,8 @@ import { zip } from './zip'
 // Le quattro azioni su un file della conversazione (Franz, 07/10 15:32): apri, scarica, copia, condividi.
 export type FileAct = 'open' | 'download' | 'copy' | 'share'
 // `text`: il contenuto dei file di testo, letto quando il file arriva, perché «Copia» lo scriva senza await (Safari).
-export type Fetched = { blob: Blob; name: string; mime: string; text?: string }
+/** `light`: una copia più leggera da guardare, non il file com'è sul PC (contratto 1.195). */
+export type Fetched = { blob: Blob; name: string; mime: string; text?: string; light?: boolean }
 
 const base = (mime: string) => mime.split(';')[0].trim().toLowerCase()
 
