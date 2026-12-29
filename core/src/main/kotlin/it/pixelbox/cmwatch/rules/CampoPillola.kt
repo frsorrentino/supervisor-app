@@ -16,7 +16,7 @@ object CampoPillola {
 
     /**
      * Di quanto scendono i tasti, che Material mette al centro del campo: [misurato] è l'altezza del campo, [visto] quella che si vede (cresce
-     * con una molla e sotto è tagliato), [riga] la riga sola. Tutti nella stessa unità.
+     * con una molla e sotto è tagliato; quando cala è già più alta del bordo, che conta), [riga] la riga sola. Tutti nella stessa unità.
      */
-    fun inBasso(visto: Float, misurato: Float, riga: Float): Float = visto - riga / 2 - misurato / 2
+    fun inBasso(visto: Float, misurato: Float, riga: Float): Float = minOf(visto, misurato) - riga / 2 - misurato / 2
 }

@@ -36,4 +36,10 @@ class CampoPillolaTest {
         val centro = 104f / 2 + CampoPillola.inBasso(visto = 70f, misurato = 104f, riga = 56f)
         assertEquals(70f - 28f, centro, 0.01f)
     }
+
+    // Quando cala è il contrario: il bordo è già alla misura nuova e lo spazio attorno la raggiunge con la molla. I tasti stanno nel bordo.
+    @Test fun `mentre cala i tasti restano dentro il bordo`() {
+        val centro = 56f / 2 + CampoPillola.inBasso(visto = 90f, misurato = 56f, riga = 56f)
+        assertEquals(56f - 28f, centro, 0.01f)
+    }
 }

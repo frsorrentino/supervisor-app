@@ -123,6 +123,13 @@ class CampoPillolaUiTest {
         mm.forEach { assertEquals("sotto: $it", 8f, it.sotto, 1f) }
     }
 
+    // Un messaggio di tre righe inviato: il bordo cala subito, lo spazio attorno con la molla. Il tasto non esce mai sotto il bordo.
+    @Test fun `mentre il campo cala il tasto resta dentro il bordo`() {
+        val mm = misure(tre, dopo = "Controlla", fermo = false)
+        assertTrue("è calato: ${mm.first().alto} -> ${mm.last().alto}", mm.last().alto < mm.first().alto - 30f)
+        mm.forEach { assertEquals("sotto: $it", 8f, it.sotto, 1f) }
+    }
+
     private fun <T> silent(type: Class<T>): T = type.cast(
         java.lang.reflect.Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, m, _ ->
             when (m.name) {
