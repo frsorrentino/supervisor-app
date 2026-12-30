@@ -268,7 +268,7 @@
       {#each tb.rows as r}{#each r as c}<span class="td"><Md text={c} /></span>{/each}{/each}
     </div>
   {:else}
-    <div class="cards">
+    <div class="cards" data-head={JSON.stringify(tb.header)}>
       {#each cards(tb) as c}
         <div class="tcard">
           {#if c.title.trim()}<b><Md text={c.title} /></b>{/if}

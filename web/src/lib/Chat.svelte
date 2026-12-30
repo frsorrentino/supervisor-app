@@ -45,6 +45,7 @@
   import { minePosition, mineStep, mineStops } from './mineJump'
   import { turns } from './chatTurns'
   import { withQuote, type Quote } from './quotes'
+  import { copyHtml, copyText, selectedBlocks } from './copiaChat'
   import { panelDraft, savePanelDraft, takesKeyboard } from './panelEmbed'
   import { escCloses } from './panelTabs'
   import { dragHold } from './dragHold'
@@ -151,18 +152,33 @@
     const el = (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('[data-quote]')
     if (!el || !list.contains(el)) { qsel = null; return }
     const r = sel.getRangeAt(0).getBoundingClientRect()
-    const text = sel.toString()
+    const text = copyText(selectedBlocks(sel.getRangeAt(0), list)) || sel.toString()
     if (text !== qsel?.text) qcopied = false
     qsel = { x: r.left + r.width / 2, y: r.top, text, all: el.dataset.quote ?? '', at: Number(el.dataset.quoteAt) || null, url: touchedUrl(sel.getRangeAt(0), el) }
   }
+  // app-copia-elenchi-30-12: Ctrl+C, il tasto destro e «Copia» mettono negli appunti lo stesso testo di «Cita», e l'HTML per Gmail e Word. Un campo
+  // di testo copia da sé. Con più chat in vista vale quella toccata; con una sola anche «Seleziona tutto».
+  function onCopy(e: ClipboardEvent) {
+    const sel = document.getSelection()
+    if (e.defaultPrevented || !e.clipboardData || !list || !sel || sel.isCollapsed || !sel.rangeCount || (e.target as Element | null)?.closest?.('input, textarea')) return
+    const r = sel.getRangeAt(0), seen = [...document.querySelectorAll('[data-chat-list]')].filter(l => !l.closest('[inert]') && r.intersectsNode(l))
+    if (seen.length !== 1 || seen[0] !== list) return
+    const b = selectedBlocks(r, list)
+    if (!b.length) return
+    e.preventDefault()
+    e.clipboardData.setData('text/plain', copyText(b)); e.clipboardData.setData('text/html', copyHtml(b))
+  }
+  $effect(() => { document.addEventListener('copy', onCopy); return () => document.removeEventListener('copy', onCopy) })
   // app-copia-selezione-04-12 (Franz 04/12 12:37, «oltre a cita e cita tutto deve esserci copia»): «Copia» mette negli appunti
   // esattamente il testo selezionato; il tasto diventa «Copiato» per COPY_HOLD_MS, come il tasto Copia dell'app, poi la barra si
-  // chiude. Senza l'API degli appunti copia la selezione ancora attiva.
+  // chiude.
   let qcopied = $state(false)
   let qcopyTimer: ReturnType<typeof setTimeout> | undefined
   async function copySel(text: string) {
     let ok = false
-    try { await navigator.clipboard.writeText(text); ok = true } catch { ok = document.execCommand?.('copy') ?? false }
+    // La copia della selezione passa da `onCopy`, coi due formati; se il browser la rifiuta resta il testo semplice.
+    try { ok = document.execCommand('copy') } catch { /* sotto */ }
+    if (!ok) try { await navigator.clipboard.writeText(text); ok = true } catch { /* niente copia: il tasto non dice «Copiato» */ }
     if (!ok) return
     qcopied = true
     clearTimeout(qcopyTimer)
