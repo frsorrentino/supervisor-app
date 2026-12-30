@@ -402,7 +402,8 @@ export function afterOnto(had: TranscriptEntry[], now: TranscriptEntry[], page: 
   return had.at(-1)?.id === now.at(-1)?.id ? withAfterPage(now, page) : now
 }
 export const withFirstPage = (have: TranscriptEntry[], page: TranscriptPage): TranscriptEntry[] =>
-  have.length ? withTail(page.entries, { session: '', id: '', at: 0, entries: have }) : page.entries
+  // Due voci con lo stesso id sono due chiavi uguali, e fermano il disegno della chat (app-pannello-chat-ferma-30-12).
+  uniqueById(have.length ? withTail(page.entries, { session: '', id: '', at: 0, entries: have }) : page.entries)
 
 // Ricerca (contratto 1.27): `match` = [inizio, fine] dentro `snippet`.
 /** Contratto 1.127: `sid`, la conversazione del risultato; prima di un /clear di una sessione viva, il suo nome e `live` true. */

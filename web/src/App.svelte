@@ -96,6 +96,8 @@
   import { PREF as SHEET_PREF, readStop, type Stop as SheetStop } from './lib/masterSheet'
   import DockEmbed from './lib/DockEmbed.svelte'
   import { keepViews, panelSession, panelUrl, panelWide } from './lib/panelEmbed'
+  import { keepDraft, mayReload, noteError } from './lib/panelGuard'
+  import ChatRotta from './lib/ChatRotta.svelte'
   import { askTab, leaveTab, NO_TABS, tabLine, tabName, tabShown, tabTaken } from './lib/panelTabs'
   import { DOCK_CACHE, dockCacheOf, dockWanted, readDockCache } from './lib/dockEmbed'
   import Lavori from './lib/Lavori.svelte'
@@ -721,7 +723,28 @@
     if (was && was !== n) panelTabs = leaveTab(untrack(() => panelTabs), was)
     panel = n; panelViews = keepViews(untrack(() => panelViews), n); if (!first) page = null
     if (!location.hash.startsWith('#/')) history.replaceState(history.state, '', panelUrl(n, location.search))
+    clearTimeout(frontTimer); frontTimer = setTimeout(checkFront, 600)
   }
+  // app-pannello-chat-ferma-30-12: dopo un cambio la chat davanti dev'essere quella scelta, guardando la pagina e non lo stato, che era giusto anche il 30/12.
+  let frontTimer: ReturnType<typeof setTimeout> | undefined
+  const local = (): Storage | null => { try { return localStorage } catch { return null } }
+  const frontChat = () => document.querySelector<HTMLElement>('.panelpage > [data-panel]:not([inert])')?.dataset.panel ?? null
+  const errorAt = (e: unknown) => noteError(local(), e, { at: Date.now(), front: panel ? frontChat() : null, asked: panel })
+  function checkFront() {
+    if (!panel || page || frontChat() === panel) return
+    errorAt(new Error('chat ferma'))
+    staleChat()
+  }
+  function staleChat() { if (mayReload(local(), Date.now())) location.reload(); else say(t.panelStuck, true) }
+  /** Quello che parte da una chat del pannello parte solo se è la sessione scelta; un testo fermato resta nella sua bozza. */
+  const own = <A extends unknown[], R>(name: string, f: (...a: A) => R) => (...a: A): R => {
+    if (!panel || name === panel) return f(...a)
+    if (typeof a[0] === 'string' && f.length === 1) keepDraft(local(), panel, a[0])
+    errorAt(new Error('invio fermato: ' + name)); staleChat()
+    return undefined as R
+  }
+  addEventListener('error', (e) => { if (!String(e.message).startsWith('ResizeObserver loop')) errorAt(e.error ?? e.message) })
+  addEventListener('unhandledrejection', (e) => errorAt(e.reason))
   // app-pannello-schede-29-12: la testata del pannello chiede una tendina e legge dalla console quale è aperta (regole in panelTabs.ts).
   // La funzione c'è da subito, prima dello stato: la richiesta aspetta la chat.
   let panelTabs = $state.raw(NO_TABS)
@@ -2240,11 +2263,11 @@
   <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
     onOpenWait={openWait} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} bare={!!panel} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} askedTab={panel ? panelTabs.asked[name] ?? null : null} onTab={panel ? (x) => (panelTabs = tabTaken(panelTabs, name, x)) : null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={(x) => sendTo(name, x)} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} bare={!!panel} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} askedTab={panel ? panelTabs.asked[name] ?? null : null} onTab={panel ? (x) => (panelTabs = tabTaken(panelTabs, name, x)) : null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={own(name, (x: string) => sendTo(name, x))} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
-    onSendAt={st.ops?.includes('project_new') && name !== MASTER ? (x, at) => sendAtTo(name, x, at) : null}
+    onSendAt={st.ops?.includes('project_new') && name !== MASTER ? own(name, (x: string, at: number) => sendAtTo(name, x, at)) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}
-    onAnswer={answer} onCmd={cmd(name)} {events} {sent} {read} onRead={(k) => (read = new Set([...read, k]))} onPromptTo={sendTo} onAttach={(fs, x) => attach(name, fs, x)} onFile={(p, a, k) => fileAction(name, p, a, k)} onFiles={(fs, a) => filesAction(name, fs, a)} onHandoff={() => handoff(name)}
+    onAnswer={answer} onCmd={own(name, cmd(name))} {events} {sent} {read} onRead={(k) => (read = new Set([...read, k]))} onPromptTo={sendTo} onAttach={own(name, (fs: File[], x: string) => attach(name, fs, x))} onFile={(p, a, k) => fileAction(name, p, a, k)} onFiles={(fs, a) => filesAction(name, fs, a)} onHandoff={() => handoff(name)}
     wide={false} {slots} elsewhere={elsewhereFor(name)} elsewhereAway={embed ? (() => { const a = elsewhereFor(name); return a ? awayOf(a, st.sessions, location.origin) : null })() : null} onElsewhere={() => { const a = elsewhereFor(name); if (a) openAlert(a, name) }}
     onElsewhereDismiss={() => { const a = elsewhereFor(name); if (a) seenAlerts = new Set([...seenAlerts, ...alertKeys(a)]) }} onBack={inColumn ? undefined : () => smooth(() => { open = null })}
     inject={name === MASTER ? masterInject : null} onInjected={() => (masterInject = null)} onUsage={goUsage} onOlder={olderOf[name] ? () => loadOlder(name) : null} onNewer={newerOf[name] ? () => loadNewer(name) : null} onLatest={newerOf[name] ? () => toLatest(name) : null}
@@ -2451,7 +2474,7 @@
   <!-- Le ultime chat viste restano montate e nascoste: sempre nello stesso ordine, perché un nodo spostato perde il suo scorrimento, e con
        `visibility`, non `content-visibility: hidden`: con quello al ritorno la lista parte alta quanto lo schermo e lo scorrimento si azzera. Una pagina aperta (un file, una scheda) copre la chat e la ritrova com'era. -->
   <div class="phone panelpage" class:larga={panelLarge} data-testid="pannello" data-tab={tabName(panelTab)}>{#if page}{@render pageView(page)}{/if}
-    {#each [...panelViews].sort() as n (n)}{@const on = n === panel && !page}<div class="cbody" class:pback={!on} inert={!on} data-panel={n}>{@render chatOf(n, true)}</div>{/each}
+    {#each [...panelViews].sort() as n (n)}{@const on = n === panel && !page}<div class="cbody" class:pback={!on} inert={!on} data-panel={n}><svelte:boundary onerror={errorAt}>{@render chatOf(n, true)}{#snippet failed(_e, reset)}<ChatRotta name={n} retry={reset} />{/snippet}</svelte:boundary></div>{/each}
   </div>
 {:else if wide}
   <!-- Cruscotto e plancia montati una volta (app-fluidita-montaggio-06-11, lib/park.ts): quello che non si vede resta montato fuori
