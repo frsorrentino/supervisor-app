@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "vitest run src/lib/demoAllineata.test.ts",
-    "build": "vite build",
+    "build": "vite build && node scripts/sw-solo.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "vitest run"

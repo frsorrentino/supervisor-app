@@ -69,7 +69,7 @@
   import { LightTransport } from './lib/lightReads'
   import { draftOpen, fetchPublished, reloadFresh, watchVersion } from './lib/newVersion'
   import { CANONICAL, demoFallback, demoLink, demoReason, forget, loadRemote, needsHomeScreen, NO_DATA_MS, realLink, remoteFor, remoteTransport, wantsPairing } from './lib/remoteAccess'
-  import { currentSubscription, pushStatus, subscribe, subscriptionDoc } from './lib/push'
+  import { currentSubscription, NoWorker, pushStatus, renewed, subscribe, type PushTrouble } from './lib/push'
   import PairPage from './lib/PairPage.svelte'
   import { approveText, canClear, clearDue, handoffPrompt } from './lib/masterService'
   import { final, follow as followCmd } from './lib/cmdTrack'
@@ -374,30 +374,36 @@
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
   let pushOn = $state(false)
   let permission = $state<NotificationPermission>(pushable ? Notification.permission : 'denied')
-  if (rt && pushable) currentSubscription().then(sub => {
-    const doc = sub && subscriptionDoc(sub.toJSON())
-    pushOn = !!doc
-    if (doc) rt.savePush(doc).catch(() => {})
-  }, () => {})
+  let trouble = $state<PushTrouble | null>(null)
+  if (rt && pushable) currentSubscription().then(sub => { pushOn = !!sub }, () => {})
+  // Quando arriva la chiave del relay, e ogni volta che cambia (app-avvisi-web-31-12): l'iscrizione fatta con un'altra non riceverebbe più niente.
+  let withVapid: string | null = null
+  $effect(() => {
+    const v = st.push?.vapid ?? null
+    if (!rt || !pushable || !v || v === withVapid) return
+    withVapid = v
+    renewed(v).then(doc => { pushOn = !!doc; if (doc) rt.savePush(doc).catch(() => {}) }, async e => { trouble = e instanceof NoWorker ? 'stuck' : 'refused'; pushOn = !!(await currentSubscription().catch(() => null)) })
+  })
   const push = $derived(pushStatus({
-    remote: !!rt, vapid: st.push?.vapid ?? null, supported: pushable, permission, subscribed: pushOn,
+    remote: !!rt, vapid: st.push?.vapid ?? null, supported: pushable, permission, subscribed: pushOn, trouble,
     homeFirst: needsHomeScreen(navigator.userAgent, standalone, navigator.maxTouchPoints ?? 0),
   }))
   async function setPush(on: boolean) {
     if (!rt) return
+    trouble = null
     try {
       if (on && st.push?.vapid) {
         const doc = await subscribe(st.push.vapid)
         permission = Notification.permission
         if (!doc) { say(t.pushFail); return }
-        await rt.savePush(doc)
+        try { await rt.savePush(doc) } catch { trouble = 'unsaved'; say(t.pushFail); return }
         pushOn = true
       } else if (!on) {
         await (await currentSubscription())?.unsubscribe()
         await rt.savePush(null)
         pushOn = false
       }
-    } catch { say(t.pushFail) }
+    } catch (e) { if (on) trouble = e instanceof NoWorker ? 'stuck' : 'refused'; say(t.pushFail) }
   }
 
   // Contratto 1.37, «Handoff, poi /clear»: il /clear parte a turno finito, una volta sola; dopo 3 ore si lascia perdere.

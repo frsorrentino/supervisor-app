@@ -43,7 +43,7 @@
     /** Sulla plancia: i dettagli della sessione accanto alle colonne, spenti di default; null altrove. */
     details?: boolean | null; onDetails?: (on: boolean) => void
     /** Le notifiche web push della strada remota (fase 4); 'hidden' sulla strada locale e nella demo. */
-    push?: PushStatus; onPush?: (on: boolean) => void
+    push?: PushStatus; onPush?: (on: boolean) => void | Promise<void>
     /** «Aggiungi un dispositivo» (pair_add, 1.31); null se il relay non lo fa o nella demo. */
     onAdd?: (() => void) | null
     /** Contratto 1.89: Revoca accanto a ogni dispositivo dell'elenco (op `unpair`); null se il relay non la fa o nella demo. */
@@ -169,8 +169,8 @@
       <label class="srow">
         <span class="sic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" /></svg></span>
         <span class="st"><b>{t.pushTitle}</b><small>{t.pushSub(push)}</small></span>
-        <input class="switch" type="checkbox" role="switch" checked={push === 'on'} disabled={push !== 'on' && push !== 'off'}
-          onchange={(e) => onPush((e.currentTarget as HTMLInputElement).checked)} />
+        <input class="switch" type="checkbox" role="switch" checked={push === 'on'} disabled={!['on', 'off', 'stuck', 'refused', 'unsaved'].includes(push)} data-testid="impostazioni-notifiche"
+          onchange={async (e) => { const sw = e.currentTarget as HTMLInputElement; await onPush(sw.checked); sw.checked = push === 'on' }} />
       </label>
     </div>
   {/if}

@@ -55,7 +55,7 @@ const app = canonical ? undefined : mount(App, {
 
 // Installabile come app (PWA): il service worker solo nella build, in sviluppo ricaricherebbe file vecchi.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* senza, l'app va lo stesso */ }) })
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(e => console.error('service worker', e)) /* senza, l'app va lo stesso; gli avvisi no, e lo dice l'interruttore */ })
 }
 
 export default app

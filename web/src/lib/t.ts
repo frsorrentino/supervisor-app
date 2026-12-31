@@ -656,6 +656,8 @@ const it = {
     on: 'Domande, esiti e avvisi arrivano su questo dispositivo', off: 'Domande, esiti e avvisi anche quando l\'app è chiusa',
     relay: 'Il PC non le manda ancora: aggiorna supervisor', unsupported: 'Questo browser non le riceve',
     home: 'Su iPhone e iPad arrivano solo all\'app aggiunta alla schermata Home', denied: 'Bloccate nelle impostazioni del browser',
+    stuck: 'Non attivate: la parte che le riceve non è partita. Ricarica la pagina e riprova', refused: 'Non attivate: il browser ha rifiutato l\'iscrizione. Riprova fra poco',
+    unsaved: 'Non attivate: l\'iscrizione non si è salvata. Controlla la rete e riprova',
   } as Record<string, string>)[s] ?? '',
   pushFail: 'Notifiche non attivate',
   // La scheda di scelta (app-scheda-scelta-12-11, contratto 1.137).
@@ -1290,6 +1292,8 @@ const en: typeof it = {
     on: 'Questions, outcomes and notices arrive on this device', off: 'Questions, outcomes and notices even when the app is closed',
     relay: 'The PC does not send them yet: update supervisor', unsupported: 'This browser does not receive them',
     home: 'On iPhone and iPad they only reach the app added to the Home Screen', denied: 'Blocked in the browser settings',
+    stuck: 'Not turned on: the part that receives them did not start. Reload the page and try again', refused: 'Not turned on: the browser refused the subscription. Try again shortly',
+    unsaved: 'Not turned on: the subscription was not saved. Check the network and try again',
   } as Record<string, string>)[s] ?? '',
   pushFail: 'Notifications not turned on',
   // The choice card (app-scheda-scelta-12-11, contract 1.137).
