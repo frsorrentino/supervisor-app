@@ -22,11 +22,11 @@ describe('la stagione la dice la data', () => {
 })
 
 describe('i dettagli da vicino', () => {
-  it('a pagina intera niente; a 1,5 le cose, a 3 i materiali, a 4 i segni minuscoli', () => {
-    expect(gradi(1)).toEqual({ cose: 0, materia: 0, segni: 0, rami: 0 })
-    expect(gradi(1.5)).toEqual({ cose: 1, materia: 0, segni: 0, rami: 0 })
-    expect(gradi(3)).toEqual({ cose: 1, materia: 1, segni: 0, rami: 2 })
-    expect(gradi(4)).toEqual({ cose: 1, materia: 1, segni: 1, rami: 2 })
+  it('a pagina intera niente; a 1,5 la grana, a 3 i materiali, a 4 i segni minuscoli', () => {
+    expect(gradi(1)).toEqual({ grana: 0, materia: 0, segni: 0, rami: 0 })
+    expect(gradi(1.5)).toEqual({ grana: 1, materia: 0, segni: 0, rami: 0 })
+    expect(gradi(3)).toEqual({ grana: 1, materia: 1, segni: 0, rami: 2 })
+    expect(gradi(4)).toEqual({ grana: 1, materia: 1, segni: 1, rami: 2 })
   })
   it('i rami secondari dei cristalli a 2 volte, quelli minuti da 3', () => { expect([1.5, 2, 2.4, 3].map(z => gradi(z).rami)).toEqual([0, 1, 1, 2]) })
   it('lo zoom della pagina conta, uno schermo diverso no', () => {

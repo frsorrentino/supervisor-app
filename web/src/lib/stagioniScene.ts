@@ -1,12 +1,12 @@
 // app-campo-stagioni-30-12: le quattro scene del campo di scrittura, disegnate dal codice (dal prototipo del 30/12). Le coordinate partono dall'angolo in alto a
-// sinistra del campo: y negativa è sopra il bordo. Ogni scena ha due forme: intera, e solo bordo dove la conversazione è bassa. `cose`, `materia` e `segni` sono
-// quanto si vedono i dettagli delle tre grandezze (stagioni.ts): a zero non si disegnano affatto. `coperto` dice dove c'è un testo davanti: lì quello che vola si
+// sinistra del campo: y negativa è sopra il bordo. Ogni scena ha due forme: intera, e solo bordo dove la conversazione è bassa. `grana`, `materia` e `segni` sono
+// quanto si vedono i dettagli delle tre grandezze (stagioni.ts): a zero non si disegnano affatto. Animali e oggetti ci sono sempre, ognuno sul suo foglietto. `coperto` dice dove c'è un testo davanti: lì quello che vola si
 // attenua (app-stagioni-bozza-31-12). Si carica dopo la pagina, da stagioniMotore.ts.
 import { type Gradi, type Stagione, type Vista } from './stagioni'
 import { cristallo, FORME, semina } from './stagioniCristalli'
 import * as Q from './stagioniDettagli'
-import { ghiaccio, sottobosco, terra, type Materia } from './stagioniMaterie'
-import { alone, AMBRA, caso, cerchio, dosso, figura, forma, lim, linea, liscio, punto, scelto, tela, tra, verticale, type G } from './stagioniPenna'
+import { ghiaccio, sottobosco, terra, zitto, type Materia } from './stagioniMaterie'
+import { alone, AMBRA, caso, cerchio, dosso, FERMA, figura, foglio, forma, lim, linea, liscio, punto, scelto, tela, tra, verticale, type G, type Giro } from './stagioniPenna'
 
 /** Il posto della scena: larghezza del campo, raggio degli angoli e spazio ai lati, sopra e sotto. `F`, l'altezza del campo, cambia mentre si scrive. */
 export type Mondo = { w: number; F: number; R: number; M: number; T: number; B: number; intera: boolean; giorno: boolean
@@ -103,6 +103,7 @@ function inverno(m: Mondo): Scena {
       g.fillStyle = 'rgba(74,104,166,.42)'; g.beginPath(); g.moveTo(x, a - .6); g.quadraticCurveTo(x + l * .28, b - h * .12, x + l * .8, b - h * .035); g.quadraticCurveTo(x + l * .4, b - h * .08, x + l * .15, b - h * .06); g.fill()
     }
   }
+  const fg = { porta: foglio(18, 11, 15, 12), gufo: foglio(8, 12, 16, 16, giorno ? ['rgba(240,246,255,.5)', 'rgba(255,255,255,.8)', 1.4] : ['rgba(8,14,28,.5)', 'rgba(214,226,250,.8)', 3]), pettirosso: foglio(9, 23, 25, 27), lume: foglio(10, 13, 20, 21), pupazzo: foglio(8, 18, 16, 20), slitta: foglio(8, 6, 20, 8), lepre: foglio(7, 13, 15, 15), legna: foglio(7, 10, 14, 12) }
   const baita = (g: G, t: number, v: Sguardo) => {
     g.save(); g.translate(casa, 4 - base(casa)); g.scale(e, e)
     for (let i = 0; i < 7; i++) { const f = (t * .11 + i / 7) % 1; const fx = 11 + Math.sin(f * 5 + t * .4) * 4 * f + f * 13, fy = -34 - 46 * f; g.globalAlpha = .2 * (1 - f) * liscio(0, .12, f) * velo(v, casa + fx * e, 4 - base(casa) + fy * e); g.drawImage(fiocco.di(3), fx - (5 + 15 * f) / 2, fy - (5 + 15 * f) / 2, 5 + 15 * f, 5 + 15 * f) }
@@ -113,15 +114,15 @@ function inverno(m: Mondo): Scena {
     g.fillStyle = verticale(g, -29, -11, '#ffffff', '#b4c8e8'); g.beginPath(); g.moveTo(-8, -28.5); g.lineTo(12, -28.5); g.quadraticCurveTo(14, -28.5, 15, -27); g.lineTo(23, -14.5); g.quadraticCurveTo(23.5, -11, 20, -11.8); g.quadraticCurveTo(16, -10.4, 12.5, -12); g.quadraticCurveTo(8, -10.6, 3.6, -12); g.closePath(); g.fill()
     g.strokeStyle = '#f3f7ff'; g.lineWidth = 3.6; g.lineCap = 'round'; linea(g, -19.5, -12.5, -7.8, -26.6)
     // Dietro la finestra grande c'è qualcuno; attorno, la porta e di che cosa è fatta la casa.
-    if (v.cose > 0) { g.save(); g.globalAlpha = v.cose; g.fillStyle = 'rgba(120,58,16,.75)'; cerchio(g, -5.6, -7.6, .62); g.beginPath(); g.ellipse(-5.6, -5.3, 1.05, 1.6, 0, Math.PI, 0); g.fill(); posa(g, -14.8, -3.4, 1, () => Q.porta(g, t, v)); Q.casa(g, t, v); g.restore() }
+    fg.porta(g, v.materia, t, FERMA, g => { g.fillStyle = 'rgba(120,58,16,.75)'; cerchio(g, -5.6, -7.6, .62); g.beginPath(); g.ellipse(-5.6, -5.3, 1.05, 1.6, 0, Math.PI, 0); g.fill(); posa(g, -14.8, -3.4, 1, () => Q.porta(g, t, v)) }); Q.casa(g, t, v)
     g.fillStyle = '#f3f7ff'; g.beginPath(); g.roundRect(7, -34.4, 6.5, 3.2, 1.5); g.fill(); g.restore()
   }
 
-  // Da vicino: cristalli a gruppi, le impronte e la lepre che le ha fatte, un pettirosso, un gufo, il pupazzo, la slitta, la legna, una finestra accesa lontana.
+  // Sulla neve: un pettirosso, un gufo, il pupazzo, la slitta, la lepre, la legna, una finestra accesa lontana. Da vicino anche i cristalli a gruppi e le impronte della lepre.
   const cristalli = semina(caso(29), w, intera ? 1 : .62, intera ? [[w * .225, 4], [w * .335, 7 * e], [w * .43, 4], [w * .5, 9 * e], [w * .613, 7 * e], [casa + 31 * e, 6 * e]] : []), lustri = Array.from({ length: Math.round(w / 13) }, () => [tra(r, 14, w - 14), tra(r, .06, .7), tra(r, .5, 1.15), r() * 6.28])
   const sparsi = (g: G, v: Sguardo, sepolti: boolean) => {
-    if (v.cose <= 0) return
-    g.save(); g.globalAlpha = v.cose
+    if (v.grana <= 0) return
+    g.save(); g.globalAlpha = v.grana
     for (const c of cristalli) if (c.sepolto === sepolti && c.x > v.x - 8 && c.x < v.x + v.w + 8) {
       const y = bordo(c.x) - alto(c.x) * (1 - c.giu)
       cristallo(g, c.x, y, c.l, c.tipo, c.forma, c.giro, tinta, v.k, v.rami, luce)
@@ -129,15 +130,15 @@ function inverno(m: Mondo): Scena {
     g.restore()
   }
   const dettagli = (g: G, t: number, v: Sguardo) => {
-    g.save(); g.globalAlpha = v.cose
+    g.save(); g.globalAlpha = v.grana
     // La lepre è passata da sinistra a destra: due zampe lunghe davanti, le altre due in fila.
     g.fillStyle = giorno ? 'rgba(84,118,176,.7)' : 'rgba(78,108,164,.75)'
     const da = w * (intera ? .27 : .12), al = w * (intera ? .6 : .88)
-    for (let x = da, i = 0; x < al; x += 8.5, i++) { const y = bordo(x) - alto(x) * (.36 + .16 * Math.sin(i * .55)), s = intera ? 1 : .8; cerchio(g, x + 2.2, y - .55, .85 * s, .34 * s, -.1); cerchio(g, x + 2.4, y + .5, .85 * s, .34 * s, .1); cerchio(g, x, y - .1, .36 * s, .26 * s); cerchio(g, x - 1.4, y + .1, .36 * s, .26 * s) }
-    g.lineCap = 'round'
+    if (v.grana > 0) for (let x = da, i = 0; x < al; x += 8.5, i++) { const y = bordo(x) - alto(x) * (.36 + .16 * Math.sin(i * .55)), s = intera ? 1 : .8; cerchio(g, x + 2.2, y - .55, .85 * s, .34 * s, -.1); cerchio(g, x + 2.4, y + .5, .85 * s, .34 * s, .1); cerchio(g, x, y - .1, .36 * s, .26 * s); cerchio(g, x - 1.4, y + .1, .36 * s, .26 * s) }
+    g.globalAlpha = 1
     if (intera) {
       const px = w * .225, py = 2 - base(px)
-      g.save(); g.translate(px, py); g.scale(e, e); g.strokeStyle = '#4a3a34'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, 2); g.quadraticCurveTo(1, -10, 8, -17); g.stroke()
+      posa(g, px, py, e, () => fg.pettirosso(g, v.materia, t, FERMA, g => { g.save(); g.lineCap = 'round'; g.strokeStyle = giorno ? '#4a3a34' : '#7a6558'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, 2); g.quadraticCurveTo(1, -10, 8, -17); g.stroke()
       g.lineWidth = .7; g.beginPath(); g.moveTo(2, -8); g.quadraticCurveTo(-2, -12, -6, -13); g.moveTo(5, -13.6); g.quadraticCurveTo(9, -14, 12.5, -12.6); g.moveTo(-3, -12); g.lineTo(-3.6, -15); g.stroke()
       g.strokeStyle = '#f3f7ff'; g.lineWidth = .55; g.beginPath(); g.moveTo(1.4, -8.8); g.quadraticCurveTo(-2, -12.6, -5.8, -13.5); g.moveTo(5.4, -14.3); g.quadraticCurveTo(9, -14.6, 12, -13.3); g.stroke()
       g.translate(9.4, -16.9); g.strokeStyle = '#6b4a33'; g.lineWidth = .18; linea(g, -.4, 1.6, -.5, 2.9); linea(g, .4, 1.6, .4, 2.9)
@@ -145,13 +146,14 @@ function inverno(m: Mondo): Scena {
       g.fillStyle = '#f2ece2'; cerchio(g, -.5, .9, 1.4, .95, .2); g.fillStyle = '#e2552c'; cerchio(g, -1.1, -.15, 1.35, 1.35)
       g.fillStyle = '#6f5a48'; cerchio(g, -.9, -1.9, 1.25, 1.1); g.fillStyle = '#e2552c'; cerchio(g, -1.45, -1.5, .85, .8)
       g.fillStyle = '#4d3d31'; cerchio(g, .7, 0, 1.35, .8, .5); g.strokeStyle = 'rgba(242,236,226,.6)'; g.lineWidth = .09; for (let i = 0; i < 4; i++) linea(g, .2 + i * .42, -.4 + i * .22, .7 + i * .4, .5 + i * .16)
-      forma(g, '#2a211b', -2.05, -2.05, -3, -1.75, -2.05, -1.6); g.fillStyle = '#120d0a'; cerchio(g, -1.35, -2.15, .24); g.fillStyle = '#fff'; cerchio(g, -1.42, -2.23, .08); g.restore()
-      const lx = w * .43, ly = bordo(lx) - base(lx) + 1.2; alone(g, lx, ly - 2.4, 9, AMBRA, .5)
+      forma(g, '#2a211b', -2.05, -2.05, -3, -1.75, -2.05, -1.6); g.fillStyle = '#120d0a'; cerchio(g, -1.35, -2.15, .24); g.fillStyle = '#fff'; cerchio(g, -1.42, -2.23, .08); g.restore() }))
+      posa(g, w * .43, bordo(w * .43) - base(w * .43) + 1.2, 1, () => fg.lume(g, v.materia, t, FERMA, g => {
+      const lx = 0, ly = 0; alone(g, lx, ly - 2.4, 9, AMBRA, .5); g.lineCap = 'round'
       forma(g, '#1a2440', lx - 3, ly, lx - 3, ly - 3.2, lx - .2, ly - 5.4, lx + 2.6, ly - 3.2, lx + 2.6, ly); g.strokeStyle = '#eef4ff'; g.lineWidth = .7; linea(g, lx - 3.4, ly - 3, lx - .2, ly - 5.5, lx + 3, ly - 3)
-      forma(g, '#ffc766', lx - 1, ly - 2.7, lx + .7, ly - 2.7, lx + .7, ly - 1.1, lx - 1, ly - 1.1); g.strokeStyle = '#1a2440'; g.lineWidth = .14; linea(g, lx - .15, ly - 2.7, lx - .15, ly - 1.1); linea(g, lx - 1, ly - 1.9, lx + .7, ly - 1.9)
+      forma(g, '#ffc766', lx - 1, ly - 2.7, lx + .7, ly - 2.7, lx + .7, ly - 1.1, lx - 1, ly - 1.1); g.strokeStyle = '#1a2440'; g.lineWidth = .14; linea(g, lx - .15, ly - 2.7, lx - .15, ly - 1.1); linea(g, lx - 1, ly - 1.9, lx + .7, ly - 1.9) }))
       const sulla = (u: number, giu: number) => bordo(u) - alto(u) * (1 - giu)
-      for (const [u, giu, z, f] of [[.335, .3, 1, Q.pupazzo], [.5, .42, .95, Q.slitta], [.613, .3, 1, Q.lepre]] as [number, number, number, typeof Q.lepre][]) posa(g, u * w, sulla(u * w, giu), z * e, () => f(g, t, v))
-      posa(g, casa + 31 * e, sulla(casa + 31 * e, .22), .92 * e, () => Q.legna(g, t, v)); posa(g, .186 * w, sulla(.186 * w, .5), .9 * e, () => Q.zampette(g, t, v, giorno))
+      for (const [u, giu, z, q, n] of [[.335, .3, 1, [2.6, 20], 'pupazzo'], [.5, .42, .95, FERMA, 'slitta'], [.613, .3, 1, [1.7, 28], 'lepre']] as [number, number, number, Giro, 'pupazzo' | 'slitta' | 'lepre'][]) posa(g, u * w, sulla(u * w, giu), z * e, () => fg[n](g, v.materia, t, q, (g, t) => Q[n](g, t, v)))
+      posa(g, casa + 31 * e, sulla(casa + 31 * e, .22), .92 * e, () => fg.legna(g, v.materia, t, FERMA, g => Q.legna(g, t, v))); posa(g, .186 * w, sulla(.186 * w, .5), .9 * e, () => Q.zampette(g, t, v, giorno))
     }
     g.restore()
   }
@@ -187,7 +189,7 @@ function inverno(m: Mondo): Scena {
         neve(0, .4)
         const [l, s, q] = giorno ? ['#4a6a86', '#33526e', '#3e5d79'] : ['#243454', '#17233f', '#1c2a49']
         for (const [x, h, c] of [[.71, 30, l], [.868, 27, l], [.165, 25, l], [.683, 44, s], [.835, 54, s], [.095, 35, q], [.128, 50, s]] as [number, number, string][]) { abete(g, x * w, h * bosco, c); if (v.materia > 0) posa(g, x * w, 4 - base(x * w), 1, () => Q.aghi(g, h * bosco, v)) }
-        if (v.cose > 0) { const gx = w * .835; g.save(); g.globalAlpha = v.cose; posa(g, gx + 6.4 * bosco, 4 - base(gx) - 54 * bosco * .345, .74 * e, () => Q.gufo(g, t, v)); g.restore() }
+        posa(g, w * .835 + 6.4 * bosco, 4 - base(w * .835) - 54 * bosco * .345, .74 * e, () => fg.gufo(g, v.materia, t, [.9, 14], (g, t) => Q.gufo(g, t, v)))
         baita(g, t, v)
       }
       sparsi(g, v, true); const manto = fetta(alto, sotto)
@@ -202,7 +204,7 @@ function inverno(m: Mondo): Scena {
         g.restore()
       }
       // Granelli che si accendono uno dopo l'altro, col tempo e col mouse.
-      for (const [x, u, l, f] of lustri) if (x > v.x - 4 && x < v.x + v.w + 4) Q.luccichio(g, x, bordo(x) - alto(x) * (1 - u), l * (.75 + .5 * v.cose), Math.max(0, Math.sin(t * .9 + f + luce.x / 46)) ** 9, giorno ? '120,170,240' : '255,255,255')
+      for (const [x, u, l, f] of lustri) if (x > v.x - 4 && x < v.x + v.w + 4) Q.luccichio(g, x, bordo(x) - alto(x) * (1 - u), l * (.75 + .5 * v.grana), Math.max(0, Math.sin(t * .9 + f + luce.x / 46)) ** 9, giorno ? '120,170,240' : '255,255,255')
       for (const [x, l, s, q] of punte) {
         const y = bordo(x) + sotto(x) - 1.2
         g.fillStyle = giorno ? verticale(g, y, y + l, 'rgba(150,182,226,.95)', 'rgba(120,160,215,.4)') : verticale(g, y, y + l, 'rgba(214,230,252,.95)', 'rgba(150,186,232,.35)')
@@ -215,7 +217,7 @@ function inverno(m: Mondo): Scena {
       }
       sparsi(g, v, false)
       if (intera) { gelo(g, v, w, F); neve(.4, 2) }
-      if (v.cose > 0) dettagli(g, t, v)
+      dettagli(g, t, v)
       for (const p of polvere) { g.globalAlpha = Math.min(1, p.l * 1.6) * .9; g.drawImage(fiocco.di(3), p.x - p.d / 2, p.y - p.d / 2, p.d, p.d) } g.globalAlpha = 1
     },
     tocca(x, y, vx, vy) {
@@ -292,12 +294,17 @@ function primavera(m: Mondo): Scena {
   const volanti = mete.length ? [0, 1, 2, 3].map(i => ({ i, x: w * [.27, .6, .45, .74][i], y: [-96, -88, -66, -104][i] * e, vx: 0, vy: 0, f: i * 2, meta: mete[(i * 5 + 2) % mete.length], posa: 0 })) : []
   const lucciola = figura(16, 16, g => { alone(g, 8, 8, 8, AMBRA, .9); alone(g, 8, 8, 2.6, '255,240,200', 1) }), luci = intera && !giorno ? Array.from({ length: Math.round(w / 52) }, () => [tra(r, 4, w - 4), tra(r, -125, -14), r() * 6.28]) : []
 
-  // Da vicino: rugiada sulle foglie e sui fili, una coccinella sullo stelo, le zampe col polline delle api, formiche in fila.
+  // Nel prato: un nido, una lumaca sul suo sasso, un bruco su un rametto, una libellula, una coccinella sullo stelo. Lumaca e bruco hanno il colore dell'erba: stanno più in
+  // alto, contro il cielo. Da vicino anche la rugiada sulle foglie e sui fili, il polline, le formiche in fila.
+  const orlo = giorno ? ['rgba(255,253,246,.55)', 'rgba(255,255,255,.9)', 1.2] as const : ['rgba(6,12,8,.75)', 'rgba(255,240,206,.85)', 3] as const
+  const fg = { nido: foglio(9, 10, 18, 14, orlo), lumaca: foglio(12, 17, 24, 21, orlo), bruco: foglio(14, 18, 28, 23, orlo), libellula: foglio(12, 10, 20, 19), goccia: foglio(4, 5, 8, 9), coccinella: foglio(4, 4, 9, 7) }
+  const sasso = (g: G) => { g.fillStyle = verticale(g, -7, 1, giorno ? '#b9bcb6' : '#8f969a', giorno ? '#8d918c' : '#596064', giorno ? '#6b6f6b' : '#2c3134'); g.beginPath(); g.moveTo(-8, 1.5); g.quadraticCurveTo(-8.6, -3.6, -4.6, -5.6); g.quadraticCurveTo(-.4, -7.2, 4.4, -5.8); g.quadraticCurveTo(8.4, -4.4, 8.2, 1.5); g.closePath(); g.fill(); g.fillStyle = '#5b8f45'; for (const [x, y, a, b] of [[-6, -2.2, 1.7, .8], [-4.6, -3.2, 1.1, .6], [6.3, -1.6, 1.3, .7]]) cerchio(g, x, y, a, b, x < 0 ? -.8 : .7) }
+  const rametto = (g: G) => { g.lineCap = 'round'; g.strokeStyle = giorno ? '#6b4b34' : '#8a6a4e'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-9, 3); g.quadraticCurveTo(-6, -5, 0, -7.2); g.quadraticCurveTo(5, -9, 10.5, -8.6); g.stroke(); g.lineWidth = .7; linea(g, -5.4, -3.6, -8.4, -7.4); g.fillStyle = '#7fb457'; cerchio(g, -8.6, -8, 1.9, .9, -.9) }
   const stille = Array.from({ length: Math.round(w / 15) }, () => [r() * w, tra(r, -58, -4), tra(r, .18, .42), r() * 6.28])
   const goccia = (g: G, x: number, y: number, l: number) => { const s = g.createRadialGradient(x - l * .3, y - l * .35, l * .1, x, y, l); s.addColorStop(0, 'rgba(255,255,255,.95)'); s.addColorStop(.35, 'rgba(205,236,240,.55)'); s.addColorStop(1, 'rgba(120,190,170,.35)'); g.fillStyle = s; cerchio(g, x, y, l * .9, l); g.fillStyle = '#fff'; cerchio(g, x - l * .32, y - l * .4, l * .2) }
   const bagnati = erba[2].f.flat().filter((_, i) => i % 5 === 0), stelo = piante.find(p => p.c === 'margherita' && Math.abs(p.x - w * .87) < 2), fila = Array.from({ length: intera ? 11 : 16 }, (_, i) => i * 5.4 + tra(r, -.8, .8))
   const dettagli = (g: G, t: number, v: Sguardo) => {
-    g.save(); g.globalAlpha = v.cose
+    g.save()
     if (v.materia > 0) {
       // Le venature delle foglie, la peluria degli steli, il polline nell'aria.
       g.save(); g.globalAlpha = v.materia; g.lineCap = 'round'
@@ -305,20 +312,26 @@ function primavera(m: Mondo): Scena {
       for (const [x, y, l, f] of stille) { const X = (x + t * 5 + Math.sin(t * .6 + f) * 9) % w, Y = y + Math.sin(t * .8 + f) * 5; g.globalAlpha = v.materia * velo(v, X, Y); g.fillStyle = giorno ? '#c9a93c' : '#f4e9a6'; cerchio(g, X, Y, l); if (v.segni > 0) { g.strokeStyle = g.fillStyle; g.lineWidth = .06; for (let i = 0; i < 6; i++) linea(g, X, Y, X + Math.cos(i * 1.05) * l * 1.7, Y + Math.sin(i * 1.05) * l * 1.7) } } g.restore()
     }
     if (intera) {
-      posa(g, w * .335, bordo(w * .335) + .3, 1.05 * e, () => Q.nido(g, t, v)); posa(g, w * .612 + Math.sin(t * .05) * 5, bordo(w * .612) - 1.4, .95 * e, () => Q.lumaca(g, t, v)); posa(g, w * .572, bordo(w * .572) - 1.6, .95 * e, () => Q.bruco(g, t, v)); posa(g, w * .47 + Math.sin(t * .5) * 12, -40 * e + Math.sin(t * .9) * 4, .95 * e, () => { g.rotate(-.2); Q.libellula(g, t, v, giorno) })
+      posa(g, w * .335, bordo(w * .335) - 1.4, 1.35 * e, () => fg.nido(g, v.materia, t, [3.4, 16], (g, t) => Q.nido(g, t, v)))
+      posa(g, w * .405, bordo(w * .405) - 1.6, 1.1 * e, () => fg.lumaca(g, v.materia, t, [.8, 24], (g, t) => { sasso(g); posa(g, 0, -5.8, 1, () => Q.lumaca(g, t, v)) }))
+      posa(g, w * .59, bordo(w * .59) - 3, 1.15 * e, () => fg.bruco(g, v.materia, t, [1.6, 24], (g, t) => { rametto(g); g.save(); g.translate(2.6, -7.9); g.rotate(-.16); Q.bruco(g, t, v); g.restore() }))
+      posa(g, w * .47 + Math.sin(t * .5) * 12, -40 * e + Math.sin(t * .9) * 4, .95 * e, () => fg.libellula(g, v.materia, t, [38, 5], (g, t) => { g.save(); g.rotate(-.2); Q.libellula(g, t, v, giorno); g.restore() }))
       // La foglia lunga con la goccia grande in punta.
-      const x = w * .487, y = bordo(x), a = piega(x) * 4; g.fillStyle = '#6aa44a'; g.beginPath(); g.moveTo(x - 1.1, y + 1); g.quadraticCurveTo(x + a, y - 19 * e, x + (9 + a) * e, y - 12.5 * e); g.quadraticCurveTo(x + (3 + a) * e, y - 13 * e, x + 1.3, y + 1); g.fill(); posa(g, x + (9 + a) * e, y - 9.6 * e, e, () => Q.goccia(g, 1.9, v, giorno))
-    } else posa(g, w * .62, bordo(w * .62) - .8, .7, () => Q.lumaca(g, t, v))
-    bagnati.forEach((f, i) => { const [x, y] = punta(f); goccia(g, x, y + .5, .42 + (i % 3) * .12) })
-    for (const p of piante) { const s = gambo(p); for (const [f, v, l] of p.f) { const [x, y] = s.su(f), a = s.a + v * 1.05; goccia(g, x + Math.sin(a) * l * .8, y - Math.cos(a) * l * .8, .8); goccia(g, x + Math.sin(a) * l * .5 + .6, y - Math.cos(a) * l * .5, .5) } }
+      const x = w * .487, y = bordo(x), a = piega(x) * 4; g.fillStyle = '#6aa44a'; g.beginPath(); g.moveTo(x - 1.1, y + 1); g.quadraticCurveTo(x + a, y - 19 * e, x + (9 + a) * e, y - 12.5 * e); g.quadraticCurveTo(x + (3 + a) * e, y - 13 * e, x + 1.3, y + 1); g.fill(); g.globalAlpha = v.grana; if (v.grana > 0) posa(g, x + (9 + a) * e, y - 9.6 * e, e, () => fg.goccia(g, v.materia, t, FERMA, g => Q.goccia(g, 1.9, v, giorno)))
+    } else posa(g, w * .62, bordo(w * .62) - .8, .7, () => fg.lumaca(g, v.materia, t, [.8, 24], (g, t) => Q.lumaca(g, t, v)))
+    g.globalAlpha = v.grana
+    if (v.grana > 0) bagnati.forEach((f, i) => { const [x, y] = punta(f); goccia(g, x, y + .5, .42 + (i % 3) * .12) })
+    if (v.grana > 0) for (const p of piante) { const s = gambo(p); for (const [f, v, l] of p.f) { const [x, y] = s.su(f), a = s.a + v * 1.05; goccia(g, x + Math.sin(a) * l * .8, y - Math.cos(a) * l * .8, .8); goccia(g, x + Math.sin(a) * l * .5 + .6, y - Math.cos(a) * l * .5, .5) } }
+    g.globalAlpha = 1
     if (stelo) {
       const s = gambo(stelo), q = .5 + .06 * Math.sin(t * .35), [x, y] = s.su(q), [x1, y1] = s.su(q + .03)
-      g.save(); g.translate(x, y); g.rotate(Math.atan2(y1 - y, x1 - x) + (Math.cos(t * .35) < 0 ? Math.PI : 0)); g.translate(0, -1.4)
+      g.save(); g.translate(x, y); g.rotate(Math.atan2(y1 - y, x1 - x) + (Math.cos(t * .35) < 0 ? Math.PI : 0)); g.translate(0, -1.4); fg.coccinella(g, v.materia, t, FERMA, g => {
       g.strokeStyle = '#15100e'; g.lineWidth = .2; for (const u of [-1, 0, 1]) linea(g, u, .5, u * 1.3, 1.5); linea(g, 1.9, -.4, 2.7, -1); linea(g, 1.9, -.2, 2.9, -.4)
       g.fillStyle = '#15100e'; cerchio(g, 1.7, .1, .75, .7); g.fillStyle = '#d8301f'; g.beginPath(); g.ellipse(0, .5, 1.9, 1.75, 0, Math.PI, 0); g.fill()
-      g.fillStyle = '#15100e'; for (const [a, b] of [[-.9, -.1], [.1, -.7], [.8, 0], [-.2, .1]]) cerchio(g, a, b, .27); g.fillStyle = 'rgba(255,255,255,.75)'; cerchio(g, .5, -.95, .3, .14, .4); g.fillStyle = '#fff'; cerchio(g, 1.9, -.2, .16); g.restore()
+      g.fillStyle = '#15100e'; for (const [a, b] of [[-.9, -.1], [.1, -.7], [.8, 0], [-.2, .1]]) cerchio(g, a, b, .27); g.fillStyle = 'rgba(255,255,255,.75)'; cerchio(g, .5, -.95, .3, .14, .4); g.fillStyle = '#fff'; cerchio(g, 1.9, -.2, .16) }); g.restore()
     }
-    const da = w * (intera ? .37 : .1), lungo = w * (intera ? .2 : .8)
+    if (v.grana <= 0) { g.restore(); return }
+    g.globalAlpha = v.grana; const da = w * (intera ? .37 : .1), lungo = w * (intera ? .2 : .8)
     g.fillStyle = giorno ? '#2a1712' : '#c98a5e'; g.strokeStyle = giorno ? '#2a1712' : '#c98a5e'; g.lineWidth = .11
     for (const [i, o] of fila.entries()) {
       const x = da + (o * (intera ? 1 : lungo / 86) + t * 3.2) % lungo, y = bordo(x) + 3.4 + Math.sin(x / 7) * .5, p = t * 14 + i
@@ -349,7 +362,7 @@ function primavera(m: Mondo): Scena {
       g.fillStyle = '#2b5832'; g.fill(fetta(x => (2.4 + 1.4 * Math.sin(x / 7)) * coda(x, 8), x => Math.max(2.3, 2 + 1.3 * Math.sin(x / 9 + 1)) * coda(x, 8))); prato(g, erba[2])
       for (const [x, a, l, c] of pendenti) foglia(g, x, bordo(x), a + piega(x) * .3, l, c)
       for (const q of tralci) for (const [x, y, a, l, c] of q) foglia(g, x + piega(x) * y * .35, y, a + piega(x) * .4, l, c)
-      if (v.cose > 0) dettagli(g, t, v)
+      dettagli(g, t, v)
       for (const p of petali) { g.save(); g.globalAlpha = Math.min(1, p.l) * velo(v, p.x, p.y); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, .35 + .65 * Math.abs(Math.cos(p.a * 1.7))); g.fillStyle = giorno ? '#e9dfc6' : '#fbf8f0'; cerchio(g, 0, 0, 4.2, 1.9); g.restore() }
       for (const o of volanti) {
         const chiaro = velo(v, o.x, o.y); g.save(); g.translate(o.x, o.y); g.scale(e * fiore, e * fiore); g.globalAlpha = chiaro
@@ -376,7 +389,7 @@ function primavera(m: Mondo): Scena {
 const testo = (w: number) => Math.max(w * .4, Math.min(230, w * .66))
 
 function estate(m: Mondo): Scena {
-  const { w, R, T, intera, giorno } = m, { bordo, coda, fetta, dentro } = profilo(m), r = caso(3), n = Math.ceil(w / 4) + 2, H = new Float32Array(n), V = new Float32Array(n), e = lim(w / 736, .72, 1.1), barca = w * .66, lume = barca + 36 * e, c0 = Math.min(1, T / 24)
+  const { w, R, T, intera, giorno } = m, { bordo, coda, fetta } = profilo(m), r = caso(3), n = Math.ceil(w / 4) + 2, H = new Float32Array(n), V = new Float32Array(n), e = lim(w / 736, .72, 1.1), barca = w * .66, lume = barca + 36 * e, c0 = Math.min(1, T / 24)
   let ora = 0, bolle: { x: number; y: number; v: number; d: number }[] = []
   const onda = (x: number, t: number) => (1.5 * Math.sin(x / 36 - t * 1.25) + Math.sin(x / 15.5 + t * 1.8) + .8 * Math.sin(x / 83 - t * .6)) * (intera ? 1 : .6 * c0)
   const liv = (x: number) => { const i = lim(x / 4 | 0, 0, n - 2), f = x / 4 - i; return (H[i] * (1 - f) + H[i + 1] * f) * (intera ? 1 : .6) }
@@ -384,30 +397,33 @@ function estate(m: Mondo): Scena {
   const pesci = Array.from({ length: intera ? Math.round(w / 76) : 0 }, (_, i) => ({ x: lim(lume + tra(r, -110, 110), testo(w) + 12, w - 30), y: tra(r, .42, .84), v: tra(r, 8, 19) * (i % 2 ? 1 : -1), d: i % 2 ? 1 : -1, s: tra(r, 9, 15), f: r() * 6, u: 0 }))
   const fiocco = punto('255,255,255'), stelle = intera && !giorno ? Array.from({ length: Math.round(w / 22) }, () => [tra(r, 0, w), tra(r, -T + 14, -46), r() ** 3, r() * 6]) : []
 
-  // Da vicino: granelli di sabbia e conchiglie sul fondo, un granchio, i pesciolini sotto il pelo dell'acqua.
+  // Sott'acqua: alghe, un polpo, la sabbia con le conchiglie, una stella e un granchio. Da vicino anche i granelli e i pesciolini sotto il pelo dell'acqua. Quello che sta
+  // all'altezza delle parole si ritira da lì, come i materiali (`zitto`).
+  const fg = { alghe: [0, 1, 2, 3, 4].map(() => foglio(5, 12, 10, 14)), polpo: foglio(9, 9, 18, 20), fondo: foglio(0, 0, w, 12), granchio: foglio(6, 5, 12, 8), bottiglia: foglio(8, 7, 16, 14), gabbiano: foglio(8, 7, 16, 12) }
   const grani = Array.from({ length: Math.round(w * 2.4) }, () => [r() * w, r() ** 1.4 * 4.6, tra(r, .16, .42), r() * 5 | 0]), gusci = [.12, .31, .47, .585, .9].map((u, i) => [u * w, tra(r, 1.6, 2.4), tra(r, -.5, .5), i % 3])
   const nidiata = Array.from({ length: Math.round(w / (intera ? 26 : 15)) }, () => [r(), r(), tra(r, 1.3, 2.2), r() * 6])
   const fondo = (x: number) => m.F - 3.6 - .9 * Math.sin(x / 31) - .5 * Math.sin(x / 11 + 2)
   const dettagli = (g: G, t: number, v: Sguardo) => {
-    g.save(); g.globalAlpha = v.cose
-    if (intera) dentro(g, () => {
-      for (const [u, h, c] of [[.53, 8, '#3f8f6a'], [.548, 6, '#2f7a5e'], [.835, 9, '#3f8f6a'], [.85, 6.5, '#5aa57a'], [.965, 10, '#2f7a5e']] as [number, number, string][]) posa(g, u * w, fondo(u * w) + 1, e, () => Q.alga(g, t, h, c, v))
-      posa(g, w * .605, m.F * .47, .8 * e, () => Q.polpo(g, t, v))
+    g.save()
+    if (intera) {
+      for (const [i, [u, h, c]] of ([[.53, 8, '#3f8f6a'], [.548, 6, '#2f7a5e'], [.835, 9, '#3f8f6a'], [.85, 6.5, '#5aa57a'], [.965, 10, '#2f7a5e']] as [number, number, string][]).entries()) { g.globalAlpha = 1 - .95 * zitto(v, u * w); posa(g, u * w, fondo(u * w) + 1, e, () => fg.alghe[i](g, v.materia, t, [1.1, 28], (g, t) => Q.alga(g, t, h, c, v))) }
+      g.globalAlpha = 1 - .95 * zitto(v, w * .605); posa(g, w * .605, m.F * .47, .8 * e, () => fg.polpo(g, v.materia, t, [1.1, 40], (g, t) => Q.polpo(g, t, v))); g.globalAlpha = 1
+      posa(g, 0, m.F - 12, 1, () => fg.fondo(g, v.materia, t, FERMA, g => { g.save(); g.translate(0, 12 - m.F)
       g.fillStyle = giorno ? '#e6d3a4' : '#6d5c3c'; g.beginPath(); g.moveTo(0, m.F); for (let x = 0; x <= w; x += 4) g.lineTo(x, fondo(x)); g.lineTo(w, m.F); g.fill()
-      const S = giorno ? ['#c9ae74', '#f5e8c6', '#b0935a', '#fff6dd', '#d8a878'] : ['#a58d5e', '#cdb685', '#453a26', '#e6d5a8', '#8e6b4a']; for (const [x, y, l, c] of grani) { g.fillStyle = S[c]; g.beginPath(); g.arc(x, Math.min(m.F, fondo(x) + y), l, 0, 7); g.fill() }
+      const S = giorno ? ['#c9ae74', '#f5e8c6', '#b0935a', '#fff6dd', '#d8a878'] : ['#a58d5e', '#cdb685', '#453a26', '#e6d5a8', '#8e6b4a']; g.globalAlpha = v.grana; if (v.grana > 0) for (const [x, y, l, c] of grani) { g.fillStyle = S[c]; g.beginPath(); g.arc(x, Math.min(m.F, fondo(x) + y), l, 0, 7); g.fill() } g.globalAlpha = 1
       for (const [x, l, a, tipo] of gusci) {
         g.save(); g.translate(x, fondo(x) + .5); g.rotate(a)
         if (tipo < 2) { g.fillStyle = tipo ? '#e9c3ae' : '#f0e2c8'; g.beginPath(); g.moveTo(0, l * .5); g.quadraticCurveTo(-l * 1.2, -l * .1, -l * .7, -l * .7); g.quadraticCurveTo(0, -l * 1.25, l * .7, -l * .7); g.quadraticCurveTo(l * 1.2, -l * .1, 0, l * .5); g.fill(); g.strokeStyle = 'rgba(120,70,50,.6)'; g.lineWidth = .13; for (const u of [-.6, -.3, 0, .3, .6]) linea(g, 0, l * .45, u * l * 1.2, -l * (.92 - u * u * .5)) }
         else { g.fillStyle = '#dcb38e'; g.beginPath(); g.moveTo(-l * 1.3, 0); g.quadraticCurveTo(0, -l * .95, l * .9, -l * .25); g.quadraticCurveTo(l * .8, l * .5, 0, l * .4); g.closePath(); g.fill(); g.strokeStyle = 'rgba(110,66,40,.65)'; g.lineWidth = .15; for (const u of [-.7, -.3, .1, .5]) linea(g, u * l, -l * (.28 + .2 * (u + .7)), u * l + .3, l * .32) }
         g.restore()
       }
-      posa(g, w * .7, fondo(w * .7) - .9, .85 * e, () => Q.stella(g, t, v))
-      const gx = w * .38 + Math.sin(t * .5) * 14, gy = fondo(gx) - .7, z = Math.sin(t * 9) * .3 * Math.abs(Math.cos(t * .5))
-      g.save(); g.translate(gx, gy); g.strokeStyle = '#b8432a'; g.lineCap = 'round'; g.lineWidth = .32
+      posa(g, w * .7, fondo(w * .7) - .9, .85 * e, () => Q.stella(g, t, v)); g.restore() }, `${m.F} ${v.grana.toFixed(2)}`))
+      const gx = w * .38 + Math.sin(t * .5) * 14, gy = fondo(gx) - .7
+      posa(g, gx, gy, 1, () => fg.granchio(g, v.materia, t, [1, 63], (g, t) => { const z = Math.sin(t * 9) * .3 * Math.abs(Math.cos(t * .5)); g.strokeStyle = '#b8432a'; g.lineCap = 'round'; g.lineWidth = .32
       for (const u of [-1, 1]) { for (const i of [0, 1, 2]) { const q = u * (1.6 + i * .55) + (i % 2 ? z : -z); linea(g, u * (1 + i * .25), .2, q, -.35 + i * .2, q + u * .5, 1.3) } linea(g, u * 1.6, -.4, u * 2.7, -1.3); g.fillStyle = '#d9573a'; cerchio(g, u * 3, -1.9, .85, .6, u * -.7); g.fillStyle = giorno ? '#e6d3a4' : '#123a44'; forma(g, g.fillStyle as string, u * 3, -1.9, u * 3.7, -2.7, u * 3.15, -2.8) }
-      g.fillStyle = '#d9573a'; cerchio(g, 0, -.1, 2, 1.25); g.fillStyle = 'rgba(255,190,160,.6)'; cerchio(g, -.3, -.6, 1.1, .4); g.lineWidth = .2; for (const u of [-.6, .6]) { linea(g, u, -1.1, u * 1.1, -1.9); g.fillStyle = '#120d0a'; cerchio(g, u * 1.1, -2, .28); g.fillStyle = '#fff'; cerchio(g, u * 1.1 - .08, -2.1, .09) } g.restore()
-    })
-    for (const [i, [a, b, l, f]] of nidiata.entries()) {
+      g.fillStyle = '#d9573a'; cerchio(g, 0, -.1, 2, 1.25); g.fillStyle = 'rgba(255,190,160,.6)'; cerchio(g, -.3, -.6, 1.1, .4); g.lineWidth = .2; for (const u of [-.6, .6]) { linea(g, u, -1.1, u * 1.1, -1.9); g.fillStyle = '#120d0a'; cerchio(g, u * 1.1, -2, .28); g.fillStyle = '#fff'; cerchio(g, u * 1.1 - .08, -2.1, .09) } }))
+    }
+    g.globalAlpha = v.grana; if (v.grana > 0) for (const [i, [a, b, l, f]] of nidiata.entries()) {
       const u = i % 2 ? 1 : -1, x = 10 + (((a * w + u * t * (3 + b * 4)) % (w - 20)) + w - 20) % (w - 20), y = bordo(x) + (intera ? 2 + b * 11 : .2 + b * 5) + Math.sin(t * 1.3 + f) * .5, c = Math.sin(t * 9 + f) * l * .14
       g.save(); g.translate(x, y); g.scale(u, 1); g.fillStyle = giorno ? '#4d8f9c' : '#b9e6ea'; g.beginPath(); g.moveTo(l * .5, 0); g.quadraticCurveTo(l * .1, -l * .3, -l * .3, 0); g.quadraticCurveTo(l * .1, l * .3, l * .5, 0); g.moveTo(-l * .22, 0); g.lineTo(-l * .56, -l * .2 + c); g.lineTo(-l * .56, l * .2 + c); g.fill(); g.fillStyle = '#071c22'; cerchio(g, l * .28, -l * .04, l * .06); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(-l * .1, -l * .03, l * .28, l * .05); g.restore()
     }
@@ -437,7 +453,7 @@ function estate(m: Mondo): Scena {
         // In corso: il pelo dell'acqua, che sfuma nel campo prima del testo.
         g.fillStyle = giorno ? verticale(g, -14, 0, '#bfe2e6', '#8ccbd3') : verticale(g, -14, 0, '#4a9aa3', '#1b5560'); g.fill(fetta(dietro, x => -alt(x) + 1))
         g.fillStyle = giorno ? verticale(g, -6, 11, 'rgb(150,208,217)', 'rgba(176,222,229,.97)', 'rgba(200,232,236,0)') : verticale(g, -6, 11, 'rgb(34,112,124)', 'rgba(21,78,90,.97)', 'rgba(12,44,54,0)'); g.fill(fetta(alt, () => 11))
-        if (v.cose > 0) dettagli(g, t, v)
+        dettagli(g, t, v)
         g.strokeStyle = cresta; g.lineWidth = 1.3; g.beginPath(); for (let x = 1; x < w; x += 3) g.lineTo(x, bordo(x) - alt(x)); g.stroke()
         g.strokeStyle = giorno ? 'rgba(255,255,255,.9)' : 'rgba(205,245,246,.7)'; g.lineWidth = .7; for (const b of bolle) { g.beginPath(); g.arc(b.x, b.y, b.d, 0, 7); g.stroke() }
         return
@@ -446,12 +462,12 @@ function estate(m: Mondo): Scena {
       const inc = Math.atan2(alt(barca - 14) - alt(barca + 14), 28) * .8, by = bordo(barca) - alt(barca), lx = lume + Math.sin(inc) * 20, ly = by - 20 * e; alone(g, lx, ly, 135, AMBRA, giorno ? .16 : .4)
       const lama = fetta(dietro, x => -alt(x) + 1); g.fillStyle = giorno ? verticale(g, -16, 2, '#cfeaec', '#8ccbd3') : verticale(g, -16, 2, '#4a9aa3', '#1b5560'); g.fill(lama); g.save(); g.clip(lama); alone(g, lx, -6, 125, '255,196,96', giorno ? .5 : 1)
       g.fillStyle = giorno ? 'rgba(255,255,255,.95)' : 'rgba(255,236,190,.9)'; for (let i = 0; i < 34; i++) { const x = lx + ((i * .618 % 1) - .5) * 190, o = Math.sin(t * (2 + i % 3) + i * 2.1); if (o > .1) { g.globalAlpha = o * dosso(x, lx, 80); g.fillRect(x - 4, bordo(x) - alt(x) - 5.4 + (i % 4) * 1.5, 5 + i % 5, .8) } } g.globalAlpha = 1; g.restore()
-      if (v.cose > 0) { const bx = w * .235, gx = w * .3 + Math.sin(t * .12) * 40, gy = -50 * e + Math.sin(t * .4) * 5; g.save(); g.globalAlpha = v.cose; posa(g, bx, bordo(bx) - alt(bx) - .4, e, () => Q.bottiglia(g, t, v)); g.globalAlpha = v.cose * velo(v, gx, gy); posa(g, gx, gy, .95 * e, () => Q.gabbiano(g, t, v, giorno)); g.restore() }
+      { const bx = w * .235, gx = w * .3 + Math.sin(t * .12) * 40, gy = -50 * e + Math.sin(t * .4) * 5; g.save(); posa(g, bx, bordo(bx) - alt(bx) - .4, e, () => fg.bottiglia(g, v.materia, t, [1.2, 24], (g, t) => Q.bottiglia(g, t, v))); g.globalAlpha = velo(v, gx, gy); posa(g, gx, gy, .95 * e, () => fg.gabbiano(g, v.materia, t, [5, 14], (g, t) => Q.gabbiano(g, t, v, giorno))); g.restore() }
       gozzo(g, inc, by, t, v)
       const p = new Path2D(); for (let x = 0; x <= w; x += 3) p.lineTo(x, bordo(x) - alt(x)); p.lineTo(w, R); p.lineTo(w, F - R); p.arcTo(w, F, w - R, F, R); p.lineTo(R, F); p.arcTo(0, F, 0, F - R, R); p.closePath(); g.save(); g.clip(p)
       if (!mare(g, v, w, F, t, lx, giorno)) { g.fillStyle = giorno ? verticale(g, -8, F, '#c4e6e9', '#e2f2f3') : verticale(g, -8, F, '#134750', '#061318'); g.fillRect(0, -18, w, F + 18); alone(g, lx, 0, 120, AMBRA, .3) }
       for (const q of pesci) { const o = dosso(q.x, lx, 70), s = q.s, c = Math.sin(q.f) * s * .12; g.save(); g.translate(q.x, q.y * F); g.scale(q.d, 1); g.fillStyle = giorno ? `rgba(58,128,142,${.5 + .3 * o})` : `rgba(${150 + 105 * o | 0},${215 - 10 * o | 0},${222 - 90 * o | 0},${.5 + .4 * o})`; g.beginPath(); g.moveTo(s * .5, 0); g.quadraticCurveTo(s * .12, -s * .27, -s * .33, 0); g.quadraticCurveTo(s * .12, s * .27, s * .5, 0); g.moveTo(-s * .25, 0); g.lineTo(-s * .58, -s * .19 + c); g.quadraticCurveTo(-s * .44, c * .6, -s * .58, s * .19 + c); g.fill(); g.fillStyle = 'rgba(8,24,30,.8)'; cerchio(g, s * .3, -s * .05, .6); g.restore() }
-      if (v.cose > 0) dettagli(g, t, v)
+      dettagli(g, t, v)
       g.strokeStyle = giorno ? 'rgba(255,255,255,.95)' : 'rgba(205,245,246,.7)'; g.lineWidth = .7; for (const b of bolle) { g.beginPath(); g.arc(b.x, b.y, b.d, 0, 7); g.stroke() } g.restore()
       g.strokeStyle = giorno ? 'rgba(66,150,164,.55)' : 'rgba(120,190,198,.42)'; g.lineWidth = 2; g.beginPath(); g.moveTo(1, R); g.lineTo(1, F - R); g.arcTo(1, F - 1, R, F - 1, R - 1); g.lineTo(w - R, F - 1); g.arcTo(w - 1, F - 1, w - 1, F - R, R - 1); g.lineTo(w - 1, R); g.stroke()
       const s = g.createLinearGradient(0, 0, w, 0), u = lx / w; s.addColorStop(0, cresta); s.addColorStop(Math.max(0, u - .13), cresta); s.addColorStop(u, giorno ? '#ffe2a0' : '#fff0c8'); s.addColorStop(Math.min(.99, u + .13), cresta); s.addColorStop(1, cresta); g.strokeStyle = s; g.lineWidth = 1.4; g.beginPath(); for (let x = 1; x < w; x += 3) g.lineTo(x, bordo(x) - alt(x)); g.stroke()
@@ -502,7 +518,12 @@ function autunno(m: Mondo): Scena {
   const cielo = (f: Foglia, y = -T - 10) => { alza(f); f.x = tra(r, intera ? -M * .7 : 6, w - 6); f.y = y; f.vx = 0; f.vy = 24; f.w = tra(r, -3, 3) }
   if (scure) for (let i = 0; i < IN_ARIA; i++) cielo(foglie[i * 7 % scure], tra(r, -T + 10, -55))
 
-  // Da vicino: una ragnatela con le gocce accanto alla lanterna, funghi, un riccio.
+  // Fra le foglie: la volpe e il riccio al lume della lanterna, dove la terra è nuda, lo scoiattolo in cima al mucchio, contro il cielo, e poi funghi, castagne, ghiande e bacche.
+  // Hanno i colori delle foglie: a staccarli è l'orlo. Da vicino anche una ragnatela con le gocce accanto alla lanterna.
+  const orlo = giorno ? ['rgba(255,250,240,.7)', 'rgba(255,255,255,.95)', 1.4] as const : ['rgba(10,5,4,.85)', 'rgba(255,226,176,.95)', 3] as const
+  const fg = { volpe: foglio(13, 12, 27, 17, orlo), riccio: foglio(11, 11, 23, 16, orlo), scoiattolo: foglio(11, 18, 22, 23, orlo), castagne: foglio(8, 10, 16, 14, orlo), ghiande: foglio(8, 9, 16, 13, orlo), bacche: foglio(9, 15, 19, 19, orlo), funghi: [0, 1, 2, 3].map(() => foglio(9, 13, 18, 17, orlo)) }
+  // Lo scoiattolo sale e scende col mucchio, quando le foglie volano via e poi tornano.
+  const SCO = .652; let cima = -1
   const tela8 = (g: G, x: number, y: number, l: number) => {
     const raggi = Array.from({ length: 9 }, (_, i) => [-2.75 + i * .33, l * (.8 + .25 * Math.abs(Math.sin(i * 2.3)))]), p = ([a, q]: number[], u: number) => [x + Math.cos(a) * q * u, y + Math.sin(a) * q * u] as const
     g.strokeStyle = giorno ? 'rgba(90,90,100,.8)' : 'rgba(226,232,244,.75)'; g.lineWidth = .11; for (const s of raggi) linea(g, x, y, ...p(s, 1.05))
@@ -510,30 +531,31 @@ function autunno(m: Mondo): Scena {
     raggi.forEach((s, i) => { for (let u = .33; u < 1; u += .26) { const [a, b] = p(s, u + (i % 2) * .06); g.fillStyle = giorno ? 'rgba(130,170,200,.9)' : 'rgba(214,232,250,.9)'; cerchio(g, a, b + .15, .26, .31); g.fillStyle = '#fff'; cerchio(g, a - .08, b + .04, .08) } })
     const [a, b] = p(raggi[5], .46); g.fillStyle = giorno ? '#3a2c26' : '#d6b48c'; cerchio(g, a, b, .55, .7); cerchio(g, a, b - .8, .34); g.strokeStyle = g.fillStyle; g.lineWidth = .09; for (const v of [-1, 1]) for (let i = 0; i < 4; i++) linea(g, a, b - .4, a + v * (.8 + i * .1), b - 1.3 + i * .55, a + v * (1.2 + i * .1), b - .9 + i * .75)
   }
-  const fungo = (g: G, x: number, h: number, c: string, a: number) => {
-    g.save(); g.translate(x, bordo(x) - .2); g.rotate(a); g.fillStyle = '#efe2cb'; g.beginPath(); g.moveTo(-h * .13, 0); g.quadraticCurveTo(-h * .06, -h * .5, -h * .1, -h * .7); g.lineTo(h * .1, -h * .7); g.quadraticCurveTo(h * .06, -h * .5, h * .15, 0); g.fill()
+  const fungo = (g: G, h: number, c: string, a: number) => {
+    g.save(); g.rotate(a); g.fillStyle = '#efe2cb'; g.beginPath(); g.moveTo(-h * .13, 0); g.quadraticCurveTo(-h * .06, -h * .5, -h * .1, -h * .7); g.lineTo(h * .1, -h * .7); g.quadraticCurveTo(h * .06, -h * .5, h * .15, 0); g.fill()
     g.fillStyle = '#cdb796'; cerchio(g, 0, -h * .66, h * .4, h * .11); g.strokeStyle = 'rgba(96,66,40,.7)'; g.lineWidth = .1; for (let i = -4; i < 5; i++) linea(g, i * h * .025, -h * .67, i * h * .09, -h * .6)
     g.fillStyle = c; g.beginPath(); g.moveTo(-h * .46, -h * .64); g.quadraticCurveTo(-h * .4, -h * 1.1, 0, -h * 1.12); g.quadraticCurveTo(h * .4, -h * 1.1, h * .46, -h * .64); g.quadraticCurveTo(0, -h * .78, -h * .46, -h * .64); g.fill(); g.fillStyle = '#fbf3e4'; for (const [u, v, l] of [[-.22, -.86, .055], [.05, -1, .06], [.24, -.82, .05], [-.04, -.82, .035]]) cerchio(g, u * h, v * h, l * h, l * h * .75); g.restore()
   }
-  const riccio = (g: G, x: number, t: number, z: number) => {
-    g.save(); g.translate(x, bordo(x)); g.scale(z, z); const f = 1 + .02 * Math.sin(t * 2.2); g.fillStyle = '#3a2a20'; for (const u of [-1.6, .4, 2]) cerchio(g, u, -.2, .5, .35)
+  const riccio = (g: G, t: number) => {
+    g.save(); const f = 1 + .02 * Math.sin(t * 2.2); g.fillStyle = '#3a2a20'; for (const u of [-1.6, .4, 2]) cerchio(g, u, -.2, .5, .35)
     g.fillStyle = '#5b4332'; g.beginPath(); g.ellipse(-.3, -.4, 4, 3.5 * f, 0, Math.PI, 0); g.fill()
     for (let j = 0; j < 4; j++) for (let i = 0; i < 17; i++) { const a = Math.PI * (1.02 + (i + (j % 2) * .5) / 17 * .86), q = 1.2 + j * .85, x0 = -.3 + Math.cos(a) * (q + 1), y0 = -.4 + Math.sin(a) * (q + .55) * f, b = a - .35; g.strokeStyle = (i + j) % 3 ? '#8d6e51' : '#dcc39b'; g.lineWidth = .16; linea(g, x0, y0, x0 + Math.cos(b) * 1.15, y0 + Math.sin(b) * 1.15) }
     g.fillStyle = '#c9a57d'; g.beginPath(); g.moveTo(2.3, -2.6); g.quadraticCurveTo(4.6, -2.2, 6, -.75); g.quadraticCurveTo(5, -.05, 2.4, -.1); g.quadraticCurveTo(1.6, -1.4, 2.3, -2.6); g.fill(); g.fillStyle = '#a07c58'; cerchio(g, 2.7, -2.5, .62, .7); g.fillStyle = '#140e0b'; cerchio(g, 6, -.85, .42); cerchio(g, 4.1, -1.5, .32); g.fillStyle = '#fff'; cerchio(g, 4, -1.62, .1); g.restore()
   }
   const dettagli = (g: G, t: number, v: Sguardo) => {
-    g.save(); g.globalAlpha = v.cose
+    const funghi = (z: number, q: [number, number, string, number][]) => q.forEach(([u, h, c, a], i) => posa(g, u * w, bordo(u * w) - .2, 1, () => fg.funghi[i](g, v.materia, t, FERMA, g => fungo(g, h * z, c, a))))
     if (intera) {
-      const cima = (u: number, f = 1) => bordo(u * w) - monte(u * w) * f
-      posa(g, w * .4, bordo(w * .4), .95 * e, () => Q.castagne(g, t, v)); posa(g, w * .592, cima(.592, .6), .95 * e, () => Q.ghiande(g, t, v)); posa(g, w * .055, cima(.055, .8), e, () => Q.bacche(g, t, v)); posa(g, w * .646, cima(.646, .92), .98 * e, () => Q.scoiattolo(g, t, v)); posa(g, w * .79, cima(.79, .8), .95 * e, () => Q.coccinella(g, t, v)); posa(g, lanterna, -1, e, () => Q.lanterna(g, t, v))
-    }
-    if (intera) { tela8(g, lanterna + 7.5 * e, -23 * e, 9.5 * e); for (const [u, h, c, a] of [[.345, 7, '#b5452c', -.08], [.357, 4.6, '#c9562f', .14], [.425, 5.6, '#a8713c', .05], [.965, 5, '#b5452c', -.1]] as [number, number, string, number][]) fungo(g, u * w, h, c, a); riccio(g, w * .46 + Math.sin(t * .22) * 9, t, 1.05) }
-    else { for (const [u, h, c, a] of [[.3, 6, '#b5452c', -.08], [.312, 4, '#c9562f', .14], [.86, 5, '#a8713c', .05]] as [number, number, string, number][]) fungo(g, u * w, h * c0, c, a); if (c0 === 1) riccio(g, w * .52 + Math.sin(t * .22) * 9, t, .85) }
-    g.restore()
+      const su = (u: number, f: number) => bordo(u * w) - monte(u * w) * f, px = lanterna - 24 * e + Math.sin(t * .22) * 4
+      posa(g, w * .425, bordo(w * .425), .95 * e, () => fg.castagne(g, v.materia, t, FERMA, g => Q.castagne(g, t, v))); posa(g, w * .592, su(.592, .6), .95 * e, () => fg.ghiande(g, v.materia, t, FERMA, g => Q.ghiande(g, t, v))); posa(g, w * .055, su(.055, .8), e, () => fg.bacche(g, v.materia, t, [1.4, 20], (g, t) => Q.bacche(g, t, v)))
+      posa(g, w * SCO, bordo(w * SCO) - (cima < 0 ? quota(w * SCO) : cima) + 1.6 * e, 1.3 * e, () => fg.scoiattolo(g, v.materia, t, [1.375, 46], (g, t) => Q.scoiattolo(g, t, v))); posa(g, w * .79, su(.79, .8), .95 * e, () => Q.coccinella(g, t, v)); posa(g, lanterna, -1, e, () => Q.lanterna(g, t, v))
+      if (v.grana > 0) { g.save(); g.globalAlpha = v.grana; tela8(g, lanterna + 7.5 * e, -23 * e, 9.5 * e); g.restore() }
+      funghi(1, [[.385, 7, '#b5452c', -.08], [.397, 4.6, '#c9562f', .14], [.455, 5.6, '#a8713c', .05], [.965, 5, '#b5452c', -.1]])
+      posa(g, lanterna + 27 * e, bordo(lanterna + 27 * e) + .3, 1.6 * e, () => fg.volpe(g, v.materia, t, [1.5, 20], (g, t) => Q.volpe(g, t, v))); posa(g, px, bordo(px), 1.4 * e, () => fg.riccio(g, v.materia, t, [2.2, 16], riccio))
+    } else { funghi(c0, [[.3, 6, '#b5452c', -.08], [.312, 4, '#c9562f', .14], [.86, 5, '#a8713c', .05]]); const x = w * .52 + Math.sin(t * .22) * 9; if (c0 === 1) posa(g, x, bordo(x), .85, () => fg.riccio(g, v.materia, t, [2.2, 16], riccio)) }
   }
   return {
     passo(dt, t) {
-      raffica *= Math.exp(-dt * 1.2); let aria = 0
+      raffica *= Math.exp(-dt * 1.2); let aria = 0; { const q = quota(w * SCO); cima = cima < 0 ? q : cima + (q - cima) * Math.min(1, dt * 2.5) }
       for (const f of foglie) if (f.su) {
         aria++; f.vx += (Math.sin(t * 2.1 + f.f) * 42 + 10 + raffica - f.vx * 1.15) * dt; f.vy += (84 + Math.cos(t * 2.1 + f.f) * 46 - f.vy * (2.3 + .7 * Math.sin(f.f * 7))) * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.w * dt; f.g = .28 + .72 * Math.abs(Math.cos(t * 1.7 + f.f))
         if (f.x > 3 && f.x < w - 3 && f.vy > 0 && f.y >= bordo(f.x) - f.q * quota(f.x) - 1 && f.y < 14) { f.su = false; f.vx = f.vy = 0; f.g = Math.max(.5, f.g); conta[f.x / 8 | 0]++ } else if (f.y > m.F + B + 12 || f.x > w + M + 40) cielo(f, tra(r, -T * 2.6, -T - 10)) // sparse: tante spinte fuori insieme non rientrano in fila
@@ -552,9 +574,7 @@ function autunno(m: Mondo): Scena {
         g.fillStyle = '#2a2d36'; g.beginPath(); g.moveTo(-8.5, -24); g.quadraticCurveTo(-5, -26, -3.6, -31); g.lineTo(3.6, -31); g.quadraticCurveTo(5, -26, 8.5, -24); g.fill(); g.fillStyle = verticale(g, -24, -3, '#c9701c', '#ffb23f', '#ffd489'); g.fillRect(-6.4, -24, 12.8, 20); alone(g, 0, -12, 13, '255,246,214', c)
         g.fillStyle = '#fffdf2'; g.beginPath(); g.moveTo(0, -19 * c - 1); g.quadraticCurveTo(4, -11, 0, -8); g.quadraticCurveTo(-4, -11, 0, -19 * c - 1); g.fill(); g.fillStyle = '#2a2d36'; for (const x of [-7, -.45, 6]) g.fillRect(x, -24, x > -1 && x < 0 ? .9 : 1, 20); g.beginPath(); g.roundRect(-8.5, -5, 17, 5, 1.5); g.fill(); g.fillStyle = '#4a4f5c'; g.fillRect(-8.5, -24.6, 17, 1.3); g.fillRect(-8.5, -5, 17, 1); g.restore()
       }
-      // La volpe dorme fra le foglie: quelle davanti la coprono in parte.
-      if (intera && v.cose > 0) { g.save(); g.globalAlpha = v.cose; posa(g, w * .53, bordo(w * .53) + .3, 1.05 * e, () => Q.volpe(g, t, v)); g.restore() }
-      metti(scure, N); if (v.cose > 0) dettagli(g, t, v)
+      metti(scure, N); dettagli(g, t, v)
       if (intera && !giorno) inAria(g, () => { g.globalCompositeOperation = 'lighter'; alone(g, lanterna, -10, 95, '255,150,50', .2) })
     },
     tocca(x, y, vx, vy) { if (Math.abs(vx) + Math.abs(vy) < 30) return; const l = intera ? 27 : 18; for (const f of foglie) { const d = Math.hypot(f.x - x, f.y - y); if (d < l) { const p = 1 - d / l; alza(f); f.vx += (vx * .34 + tra(r, -30, 30)) * p; f.vy += (vy * .2 - tra(r, 20, 95)) * p * (intera ? 1 : .6); f.w = tra(r, -7, 7) } } },

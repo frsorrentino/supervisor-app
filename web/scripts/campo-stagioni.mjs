@@ -62,6 +62,9 @@ for (const tema of ['night', 'day']) for (const st of STAGIONI) {
   // Le parole scritte: il materiale del campo si ritira da dove sono, quindi si misura con una riga vera, dalla prima all'ultima lettera.
   await ev(`document.querySelector('form.field textarea').focus(); 1`); await send('Input.insertText', { text: 'Domani alle sette apro io, tu porta il lievito madre e le ceste' }); await sleep(600)
   { const [n, c, prima] = JSON.parse(await ev(CONTRASTO)).find(z => z[0] === 'testo'); dice(c >= 4.5, `si legge «${n}»`, `${c} a 1, senza scena ${prima}`) }
+  // app-stagioni-particolari-31-12: animali e oggetti ci sono anche a grandezza normale. Una riga lunga fino ai tasti passa davanti a tutti quelli che stanno nel campo.
+  await send('Input.insertText', { text: ' e se piove si resta sotto il portico fino a mezzogiorno' }); await sleep(600)
+  { const [, c, prima] = JSON.parse(await ev(CONTRASTO)).find(z => z[0] === 'testo'); dice(c >= 4.5, 'si legge una riga lunga fino ai tasti', `${c} a 1, senza scena ${prima}`) }
   if (tema === 'day') continue
   await ev(`(a => { a.value = ''; a.dispatchEvent(new Event('input', { bubbles: true })) })(document.querySelector('form.field textarea')); 1`); await fermo()
   const c = await campo()

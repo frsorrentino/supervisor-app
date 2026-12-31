@@ -3,7 +3,7 @@
 // sottobosco, con le foglie che si scostano. Ogni materiale si ritira dalle parole e dai tasti (`zitto`), così il testo si legge come senza.
 import type { Mondo, Sguardo } from './stagioniScene'
 import * as Q from './stagioniDettagli'
-import { alone, caso, cerchio, dosso, figura, lim, linea, liscio, scelto, tela, tra, verticale, type G } from './stagioniPenna'
+import { alone, caso, cerchio, dosso, FERMA, figura, foglio, lim, linea, liscio, scelto, tela, tra, verticale, type G } from './stagioniPenna'
 
 export type Materia = { dopo: number; passo(dt: number, t: number, v: Sguardo | null): void; sotto(g: G, t: number, v: Sguardo): void; sopra(g: G, t: number, v: Sguardo): void; tocca(x: number, y: number, vx: number, vy: number): void; tasto(x: number): void; soffio(): void }
 
@@ -271,6 +271,7 @@ export function terra(m: Mondo, piante: Pianta[]): Materia {
     g.globalAlpha = 1 - .72 * zitto(v, q.x); g.drawImage(q.c, q.x - LARGA, 0, q.c.width / v.k, q.c.height / v.k); g.globalAlpha = 1
   }
   // La tana: una talpa dorme al lume di candela. L'ambra è solo dove c'è qualcuno.
+  const roba = foglio(6, 10, 26, 20), guscio = foglio(7, 7, 14, 14), bulbo = foglio(6, 10, 12, 15)
   const tana = (g: G, t: number, v: Sguardo, o: number) => {
     const F = m.F, cy = F * .54, fi = .92 + .08 * Math.sin(t * 7.1) * Math.sin(t * 2.7)
     g.save(); g.globalAlpha = o; g.translate(tx, cy); g.scale(e, e); g.lineCap = 'round'
@@ -289,12 +290,12 @@ export function terra(m: Mondo, piante: Pianta[]): Materia {
     // Il fungo che fa da tavolino, con la candela.
     g.fillStyle = '#efe0c4'; g.beginPath(); g.moveTo(9, 7.4); g.quadraticCurveTo(9.6, 4, 9.2, 2.2); g.lineTo(12.2, 2.2); g.quadraticCurveTo(11.9, 4, 12.6, 7.4); g.fill(); g.fillStyle = '#c4452e'; g.beginPath(); g.moveTo(5.8, 2.9); g.quadraticCurveTo(6.6, .4, 10.7, .4); g.quadraticCurveTo(14.8, .4, 15.6, 2.9); g.quadraticCurveTo(10.7, 4.1, 5.8, 2.9); g.fill(); g.fillStyle = '#fff3df'; for (const [x, y] of [[7.6, 2], [10.4, 2.7], [13.6, 1.9]]) cerchio(g, x, y, .5, .34)
     g.fillStyle = '#fff6e2'; g.beginPath(); g.roundRect(9.9, -3, 1.7, 3.6, .4); g.fill(); alone(g, 10.7, -4.6, 9, '255,214,130', .8 * fi); g.fillStyle = '#fffdf0'; g.beginPath(); g.moveTo(10.7, -7.2 * fi - .2); g.quadraticCurveTo(12.1, -4.4, 10.7, -3.3); g.quadraticCurveTo(9.3, -4.4, 10.7, -7.2 * fi - .2); g.fill()
-    if (v.cose > 0) {
-      // Da vicino: un quadretto, i libri, le pantofole, la vanga.
-      g.globalAlpha = o * v.cose; g.fillStyle = '#4a2610'; g.fillRect(-4.6, -8.8, 5, 4); g.fillStyle = '#f3e3bd'; g.fillRect(-4.1, -8.3, 4, 3); g.fillStyle = '#5d9a58'; g.beginPath(); g.moveTo(-4.1, -5.3); g.quadraticCurveTo(-2.6, -7.2, -.1, -5.9); g.lineTo(-.1, -5.3); g.fill(); g.fillStyle = '#ffb23f'; cerchio(g, -1.2, -7.4, .42)
+    // Un quadretto, i libri, le pantofole, la vanga.
+    roba(g, v.materia, 0, FERMA, g => {
+      g.fillStyle = '#4a2610'; g.fillRect(-4.6, -8.8, 5, 4); g.fillStyle = '#f3e3bd'; g.fillRect(-4.1, -8.3, 4, 3); g.fillStyle = '#5d9a58'; g.beginPath(); g.moveTo(-4.1, -5.3); g.quadraticCurveTo(-2.6, -7.2, -.1, -5.9); g.lineTo(-.1, -5.3); g.fill(); g.fillStyle = '#ffb23f'; cerchio(g, -1.2, -7.4, .42)
       for (const [i, c] of ['#3d6b86', '#b8863a', '#7a3a4a'].entries()) { g.fillStyle = c; g.fillRect(5.2 + i * .25, 7 - i * .8, 3.1 - i * .4, .7) } g.fillStyle = '#c96f66'; cerchio(g, -3.4, 7.4, .9, .42); cerchio(g, -1.3, 7.6, .9, .42); g.fillStyle = '#fff'; cerchio(g, -2.9, 7.2, .26, .18); cerchio(g, -.8, 7.4, .26, .18)
       g.strokeStyle = '#6b4423'; g.lineWidth = .6; linea(g, 17.2, 6.4, 15.6, -3.4); g.fillStyle = '#9aa3ad'; g.beginPath(); g.moveTo(16.4, 5.6); g.lineTo(18.3, 5.3); g.quadraticCurveTo(18.6, 8, 17.6, 8.4); g.quadraticCurveTo(16.6, 8, 16.4, 5.6); g.fill()
-    }
+    })
     g.restore(); g.restore()
   }
   // Il lombrico va e viene nella sua galleria, e si ritira se il mouse gli arriva vicino.
@@ -308,16 +309,17 @@ export function terra(m: Mondo, piante: Pianta[]): Materia {
     const corpo = (da: number, a: number, c: string, l: number) => { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); for (let i = 0; i <= 14; i++) { const [x, y] = via(da + (a - da) * i / 14); g.lineTo(x, y + Math.sin(i * .9 + t * 2) * .22) } g.stroke() }
     const { u, l } = lombrico, a = u - l / 2, b = u + l / 2; corpo(a, b, '#a35a4c', 3); corpo(a + .02, b - .02, '#d98673', 1.9); corpo(a + l * .62, a + l * .76, '#eba68f', 3); corpo(a + .03, b - .03, 'rgba(255,220,200,.45)', .5)
     if (v.materia > 0) { g.globalAlpha = o1 * v.materia; g.strokeStyle = 'rgba(110,46,38,.55)'; g.lineWidth = .14; for (let i = 1; i < 34; i++) { const q = a + (b - a) * i / 34, [x, y] = via(q), [x1, y1] = via(q + .004), n = Math.atan2(y1 - y, x1 - x) + 1.57; linea(g, x - Math.cos(n) * 1.3, y - Math.sin(n) * 1.3, x + Math.cos(n) * 1.3, y + Math.sin(n) * 1.3) } }
-    if (!(v.cose > 0)) { g.globalAlpha = 1; return }
-    g.globalAlpha = o2 * v.cose; g.strokeStyle = 'rgba(9,5,3,.78)'; g.lineWidth = 3.2; g.beginPath(); for (let i = 0; i <= 40; i++) g.lineTo(...passi(i / 40)); g.stroke(); g.fillStyle = 'rgba(9,5,3,.82)'; for (const [x, y, p, q] of [[.752, .54, 7.5, 4.2], [.784, .76, 7, 4]]) cerchio(g, x * w, y * m.F, p, q)
+    // Un guscio di pietra e un bulbo che aspetta.
+    const ax = w * .40, bx = w * .545; g.globalAlpha = 1 - .95 * zitto(v, ax)
+    g.save(); g.translate(ax, m.F * .76); guscio(g, v.materia, 0, FERMA, g => { g.lineCap = 'round'; g.strokeStyle = '#cdb692'; g.lineWidth = 1; g.beginPath(); for (let a = 0; a < 15; a += .25) g.lineTo(Math.cos(a) * a * .29, Math.sin(a) * a * .27); g.stroke(); g.strokeStyle = 'rgba(70,44,26,.8)'; g.lineWidth = .2; for (let a = 5; a < 15; a += .5) linea(g, Math.cos(a) * (a * .29 - .5), Math.sin(a) * (a * .27 - .5), Math.cos(a) * (a * .29 + .5), Math.sin(a) * (a * .27 + .5)) }); g.restore()
+    g.globalAlpha = 1 - .95 * zitto(v, bx)
+    g.save(); g.translate(bx, m.F * .36); bulbo(g, v.materia, 0, FERMA, g => { g.fillStyle = '#c99a6a'; g.beginPath(); g.moveTo(0, -5); g.bezierCurveTo(1, -2.6, 4, -1.6, 3.6, 1.2); g.quadraticCurveTo(2.8, 3.4, 0, 3.4); g.quadraticCurveTo(-2.8, 3.4, -3.6, 1.2); g.bezierCurveTo(-4, -1.6, -1, -2.6, 0, -5); g.fill(); g.strokeStyle = 'rgba(110,64,32,.7)'; g.lineWidth = .22; for (const s of [-2, -1, 0, 1, 2]) { g.beginPath(); g.moveTo(0, -4.6); g.quadraticCurveTo(s * 1.5, -.6, s * .7, 3.2); g.stroke() } g.fillStyle = '#a9d867'; g.beginPath(); g.moveTo(-.7, -4.4); g.quadraticCurveTo(-.4, -7.6, .5, -8.4); g.quadraticCurveTo(.9, -6, .6, -4.4); g.fill() }); g.restore()
+    if (!(v.grana > 0)) { g.globalAlpha = 1; return }
+    // Da vicino, le formiche nelle loro gallerie, con le uova, e i semi.
+    g.globalAlpha = o2 * v.grana; g.strokeStyle = 'rgba(9,5,3,.78)'; g.lineWidth = 3.2; g.beginPath(); for (let i = 0; i <= 40; i++) g.lineTo(...passi(i / 40)); g.stroke(); g.fillStyle = 'rgba(9,5,3,.82)'; for (const [x, y, p, q] of [[.752, .54, 7.5, 4.2], [.784, .76, 7, 4]]) cerchio(g, x * w, y * m.F, p, q)
     g.fillStyle = '#f0e4cc'; for (let i = 0; i < 7; i++) cerchio(g, w * .784 - 3.6 + i * 1.15, m.F * .76 + 1.8 + (i % 2) * .5, .72, .5, .3)
     g.fillStyle = '#c98a5e'; for (const [s, f] of formiche) { const q = Math.abs(((t * .035 + s) % 1) * 2 - 1), [x, y] = passi(q), z = Math.sin(t * 13 + f * 9) * .2; cerchio(g, x - .8, y + z * .4, .62, .46); cerchio(g, x, y, .36, .32); cerchio(g, x + .7, y - z * .3, .46, .4); if (v.materia > 0) { g.save(); g.globalAlpha = o2 * v.materia; g.strokeStyle = '#c98a5e'; g.lineWidth = .1; for (const k of [-1, 0, 1]) { linea(g, x + k * .25, y, x + k * .6 + z, y + .95); linea(g, x + k * .25, y, x + k * .6 - z, y - .9) } g.restore() } }
-    if (v.cose > 0) {
-      // Semi, un guscio di pietra, un bulbo che aspetta.
-      const ax = w * .40, ay = m.F * .76, oa = v.cose * (1 - .85 * zitto(v, ax)); g.globalAlpha = oa; g.strokeStyle = '#cdb692'; g.lineWidth = 1; g.beginPath(); for (let a = 0; a < 15; a += .25) g.lineTo(ax + Math.cos(a) * a * .29, ay + Math.sin(a) * a * .27); g.stroke(); g.strokeStyle = 'rgba(70,44,26,.8)'; g.lineWidth = .2; for (let a = 5; a < 15; a += .5) linea(g, ax + Math.cos(a) * (a * .29 - .5), ay + Math.sin(a) * (a * .27 - .5), ax + Math.cos(a) * (a * .29 + .5), ay + Math.sin(a) * (a * .27 + .5))
-      const bx = w * .545, by = m.F * .36; g.globalAlpha = v.cose * (1 - .85 * zitto(v, bx)); g.fillStyle = '#c99a6a'; g.beginPath(); g.moveTo(bx, by - 5); g.bezierCurveTo(bx + 1, by - 2.6, bx + 4, by - 1.6, bx + 3.6, by + 1.2); g.quadraticCurveTo(bx + 2.8, by + 3.4, bx, by + 3.4); g.quadraticCurveTo(bx - 2.8, by + 3.4, bx - 3.6, by + 1.2); g.bezierCurveTo(bx - 4, by - 1.6, bx - 1, by - 2.6, bx, by - 5); g.fill(); g.strokeStyle = 'rgba(110,64,32,.7)'; g.lineWidth = .22; for (const s of [-2, -1, 0, 1, 2]) { g.beginPath(); g.moveTo(bx, by - 4.6); g.quadraticCurveTo(bx + s * 1.5, by - .6, bx + s * .7, by + 3.2); g.stroke() } g.fillStyle = '#a9d867'; g.beginPath(); g.moveTo(bx - .7, by - 4.4); g.quadraticCurveTo(bx - .4, by - 7.6, bx + .5, by - 8.4); g.quadraticCurveTo(bx + .9, by - 6, bx + .6, by - 4.4); g.fill()
-      for (let i = 0; i < 12; i++) { const x = (i * .618 % 1) * w, y = m.F * (.22 + (i * .377 % 1) * .55); g.globalAlpha = v.cose * (1 - .85 * zitto(v, x)); g.save(); g.translate(x, y); g.rotate(i * 1.7); g.fillStyle = i % 3 ? '#d7b98a' : '#3a2a22'; cerchio(g, 0, 0, 1.1, .6); g.strokeStyle = 'rgba(60,34,18,.7)'; g.lineWidth = .12; linea(g, -.9, 0, .9, 0); g.restore() }
-    }
+    for (let i = 0; i < 12; i++) { const x = (i * .618 % 1) * w, y = m.F * (.22 + (i * .377 % 1) * .55); g.globalAlpha = v.grana * (1 - .85 * zitto(v, x)); g.save(); g.translate(x, y); g.rotate(i * 1.7); g.fillStyle = i % 3 ? '#d7b98a' : '#3a2a22'; cerchio(g, 0, 0, 1.1, .6); g.strokeStyle = 'rgba(60,34,18,.7)'; g.lineWidth = .12; linea(g, -.9, 0, .9, 0); g.restore() }
     g.globalAlpha = 1
   }
   // Dove passa il mouse nascono crochi, tulipani e narcisi; dopo qualche secondo tornano sotto terra.

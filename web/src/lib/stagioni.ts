@@ -14,11 +14,12 @@ export function salvaAccese(v: boolean): void { try { if (v) localStorage.remove
 
 const sale = (a: number, b: number, x: number) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x) }
 /**
- * Quanto si vede da vicino, da 0 a 1, in tre grandezze (app-stagioni-bozza-31-12): a 1,5 volte animali e oggetti, a 3 di che cosa sono fatti, a 4 i segni minuscoli.
+ * Quanto si vede da vicino, da 0 a 1, in tre grandezze (app-stagioni-bozza-31-12): a 1,5 volte la grana (cristalli, impronte, rugiada, sabbia), a 3 di che cosa sono fatte
+ * le cose, a 4 i segni minuscoli. Animali e oggetti ci sono sempre (app-stagioni-particolari-31-12): la grana no, a grandezza normale sono puntini che sembrano sporco.
  * `rami` va da 0 a 2: i rami secondari dei cristalli da 2 volte, quelli minuti da 3.
  */
-export type Gradi = { cose: number; materia: number; segni: number; rami: number }
-export const gradi = (zoom: number): Gradi => ({ cose: sale(1.15, 1.5, zoom), materia: sale(2, 3, zoom), segni: sale(3, 4, zoom), rami: sale(1.5, 2, zoom) + sale(2.4, 3, zoom) })
+export type Gradi = { grana: number; materia: number; segni: number; rami: number }
+export const gradi = (zoom: number): Gradi => ({ grana: sale(1.15, 1.5, zoom), materia: sale(2, 3, zoom), segni: sale(3, 4, zoom), rami: sale(1.5, 2, zoom) + sale(2.4, 3, zoom) })
 
 /**
  * Quante volte è ingrandita la pagina rispetto a quando si è aperta: due dita (`visualViewport.scale`) per lo zoom del browser. `devicePixelRatio` da solo non basta,

@@ -36,3 +36,31 @@ export const punto = (c: string) => figura(16, 16, g => alone(g, 8, 8, 8, c, 1))
 export const cerchio = (g: G, x: number, y: number, a: number, b = a, giro = 0) => { g.beginPath(); g.ellipse(x, y, a, b, giro, 0, 7); g.fill() }
 export const linea = (g: G, ...p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke() }
 export const forma = (g: G, c: string, ...p: number[]) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill() }
+
+/** Il giro di una figura: il ritmo del suo seno e in quanti passi lo si disegna. Quella ferma ne ha uno solo. */
+export type Giro = readonly [ritmo: number, passi: number]
+export const FERMA: Giro = [0, 1]
+/**
+ * Il foglietto di una figura piccola (app-stagioni-particolari-31-12): a grandezza normale animali e oggetti ci sono sempre, e ridisegnarli a ogni fotogramma costava fino a
+ * un quarto di core. Ogni figura respira, scodinzola o batte le ali con un ritmo solo: i passi di un giro si disegnano una volta, al primo passaggio, e poi si copiano sui
+ * punti interi dello schermo, così restano nitidi. Rifarli di continuo no: ogni disegno nuovo torna alla scheda grafica, ed era quello il grosso della spesa.
+ * Da due volte in su (`d`) si torna al disegno diretto. Il riquadro è attorno al punto d'appoggio: `sx` a sinistra, `su` sopra.
+ * `orlo` stacca la figura da uno sfondo dello stesso colore: un alone attorno e un filo di luce in alto a sinistra.
+ */
+export const foglio = (sx: number, su: number, W: number, H: number, orlo?: readonly [alone: string, filo: string, largo: number]) => {
+  let passi: HTMLCanvasElement[] = [], chiave = ''
+  return (g: G, d: number, t: number, [ritmo, quanti]: Giro, f: (g: G, t: number) => void, altro = '') => {
+    if (d >= 1 || (d > 0 && !orlo)) { f(g, t); return }
+    const M = g.getTransform(), k = Math.hypot(M.a, M.b), nuova = `${k.toFixed(2)} ${altro}`, i = Math.floor(t * ritmo / (2 * Math.PI) % 1 * quanti)
+    if (nuova !== chiave) { chiave = nuova; passi = [] }
+    let c = passi[i]
+    if (!c) {
+      const figura = c = tela(W, H, k, h => { h.translate(sx, su); f(h, ritmo ? i / quanti * (2 * Math.PI / ritmo) : t) })
+      if (orlo) { c = document.createElement('canvas'); c.width = figura.width; c.height = figura.height; const h = c.getContext('2d')!; h.shadowColor = orlo[0]; h.shadowBlur = orlo[2] * k; h.drawImage(figura, 0, 0); h.drawImage(figura, 0, 0); h.shadowColor = orlo[1]; h.shadowBlur = .2 * k; h.shadowOffsetX = -.45 * k; h.shadowOffsetY = -.6 * k; h.drawImage(figura, 0, 0) }
+      passi[i] = c
+    }
+    g.save(); g.globalAlpha *= 1 - d
+    if (M.b) g.drawImage(c, -sx, -su, c.width / k, c.height / k); else { g.setTransform(1, 0, 0, 1, Math.round(M.e - sx * k), Math.round(M.f - su * k)); g.drawImage(c, 0, 0) }
+    g.restore(); if (d > 0) f(g, t)
+  }
+}
