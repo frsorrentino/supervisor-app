@@ -12,8 +12,13 @@ export const STAGIONI_KEY = 'cm.stagioni'
 export const leggiAccese = (): boolean => { try { return localStorage.getItem(STAGIONI_KEY) !== 'no' } catch { return true } }
 export function salvaAccese(v: boolean): void { try { if (v) localStorage.removeItem(STAGIONI_KEY); else localStorage.setItem(STAGIONI_KEY, 'no') } catch { /* vale per questa visita */ } }
 
-/** Quanto si vedono i dettagli piccoli: niente fino a 1,5 volte, tutti da 3 (Franz 30/12 20:40). */
-export function dettaglio(zoom: number): number { const x = Math.min(1, Math.max(0, (zoom - 1.5) / 1.5)); return x * x * (3 - 2 * x) }
+const sale = (a: number, b: number, x: number) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x) }
+/**
+ * Quanto si vede da vicino, da 0 a 1, in tre grandezze (app-stagioni-bozza-31-12): a 1,5 volte animali e oggetti, a 3 di che cosa sono fatti, a 4 i segni minuscoli.
+ * `rami` va da 0 a 2: i rami secondari dei cristalli da 2 volte, quelli minuti da 3.
+ */
+export type Gradi = { cose: number; materia: number; segni: number; rami: number }
+export const gradi = (zoom: number): Gradi => ({ cose: sale(1.15, 1.5, zoom), materia: sale(2, 3, zoom), segni: sale(3, 4, zoom), rami: sale(1.5, 2, zoom) + sale(2.4, 3, zoom) })
 
 /**
  * Quante volte è ingrandita la pagina rispetto a quando si è aperta: due dita (`visualViewport.scale`) per lo zoom del browser. `devicePixelRatio` da solo non basta,
@@ -49,10 +54,22 @@ export function vista(scena: Riquadro, finestra: Riquadro & { scala: number }, d
   return x1 <= x || y1 <= y ? { x: 0, y: 0, w: 0, h: 0, k } : { x, y, w: x1 - x, h: y1 - y, k }
 }
 
-/** L'altezza sopra il campo: la scena intera, il bordo, e il bordo basso quando sopra il campo ci sono pillole o allegati. */
-export const ALTO = 190, BORDO = 24, BASSO = 9
-export function posto(o: { vuota: boolean; sopra: number; libero: number; vicino: boolean }): { intera: boolean; alto: number } {
-  const accanto = !o.vicino && o.sopra <= 14
-  if (o.vuota && accanto && o.libero >= ALTO + 40) return { intera: true, alto: ALTO }
-  return { intera: false, alto: accanto ? BORDO : BASSO }
+/** La stagione scelta col tasto nel campo, in questo browser o in questo pannello; senza, la dice la data (app-stagioni-bozza-31-12). */
+export const SCELTA_KEY = 'cm.stagione'
+export function leggiScelta(): Stagione | null { try { const s = localStorage.getItem(SCELTA_KEY) as Stagione; return STAGIONI.includes(s) ? s : null } catch { return null } }
+export function salvaScelta(s: Stagione | null): void { try { if (s) localStorage.setItem(SCELTA_KEY, s); else localStorage.removeItem(SCELTA_KEY) } catch { /* vale per questa visita */ } }
+export const prossima = (s: Stagione): Stagione => STAGIONI[(STAGIONI.indexOf(s) + 1) % STAGIONI.length]
+
+/**
+ * L'altezza sopra il campo. La scena intera (app-stagioni-bozza-31-12, anche in chat avviata) ha alberi, casa e fiori nei primi `SUOLO` px, che sono solo suoi:
+ * messaggi e pillole stanno sopra. Neve, foglie e insetti salgono fino ad `ALTO`, dietro ai messaggi. Dove la conversazione è bassa resta il bordo.
+ */
+export const SUOLO = 70, ALTO = 190, BORDO = 24
+/** Sotto queste altezze della conversazione la scena non è intera: in chat avviata, e a chat vuota. */
+const MINIMA = 360, MINIMA_VUOTA = ALTO + 40
+export type Posto = { intera: boolean; basso: boolean; alto: number }
+/** `attaccati`: allegati e citazioni fanno parte del messaggio e restano addosso al campo; i Prossimi e le altre pillole salgono sopra gli alberi. */
+export function posto(o: { vuota: boolean; libero: number; foglio: boolean; attaccati?: boolean }): Posto {
+  const intera = !o.foglio && !o.attaccati && o.libero >= (o.vuota ? MINIMA_VUOTA : MINIMA)
+  return { intera, basso: !o.vuota, alto: intera ? ALTO : BORDO }
 }

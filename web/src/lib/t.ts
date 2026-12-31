@@ -199,7 +199,9 @@ const it = {
   questionHighRisk: "Rischio alto: tieni premuta l'opzione per rispondere", questionHold: 'Tieni premuto per confermare',
   permissionAsks: 'Chiede un permesso', permissionMore: 'Mostra tutto', permissionLess: 'Riduci', chatAboutThis: 'Parliamone', allowAll: 'Consenti tutto', answerFree: 'Rispondi con parole tue',
   boxOpen: (x: string) => `Apri ${x}`, boxClose: (x: string) => `Chiudi ${x}`, boxAppend: 'Accoda nel campo', then: 'e poi',
-  recurring: 'Ricorrenti', recurringOpen: 'Azioni ricorrenti', attach: 'Allega', attachGallery: 'Foto dalla galleria', attachCamera: 'Scatta una foto',
+  recurring: 'Ricorrenti', recurringOpen: 'Azioni ricorrenti', seasonMenu: 'Stagione nel campo', seasonDate: 'Segue la data', seasonOff: 'Spenta', seasonName: (s: string) => ({ inverno: 'Inverno', primavera: 'Primavera', estate: 'Estate', autunno: 'Autunno' })[s] ?? s,
+  seasonButton: (nome: string | null) => nome ? `Stagione nel campo: ${nome}. Tocca per la prossima, tieni premuto per scegliere` : 'Stagione nel campo: spenta. Tocca per riaccenderla, tieni premuto per scegliere',
+  attach: 'Allega', attachGallery: 'Foto dalla galleria', attachCamera: 'Scatta una foto',
   // app-allegati-carta-27-11: il testo che lega alla carta gli allegati della sua risposta, nel `report` alla sessione del compito.
   cardAttachNote: (x: string) => `Allegati alla risposta della carta «${x}»`,
   // app-file-originali-02-12 (Franz 02/12 19:06): un'immagine parte originale; oltre il limite si manda ridotta solo se lo scegli (ShrinkOffer).
@@ -869,7 +871,9 @@ const en: typeof it = {
   questionHighRisk: 'High risk: press and hold an option to answer', questionHold: 'Press and hold to confirm',
   permissionAsks: 'Asks for permission', permissionMore: 'Show all', permissionLess: 'Show less', chatAboutThis: 'Chat about this', allowAll: 'Allow all', answerFree: 'Answer in your own words',
   boxOpen: (x: string) => `Open ${x}`, boxClose: (x: string) => `Close ${x}`, boxAppend: 'Append to the field', then: 'and then',
-  recurring: 'Recurring', recurringOpen: 'Recurring actions', attach: 'Attach', attachGallery: 'Photo from the gallery', attachCamera: 'Take a photo',
+  recurring: 'Recurring', recurringOpen: 'Recurring actions', seasonMenu: 'Season in the field', seasonDate: 'Follows the date', seasonOff: 'Off', seasonName: (s: string) => ({ inverno: 'Winter', primavera: 'Spring', estate: 'Summer', autunno: 'Autumn' })[s] ?? s,
+  seasonButton: (nome: string | null) => nome ? `Season in the field: ${nome}. Tap for the next one, hold to choose` : 'Season in the field: off. Tap to turn it on, hold to choose',
+  attach: 'Attach', attachGallery: 'Photo from the gallery', attachCamera: 'Take a photo',
   cardAttachNote: (x: string) => `Attachments to the answer of the card «${x}»`,
   shrinkTitle: 'Image over the limit', shrinkYes: 'Send reduced', shrinkNo: "Don't send", shrinkDeclined: 'Image over the limit: not sent',
   shrinkText: (name: string, size: string, limit: string) => `${name} is ${size}: the attachment limit is ${limit}. I can send it reduced to 1600 px as JPEG; the original does not change.`,

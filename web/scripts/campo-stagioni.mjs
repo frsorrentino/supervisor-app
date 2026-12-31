@@ -1,7 +1,7 @@
 // app-campo-stagioni-30-12: la scena della stagione nel campo, provata nella pagina vera col relay finto (pagina-finta.mjs). Conta i disegni avvolgendo `clearRect`:
-// a riposo devono essere zero, col mouse, la scrittura e l'invio devono esserci e poi finire. Guarda anche la forma (intera a chat vuota, bordo in corso), il
-// contrasto di quello che si legge sopra la scena, i punti della tela con due dita, l'interruttore, il movimento ridotto e quando si scarica il codice.
-//   node scripts/campo-stagioni.mjs <cartella della build>       exit 1 se una regola non vale; dura circa tre minuti
+// a riposo devono essere zero, col mouse, la scrittura e l'invio devono esserci e poi finire. Guarda anche la forma (intera, bordo dove manca il posto), il
+// contrasto di quello che si legge sopra la scena, il tasto della stagione, i punti della tela con due dita, l'interruttore, il movimento ridotto e quando si scarica il codice.
+//   node scripts/campo-stagioni.mjs <cartella della build>       exit 1 se una regola non vale; dura circa cinque minuti
 process.env.CHROME_FLAGS ??= '--use-angle=swiftshader --enable-unsafe-swiftshader --disable-features=BackForwardCache' // l'acqua la disegna WebGL; le pagine lasciate non tengono aperto il loro flusso
 const { base, close, ev, fresh, relay, send, sleep } = await import('./pagina-finta.mjs')
 
@@ -68,8 +68,71 @@ for (const tema of ['night', 'day']) for (const st of STAGIONI) {
   await topo(5, 5)
 }
 
+// app-stagioni-bozza-31-12: in chat avviata la scena è quella della bozza. Alberi e casa hanno 70 px tutti loro, la neve passa dietro ai messaggi e il testo si legge.
+// Per il contrasto si leggono i punti della tela sotto ogni riga in vista, fusi col fondo della pagina, dopo due secondi di movimento.
+const MESSAGGI = `JSON.stringify((() => {
+  const t = ${TELA}, f = t.closest('form'), T = t.getBoundingClientRect(), g = t.getContext('2d'), k = t.width / T.width, chat = f.closest('.chat'), F = f.getBoundingClientRect()
+  const num = v => (v.match(/[\\d.]+/g) ?? []).map(Number), lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
+  const pieno = e => { for (; e && e !== chat; e = e.parentElement) { const b = num(getComputedStyle(e).backgroundColor); if (b.length === 3 || b[3] > .98) return true } return false }
+  let fondo = [0, 0, 0]; for (let e = f; e; e = e.parentElement) { const b = num(getComputedStyle(e).backgroundColor); if (b.length === 3 || b[3] === 1) { fondo = b.slice(0, 3); break } }
+  const w = document.createTreeWalker(chat, NodeFilter.SHOW_TEXT), r = document.createRange(); let righe = 0, peggio = 99, quale = '', sotto = 0, dove = ''
+  while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.nodeValue.trim() || f.contains(e) || !e.checkVisibility({ opacityProperty: true })) continue; r.selectNodeContents(n)
+    const s = e.closest('.stage')?.getBoundingClientRect(); for (const q of r.getClientRects()) { if (!q.width || (s && (q.top >= s.bottom || q.bottom <= s.top)) || q.top >= F.top) continue
+      if (Math.min(q.bottom, s?.bottom ?? 1e9) > F.top - 60) { sotto++; dove = n.nodeValue.trim().slice(0, 24) }
+      if (q.top < T.top || pieno(e) || q.width < 6) continue; righe++; const l = lum(num(getComputedStyle(e).color).slice(0, 3)), p0 = lum(fondo), base = (Math.max(l, p0) + .05) / (Math.min(l, p0) + .05)
+      const d = g.getImageData((q.x - T.x) * k | 0, (q.y - T.y) * k | 0, Math.max(1, q.width * k | 0), Math.max(1, q.height * k | 0)).data, v = []
+      for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255, p = lum([0, 1, 2].map(j => d[i + j] * a + fondo[j] * (1 - a))); v.push((Math.max(l, p) + .05) / (Math.min(l, p) + .05)) }
+      v.sort((a, b) => a - b); const c = v[v.length * .01 | 0]; if (c < Math.min(4.5, base) && c < peggio || peggio === 99) { peggio = c; quale = n.nodeValue.trim().slice(0, 24) + ' (senza scena ' + base.toFixed(1) + ')' } } }
+  const o = lista => lista.reduce((s, y) => { const d = g.getImageData(0, (F.top - T.top - y) * k | 0, t.width, 1).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 12) n++; return s + n }, 0)
+  return { righe, peggio: +peggio.toFixed(2), quale, sotto, dove, bassi: o([6, 12, 20]), alti: o([90, 110, 130, 150]) }
+})())`
 console.log('\nin corso')
-for (const st of STAGIONI) { vuota(false); await apri(st); dice(await forma() === 'bordo', `${st}: resta il bordo`, await forma()); dice(await conta(1200) === 0, `${st}: a riposo non disegna`) }
+for (const tema of ['night', 'day']) for (const st of STAGIONI) {
+  vuota(false); await apri(st, tema); const nome = `${st}, ${tema === 'night' ? 'notte' : 'giorno'}`
+  dice(await forma() === 'intera', `${nome}: la scena è intera`, await forma()); dice(await conta(1500) === 0, `${nome}: a riposo non disegna`)
+  await striscia(await campo()); await sleep(1500); const m = JSON.parse(await ev(MESSAGGI))
+  dice(m.sotto === 0, `${nome}: nessun testo sopra alberi e casa`, m.sotto ? `${m.sotto}, «${m.dove}»` : ''); dice(m.righe > 0 && m.peggio >= 4.5, `${nome}: i messaggi si leggono`, `${m.righe} righe, la peggiore ${m.peggio} a 1, ${m.quale}`)
+  // D'estate di giorno il cielo è vuoto, come nella bozza: le stelle ci sono solo di notte.
+  dice(m.bassi > 900 && (m.alti > 8 || nome === 'estate, giorno'), `${nome}: alberi in basso e qualcosa che vola in alto`, `${m.bassi} e ${m.alti} punti`)
+}
+vuota(false); await apri('inverno'); await ev(`(e => { e.scrollTop = 0 })(document.querySelector('.chat .lines')); 1`); await sleep(500)
+dice(JSON.parse(await ev(MESSAGGI)).sotto === 0, 'rileggendo più su nessuna riga finisce sopra gli alberi')
+// Le pillole dei Prossimi stanno sopra gli alberi; un allegato resta attaccato al campo, col bordo, e tolto quello la scena torna.
+vuota(false); Object.assign(relay.demo.state.sessions.find(x => x.name === N), { state: 'idle', steps: null, context: 82 }); await apri('inverno')
+dice(await forma() === 'intera' && await ev(`(a => !!a && a.getBoundingClientRect().bottom <= document.querySelector('form.field').getBoundingClientRect().top - 60)(document.querySelector('.chat .az'))`), 'le pillole stanno sopra gli alberi')
+await ev(`(i => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(9)], 'prova.png', { type: 'image/png' })); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })) })(document.querySelector('form.field input[type=file]')); 1`); await sleep(900)
+dice(await forma() === 'bordo' && await ev(`(a => !!a && document.querySelector('form.field').getBoundingClientRect().top - a.getBoundingClientRect().bottom < 12)(document.querySelector('.bar .thumbs'))`), 'con un allegato resta il bordo, e l\'allegato è attaccato al campo', await forma())
+await ev(`document.querySelector('.bar .thumbs .x').click(); 1`); await sleep(900); dice(await forma() === 'intera', 'tolto l\'allegato la scena torna', await forma())
+await schermo(860, 430, 2); vuota(false); await apri('inverno'); dice(await forma() === 'bordo', 'in un pannello basso resta il bordo', await forma()); await schermo(860, 620, 2)
+
+console.log('\ntasto della stagione')
+{
+  const T = `document.querySelector('[data-testid=tasto-stagione]')`, M = `document.querySelector('[data-testid=menu-stagioni]')`, tela = () => ev(`${TELA}?.dataset.stagione ?? 'niente'`), segno = () => ev(`${T}?.getAttribute('aria-label') ?? 'niente'`)
+  const centro = async (sel) => JSON.parse(await ev(`JSON.stringify((r => r && { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height })(${sel}?.getBoundingClientRect()) ?? null)`))
+  const tocco = async (p, button = 'left', tieni = 40) => { await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button, clickCount: 1 }); await sleep(tieni); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button, clickCount: 1 }); await sleep(900) }
+  const tasto = async (key, code = key, vk = 0) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, text: type === 'keyDown' && key === 'Enter' ? '\r' : undefined }); await sleep(250) }
+  vuota(false); await apri('inverno'); const p = await centro(T)
+  dice(!!p && p.w >= 32 && p.h >= 32, 'il tasto è nel campo, largo 32', JSON.stringify(p))
+  if (p) {
+    for (const s of ['primavera', 'estate', 'autunno', 'inverno']) { await tocco(p); dice(await tela() === s && (await segno()).toLowerCase().includes(s), `un tocco: ${s}`, await tela()) }
+    dice(await ev(`localStorage.getItem('cm.stagione')`) === 'inverno', 'la scelta resta nel browser')
+    // Fotogramma per fotogramma: il menu nasce dal tasto e cresce dentro il posto che poi occupa (un rimbalzo di pochi pixel va bene), e ogni segno sta nella sua voce.
+    await ev(`window.__nasce = []; (g => g(g))(g => { const m = ${M}; if (m) { const r = m.getBoundingClientRect(); __nasce.push([r.left, r.top, r.right, r.bottom]) } if (__nasce.length < 90) requestAnimationFrame(() => g(g)) }); 1`)
+    await tocco(p, 'left', 700); dice(await ev(`!!${M}`) && await tela() === 'inverno', 'tenuto premuto apre il menu e non cambia stagione')
+    const nasce = JSON.parse(await ev(`JSON.stringify(__nasce)`)), fine = nasce.at(-1), fuori = nasce.filter(r => r[0] < fine[0] - 14 || r[1] < fine[1] - 14 || r[2] > fine[2] + 14 || r[3] > Math.max(fine[3], p.y + p.h / 2) + 14)
+    dice(nasce.length > 20 && !fuori.length, 'il menu cresce al suo posto', `${fuori.length} di ${nasce.length} fuori, il primo ${JSON.stringify(nasce[0]?.map(Math.round))}, alla fine ${JSON.stringify(fine?.map(Math.round))}`)
+    dice(await ev(`[...${M}.querySelectorAll('button')].every(b => { const s = b.querySelector('svg').getBoundingClientRect(), r = b.getBoundingClientRect(), n = b.querySelector('.nome').getBoundingClientRect(); return s.top >= r.top && s.bottom <= r.bottom && s.left >= r.left && s.right < n.left })`), 'ogni segno sta nella sua voce, prima del nome')
+    dice(await ev(`[...${M}?.querySelectorAll('[role=menuitemradio]') ?? []].map(b => b.innerText.trim()).join(', ')`) === 'Segue la data, Inverno, Primavera, Estate, Autunno, Spenta', 'le sei voci', await ev(`${M}?.innerText.replace(/\\s+/g, ' ')`))
+    dice(await ev(`document.activeElement?.dataset.stagione + ' ' + document.activeElement?.getAttribute('aria-checked')`) === 'inverno true', 'il fuoco sta sulla voce attiva')
+    await tasto('ArrowDown', 'ArrowDown', 40); await tasto('ArrowDown', 'ArrowDown', 40); await tasto('Enter', 'Enter', 13); await sleep(900); dice(await tela() === 'estate' && !(await ev(`!!${M}`)), 'dalla tastiera: due frecce e Invio, estate', await tela()); dice(await ev(`document.activeElement === ${T}`), 'il fuoco torna al tasto')
+    await tocco(p, 'right'); dice(await ev(`!!${M}`), 'il tasto destro apre il menu'); await tasto('Escape', 'Escape', 27); await sleep(300); dice(!(await ev(`!!${M}`)), 'Esc lo chiude')
+    await tocco(p, 'right'); await ev(`${M}?.querySelector('[data-stagione=spenta]')?.click(); 1`); await sleep(900); dice(await tela() === 'niente', 'Spenta toglie la scena', await tela()); await tocco(p); dice(await tela() === 'estate', 'un tocco la riaccende', await tela())
+    await tocco(p, 'right'); await ev(`${M}?.querySelector('[data-stagione=data]')?.click(); 1`); await sleep(900); dice(await ev(`localStorage.getItem('cm.stagione')`) === null, 'Segue la data toglie la scelta')
+    await ev(`document.querySelector('form.field textarea').focus(); 1`); await send('Input.insertText', { text: 'ciao' }); await sleep(200); dice(!(await ev(`!!${T}`)), 'mentre si scrive lascia il posto')
+  }
+  await schermo(400, 760, 2); vuota(false); await apri('inverno'); dice(!(await ev(`!!${T}`)), 'sotto 420 px non è nel campo'); await ev(`document.querySelector('form.field .plus').click(); 1`); await sleep(500); const q = await ev(`(b => { b?.click(); return !!b })(document.querySelector('[data-testid=stagione-nel-piu]'))`); await sleep(500); dice(q && await ev(`!!${M}`), 'sta nel menu «+»')
+  const box = await centro(M); dice(!!box && box.x - box.w / 2 >= 0 && box.x + box.w / 2 <= 400, 'e il menu sta dentro lo schermo'); await schermo(860, 620, 2)
+}
 
 console.log('\ninvio')
 vuota(true); await apri('inverno'); await ev(`document.querySelector('form.field textarea').focus(); 1`); await send('Input.insertText', { text: 'buongiorno' }); await fermo()

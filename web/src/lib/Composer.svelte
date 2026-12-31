@@ -16,8 +16,11 @@
   import { FILMATO, isFilm, segna, type Foglio, type Origine } from './filmato'
   import { crescita, invio, saltaLettere } from './molla'
   import { lang } from './lang'
-  import { batti, soffia, stagione } from './stagioneCampo'
-  import { stagioni } from './stagioniAccese.svelte'
+  import { batti, ospite, soffia, stagione } from './stagioneCampo'
+  import { stagioneDi } from './stagioni'
+  import { avanti, stagioni } from './stagioniAccese.svelte'
+  import MenuStagioni from './MenuStagioni.svelte'
+  import SegnoStagione from './SegnoStagione.svelte'
   import { dictate, dictLang, speechCtor, type Dictation, type DictError } from './dictation'
 
   // La barra di scrittura (Composer dell'app): + per allegati (e le azioni ricorrenti nella master), il suggerimento
@@ -186,6 +189,13 @@
   let barW = $state(0)
   const narrow = $derived(barW > 0 && barW < 320)
   const inField = $derived(narrow ? null : field)
+  // Il tasto della stagione (app-stagioni-bozza-31-12): un tocco passa a quella dopo, tenuto premuto o col tasto destro apre il menu. Sotto i 420 px sta nel «+»; dentro
+  // Studio, dove la scena non c'è, non c'è nemmeno lui.
+  const conStagione = !ospite(), larga = $derived(barW >= 420), vista = $derived(stagioni.scelta ?? stagioneDi(new Date()))
+  let tastoStagione: HTMLElement | undefined = $state(), scelta: HTMLElement | null = $state(null), tenuto: ReturnType<typeof setTimeout> | undefined, lungo = false
+  const premi = (e: PointerEvent) => { if (e.button) return; lungo = false; clearTimeout(tenuto); tenuto = setTimeout(() => { lungo = true; scelta = tastoStagione ?? null }, 450) }
+  const lascia = () => clearTimeout(tenuto)
+  onDestroy(lascia)
   const placeholder = $derived(inField ?? (s.question && !s.question.unreadable ? t.answerFree : toMaster ? t.masterPlaceholder : t.writeTo(s.name)))
   // app-posizioni-sistema-27-11 gruppo 4: con l'anellino del contesto (le sessioni, e la master nel suo foglio) il segnaposto sta su una riga.
 </script>
@@ -220,7 +230,7 @@
     {#if narrow && field && !draft.trim()}
       <button type="button" class="sugrow" onclick={() => { draft = field ?? ''; area?.focus(); took() }}><i>{field}</i><span>{t.use}</span></button>
     {/if}
-    <form class="field" class:master={toMaster} bind:this={campo} use:stagione={{ accese: stagioni.accese, vuota: vuota && !waiting }} onsubmit={(e) => { e.preventDefault(); send() }}>
+    <form class="field" class:master={toMaster} bind:this={campo} use:stagione={{ accese: stagioni.accese, scelta: stagioni.scelta, vuota: vuota && !waiting, attaccati: !!files.length || !!quotes.length }} onsubmit={(e) => { e.preventDefault(); send() }}>
       <span class="anchor">
         <button type="button" class="plus" bind:this={plus} aria-label={t.attach} aria-expanded={menu} onclick={() => (menu = !menu)}>
           <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 5v14M5 12h14" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" /></svg>
@@ -242,6 +252,10 @@
                 {#if !onRecurring}<hr />{/if}
                 <button type="button" role="menuitem" data-testid="chat-miei" onclick={() => { menu = false; onMineJump?.() }}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10H9l-5 4z" /></svg>{t.mineJumpOpen}</button>
               {/if}
+              {#if conStagione && !larga}
+                <hr />
+                <button type="button" role="menuitem" data-testid="stagione-nel-piu" onclick={() => { menu = false; scelta = plus ?? null }}><span class="icona"><SegnoStagione s={vista} size={22} spenta={!stagioni.accese} /></span>{t.seasonMenu}</button>
+              {/if}
             </div>
           </div>
         {/if}
@@ -250,6 +264,13 @@
       <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={picked} />
       <input bind:this={any} type="file" multiple hidden onchange={picked} />
       <textarea bind:this={area} use:crescita={draft} data-fix="sugg-focus" rows="1" class:sug={!!inField} class:one={(!toMaster || oneLine) && !draft && !inField} bind:value={draft} onkeydown={key} oninput={() => batti(campo, area)} onpaste={paste} {placeholder}></textarea>
+      {#if conStagione && larga && !draft.trim()}
+        <button type="button" class="stag" bind:this={tastoStagione} data-testid="tasto-stagione" aria-label={t.seasonButton(stagioni.accese ? t.seasonName(vista) : null)} title={t.seasonButton(stagioni.accese ? t.seasonName(vista) : null)}
+          aria-haspopup="menu" aria-expanded={scelta === tastoStagione && !!scelta} onpointerdown={premi} onpointerup={lascia} onpointerleave={lascia} onpointercancel={lascia}
+          oncontextmenu={(e) => { e.preventDefault(); lascia(); lungo = true; scelta = tastoStagione ?? null }} onkeydown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); scelta = tastoStagione ?? null } }}
+          onclick={(e) => { if (lungo && e.detail) { lungo = false; return } lungo = false; avanti() }}><SegnoStagione s={vista} spenta={!stagioni.accese} /></button>
+      {/if}
+      {#if scelta}<MenuStagioni ancora={scelta} onClose={() => (scelta = null)} />{/if}
       {#if Speech && md !== 'reopen'}
         <button type="button" class="round mic" class:on={!!dictation} aria-label={t.micStart} aria-pressed={!!dictation} title={dictation ? t.micStop : t.micStart} onclick={mic}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
@@ -331,7 +352,14 @@
   .field:focus-within { --orlo: 2px; border-color: var(--icon); }
   /* app-campo-stagioni-30-12: la tela della stagione (stagioniMotore.ts) sta sul bordo del campo, sotto il testo e i tasti; non prende i tocchi. */
   .field > :global(canvas.stagione) { position: absolute; pointer-events: none; mask-repeat: no-repeat; mask-composite: intersect; }
-  .field > :not(:global(canvas)) { position: relative; }
+  .field > :not(:global(canvas)):not(:global(.pop)) { position: relative; }
+  /* app-stagioni-bozza-31-12: con la scena intera i 70 px sopra il campo (questi 62 e gli 8 della barra) sono solo suoi: pillole e messaggi stanno sopra, e
+     davanti alla tela. */
+  :global(.chat[data-scena=intera]) .field { margin-top: 62px; }
+  :global(.chat[data-scena=intera]) .bar > :not(.field) { position: relative; z-index: 1; }
+  .stag { width: 32px; height: 32px; margin-bottom: calc(12px - var(--orlo)); border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--text2); touch-action: manipulation; -webkit-touch-callout: none; user-select: none; transition: color .15s ease; }
+  .stag:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--icon); background: var(--surface); --fondo-segno: var(--surface); }
+  .icona { color: var(--icon); display: grid; --fondo-segno: var(--surface); }
   .field > .anchor { margin-bottom: calc(6px - var(--orlo)); }
   .field > :is(.round, .atwrap, .use, .reopen) { margin-bottom: calc(8px - var(--orlo)); }
   .field > textarea { align-self: center; }

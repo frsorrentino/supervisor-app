@@ -1,7 +1,8 @@
 // app-campo-stagioni-30-12: chi muove la scena del campo. Si sveglia col mouse, con la scrittura e con l'invio, poi rallenta e si ferma: da ferma non chiede più
 // fotogrammi e non disegna niente. Col movimento ridotto, la scheda nascosta o il campo fuori vista resta ferma. Arriva dopo la pagina, da stagioneCampo.ts.
 import { reducedMotion } from './motion'
-import { dettaglio, Ingrandimento, posto, stagioneDi, STAGIONI, vista, type Stagione } from './stagioni'
+import { gradi, Ingrandimento, stagioneDi, vista, type Posto, type Stagione } from './stagioni'
+import { righe, scoperte, sopra, type Riga } from './stagioniTesto'
 import { SCENE, type Mondo, type Scena, type Sguardo } from './stagioniScene'
 
 /** Sotto il campo e ai lati la scena ha lo spazio della barra (12 px); un campo più stretto di così resta com'è. */
@@ -10,48 +11,46 @@ const FUORI = 12, STRETTO = 200
 const PASSO = 1000 / 60 - 3
 const zoom = new Ingrandimento(devicePixelRatio || 1, innerWidth)
 
-export type Motore = { vuota(v: boolean): void; tasto(area: HTMLTextAreaElement): void; soffio(): void; smonta(): void }
+export type Motore = { rivedi(p: Posto, scelta: Stagione | null): void; tasto(area: HTMLTextAreaElement): void; soffio(): void; smonta(): void }
 
-/** La stagione di oggi; `cm.stagione` nel browser ne fissa una, per le prove. */
-function oggi(): Stagione { try { const s = localStorage.getItem('cm.stagione') as Stagione; if (STAGIONI.includes(s)) return s } catch { /* quella di oggi */ } return stagioneDi(new Date()) }
-
-export function monta(campo: HTMLElement, primaVuota: boolean): Motore {
+export function monta(campo: HTMLElement, primoPosto: Posto, primaScelta: Stagione | null): Motore {
   const tela = document.createElement('canvas'), g = tela.getContext('2d')!, st = tela.style, chiaro = () => document.documentElement.classList.contains('theme-day')
   tela.className = 'stagione'; tela.setAttribute('aria-hidden', 'true'); campo.prepend(tela)
-  let vuota = primaVuota, m: Mondo | null = null, scena: Scena | null = null, s: Sguardo = { x: 0, y: 0, w: 0, h: 0, k: 1, d: 0 }, nome: Stagione = 'inverno'
+  let luogo = primoPosto, scelta = primaScelta, m: Mondo | null = null, scena: Scena | null = null, testi: Riga[] = [], vecchi = true, letti = 0
+  const coperto = (x: number, y: number) => sopra(testi, x, y), oggi = () => scelta ?? stagioneDi(new Date())
+  let s: Sguardo = { x: 0, y: 0, w: 0, h: 0, k: 1, ...gradi(1), coperto }, nome: Stagione = 'inverno'
   let t = 0, forza = 0, fino = 0, prima = 0, giro = 0, topo = { x: 0, y: 0, o: 0 }, cambio: Animation | null = null, attesa: ReturnType<typeof setTimeout> | undefined, viva = true
 
-  // Quanto spazio c'è: sopra il campo la conversazione, o qualcosa da non coprire (pillole, allegati, citazioni).
   function misura(): Mondo | null {
     const w = campo.offsetWidth, F = campo.offsetHeight; if (w < STRETTO || !F) return null
-    const bar = campo.closest('.bar'), chat = campo.closest('.chat'), stage = chat?.querySelector(':scope > .stage'), c = campo.getBoundingClientRect(), b = stage?.getBoundingClientRect()
-    const p = posto({ vuota, sopra: b ? c.top - b.bottom : 99, libero: b ? b.height : 0, vicino: !!bar && campo !== bar.firstElementChild })
-    return { w, F, R: parseFloat(getComputedStyle(campo).borderTopLeftRadius) || 28, M: FUORI, T: p.alto, B: FUORI, intera: p.intera, giorno: chiaro() }
+    return { w, F, R: parseFloat(getComputedStyle(campo).borderTopLeftRadius) || 28, M: FUORI, T: luogo.alto, B: FUORI, intera: luogo.intera, basso: luogo.basso, giorno: chiaro() }
   }
   // La tela sta sopra la parte in vista, con i punti dello zoom di adesso; la sfumatura ai lati resta quella della scena intera.
   function inquadra() {
     if (!m) return
     const W = m.w + 2 * m.M, H = m.T + m.F + m.B, c = campo.getBoundingClientRect(), v = visualViewport, scala = v?.scale ?? 1, dpr = devicePixelRatio || 1
     const f = { x: v?.offsetLeft ?? 0, y: v?.offsetTop ?? 0, w: v?.width ?? innerWidth, h: v?.height ?? innerHeight, scala }
-    const q = vista({ x: c.left - m.M, y: c.top - m.T, w: W, h: H }, f, dpr); s = { ...q, x: q.x - m.M, y: q.y - m.T, d: dettaglio(zoom.di(dpr, innerWidth, scala)) }
+    const q = vista({ x: c.left - m.M, y: c.top - m.T, w: W, h: H }, f, dpr); s = { ...q, x: q.x - m.M, y: q.y - m.T, ...gradi(zoom.di(dpr, innerWidth, scala)), coperto }
     const pw = Math.ceil(q.w * q.k), ph = Math.ceil(q.h * q.k); if (tela.width !== pw || tela.height !== ph) { tela.width = pw; tela.height = ph }
     st.width = `${pw / q.k}px`; st.height = `${ph / q.k}px`; st.left = `calc(${s.x}px - var(--orlo))`; st.top = `calc(${s.y}px - var(--orlo))`
     const su = m.intera ? 60 : 5
     st.maskImage = `linear-gradient(#0000,#000 ${su}px,#000 calc(100% - ${m.B}px),#0000),linear-gradient(90deg,#0000,#000 ${m.M}px,#000 calc(100% - ${m.M}px),#0000)`
     st.maskSize = `${W}px ${H}px`; st.maskPosition = `${-q.x}px ${-q.y}px`
   }
+  /** Le righe di testo dietro cui passano neve e foglie: lì si attenuano. Torna vero se un testo è arrivato dove prima non c'era. */
+  function leggi(): boolean { vecchi = false; letti = performance.now(); const n = m?.intera && chat ? righe(chat, campo.getBoundingClientRect(), m.w + m.M, m.T) : [], nuove = scoperte(testi, n); testi = n; return nuove }
   function disegna() { if (!scena || !tela.width || !tela.height) return; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tela.width, tela.height); g.setTransform(s.k, 0, 0, s.k, -s.x * s.k, -s.y * s.k); scena.disegna(g, t, s) }
   function prepara() {
     m = misura(); nome = oggi(); scena = m && SCENE[nome](m); tela.hidden = !m; tela.dataset.stagione = nome; tela.dataset.forma = m?.intera ? 'intera' : 'bordo'
     if (!m || !scena) { ferma(); return }
-    inquadra(); disegna(); for (let i = 0; i < 90; i++) { t += 1 / 30; scena.passo(1 / 30, t) } disegna()
+    leggi(); inquadra(); disegna(); for (let i = 0; i < 90; i++) { t += 1 / 30; scena.passo(1 / 30, t) } disegna()
   }
-  const uguale = (a: Mondo | null, b: Mondo | null) => !!a && !!b && a.w === b.w && a.R === b.R && a.T === b.T && a.intera === b.intera && a.giorno === b.giorno
+  const uguale = (a: Mondo | null, b: Mondo | null) => !!a && !!b && a.w === b.w && a.R === b.R && a.T === b.T && a.intera === b.intera && a.basso === b.basso && a.giorno === b.giorno
   /** Rifà la scena se il posto è cambiato: con una dissolvenza se si vede, subito col movimento ridotto. L'altezza da sola si segue e basta. */
   function rivedi(dissolvi = true) {
     if (!viva) return
     const n = misura()
-    if (uguale(m, n) && nome === oggi()) { if (m!.F !== n!.F) m!.F = n!.F; inquadra(); disegna(); return }
+    if (uguale(m, n) && nome === oggi()) { if (m!.F !== n!.F) m!.F = n!.F; leggi(); inquadra(); disegna(); return }
     if (!dissolvi || !m || !n || reducedMotion() || document.hidden) { cambio?.cancel(); cambio = null; prepara(); return }
     if (cambio) return
     cambio = tela.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out', fill: 'forwards' })
@@ -63,7 +62,7 @@ export function monta(campo: HTMLElement, primaVuota: boolean): Motore {
     if (!scena) { giro = 0; return }
     if (ora - prima < PASSO) { giro = requestAnimationFrame(ciclo); return }
     const dt = Math.min(.033, Math.max(0, ora - prima) / 1000), corre = ora < fino; prima = ora
-    forza += ((corre ? 1 : 0) - forza) * Math.min(1, dt * (corre ? 6 : 1.7)); t += dt * forza; scena.passo(dt * forza, t); disegna()
+    forza += ((corre ? 1 : 0) - forza) * Math.min(1, dt * (corre ? 6 : 1.7)); t += dt * forza; if (vecchi && ora - letti > 200) leggi(); scena.passo(dt * forza, t); disegna()
     if (!corre && forza < .015) { ferma(); return }
     giro = requestAnimationFrame(ciclo)
   }
@@ -91,17 +90,22 @@ export function monta(campo: HTMLElement, primaVuota: boolean): Motore {
   const penna = document.createElement('canvas').getContext('2d')!
 
   let rifai: ReturnType<typeof setTimeout> | undefined
-  const ro = new ResizeObserver(() => { if (!m || campo.offsetWidth === m.w) { rivedi(); return } clearTimeout(rifai); rifai = setTimeout(() => rivedi(false), 100) })
-  const tema = new MutationObserver(() => { if (m && chiaro() !== m.giorno) rivedi(false) }), sopra = new MutationObserver(() => rivedi())
+  const tema = new MutationObserver(() => { if (m && chiaro() !== m.giorno) rivedi(false) }), chat = campo.closest<HTMLElement>('.chat'), lista = chat?.querySelector<HTMLElement>(':scope > .stage')
+  // La conversazione che scorre o che cresce sposta le righe. In moto si rileggono da sole; da ferma si ridisegna una volta, e solo se un testo è finito su un fiocco.
+  let calma: ReturnType<typeof setTimeout> | undefined
+  const mosse = () => { vecchi = true; if (!m?.intera || giro) return; clearTimeout(calma); calma = setTimeout(() => { if (viva && !giro && inScena() && leggi()) disegna() }, 120) }
+  const testo = new MutationObserver(mosse)
   prepara(); if (!reducedMotion()) tela.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.23,1,.32,1)' })
-  ro.observe(campo); tema.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-  // Pillole, allegati e citazioni che entrano o escono sopra il campo cambiano il posto della scena.
-  for (const el of [campo.parentElement, campo.closest('.chat')]) if (el) sopra.observe(el, { childList: true })
-  const stage = campo.closest('.chat')?.querySelector(':scope > .stage'); if (stage) ro.observe(stage)
+  tema.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  if (lista) { testo.observe(lista, { childList: true, subtree: true, characterData: true }); lista.addEventListener('scroll', mosse, { passive: true, capture: true }) }
   addEventListener('pointermove', mosso, { passive: true }); document.addEventListener('visibilitychange', nascosta); visualViewport?.addEventListener('resize', guarda); visualViewport?.addEventListener('scroll', guarda)
 
   return {
-    vuota(v) { if (v !== vuota) { vuota = v; rivedi() } },
+    rivedi(p, nuova) {
+      const largo = campo.offsetWidth; luogo = p; scelta = nuova
+      // Mentre la finestra si allarga la scena aspetta che si fermi, poi si rifà una volta.
+      if (m && largo !== m.w) { clearTimeout(rifai); rifai = setTimeout(() => rivedi(false), 100) } else rivedi()
+    },
     tasto(area) {
       if (!scena || !m || !inScena() || reducedMotion()) return
       const q = getComputedStyle(area); penna.font = q.font; penna.letterSpacing = q.letterSpacing
@@ -111,7 +115,7 @@ export function monta(campo: HTMLElement, primaVuota: boolean): Motore {
     },
     soffio() { if (scena && inScena() && !reducedMotion()) { scena.soffio(); sveglia(6) } },
     smonta() {
-      viva = false; ferma(); clearTimeout(attesa); clearTimeout(rifai); cancelAnimationFrame(ordine); cambio?.cancel(); ro.disconnect(); tema.disconnect(); sopra.disconnect()
+      viva = false; ferma(); clearTimeout(attesa); clearTimeout(rifai); cancelAnimationFrame(ordine); cambio?.cancel(); clearTimeout(calma); tema.disconnect(); testo.disconnect(); lista?.removeEventListener('scroll', mosse, { capture: true })
       removeEventListener('pointermove', mosso); document.removeEventListener('visibilitychange', nascosta); visualViewport?.removeEventListener('resize', guarda); visualViewport?.removeEventListener('scroll', guarda); tela.width = tela.height = 0; tela.remove()
     },
   }

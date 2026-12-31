@@ -555,7 +555,7 @@
     {#if onNewer}<button class="older" data-testid="chat-successivi" onclick={() => { atEnd = false; onNewer() }}>{t.loadNewer}</button>{/if}
     <!-- A chat già piena la rotella non c'è: una riga sottile dice da quanto la lettura aspetta il PC. -->
     <!-- Senza messaggi, esito, domanda e lavoro in corso una riga, invece di una pagina che sembra rotta (SessionSheet). -->
-    {#if vuota}<p class="emptychat" class:scena={stagioni.accese && stageH >= ALTO + 40}>{t.chatEmpty}</p>{/if}
+    {#if vuota}<p class="emptychat" class:scena={stagioni.accese && stageH + 62 >= ALTO + 40}>{t.chatEmpty}</p>{/if}
     {#if waitS != null}<p class="waitpc">{t.chatWaitingPc(waitS)}</p>{:else if updating && entries.length}<p class="waitpc">{t.chatUpdating}</p>{/if}
     {#if s.question}
       <QuestionCard q={s.question} source={s.name} onAnswer={(n) => onCmd('answer', String(n))} onChat={() => onCmd('answer', CHAT_ARG)} onAllowAll={() => onCmd('allow_all')} />
@@ -724,7 +724,11 @@
   .older { display: block; width: 100%; padding: 10px; color: var(--icon); font-size: 14px; font-weight: 500; border-radius: 12px; }
   .emptychat { text-align: center; color: var(--text2); font-size: 14px; padding: 32px 16px; }
   /* Sopra il campo c'è la scena della stagione (app-campo-stagioni-30-12): la riga sta sopra, se la chat è alta abbastanza da averla. */
-  .emptychat.scena { padding-bottom: 182px; }
+  .emptychat.scena { padding-bottom: 120px; }
+  /* app-stagioni-bozza-31-12: con la scena intera la conversazione sta davanti alla tela, e in fondo sfuma prima degli alberi. */
+  :global(.chat[data-scena=intera] > .stage), :global(.chat[data-scena=intera] > .stage ~ :not(.bar, .chgwrap, .qpick, .mjbar, dialog)) { position: relative; z-index: 1; }
+  :global(.chat[data-scena=intera]) .lines { padding-bottom: 28px; scroll-padding-bottom: 28px; mask-image: linear-gradient(to top, transparent, #000 24px); }
+  :global(.chat[data-scena=intera]) .toend button { bottom: 26px; }
   /* La master aperta, piatta e velata di celeste come la sua linguetta: la chat su un solo tono più scuro, testata e campo sul
      fondo della master, bolle e Prossimi un passo sopra (Celeste velato, Franz 06/10 21:23). */
   .chat.master { background: var(--master-low); }
