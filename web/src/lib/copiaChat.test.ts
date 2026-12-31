@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { copyHtml, copyText, type CopyBlock, type Run } from './copiaChat'
 
@@ -9,6 +10,11 @@ const h = (t: string): CopyBlock => ({ kind: 'h', runs: [r(t)] })
 const li = (t: string, depth = 0, mark = '•'): CopyBlock => ({ kind: 'li', depth, mark, runs: [r(t)] })
 
 describe('la copia dalla chat', () => {
+  it('gli stessi casi del telefono (CopiaChatTest.kt)', () => {
+    const cases = JSON.parse(readFileSync(new URL('../../../core/src/test/resources/copia-cases.json', import.meta.url), 'utf8')).text
+    expect(cases).toHaveLength(9)
+    for (const c of cases) expect(copyText(c.blocks), c.name).toBe(c.out)
+  })
   it("il pallino sta sulla riga della voce, senza righe vuote fra le voci né fra il titolo e l'elenco", () => {
     const b = [h('Che cosa è successo'), li('21:56: avvia il pagamento.'), li('21:57: la banca registra la rata.')]
     expect(copyText(b)).toBe('Che cosa è successo\n- 21:56: avvia il pagamento.\n- 21:57: la banca registra la rata.')

@@ -1,5 +1,6 @@
 package it.pixelbox.cmwatch.mobile.ui
 
+import android.content.ClipData
 import android.view.ActionMode
 import android.view.KeyEvent
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
@@ -10,6 +11,8 @@ import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMen
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -22,6 +25,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextLayoutResult
+import it.pixelbox.cmwatch.rules.CopiaChat
 import it.pixelbox.cmwatch.rules.SceltaTesto
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -114,8 +118,15 @@ internal val LocalQuoteDraft = staticCompositionLocalOf<QuoteDraft?> { null }
 
 /** I testi di un messaggio come stanno sullo schermo: dicono in quale punto cade una selezione. */
 internal class TextPlaces {
-    class Spot(val text: String) { var layout: TextLayoutResult? = null; var at: LayoutCoordinates? = null }
+    class Spot(val text: String, val role: CopiaChat.Role) { var layout: TextLayoutResult? = null; var at: LayoutCoordinates? = null }
     val spots = mutableListOf<Spot>()
+
+    /** Il testo da copiare o citare per la selezione `selected` (app-copia-elenchi-telefono-30-12): l'ordine è quello di Compose, dall'alto e da sinistra. */
+    fun copied(selected: String, root: LayoutCoordinates?): String {
+        if (root == null || !root.isAttached) return selected
+        val seen = spots.filter { it.at?.isAttached == true }.map { it to root.localPositionOf(it.at!!) }.sortedWith(compareBy({ it.second.y }, { it.second.x }))
+        return CopiaChat.copied(selected, seen.map { (s, _) -> CopiaChat.Spot(s.text, s.role) }) ?: selected
+    }
 
     /** L'indirizzo che la selezione `selected` tocca; `rect` è il suo riquadro rispetto a `root`. */
     fun url(selected: String, rect: Rect, root: LayoutCoordinates): String? {
@@ -131,11 +142,17 @@ internal class TextPlaces {
 /** I testi del messaggio attorno, per [TextPlaces]; null fuori da un messaggio. */
 internal val LocalTextPlaces = staticCompositionLocalOf<TextPlaces?> { null }
 
+/** Che cos'è il testo disegnato qui dentro, per la copia: un paragrafo se nessuno dice altro. */
+private val LocalTextRole = compositionLocalOf<CopiaChat.Role> { CopiaChat.Role.P }
+
+@Composable
+internal fun CopyAs(role: CopiaChat.Role, content: @Composable () -> Unit) = CompositionLocalProvider(LocalTextRole provides role, content = content)
+
 /** Il posto di `text` fra i testi del messaggio: il Modifier ne segue la posizione, `onLayout` prende la misura. */
 @Composable
-internal fun rememberTextSpot(text: String): TextPlaces.Spot? {
+internal fun rememberTextSpot(text: String, role: CopiaChat.Role = LocalTextRole.current): TextPlaces.Spot? {
     val places = LocalTextPlaces.current ?: return null
-    val spot = remember(text) { TextPlaces.Spot(text) }
+    val spot = remember(text, role) { TextPlaces.Spot(text, role) }
     DisposableEffect(places, spot) { places.spots += spot; onDispose { places.spots -= spot } }
     return spot
 }
@@ -146,8 +163,13 @@ internal fun Modifier.spot(s: TextPlaces.Spot?): Modifier = if (s == null) this 
 internal class SelectionClipboard(private val real: Clipboard) : Clipboard by real {
     private var take = false
     private var taken: String? = null
+    /** Come si scrive la selezione negli appunti; la mette [Quotable]. */
+    var rewrite: (String) -> String = { it }
     override suspend fun setClipEntry(clipEntry: ClipEntry?) {
-        if (take) taken = clipEntry?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() else real.setClipEntry(clipEntry)
+        val text = clipEntry?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        if (take) { taken = text; return }
+        val out = text?.let(rewrite)
+        real.setClipEntry(if (out == null || out == text) clipEntry else ClipEntry(ClipData.newPlainText(clipEntry.clipData.description.label, out)))
     }
 
     /**
@@ -189,7 +211,7 @@ internal class SelectionMenu(
             // app-copia-selezione-04-12: la copia si conferma con un avviso breve; da Android 13 lo dà il sistema.
             copy?.let { of(it, true) { if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(view.context, labels.copied, android.widget.Toast.LENGTH_SHORT).show() } },
             url?.let { u -> Entry(labels.open, true) { close(); onOpen(u) } },
-            selected?.let { t -> Entry(labels.quote, true) { close(); onQuote(t) } },
+            selected?.let { t -> Entry(labels.quote, true) { val q = clip.rewrite(t); close(); onQuote(q) } },
             Entry(labels.quoteAll, true) { close(); onQuoteAll() },
         ) + items.filter { it !== copy }.map { of(it, false) }
     }
@@ -251,13 +273,14 @@ internal fun Quotable(text: String, at: Long?, content: @Composable () -> Unit) 
     val places = remember { TextPlaces() }
     val labels = SelectionMenu.Labels(stringResource(R.string.link_open), stringResource(R.string.quote), stringResource(R.string.quote_all), stringResource(R.string.copied_word))
     val focus = LocalFocusManager.current
-    val menu = remember(view, clip, text, at, labels, focus) {
+    val menu = remember(view, clip, places, text, at, labels, focus) {
         // Senza il fuoco la selezione si toglie, come fa «Copia»: se resta, il menu ricompare da solo.
         lateinit var m: SelectionMenu
         m = SelectionMenu(view, clip, places, labels, { t -> focus.clearFocus(); draft.add(t, at, m.bottom) }, { focus.clearFocus(); draft.add(text, at, m.bottom) }, { u -> focus.clearFocus(); runCatching { uri.openUri(u) } })
         m
     }
     CompositionLocalProvider(LocalClipboard provides clip, LocalTextContextMenuToolbarProvider provides menu, LocalTextPlaces provides places) {
+        SideEffect { clip.rewrite = { places.copied(it, menu.root) } }
         Box(Modifier.onGloballyPositioned { menu.root = it }, propagateMinConstraints = true) { content() }
     }
 }

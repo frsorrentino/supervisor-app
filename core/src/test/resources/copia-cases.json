@@ -1,0 +1,327 @@
+{
+ "text": [
+  {
+   "name": "titolo e il suo elenco",
+   "blocks": [
+    {
+     "kind": "h",
+     "runs": [
+      {
+       "text": "Che cosa è successo"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "21:56: avvia il pagamento."
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "21:57: la banca registra la rata."
+      }
+     ]
+    }
+   ],
+   "out": "Che cosa è successo\n- 21:56: avvia il pagamento.\n- 21:57: la banca registra la rata."
+  },
+  {
+   "name": "numeri, sotto-elenchi e paragrafi",
+   "blocks": [
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": "Prima."
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": "Poi:"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "1.",
+     "runs": [
+      {
+       "text": "uno"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 1,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "dentro"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "2.",
+     "runs": [
+      {
+       "text": "due"
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": "Fine."
+      }
+     ]
+    }
+   ],
+   "out": "Prima.\n\nPoi:\n1. uno\n  - dentro\n2. due\n\nFine."
+  },
+  {
+   "name": "la prima voce sta a zero anche se era annidata",
+   "blocks": [
+    {
+     "kind": "li",
+     "depth": 2,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "a"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 3,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "b"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 1,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "c"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "d"
+      }
+     ]
+    }
+   ],
+   "out": "- a\n  - b\n- c\n- d"
+  },
+  {
+   "name": "una voce presa da metà non ha il segno",
+   "blocks": [
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": null,
+     "runs": [
+      {
+       "text": "il pagamento."
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "dopo"
+      }
+     ]
+    }
+   ],
+   "out": "il pagamento.\n- dopo"
+  },
+  {
+   "name": "una voce su due righe rientra",
+   "blocks": [
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "uno\nancora"
+      }
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "10.",
+     "runs": [
+      {
+       "text": "due"
+      }
+     ]
+    }
+   ],
+   "out": "- uno\n  ancora\n10. due"
+  },
+  {
+   "name": "il codice resta identico",
+   "blocks": [
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": "Ecco:"
+      }
+     ]
+    },
+    {
+     "kind": "code",
+     "text": "  if (a)\n\n    b()  "
+    },
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": "Fine."
+      }
+     ]
+    }
+   ],
+   "out": "Ecco:\n\n  if (a)\n\n    b()  \n\nFine."
+  },
+  {
+   "name": "la tabella ha le colonne separate da tab",
+   "blocks": [
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": "Ecco:"
+      }
+     ]
+    },
+    {
+     "kind": "table",
+     "head": true,
+     "rows": [
+      [
+       [
+        {
+         "text": "Nome"
+        }
+       ],
+       [
+        {
+         "text": "Ore"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "alfa"
+        }
+       ],
+       [
+        {
+         "text": "2"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "dopo"
+      }
+     ]
+    }
+   ],
+   "out": "Ecco:\n\nNome\tOre\nalfa\t2\n\n- dopo"
+  },
+  {
+   "name": "niente spazi in testa e in coda, gli a capo restano",
+   "blocks": [
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": "  uno \ndue "
+      }
+     ]
+    },
+    {
+     "kind": "p",
+     "runs": [
+      {
+       "text": " "
+      }
+     ]
+    }
+   ],
+   "out": "uno\ndue"
+  },
+  {
+   "name": "due messaggi restano staccati",
+   "blocks": [
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "uno"
+      }
+     ]
+    },
+    {
+     "kind": "gap"
+    },
+    {
+     "kind": "li",
+     "depth": 0,
+     "mark": "•",
+     "runs": [
+      {
+       "text": "due"
+      }
+     ]
+    }
+   ],
+   "out": "- uno\n\n- due"
+  }
+ ]
+}

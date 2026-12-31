@@ -3153,30 +3153,32 @@ private fun OptionButton(
  */
 @Composable
 private fun TableBlock(t: it.pixelbox.cmwatch.rules.MarkdownTable.Table) {
+    // Per la copia (CopiaChat): quale tabella è, e di ogni cella riga e colonna.
+    val id = remember { Any() }
     if (it.pixelbox.cmwatch.rules.MarkdownTable.compact(t)) Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            t.header.forEach { h -> LinkText(linked(h), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text2, modifier = Modifier.weight(1f)) }
+            t.header.forEachIndexed { k, h -> CopyAs(it.pixelbox.cmwatch.rules.CopiaChat.Role.Cell(id, 0, k)) { LinkText(linked(h), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text2, modifier = Modifier.weight(1f)) } }
         }
-        t.rows.forEach { r ->
+        t.rows.forEachIndexed { i, r ->
             HorizontalDivider(color = Cm.line)
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                r.forEach { c -> LinkText(linked(c), style = MaterialTheme.typography.bodyMedium, color = Cm.text, modifier = Modifier.weight(1f)) }
+                r.forEachIndexed { k, c -> CopyAs(it.pixelbox.cmwatch.rules.CopiaChat.Role.Cell(id, i + 1, k)) { LinkText(linked(c), style = MaterialTheme.typography.bodyMedium, color = Cm.text, modifier = Modifier.weight(1f)) } }
             }
         }
     } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        it.pixelbox.cmwatch.rules.MarkdownTable.cards(t).forEach { c ->
+        it.pixelbox.cmwatch.rules.MarkdownTable.cards(t).forEachIndexed { i, c ->
             Surface(color = Cm.surface, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    if (c.title.isNotBlank()) LinkText(linked(c.title), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text)
+                    if (c.title.isNotBlank()) CopyAs(it.pixelbox.cmwatch.rules.CopiaChat.Role.Cell(id, i + 1, 0, t.header)) { LinkText(linked(c.title), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = Cm.text) }
                     c.lines.forEach { line ->
                         val head = line.substringBefore(": ")
-                        LinkText(
+                        CopyAs(it.pixelbox.cmwatch.rules.CopiaChat.Role.Cell(id, i + 1, t.header.indexOf(head).coerceAtLeast(0), t.header)) { LinkText(
                             androidx.compose.ui.text.buildAnnotatedString {
                                 pushStyle(androidx.compose.ui.text.SpanStyle(color = Cm.text2)); append("$head: "); pop()
                                 append(linked(line.substringAfter(": ")))
                             },
                             style = MaterialTheme.typography.bodyMedium, color = Cm.text,
-                        )
+                        ) }
                     }
                 }
             }
@@ -3228,7 +3230,7 @@ private fun ChatParts(source: String, tone: androidx.compose.ui.graphics.Color =
                 is it.pixelbox.cmwatch.rules.ChatLabels.ForYou -> Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(V3.S3).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(androidx.compose.material.icons.Icons.Outlined.PanTool, null, tint = V3.Wait, modifier = Modifier.size(20.dp))
-                        Text(p.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = V3.Wait)
+                        Text(p.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = V3.Wait, modifier = Modifier.spot(rememberTextSpot(p.title, it.pixelbox.cmwatch.rules.CopiaChat.Role.H)))
                     }
                     RichText(p.body, tasks, Cm.text)
                 }
@@ -3275,9 +3277,9 @@ private fun RichText(text: String, tasks: TaskLinks, tone: androidx.compose.ui.g
                     val number = p.mark != "•"
                     Text(
                         p.mark, style = if (number) body.copy(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold) else body,
-                        color = if (number) V3.Tx2 else V3.Tx3, modifier = Modifier.width(22.dp),
+                        color = if (number) V3.Tx2 else V3.Tx3, modifier = Modifier.width(22.dp).spot(rememberTextSpot(p.mark, it.pixelbox.cmwatch.rules.CopiaChat.Role.Mark)),
                     )
-                    LinkText(linked(p.text, tasks), style = body, color = tone, modifier = Modifier.weight(1f))
+                    CopyAs(it.pixelbox.cmwatch.rules.CopiaChat.Role.Item(p.depth, p.mark)) { LinkText(linked(p.text, tasks), style = body, color = tone, modifier = Modifier.weight(1f)) }
                 }
                 is it.pixelbox.cmwatch.rules.Answer.Rich.Code -> CommandCard(p.text)
                 is it.pixelbox.cmwatch.rules.Answer.Rich.Quote -> QuoteCard(p.text, tasks)
@@ -3360,7 +3362,7 @@ private fun CommandCard(code: String) {
             Icon(Icons.Rounded.Terminal, null, tint = V3.Tx3, modifier = Modifier.size(18.dp))
             CopyPill { code }
         }
-        val spot = rememberTextSpot(code)
+        val spot = rememberTextSpot(code, it.pixelbox.cmwatch.rules.CopiaChat.Role.Code)
         Text(
             code, style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Mono, fontSize = 13.5.sp, lineHeight = 21.sp), color = V3.Tx, modifier = Modifier.fillMaxWidth().padding(end = 6.dp).spot(spot),
             onTextLayout = { r -> spot?.layout = r },
@@ -3664,10 +3666,10 @@ private fun DocBody(text: String, index: Boolean, tone: androidx.compose.ui.grap
         d.secs.forEachIndexed { i, sec ->
             Column(Modifier.fillMaxWidth().bringIntoViewRequester(reqs[i]), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (index && (i > 0 || d.lead.isNotEmpty())) { Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line)); Spacer(Modifier.height(2.dp)) }
-                LinkText(
+                CopyAs(it.pixelbox.cmwatch.rules.CopiaChat.Role.H) { LinkText(
                     linked(sec.title, tasks), color = Cm.text,
                     style = androidx.compose.ui.text.TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.Bold, fontSize = if (index) 19.sp else 16.5.sp, lineHeight = if (index) 24.sp else 22.sp),
-                )
+                ) }
                 if (sec.body.isNotEmpty()) ChatParts(sec.body, tone)
             }
         }
