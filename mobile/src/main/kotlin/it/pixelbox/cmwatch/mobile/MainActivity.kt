@@ -552,6 +552,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Fuori da Main, che è al limite dei 64 KB per metodo (app-riapre-chiusa-31-12): un `remember` mette il suo corpo dentro chi lo chiama.
+    /** La riga «Lavori» della home: gli attivi sono il numero accanto al nome; a destra solo le parti non zero (app-richiede-te-righe-02-11). */
+    private fun lavoriLineOf(
+        st: it.pixelbox.cmwatch.contract.State, events: List<it.pixelbox.cmwatch.contract.Event>,
+        donePages: Map<String, it.pixelbox.cmwatch.contract.DonePage>, zone: java.time.ZoneId, today: java.time.LocalDate,
+    ): String? {
+        val doneToday = it.pixelbox.cmwatch.rules.Lavori.doneToday(donePages, events, zone, today)
+        return listOfNotNull(st.night.queued.takeIf { n -> n > 0 }?.let { n -> getString(R.string.lavori_home_night, n) }, doneToday.takeIf { n -> n > 0 }?.let { n -> getString(R.string.lavori_home_today, n) })
+            .joinToString(" · ").ifEmpty { null }
+    }
+
+    /** Senza la lista unica: decisioni e prove che aspettano, per sessione viva. */
+    private fun sessTodoOf(
+        decisions: it.pixelbox.cmwatch.contract.DecisionsPage?, prove: it.pixelbox.cmwatch.contract.ProvePage?, live: Set<String>,
+        sessionOf: (it.pixelbox.cmwatch.contract.ProveItem) -> String?,
+    ): Map<String, Pair<Int, Int>> = buildMap {
+        val d = mutableMapOf<String, Int>(); val v = mutableMapOf<String, Int>()
+        decisions?.groups?.forEach { g -> g.items.forEach { i -> i.session?.takeIf { x -> x in live }?.let { x -> d[x] = (d[x] ?: 0) + 1 } } }
+        prove?.groups?.forEach { g -> g.prove.forEach { x -> sessionOf(x)?.takeIf { n -> n in live }?.let { n -> v[n] = (v[n] ?: 0) + 1 } } }
+        (d.keys + v.keys).forEach { n -> put(n, (d[n] ?: 0) to (v[n] ?: 0)) }
+    }
+
     /** L'app accoppiata, o in Demo: tre schede (restyling 30/09), scheda sessione, terminale, Lancia, impostazioni. */
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
     @Composable
@@ -600,6 +622,8 @@ class MainActivity : ComponentActivity() {
         val openState = rememberSaveable { mutableStateOf<String?>(null) }
         val route = remember { OpenRoute(openState, tabState, masterChatState) }
         var open by route
+        val visit = rememberVisit(snap)
+        val watched = visit.watched
         var terminal by rememberSaveable { mutableStateOf<String?>(null) }   // nome della sessione del terminale
         var screenId by rememberSaveable { mutableStateOf<String?>(null) }
         var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -645,7 +669,7 @@ class MainActivity : ComponentActivity() {
                     // Contratto 1.64 (e 1.176: un gruppo preferito vale come cartella madre): un comando per tocco; riuscito, si apre la sessione nata.
                     val id = runCatching { app.repo.command(CmdOp.PROJECT_NEW, null, parent, name, confirm = confirm.takeIf { c -> c }, prompt = first.ifBlank { null }) }.getOrNull()
                     val r = id?.let { i -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
-                    if (r?.ok == true) r.session?.let { n -> open = n }
+                    if (r?.ok == true) r.session?.let { n -> watched.touch(n); open = n }
                     r
                 },
             )
@@ -1541,7 +1565,7 @@ class MainActivity : ComponentActivity() {
         // (Franz, 08/10 18:06: «non voglio pagine che scompaiono»).
         val heldCols = remember { androidx.compose.runtime.mutableStateListOf<String>() }
         val shownCols = remember { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
-        val colsJustClosed = shownCols.value.filter { n -> n !in liveNames && n !in heldCols }
+        val colsJustClosed = shownCols.value.filter { n -> n !in liveNames && n !in heldCols && watched.has(n, null) }
         // Una riaperta torna una colonna come le altre.
         androidx.compose.runtime.SideEffect { heldCols.addAll(colsJustClosed); heldCols.removeAll { n -> n in liveNames } }
         // La master sta nella home: non diventa una colonna.
@@ -2174,12 +2198,7 @@ class MainActivity : ComponentActivity() {
             val gs = p.groups.map { g -> g.copy(prove = g.prove.filter { x -> keep(proveSession(x)) }) }.filter { g -> g.prove.isNotEmpty() }
             p.copy(groups = gs, n = gs.sumOf { g -> g.prove.size })
         } }
-        val sessTodo: Map<String, Pair<Int, Int>> = if (uItems != null) it.pixelbox.cmwatch.rules.Attese.perSession(uItems).filterKeys { n -> n in todoLive } else buildMap {
-            val d = mutableMapOf<String, Int>(); val v = mutableMapOf<String, Int>()
-            decHome?.groups?.forEach { g -> g.items.forEach { i -> i.session?.takeIf { x -> x in todoLive }?.let { x -> d[x] = (d[x] ?: 0) + 1 } } }
-            provePage?.groups?.forEach { g -> g.prove.forEach { x -> proveSession(x)?.takeIf { n -> n in todoLive }?.let { n -> v[n] = (v[n] ?: 0) + 1 } } }
-            (d.keys + v.keys).forEach { n -> put(n, (d[n] ?: 0) to (v[n] ?: 0)) }
-        }
+        val sessTodo: Map<String, Pair<Int, Int>> = if (uItems != null) it.pixelbox.cmwatch.rules.Attese.perSession(uItems).filterKeys { n -> n in todoLive } else sessTodoOf(decHome, provePage, todoLive, proveSession)
         val decNotNow: (String) -> Unit = { key -> decideCmd(CmdOp.DECISIONE, key, "not_now", 24, null, null) }
         val decDrop: (String, String) -> Unit = { key, reason -> decideCmd(CmdOp.DECISIONE, key, "drop", null, reason, null) }
         val sessionTodo: @Composable (String) -> Unit = { name ->
@@ -2526,13 +2545,7 @@ class MainActivity : ComponentActivity() {
         val lavoriZone = java.time.ZoneId.systemDefault()
         val lavoriToday = java.time.LocalDate.now(lavoriZone)
         val lavoriForYou = remember(stateShown, agenda, now) { stateShown?.takeIf { it.commitments != null || agenda != null }?.let { st -> it.pixelbox.cmwatch.rules.Lavori.forYou(st, agenda, now, lavoriToday) } }
-        val lavoriLine = remember(state, agenda, now, events, donePages) { state?.let { st ->
-            val ip = it.pixelbox.cmwatch.rules.Lavori.inProgress(st, agenda, now, lavoriZone, lavoriToday)
-            val doneToday = it.pixelbox.cmwatch.rules.Lavori.doneToday(donePages, events, lavoriZone, lavoriToday)
-            // Gli attivi sono il numero accanto al nome; a destra solo le parti non zero (app-richiede-te-righe-02-11).
-            listOfNotNull(st.night.queued.takeIf { n -> n > 0 }?.let { n -> getString(R.string.lavori_home_night, n) }, doneToday.takeIf { n -> n > 0 }?.let { n -> getString(R.string.lavori_home_today, n) })
-                .joinToString(" · ").ifEmpty { null }
-        } }
+        val lavoriLine = remember(state, agenda, now, events, donePages) { state?.let { st -> lavoriLineOf(st, events, donePages, lavoriZone, lavoriToday) } }
         val lavoriCount = remember(state, agenda, now) { state?.let { st -> it.pixelbox.cmwatch.rules.Lavori.inProgress(st, agenda, now, lavoriZone, lavoriToday).total.takeIf { n -> n > 0 } } }
         val lavoriSlot = remember(state, agenda, now) { state?.let { st -> it.pixelbox.cmwatch.rules.SlotInfo.lavori(it.pixelbox.cmwatch.rules.Lavori.inProgress(st, agenda, now, lavoriZone, lavoriToday)) } }
         // Il menu unico della sessione (app-menu-sessione-03-11): i numeri di Tocca a te dalle pagine già lette, dove porta ogni voce,
@@ -2950,7 +2963,7 @@ class MainActivity : ComponentActivity() {
         // Contratto 1.82: una conversazione chiusa aperta dalla Notte non è una sessione che si sta chiudendo: niente pannello.
         val splash = open?.takeIf { o -> o !in sidOf }?.let { o ->
             state?.let { st ->
-                CloseSplash.of(o, st.sessions, leaving, lastSeen[o], now, delivered = leaving?.cmd?.let { id -> results[id] != null } == true)
+                CloseSplash.of(o, st.sessions, leaving, lastSeen[o], now, delivered = leaving?.cmd?.let { id -> results[id] != null } == true, watched = watched.has(o, leaving))
             }
         }
         // Tornando alla home la pagina vola al contrario verso la card della sessione appena chiusa, in cima alle sessioni, che
@@ -2958,6 +2971,11 @@ class MainActivity : ComponentActivity() {
         var justClosed by remember { mutableStateOf<Pair<it.pixelbox.cmwatch.contract.Session, String>?>(null) }
         var justClosedMs by remember { mutableStateOf(JUST_CLOSED_MS) }
         LaunchedEffect(justClosed) { if (justClosed != null) { delay(justClosedMs); justClosed = null } }
+        EndedUnseen(visit, snap, open, leaving, skip = open in sidOf) { card ->
+            if (card != null) { justClosedMs = JUST_CLOSED_CARD_MS; justClosed = card }
+            if (leaving?.name == open) leaving = null
+            flyTarget = null; open = null; tab = StartRoute.Tab.OVERVIEW
+        }
         // Chiusa da una card della home, senza la sua pagina a schermo (Franz 24/10 13:20): la card dice «si sta chiudendo» e,
         // uscita la sessione, in cima resta la card «chiusa alle HH:MM» più a lungo, perché qui non c'è stato il pannello.
         // Rifiutata dal PC, card e pannello dicono perché finché non li togli (Franz, 04/11: il Chiudi dà sempre un esito).
@@ -3851,7 +3869,7 @@ class MainActivity : ComponentActivity() {
                     // Contratto 1.64: un comando per tocco, e il suo esito; riuscito, si apre la sessione nata.
                     val id = runCatching { app.repo.command(CmdOp.PROJECT_NEW, null, parent, name, confirm = confirm.takeIf { c -> c }, prompt = first.ifBlank { null }) }.getOrNull()
                     val r = id?.let { i -> kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(i) }[i] } }
-                    if (r?.ok == true) { launching = false; r.session?.let { n -> open = n } }
+                    if (r?.ok == true) { launching = false; r.session?.let { n -> watched.touch(n); open = n } }
                     r
                 }) else null) { project, first ->
                     launching = false

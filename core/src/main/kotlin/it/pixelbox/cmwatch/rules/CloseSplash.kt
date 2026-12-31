@@ -57,9 +57,10 @@ object CloseSplash {
      * La fase per la pagina di [name]; null = niente pannello. [lastSeen] è la sessione com'era l'ultima volta nello stato,
      * per l'ora di chiusura quando non c'è più; [delivered] dice se il PC ha risposto al comando di chiusura.
      * Chiusa per conto suo ma ancora nello stato resta una pagina con «Riapri» (03/10 19:57): il pannello arriva solo
-     * quando esce dallo stato.
+     * quando esce dallo stato. [watched]: chi guarda l'ha vista viva, o l'ha chiusa lui, in questa visita ([Watched]); se no «è chiusa»
+     * non si mostra (app-riapre-chiusa-31-12).
      */
-    fun of(name: String, sessions: List<Session>, leaving: Leaving?, lastSeen: Session?, now: Long, delivered: Boolean = false): Phase? {
+    fun of(name: String, sessions: List<Session>, leaving: Leaving?, lastSeen: Session?, now: Long, delivered: Boolean = false, watched: Boolean = true): Phase? {
         val s = sessions.firstOrNull { it.name == name }
         val mine = leaving?.name == name
         // Per una gone `since` è l'ultimo avvistamento, cioè quando si è chiusa; per una viva no: allora vale adesso.
@@ -70,8 +71,8 @@ object CloseSplash {
             return Phase.Closed(name, at, byMe, save, handoff = c?.handoff == true, file = c?.file, reason = c?.reason)
         }
         return when {
-            s == null -> done(lastSeen, mine)
-            s.state == SessionState.GONE -> if (mine) done(s, true) else null
+            s == null -> if (watched) done(lastSeen, mine) else null
+            s.state == SessionState.GONE -> if (mine && watched) done(s, true) else null
             // Il Chiudi dà sempre un esito (Franz, 04/11): rifiutata, il pannello dice perché finché non lo togli.
             mine && leaving!!.refused != null -> Phase.Refused(name, leaving.refused!!, leaving.armable)
             // Dal vivo 08/10 19:29: dopo /exit Claude Code può chiedere cosa fare dei lavori in background; il pannello non
@@ -84,6 +85,32 @@ object CloseSplash {
             else -> null
         }
     }
+
+    /**
+     * Le sessioni che chi guarda ha visto vive in questa visita (app-riapre-chiusa-31-12, Franz 31/12 18:20: riaperta dopo ore, si vedeva
+     * ancora la schermata di chiusura). Una visita va da quando l'app torna a schermo a quando non si vede più; contano solo gli stati
+     * ricevuti nel mezzo, perché alla riapertura la copia salvata dà ancora per viva una sessione chiusa da ore. Come Watched nella web.
+     */
+    class Watched {
+        private val names = mutableSetOf<String>()
+        private var from: Long? = null
+        fun start(now: Long) { from = now; names.clear() }
+        fun stop() { from = null; names.clear() }
+        /** È arrivato uno stato in questa visita: solo allora si sa che una sessione non c'è più. */
+        fun informed(receivedAt: Long?): Boolean = from?.let { f -> receivedAt != null && receivedAt >= f } == true
+        /** Le sessioni vive nello stato ricevuto a [receivedAt]. */
+        fun seen(alive: List<String>, receivedAt: Long?) { if (informed(receivedAt)) names += alive }
+        /** Appena nata da qui: lo stato non la conosce ancora. */
+        fun touch(name: String) { if (from != null) names += name }
+        fun has(name: String, leaving: Leaving?): Boolean = name in names || (leaving?.name == name && from?.let { f -> leaving.sentAt >= f } == true)
+    }
+
+    /**
+     * La sessione aperta è finita mentre non si guardava: si va dritti alla home. Una chiusa ancora nello stato ci va solo se era viva
+     * quando è stata aperta ([openedAlive]): dal menu «Chiuse» la si apre apposta per leggerla.
+     */
+    fun goesHome(s: Session?, informed: Boolean, watched: Boolean, openedAlive: Boolean): Boolean =
+        informed && !watched && (s == null || (s.state == SessionState.GONE && openedAlive))
 
     /**
      * Contratto 1.169 (issue #5 di supervisor, app-chiusura-esito-02-12): la chiusura chiesta da qui non è riuscita, e il pannello lo

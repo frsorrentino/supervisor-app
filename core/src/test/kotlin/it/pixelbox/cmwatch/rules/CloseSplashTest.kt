@@ -227,4 +227,42 @@ class CloseSplashTest {
             CloseSplash.Phase.Closed("atlas-shop", at = failedAt + 100, byMe = true, save = true),
             CloseSplash.of("atlas-shop", listOf(failed.copy(state = SessionState.GONE, since = failedAt + 100)), asked(failedAt - 60), null, failedAt + 110),
         )
+
+    // app-riapre-chiusa-31-12 (Franz 31/12 18:20: «dopo tempo riapro supervisor, questo si apre con la schermata della sessione che si sta chiudendo, nonostante si sia
+    // già chiusa da tempo»): la schermata di chiusura è per chi ha appena chiuso e sta guardando. Gli stessi casi di closeSplash.test.ts.
+    @Test fun withoutHavingSeenItAliveInThisVisitThereIsNoClosedPanel() {
+        assertNull(CloseSplash.of("kb", emptyList(), null, null, now = 5_000, watched = false))
+        assertNull(CloseSplash.of("kb", emptyList(), null, s("kb", SessionState.GONE, 900), now = 5_000, watched = false))
+        assertNull(CloseSplash.of("kb", listOf(s("kb", SessionState.GONE, 900)), sent, null, now = 5_000, delivered = true, watched = false))
+        // Vista viva, o chiusa da qui, resta com'era.
+        assertEquals(CloseSplash.Phase.Closed("kb", at = 5_000, byMe = false), CloseSplash.of("kb", emptyList(), null, null, now = 5_000, watched = true))
+        assertEquals(true, CloseSplash.of("kb", listOf(s("kb", SessionState.IDLE)), sent, null, now = 1_002, watched = false) is CloseSplash.Phase.Closing)
+    }
+
+    @Test fun onlyWhatArrivesWhileLookingCounts() {
+        val w = CloseSplash.Watched()
+        w.seen(listOf("kb"), 100); assertEquals(false, w.has("kb", null)) // app non a schermo
+        w.start(200); w.seen(listOf("kb"), 150); assertEquals(false, w.has("kb", null)) // la copia salvata dello stato, di prima
+        assertEquals(false, w.informed(150)); assertEquals(true, w.informed(200)); assertEquals(false, w.informed(null))
+        w.seen(listOf("kb"), 200); assertEquals(true, w.has("kb", null))
+        w.seen(emptyList(), 230); assertEquals(true, w.has("kb", null)) // uscita adesso: la schermata serve
+        w.stop(); w.start(900); assertEquals(false, w.has("kb", null)) // tornati dopo: no
+        w.touch("kb"); assertEquals(true, w.has("kb", null)) // appena nata da qui, non ancora nello stato
+    }
+
+    @Test fun aCloseAskedInThisVisitCountsOneFromBeforeDoesNot() {
+        val w = CloseSplash.Watched().apply { start(900) }
+        assertEquals(true, w.has("kb", sent.copy(sentAt = 950)))
+        assertEquals(false, w.has("kb", sent.copy(sentAt = 850)))
+        assertEquals(false, w.has("blog", sent.copy(sentAt = 950)))
+    }
+
+    @Test fun itGoesHomeWhenItEndedWhileNobodyWasLooking() {
+        assertEquals(true, CloseSplash.goesHome(null, informed = true, watched = false, openedAlive = false))
+        assertEquals(false, CloseSplash.goesHome(null, informed = false, watched = false, openedAlive = true)) // lo stato fresco non è ancora arrivato
+        assertEquals(false, CloseSplash.goesHome(null, informed = true, watched = true, openedAlive = true)) // c'è la schermata di chiusura
+        assertEquals(true, CloseSplash.goesHome(s("kb", SessionState.GONE), informed = true, watched = false, openedAlive = true))
+        assertEquals(false, CloseSplash.goesHome(s("kb", SessionState.GONE), informed = true, watched = false, openedAlive = false)) // aperta dal menu «Chiuse»
+        assertEquals(false, CloseSplash.goesHome(s("kb", SessionState.IDLE), informed = true, watched = false, openedAlive = true))
+    }
 }

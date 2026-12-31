@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { Session, SessionState } from './contract'
-import { cap, closeRefusals, closeSplash, deadlineToKeep, FORCE_S, ghostSession, SLOW_S, type Leaving } from './closeSplash'
+import { cap, closeRefusals, closeSplash, deadlineToKeep, FORCE_S, ghostSession, goesHome, SLOW_S, Watched, type Leaving } from './closeSplash'
 
 // Gli stessi casi di CloseSplashTest.kt.
 const s = (n: string, state: SessionState, since = 100): Session => ({ id: n, name: n, account: 'personale', project: n, state, since })
@@ -160,4 +160,42 @@ describe('close failed', () => {
   // Chiusa a mano dopo il motivo: il pannello dice che è chiusa.
   it('closed by hand after the failure is closed', () =>
     expect(closeSplash('atlas-shop', [{ ...failed, state: 'gone', since: at + 100 }], asked(at - 60), null, at + 110)).toMatchObject({ kind: 'closed', at: at + 100, byMe: true, save: true }))
+})
+
+// app-riapre-chiusa-31-12 (Franz 31/12 18:20: «dopo tempo riapro supervisor, questo si apre con la schermata della sessione che si sta chiudendo, nonostante si sia già
+// chiusa da tempo»): la schermata di chiusura è per chi ha appena chiuso e sta guardando. Gli stessi casi di CloseSplashTest.kt.
+describe('la schermata di chiusura è per chi guarda', () => {
+  it('senza averla vista viva in questa visita non compare', () => {
+    expect(closeSplash('kb', [], null, null, 5_000, false)).toBeNull()
+    expect(closeSplash('kb', [], null, s('kb', 'gone', 900), 5_000, false)).toBeNull()
+    expect(closeSplash('kb', [s('kb', 'gone', 900)], sent(true), null, 5_000, false)).toBeNull()
+    // Vista viva, o chiusa da qui, resta com'era.
+    expect(closeSplash('kb', [], null, null, 5_000, true)).toMatchObject({ kind: 'closed', at: 5_000 })
+    expect(closeSplash('kb', [s('kb', 'idle')], sent(true), null, 1_002, false)).toMatchObject({ kind: 'closing' })
+  })
+  it('conta solo quello che è arrivato mentre si guarda', () => {
+    const w = new Watched()
+    w.seen(['kb'], 100); expect(w.has('kb', null)).toBe(false) // pagina non a schermo
+    w.start(200); w.seen(['kb'], 150); expect(w.has('kb', null)).toBe(false) // stato di prima, tenuto da parte
+    w.seen(['kb'], 200); expect(w.has('kb', null)).toBe(true)
+    w.seen([], 230); expect(w.has('kb', null)).toBe(true) // uscita adesso: la schermata serve
+    w.stop(); w.start(900); expect(w.has('kb', null)).toBe(false) // tornati dopo: no
+  })
+  it('una chiusura chiesta in questa visita conta, una di prima no', () => {
+    const w = new Watched(); w.start(900)
+    expect(w.has('kb', { ...sent(), sentAt: 950 })).toBe(true); expect(w.has('kb', { ...sent(), sentAt: 850 })).toBe(false); expect(w.has('blog', { ...sent(), sentAt: 950 })).toBe(false)
+  })
+  it('il computer sospeso con la pagina davanti è un’assenza', () => {
+    const w = new Watched(); w.start(100); w.seen(['kb'], 100)
+    w.tick(101); w.tick(110); expect(w.has('kb', null)).toBe(true)
+    w.tick(4_000); expect(w.has('kb', null)).toBe(false); w.seen(['kb'], 4_001); expect(w.has('kb', null)).toBe(true)
+  })
+  it('si va alla home se è finita mentre non si guardava, mai prima di saperlo e mai da una chiusa aperta apposta', () => {
+    expect(goesHome(null, true, false, false)).toBe(true)
+    expect(goesHome(null, false, false, true)).toBe(false) // lo stato fresco non è ancora arrivato
+    expect(goesHome(null, true, true, true)).toBe(false) // c'è la schermata di chiusura
+    expect(goesHome(s('kb', 'gone'), true, false, true)).toBe(true)
+    expect(goesHome(s('kb', 'gone'), true, false, false)).toBe(false) // aperta dal menu «Chiuse»
+    expect(goesHome(s('kb', 'idle'), true, false, true)).toBe(false)
+  })
 })

@@ -8,6 +8,7 @@
 //   intanto il PC non lavora per nessuno. Le azioni non aspettano mai;
 // - conta i comandi per op, per misurare (in demo e in sviluppo `globalThis.__cmStats`).
 import type { Cmd, CmdResult } from './contract'
+import type { Corsia } from './corsia'
 import type { Transport } from './transport'
 
 /** Il comando senza ciò che cambia a ogni invio: due comandi con la stessa chiave chiedono la stessa cosa. */
@@ -32,6 +33,8 @@ export class LightTransport implements Transport {
   readonly stats: Stats = { since: Date.now(), total: 0, byOp: {}, unchanged: 0 }
   /** Le azioni in volo (non le letture): una ricarica per la versione nuova aspetta che finiscano (app-web-versione-nuova-11-11). */
   writing = 0
+  /** Il turno delle letture lente della home (corsia.ts); senza, partono tutte subito. */
+  corsia: Corsia | null = null
   private last = new Map<string, CmdResult & { etag: string }>()
   private flying = new Map<string, Promise<CmdResult>>()
   constructor(private inner: Transport, private page: Page = browserPage) {
@@ -67,8 +70,9 @@ export class LightTransport implements Transport {
   private async fetch(cmd: Cmd, key = readKey(cmd)): Promise<CmdResult> {
     this.stats.total++
     this.stats.byOp[cmd.op] = (this.stats.byOp[cmd.op] ?? 0) + 1
+    const esci = await this.corsia?.entra(cmd.op)
     const had = this.last.get(key)
-    const r = await this.inner.send(had ? { ...cmd, etag: had.etag } : cmd)
+    const r = await this.inner.send(had ? { ...cmd, etag: had.etag } : cmd).finally(esci)
     if (r.unchanged && had) { this.stats.unchanged++; this.last.delete(key); this.last.set(key, had); return { ...had, id: r.id, at: r.at || had.at } }
     if (r.ok && r.etag) {
       this.last.delete(key); this.last.set(key, r as CmdResult & { etag: string })

@@ -176,8 +176,9 @@
   import { build as overviewOf } from './lib/overview'
   import ReadingPill from './lib/ReadingPill.svelte'
   import CloseSplash from './lib/CloseSplash.svelte'
-  import { closeRefusals, closeSplash, deadlineToKeep, ghostSession, type Leaving } from './lib/closeSplash'
-  import { askedSession, askedWait } from './lib/sessionLinks'
+  import { closeRefusals, closeSplash, deadlineToKeep, ghostSession, goesHome, Watched, type Leaving } from './lib/closeSplash'
+  import { Corsia } from './lib/corsia'
+  import { askedSession, askedWait, withoutSession } from './lib/sessionLinks'
   import { afterAnswer, backTo } from './lib/tiAspetta'
   import MonitorView from './lib/MonitorView.svelte'
   import ProvaView from './lib/ProvaView.svelte'
@@ -219,7 +220,9 @@
   let slowTick = $state(0)
   // Letture leggere (app-letture-leggere-11-11): etag su ogni lettura e il conto dei comandi.
   if (access || rt) keepWorks()
-  const tr: Transport | null = ((raw) => raw ? new LightTransport(raw) : null)(access ? new LocalTransport(access.base, access.token) : rt ?? demo)
+  // app-chat-prima-31-12: le letture della home aspettano la prima chat e non occupano mai tutte le connessioni (lib/corsia.ts).
+  const corsia = new Corsia()
+  const tr: Transport | null = ((raw) => raw ? Object.assign(new LightTransport(raw), { corsia }) : null)(access ? new LocalTransport(access.base, access.token) : rt ?? demo)
   if (tr && (demo || import.meta.env.DEV)) (globalThis as { __cmStats?: unknown }).__cmStats = (tr as LightTransport).stats
   if (tr) setInterval(() => slowTick++, 300_000)
   // La versione nuova (app-web-versione-nuova-11-11): al ritorno in primo piano e ogni 30 minuti, anche nascosta; si ricarica da sola
@@ -332,8 +335,14 @@
     } catch { /* al prossimo stato */ }
   }
 
+  // app-riapre-chiusa-31-12: quali sessioni si sono viste vive in questa visita (closeSplash.Watched).
+  const watched = new Watched()
+  const looking = () => { if (document.hidden) watched.stop(); else watched.start(nowS()) }
+  looking(); document.addEventListener('visibilitychange', looking)
+  setInterval(() => watched.tick(nowS()), 1_000)
   if (tr) {
     tr.subscribe(s => {
+      watched.seen(s.sessions.filter(x => x.state !== 'gone').map(x => x.name), nowS())
       // Il primo stato (app-avvio-senza-salto-04-11): le colonne dello scheletro si riempiono, e una colonna salvata che non c'è
       // più esce con la coreografia della home.
       // (Se lo stato arriva già durante l'avvio, prima che la pagina sia pronta, entra e basta.)
@@ -794,6 +803,8 @@
     }
   })
   const wide = $derived(isWide(width) && !panel)
+  // app-chat-prima-31-12: nel pannello la home non si vede, e le sue letture partono solo se si apre una pagina.
+  const homeReads = $derived(!panel || !!page)
   // `?s=nome` (notifiche e Telegram, Franz 21/10 19:04) o `#nome` apre quella sessione (link diretto, e i provini).
   const linked = askedSession(location.search, location.hash)
   // Contratto 1.130: `#/attesa/<id>` apre la scheda «Ti aspetta», dal link nel testo della master o di una sessione e da fuori.
@@ -816,7 +827,7 @@
     const r = await run(newCmd('conti_azione', null, mese, undefined, undefined, { project, device: 'web' }))
     return r ? { ok: r.ok, text: r.text } : null
   }
-  $effect(() => { if (st.ops?.includes('conti') && !contiAsked) { contiAsked = true; void loadConti(null, null) } })
+  $effect(() => { if (homeReads && st.ops?.includes('conti') && !contiAsked) { contiAsked = true; void loadConti(null, null) } })
   // app-favicon-siti-18-11 (contratto 1.153): una lettura `favicon` per impronta, poi la copia nel browser; un'impronta nuova è
   // un'icona nuova. Una lettura fallita si riprova al cambio di stato dopo.
   const faviconAsked = new Set<string>()
@@ -857,7 +868,7 @@
   $effect(() => {
     void monitorsSig; void slowTick
     const sum = untrack(() => st.monitors), can = untrack(() => st.ops?.includes('monitors'))
-    if (demo || !can) return
+    if (demo || !can || !homeReads) return
     if (!sum?.n) { untrack(() => { monitors = null }); return }
     const mine = ++monitorsRead
     void readMonitorsPatiently(null, decodeMonitors, () => mine === monitorsRead).then(page => { if (page) monitors = page.items })
@@ -1083,11 +1094,12 @@
   $effect(() => { const next = { ...untrack(() => lastSeen) }; for (const x of st.sessions) next[x.name] = x; lastSeen = next })
   const ghost = (n: string): Session => ghostSession(n, lastSeen)
   const session = $derived(st.sessions.find(s => s.name === open) ?? (open && open !== MASTER ? ghost(open) : null))
-  const splashOf = (n: string, column = false) => {
+  // `always`: per le card della home, che dicono «chiusa alle» anche se nel frattempo non si guardava.
+  const splashOf = (n: string, column = false, always = false) => {
     // In colonna una gone non resta: conta come chiusa.
     const ss = column ? st.sessions.filter(x => x.state !== 'gone') : st.sessions
     const g = st.sessions.find(x => x.name === n && x.state === 'gone')
-    return closeSplash(n, ss, leaving, g ?? lastSeen[n] ?? null, now)
+    return closeSplash(n, ss, leaving, g ?? lastSeen[n] ?? null, now, always || watched.has(n, leaving))
   }
   // Tornando alla home la pagina vola al contrario verso la card della sessione appena chiusa, in cima alle sessioni, che resta
   // un attimo e poi si richiude (Franz, 08/10 18:59): le due hanno lo stesso view-transition-name.
@@ -1108,12 +1120,27 @@
       open = null
     })
   }
+  // app-riapre-chiusa-31-12: finita mentre non si guardava, o già chiusa quando la pagina si apre, si va dritti alla home, e l'indirizzo non la nomina più.
+  let openedAlive: string | null = linked
+  $effect.pre(() => {
+    const o = open
+    if (!ready || panel) return
+    if (!o) { openedAlive = null; return }
+    const x = st.sessions.find(y => y.name === o) ?? null
+    if (x && x.state !== 'gone') { openedAlive = o; return }
+    if (goesHome(x, true, untrack(() => watched.has(o, leaving)), openedAlive === o)) untrack(() => smooth(() => { if (x) showClosed(x, x.since, 6_000); if (leaving?.name === o) leaving = null; open = null }))
+  })
+  function forgetLink() {
+    if (!ready || panel || !linked || open === linked || heldCols.includes(linked) || st.sessions.some(x => x.name === linked && x.state !== 'gone')) return
+    if (askedSession(location.search, location.hash) === linked) history.replaceState(history.state, '', withoutSession(location.pathname, location.search, location.hash))
+  }
+  $effect(() => forgetLink())
   // Chiusa da una card della home, senza la sua pagina a schermo (Franz 24/10 13:20): la card dice «si sta chiudendo» e,
   // uscita la sessione, in cima resta la card «chiusa alle HH:MM» più a lungo, perché qui non c'è stato il pannello.
   $effect(() => {
     const l = leaving
     if (!l || open === l.name || (wide && cols.includes(l.name))) return
-    const ph = splashOf(l.name)
+    const ph = splashOf(l.name, false, true)
     if (ph?.kind !== 'closed') return
     const x = st.sessions.find(y => y.name === l.name) ?? untrack(() => lastSeen[l.name])
     untrack(() => smooth(() => { if (x) showClosed(x, ph.at, 6_000); leaving = null }))
@@ -1218,7 +1245,7 @@
   $effect.pre(() => {
     const l = live
     untrack(() => {
-      const next = [...heldCols.filter(n => !l.includes(n)), ...shownCols.filter(n => !l.includes(n) && !heldCols.includes(n))]
+      const next = [...heldCols.filter(n => !l.includes(n)), ...shownCols.filter(n => !l.includes(n) && !heldCols.includes(n) && watched.has(n, leaving))]
       if (next.length !== heldCols.length || next.some((n, i) => n !== heldCols[i])) heldCols = next
     })
   })
@@ -1444,7 +1471,7 @@
   // una volta, per i conteggi. Il giorno aperto si ricorda nel browser.
   let nightSeen = $state<string | null>((() => { try { return localStorage.getItem('night-opened') } catch { return null } })())
   const nightBoxShown = $derived(showHomeNight(st.night?.report, nightSeen))
-  $effect(() => { if (nightBoxShown && !night.report && !night.loading && !night.error) untrack(() => loadNight()) })
+  $effect(() => { if (homeReads && nightBoxShown && !night.report && !night.loading && !night.error) untrack(() => loadNight()) })
   $effect(() => {
     const d = st.night?.report?.date
     if (page === 'night' && d && d !== nightSeen) { nightSeen = d; try { localStorage.setItem('night-opened', d) } catch { /* solo per questa visita */ } }
@@ -1468,7 +1495,7 @@
   async function loadAgenda(by: By = 'auto') { if (tr) await agendaReader.read(by) }
   $effect(() => { if (!canAgenda) agendaReader.reset() })
   const recapDate = $derived(st.recap.date)
-  $effect(() => { void recapDate; void slowTick; if (canAgenda) untrack(() => loadAgenda()) })
+  $effect(() => { void recapDate; void slowTick; if (canAgenda && homeReads) untrack(() => loadAgenda()) })
   $effect(() => { if (page === 'lavori' && canAgenda) untrack(() => loadAgenda('user')) })
   // Contratto 1.77: il blocco Fatto dall'op `done`, una pagina per giorno. Oggi appena il relay offre l'op (la riga di home conta
   // «fatto oggi» da lì, come il blocco) e di nuovo a ogni cambio di pagina; un giorno prima al tocco.
@@ -1478,7 +1505,7 @@
     if (!tr) return
     try { const r = await tr.send(newCmd('done', null, date)); if (r.ok) { const pg = JSON.parse(r.text) as DonePage; donePages = { ...donePages, [pg.date]: pg } } } catch { /* resta quello che c'è */ }
   }
-  $effect(() => { if (canDone) { page; untrack(() => loadDone(null)) } })
+  $effect(() => { if (canDone && homeReads) { page; untrack(() => loadDone(null)) } })
   // Le Azioni sulle schede (piano del 09/10). «Parlane con la master»: la scheda citata nel campo della master, sotto quello
   // che c'era già, e la sua conversazione aperta. Le scritture (Fatto, Rimanda, Rimuovi, Passa) con l'op del contratto 1.47.
   const canWrite = $derived(!!st.ops?.includes('agenda_set'))
@@ -1577,7 +1604,7 @@
     say(t.nightAgendaAdded(ok))
   }
   setContext('agendaNight', { get can() { return canNight }, get rows() { return nightCards(agenda.page, todayIso()) }, queue: queueNight })
-  $effect(() => { if (canNight && canAgenda && !agenda.page && !agenda.loading) untrack(() => loadAgenda()) })
+  $effect(() => { if (homeReads && canNight && canAgenda && !agenda.page && !agenda.loading) untrack(() => loadAgenda()) })
   // Contratto 1.100: all'abbinamento la prima raccolta si apre da sola, una volta per browser; mai nella demo.
   $effect(() => {
     const s = st.prima_raccolta
@@ -1765,7 +1792,8 @@
   addEventListener('popstate', () => {
     // Chiusa la scheda aperta da un link, il passo indietro torna sull'indirizzo `#/attesa/…`: lo si toglie prima che hashchange
     // la riapra (app-ti-aspetta-lista-chiusa-08-11).
-    if (skipPop) { skipPop = false; if ((!waitId && askedWait(location.hash)) || (!monitorId && monitorOf(location.hash)) || (provaId == null && provaOf(location.hash) != null)) history.replaceState(history.state, '', location.pathname + location.search); return }
+    // Lo stesso per una sessione chiusa: il passo indietro torna sull'indirizzo che la nomina (app-riapre-chiusa-31-12).
+    if (skipPop) { skipPop = false; forgetLink(); if ((!waitId && askedWait(location.hash)) || (!monitorId && monitorOf(location.hash)) || (provaId == null && provaOf(location.hash) != null)) history.replaceState(history.state, '', location.pathname + location.search); return }
     // Un indirizzo nuovo `#/attesa/…` o `#/monitor/…` (scritto o aperto da fuori) è un passo avanti, non Indietro: lo apre hashchange.
     if (history.state?.cm == null && (askedWait(location.hash) || monitorOf(location.hash) || provaOf(location.hash) != null)) return
     pushed = Math.max(0, pushed - 1)
@@ -2158,7 +2186,8 @@
   if (tr) { setInterval(bgTick, 1_000); document.addEventListener('visibilitychange', bgTick) }
   $effect(() => {
     void st.ts; void readTick
-    const names = [...new Set([MASTER, ...slots])]
+    // La chat che si guarda per prima: si leggono una alla volta, e prima della master le altre aspettavano la sua (app-chat-prima-31-12).
+    const names = [...new Set([...slots, MASTER])]
     untrack(() => {
       // Una chat appena aperta si legge subito, senza aspettare la cadenza della volta prima.
       for (const n of names) if (n && !shownBefore.has(n)) { reads.delete(n); delete fresh[n]; tailed.delete(n) }
@@ -2185,6 +2214,10 @@
       }
     })
   })
+  // app-chat-prima-31-12: la corsia delle letture della home si apre quando la prima chat a schermo si legge, o se non ce n'è una; dopo cinque secondi comunque.
+  const chatDue = $derived(page || !ready ? [] : (panel ? [panel] : wide ? cols : open ? [open] : []).filter(n => st.sessions.some(x => x.name === n && x.state !== 'gone')))
+  $effect(() => { corsia.pagina = !!page; if (ready && (!chatDue.length || chatDue.some(n => transcripts[n] !== undefined || tried[n]))) corsia.apri() })
+  $effect(() => { if (ready) { const h = setTimeout(() => corsia.apri(), 5_000); return () => clearTimeout(h) } })
   // La ricerca (1.27) e la cronologia di oggi per i dettagli della prima colonna (1.29).
   async function search(q: string) {
     const r = await run(newCmd('search', null, q))
@@ -2207,7 +2240,7 @@
   let kpiPage = $state<TimelinePage | null>(null)
   let kpiAsked = 0
   $effect(() => {
-    if (!tr || !st.ops?.includes('timeline')) return
+    if (!tr || !homeReads || !st.ops?.includes('timeline')) return
     void st.ts
     const at = nowS()
     if (at - kpiAsked < 300) return
@@ -2220,7 +2253,7 @@
   let kpiDataAsked = 0
   $effect(() => {
     // Anche la demo risponde (app-demo-sempre-allineata-03-11): i riquadri che vivono dell'op non restano vuoti.
-    if (!tr || !st.ops?.includes('kpi')) return
+    if (!tr || !homeReads || !st.ops?.includes('kpi')) return
     void st.ts
     const at = nowS()
     if (at - kpiDataAsked < 300) return
@@ -2234,6 +2267,7 @@
   // Senza l'op (relay vecchio, altro trasporto) i run letti prima non restano a schermo (minore M11 del 15/12).
   $effect(() => {
     if (!tr || !st.ops?.includes('fd_runs')) { untrack(() => { fdRuns = null; fdRunsAsked = 0 }); return }
+    if (!homeReads) return
     void st.ts
     const at = nowS()
     if (at - fdRunsAsked < 300) return

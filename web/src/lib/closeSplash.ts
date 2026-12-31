@@ -38,8 +38,9 @@ export type Phase =
 /**
  * La fase per la pagina di `name`; null = niente pannello. `lastSeen` è la sessione com'era l'ultima volta nello stato.
  * Chiusa per conto suo ma ancora nello stato resta una pagina con «Riapri» (03/10 19:57): il pannello arriva quando esce.
+ * `watched`: chi guarda l'ha vista viva, o l'ha chiusa lui, in questa visita (`Watched`); se no «è chiusa» non si mostra (app-riapre-chiusa-31-12).
  */
-export function closeSplash(name: string, sessions: Session[], leaving: Leaving | null, lastSeen: Session | null, now: number): Phase | null {
+export function closeSplash(name: string, sessions: Session[], leaving: Leaving | null, lastSeen: Session | null, now: number, watched = true): Phase | null {
   const s = sessions.find(x => x.name === name)
   const mine = leaving?.name === name
   // Per una gone `since` è l'ultimo avvistamento, cioè quando si è chiusa; per una viva no: allora vale adesso.
@@ -50,8 +51,8 @@ export function closeSplash(name: string, sessions: Session[], leaving: Leaving 
     const c = x?.state === 'gone' ? x.closed : null
     return { kind: 'closed', name, at, byMe, save, handoff: !!c?.handoff, file: c?.file ?? null, reason: c?.reason ?? null }
   }
-  if (!s) return done(lastSeen, mine)
-  if (s.state === 'gone') return mine ? done(s, true) : null
+  if (!s) return watched ? done(lastSeen, mine) : null
+  if (s.state === 'gone') return mine && watched ? done(s, true) : null
   // Il Chiudi dà sempre un esito (Franz, 04/11): rifiutata, il pannello dice perché finché non lo togli.
   if (mine && leaving!.refused) return { kind: 'refused', name, why: leaving!.refused, armable: !!leaving!.armable }
   // Dal vivo 08/10 19:29: dopo /exit Claude Code può chiedere cosa fare dei lavori in background; il pannello non copre la
@@ -67,6 +68,30 @@ export function closeSplash(name: string, sessions: Session[], leaving: Leaving 
   }
   return null
 }
+
+/** Oltre questi secondi senza un battito della pagina il computer era sospeso: vale come non aver guardato. */
+const ASLEEP_S = 10
+/**
+ * Le sessioni che chi guarda ha visto vive in questa visita (app-riapre-chiusa-31-12, Franz 31/12 18:20: riaperta dopo ore, la pagina mostrava ancora la schermata di chiusura).
+ * Una visita comincia quando la pagina torna a schermo e finisce quando non si vede più: contano solo gli stati arrivati nel mezzo. Come CloseSplash.Watched in Kotlin.
+ */
+export class Watched {
+  private names = new Set<string>()
+  private from: number | null = null
+  private beat = 0
+  start(now: number) { this.from = this.beat = now; this.names.clear() }
+  stop() { this.from = null; this.names.clear() }
+  tick(now: number) { if (this.from != null && now - this.beat > ASLEEP_S) this.start(now); this.beat = now }
+  /** Le sessioni vive in uno stato arrivato a `at`. */
+  seen(alive: string[], at: number) { if (this.from != null && at >= this.from) for (const n of alive) this.names.add(n) }
+  has(name: string, leaving: Leaving | null): boolean { return this.names.has(name) || (leaving?.name === name && this.from != null && leaving.sentAt >= this.from) }
+}
+/**
+ * La sessione aperta è finita mentre non si guardava: si va dritti alla home. `informed`: è arrivato uno stato in questa visita. Una chiusa ancora nello stato ci va solo se
+ * era viva quando è stata aperta (`openedAlive`): dal menu «Chiuse» la si apre apposta per leggerla.
+ */
+export const goesHome = (s: Session | null, informed: boolean, watched: boolean, openedAlive: boolean): boolean =>
+  informed && !watched && (!s || (s.state === 'gone' && openedAlive))
 
 /**
  * Contratto 1.169 (issue #5 di supervisor, app-chiusura-esito-02-12): la chiusura chiesta da qui non è riuscita, e il pannello lo dice

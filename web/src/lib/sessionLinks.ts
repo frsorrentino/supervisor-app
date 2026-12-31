@@ -86,6 +86,12 @@ export function askedSession(search: string, hash: string): string | null {
   return h.trim() || null
 }
 
+/** L'indirizzo senza la sessione che nomina (app-riapre-chiusa-31-12): `?s=` e `#nome` via, il resto resta. */
+export function withoutSession(path: string, search: string, hash: string): string {
+  const q = new URLSearchParams(search); q.delete('s')
+  return path + (q.size ? `?${q}` : '') + (hash.startsWith('#/') ? hash : '')
+}
+
 /**
  * I link delle richieste nei testi della chat (app-scheda-scelta-12-11, Franz 12/11 15:10: «in chat, al posto del link, una scheda
  * compatta»): `…/#/attesa/<id>`, col sito o senza, e i link con testo che ci portano escono dal testo; gli id restano in `ids`,

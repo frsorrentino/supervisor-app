@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { decodeState } from './contract'
-import { askedSession, sessionOf, stripSessionLinks } from './sessionLinks'
+import { askedSession, sessionOf, withoutSession, stripSessionLinks } from './sessionLinks'
 
 // Gli stessi casi di SessionLinksTest in Kotlin: i link delle sessioni diventano il tasto «Apri in supervisor».
 const st = decodeState(readFileSync(new URL('../../../contract/state-1-question.json', import.meta.url), 'utf8'))
@@ -60,5 +60,15 @@ describe('link di sessione', () => {
     // 23/10: niente chiesto è null, non '': con '' la home locale apriva una pagina vuota (chiave doppia nella striscia).
     expect(askedSession('', '')).toBeNull()
     expect(askedSession('?s=%20', '#')).toBeNull()
+  })
+})
+
+// app-riapre-chiusa-31-12: finché l'indirizzo nomina una sessione chiusa, ogni riapertura la richiede.
+describe('withoutSession', () => {
+  it('toglie la sessione e tiene il resto', () => {
+    expect(withoutSession('/', '?s=blog&lang=it', '')).toBe('/?lang=it')
+    expect(withoutSession('/', '?s=blog', '')).toBe('/')
+    expect(withoutSession('/', '?lang=it', '#blog')).toBe('/?lang=it')
+    expect(withoutSession('/', '?s=blog', '#/attesa/w0123456789')).toBe('/#/attesa/w0123456789')
   })
 })
