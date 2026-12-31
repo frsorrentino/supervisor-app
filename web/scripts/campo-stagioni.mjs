@@ -34,7 +34,7 @@ const forma = () => ev(`${TELA}?.dataset.forma ?? 'niente'`)
 const campo = async () => JSON.parse(await ev(`JSON.stringify((r => ({ x: r.x, y: r.y, w: r.width, h: r.height }))(document.querySelector('form.field').getBoundingClientRect()))`))
 const topo = (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
 const striscia = async c => { for (let i = 0; i < 14; i++) { await topo(c.x + c.w * (.2 + i * .04), c.y - 12 + (i % 3) * 5); await sleep(24) } }
-const fermo = async () => { for (let i = 0; i < 40; i++) if (await conta(400) === 0) return (i + 1) * 400; return 0 }
+const fermo = async () => { for (let i = 0; i < 90; i++) if (await conta(400) === 0) return (i + 1) * 400; return 0 }
 
 // Il contrasto peggiore dietro una scritta: i punti della tela sopra il fondo della pagina, sotto ogni segno del campo.
 const CONTRASTO = `JSON.stringify((() => {
@@ -43,7 +43,7 @@ const CONTRASTO = `JSON.stringify((() => {
   let fondo = [0, 0, 0]; for (let e = f; e; e = e.parentElement) { const b = num(getComputedStyle(e).backgroundColor); if (b.length === 3 || b[3] === 1) { fondo = b.slice(0, 3); break } }
   const a = f.querySelector('textarea'), A = a.getBoundingClientRect(), cs = getComputedStyle(a), pen = document.createElement('canvas').getContext('2d'); pen.font = cs.font; pen.letterSpacing = cs.letterSpacing
   const sx = A.x + parseFloat(cs.paddingLeft), scritta = pen.measureText(a.placeholder).width, alto = parseFloat(cs.fontSize)
-  const zone = [['segnaposto', getComputedStyle(a, '::placeholder').color, sx, A.y + A.height / 2 - alto / 2, scritta, alto], ['testo', cs.color, sx, A.y + A.height / 2 - alto / 2, A.right - sx, alto]]
+  const zone = [['segnaposto', getComputedStyle(a, '::placeholder').color, sx, A.y + A.height / 2 - alto / 2, scritta, alto], ...(a.value ? [['testo', cs.color, sx, A.y + A.height / 2 - alto / 2, Math.min(A.right - sx, pen.measureText(a.value).width), alto]] : [])]
   for (const b of f.querySelectorAll('button')) { const r = b.getBoundingClientRect(), v = b.querySelector('svg')?.getBoundingClientRect(); if (v?.width && getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)') zone.push([b.getAttribute('aria-label') ?? 'tasto', getComputedStyle(b).color, v.x, v.y, v.width, v.height]) }
   return zone.map(([nome, col, x, y, w, h]) => {
     const d = g.getImageData(Math.round((x - T.x) * k), Math.round((y - T.y) * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))).data, l = lum(num(col).slice(0, 3)), v = []
@@ -59,7 +59,11 @@ for (const tema of ['night', 'day']) for (const st of STAGIONI) {
   vuota(true); await apri(st, tema); console.log(`\n${st}, ${tema === 'night' ? 'notte' : 'giorno'}`)
   dice(await forma() === 'intera', 'a chat vuota la scena è intera', await forma())
   for (const [n, c, prima] of JSON.parse(await ev(CONTRASTO))) dice(c >= Math.min(4.5, prima) || (n !== 'segnaposto' && n !== 'testo' && c >= 3), `si legge «${n}»`, `${c} a 1, senza scena ${prima}`)
+  // Le parole scritte: il materiale del campo si ritira da dove sono, quindi si misura con una riga vera, dalla prima all'ultima lettera.
+  await ev(`document.querySelector('form.field textarea').focus(); 1`); await send('Input.insertText', { text: 'Domani alle sette apro io, tu porta il lievito madre e le ceste' }); await sleep(600)
+  { const [n, c, prima] = JSON.parse(await ev(CONTRASTO)).find(z => z[0] === 'testo'); dice(c >= 4.5, `si legge «${n}»`, `${c} a 1, senza scena ${prima}`) }
   if (tema === 'day') continue
+  await ev(`(a => { a.value = ''; a.dispatchEvent(new Event('input', { bubbles: true })) })(document.querySelector('form.field textarea')); 1`); await fermo()
   const c = await campo()
   dice(await conta(1500) === 0, 'a riposo non disegna')
   await striscia(c); const m = await conta(1000); dice(m > 5, 'col mouse si muove', `${m} disegni al secondo`)

@@ -14,13 +14,16 @@ export const tela = (W: number, H: number, z: number, f: (g: G) => void) => {
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(W * z)); c.height = Math.max(1, Math.ceil(H * z))
   const g = c.getContext('2d')!; g.scale(z, z); f(g); return c
 }
-/** Una figura piccola ripetuta molte volte: si disegna una volta per risoluzione (3, 6 o 12 punti per pixel) e si copia, così ingrandita resta nitida. */
+/**
+ * Una figura piccola ripetuta molte volte: si disegna una volta per risoluzione (3, 6 o 12 punti per pixel) e si copia, così ingrandita resta nitida.
+ * Le copie hanno grandezze diverse e possono stare a cavallo di due risoluzioni: si tengono le ultime due, se no ogni copia rifarebbe il disegno.
+ */
 export const figura = (W: number, H: number, f: (g: G, d: number) => void) => {
-  let c: HTMLCanvasElement | null = null, chiave = ''
+  const pronte = new Map<number, { c: HTMLCanvasElement; q: number }>()
   return { W, H, di(k: number, d = 0) {
-    const z = k <= 3 ? 3 : k <= 6 ? 6 : 12, q = Math.round(d * 4) / 4, n = `${z} ${q}`
-    if (n !== chiave || !c) { c = tela(W, H, z, g => f(g, q)); chiave = n }
-    return c
+    const z = k <= 3 ? 3 : k <= 6 ? 6 : 12, q = Math.round(d * 4) / 4; let p = pronte.get(z)
+    if (!p || p.q !== q) { p = { c: tela(W, H, z, g => f(g, q)), q }; pronte.delete(z); pronte.set(z, p); if (pronte.size > 2) pronte.delete(pronte.keys().next().value!) }
+    return p.c
   } }
 }
 export const alone = (g: G, x: number, y: number, r: number, c: string, a: number) => {

@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gradi, Ingrandimento, leggiScelta, posto, prossima, salvaScelta, stagioneDi, SUOLO, vista } from './stagioni'
 import { FORME, semina } from './stagioniCristalli'
-import { caso } from './stagioniPenna'
+import { Velo, zitto } from './stagioniMaterie'
+import { caso, figura } from './stagioniPenna'
+import type { Sguardo } from './stagioniScene'
 
 const giorno = (m: number, g = 15) => stagioneDi(new Date(2026, m - 1, g))
 
@@ -108,7 +110,40 @@ describe('app-stagioni-bozza-31-12: i cristalli', () => {
 describe('il codice delle scene arriva dopo la pagina', () => {
   it('nessun file dell\'app lo importa in modo diretto', () => {
     for (const f of ['lib/Composer.svelte', 'lib/Chat.svelte', 'lib/Settings.svelte', 'lib/stagioni.ts', 'lib/stagioneCampo.ts', 'App.svelte'])
-      expect(readFileSync(join(__dirname, '..', f), 'utf8'), f).not.toMatch(/^\s*import (?!type)[^\n]*stagioni(Motore|Scene|Cristalli|Dettagli|Penna|Testo)/m)
+      expect(readFileSync(join(__dirname, '..', f), 'utf8'), f).not.toMatch(/^\s*import (?!type)[^\n]*stagioni(Motore|Scene|Materie|Cristalli|Dettagli|Penna|Testo)/m)
     expect(readFileSync(join(__dirname, 'stagioneCampo.ts'), 'utf8')).toMatch(/import\('\.\/stagioniMotore'\)/)
+  })
+})
+
+describe('una figura che si ripete', () => {
+  // app-materiali-stagioni-31-12: a 3× le foglie piccole chiedevano 3 punti per pixel e le grandi 6; con una sola risoluzione tenuta ogni foglia rifaceva il disegno.
+  it('non si ridisegna quando le sue copie stanno a cavallo di due risoluzioni', () => {
+    const g = { scale() {} }, prima = (globalThis as { document?: unknown }).document
+    ;(globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => g }) }
+    try {
+      let volte = 0; const f = figura(24, 24, () => { volte++ }); for (let i = 0; i < 20; i++) { f.di(2.4); f.di(3.6) }
+      expect(volte).toBe(2); expect(f.di(2.4).width).toBe(72); expect(f.di(3.6).width).toBe(144)
+      f.di(2.4, 1); f.di(3.6, 1); f.di(3.6, 1); expect(volte).toBe(4)
+    } finally { (globalThis as { document?: unknown }).document = prima }
+  })
+})
+
+describe('il materiale sotto le parole e i tasti', () => {
+  const v = { parole: { x0: 60, x1: 200 }, tasti: { sx: 50, dx: 640 } } as unknown as Sguardo
+  it('si ritira lì, e in mezzo resta libero', () => {
+    expect(zitto(v, 60)).toBe(1); expect(zitto(v, 200)).toBe(1); expect(zitto(v, 420)).toBe(0); expect(zitto(v, 660)).toBeGreaterThan(.95)
+  })
+  it('segue le parole mentre si scrive', () => { expect(zitto({ ...v, parole: { x0: 60, x1: 480 } }, 420)).toBe(1) })
+})
+
+describe('il velo: quanto è appannato il ghiaccio, quanto è bagnata la terra', () => {
+  it('il mouse spanna un cerchio, e il ghiaccio si riappanna da solo', () => {
+    const q = new Velo(700, 1); q.segna(350, 28, 56, 21, 0, .7); const pulito = q.di(350, 28, 56); expect(pulito).toBeLessThan(.5); expect(q.di(420, 28, 56)).toBe(1)
+    for (let i = 0; i < 300; i++) q.appanna(1 / 30, () => 1); expect(q.di(350, 28, 56)).toBeGreaterThan(.9)
+  })
+  it('l\'acqua scende e si asciuga', () => {
+    const q = new Velo(700, 0); q.segna(350, 8, 56, 10, 1, 1); const su = q.di(350, 8, 56), giu = q.di(350, 40, 56); expect(giu).toBe(0)
+    for (let i = 0; i < 90; i++) q.scende(1 / 30); expect(q.di(350, 40, 56)).toBeGreaterThan(0); expect(q.di(350, 8, 56)).toBeLessThan(su)
+    for (let i = 0; i < 3000; i++) q.scende(1 / 30); expect(Math.max(...q.a)).toBeLessThan(.01)
   })
 })

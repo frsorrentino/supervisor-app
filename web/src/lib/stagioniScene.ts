@@ -2,9 +2,10 @@
 // sinistra del campo: y negativa è sopra il bordo. Ogni scena ha due forme: intera, e solo bordo dove la conversazione è bassa. `cose`, `materia` e `segni` sono
 // quanto si vedono i dettagli delle tre grandezze (stagioni.ts): a zero non si disegnano affatto. `coperto` dice dove c'è un testo davanti: lì quello che vola si
 // attenua (app-stagioni-bozza-31-12). Si carica dopo la pagina, da stagioniMotore.ts.
-import { SUOLO, type Gradi, type Stagione, type Vista } from './stagioni'
+import { type Gradi, type Stagione, type Vista } from './stagioni'
 import { cristallo, FORME, semina } from './stagioniCristalli'
 import * as Q from './stagioniDettagli'
+import { ghiaccio, sottobosco, terra, type Materia } from './stagioniMaterie'
 import { alone, AMBRA, caso, cerchio, dosso, figura, forma, lim, linea, liscio, punto, scelto, tela, tra, verticale, type G } from './stagioniPenna'
 
 /** Il posto della scena: larghezza del campo, raggio degli angoli e spazio ai lati, sopra e sotto. `F`, l'altezza del campo, cambia mentre si scrive. */
@@ -12,7 +13,9 @@ export type Mondo = { w: number; F: number; R: number; M: number; T: number; B: 
   /** In chat avviata: alberi e fiori stanno nei `SUOLO` px sopra il campo. */
   basso: boolean }
 /** La parte in vista, nelle coordinate del campo, i punti per pixel, quanto si vedono i dettagli e quanto un punto sta sotto un testo. */
-export type Sguardo = Vista & Gradi & { coperto: (x: number, y: number) => number }
+export type Sguardo = Vista & Gradi & { coperto: (x: number, y: number) => number
+  /** Dove cominciano e finiscono le parole del campo, e dove i tasti: lì il materiale si ritira. */
+  parole: { x0: number; x1: number }; tasti: { sx: number; dx: number } }
 /** Quello che vola dietro a un testo resta un velo. */
 const velo = (v: Sguardo, x: number, y: number) => 1 - .88 * v.coperto(x, y)
 /** Un oggetto col suo punto d'appoggio e la sua grandezza. */
@@ -23,6 +26,8 @@ export type Scena = {
   tocca(x: number, y: number, vx: number, vy: number): void
   tasto(x: number): void
   soffio(): void
+  /** Per quanti secondi si muove ancora dopo il mouse: la brina ci mette più della neve. */
+  dopo?: number; piante?: { x: number; h: number }[]
 }
 /** Il profilo del campo: quanto scende il bordo negli angoli, e quanto la scena si assottiglia lì. */
 const profilo = (m: Mondo) => {
@@ -324,6 +329,7 @@ function primavera(m: Mondo): Scena {
     g.restore()
   }
   return {
+    piante: piante.map(p => ({ x: p.x, h: p.h })),
     passo(dt, t) {
       fronte += dt * 640
       for (let i = 0; i < n; i++) { const x = i * 6, q = (Math.sin(t * 1.15 - x * .011) + .5 * Math.sin(t * 2.4 - x * .029)) * .085; V[i] = lim(V[i] + ((q - P[i]) * 40 - V[i] * 3 + ((P[i - 1] ?? P[i]) + (P[i + 1] ?? P[i]) - 2 * P[i]) * 70 + 90 * dosso(x, fronte, 55)) * dt, -11, 11) }
@@ -458,7 +464,8 @@ function estate(m: Mondo): Scena {
 }
 
 function autunno(m: Mondo): Scena {
-  const { w, R, M, T, B, intera, giorno } = m, { bordo, coda, dentro } = profilo(m), r = caso(21), e = lim(w / 736, .66, 1.1), c0 = Math.min(1, T / 24)
+  const inAria = (g: G, f: () => void) => { if (giorno) { f(); return } g.save(); g.beginPath(); g.rect(-60, -400, m.w + 120, 400); g.clip(); f(); g.restore() }
+  const { w, R, M, T, B, intera, giorno } = m, { bordo, coda } = profilo(m), r = caso(21), e = lim(w / 736, .66, 1.1), c0 = Math.min(1, T / 24)
   const ACERO = new Path2D('m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z')
   let raffica = 0, att = 0
   const forme: ((g: G) => void)[] = [
@@ -535,7 +542,7 @@ function autunno(m: Mondo): Scena {
     },
     disegna(g, t, v) {
       const F = m.F, luce = giorno ? .5 : 1
-      if (intera) { alone(g, lanterna, -14, 150, AMBRA, .26 * luce); alone(g, w * .72, -20, 190, '150,70,40', .16 * luce); dentro(g, () => { alone(g, lanterna, 2, 150, AMBRA, .2 * luce); alone(g, w * .72, 0, 200, '190,80,40', .16 * luce) }) }
+      if (intera) inAria(g, () => { alone(g, lanterna, -14, 150, AMBRA, .26 * luce); alone(g, w * .72, -20, 190, '150,70,40', .16 * luce) })      // la terra ha la sua luce (sottobosco)
       const metti = (da: number, a: number) => {
         for (let i = da; i < a; i++) { const f = foglie[i]; if (f.x < v.x - 20 || f.x > v.x + v.w + 20) continue; const s = carte[f.s][f.c][i < scure && !f.su ? 1 : 0].di(v.k * f.d / 24, v.materia); g.save(); g.globalAlpha = f.su && intera ? liscio(-T, -T + 60, f.y) * (1 - liscio(F - 14, F + B, f.y)) * velo(v, f.x, f.y) : 1; g.translate(f.x, f.y); g.rotate(f.a); g.scale(f.g, 1); g.drawImage(s, -f.d / 2, -f.d / 2, f.d, f.d); g.restore() }
       }
@@ -548,7 +555,7 @@ function autunno(m: Mondo): Scena {
       // La volpe dorme fra le foglie: quelle davanti la coprono in parte.
       if (intera && v.cose > 0) { g.save(); g.globalAlpha = v.cose; posa(g, w * .53, bordo(w * .53) + .3, 1.05 * e, () => Q.volpe(g, t, v)); g.restore() }
       metti(scure, N); if (v.cose > 0) dettagli(g, t, v)
-      if (intera && !giorno) { g.globalCompositeOperation = 'lighter'; alone(g, lanterna, -10, 95, '255,150,50', .2); g.globalCompositeOperation = 'source-over' }
+      if (intera && !giorno) inAria(g, () => { g.globalCompositeOperation = 'lighter'; alone(g, lanterna, -10, 95, '255,150,50', .2) })
     },
     tocca(x, y, vx, vy) { if (Math.abs(vx) + Math.abs(vy) < 30) return; const l = intera ? 27 : 18; for (const f of foglie) { const d = Math.hypot(f.x - x, f.y - y); if (d < l) { const p = 1 - d / l; alza(f); f.vx += (vx * .34 + tra(r, -30, 30)) * p; f.vy += (vy * .2 - tra(r, 20, 95)) * p * (intera ? 1 : .6); f.w = tra(r, -7, 7) } } },
     tasto(x) { let n = 0; for (let i = N - 1; i > 0 && n < 7; i--) { const f = foglie[i]; if (!f.su && Math.abs(f.x - x) < 14) { alza(f); f.vy = -tra(r, 60, 150) * (intera ? 1 : .5); f.vx = tra(r, -35, 35); f.w = tra(r, -6, 6); n++ } } },
@@ -582,4 +589,20 @@ vec3 G=mix(vec3(.72,.89,.91),vec3(.9,.96,.965),smoothstep(-6.,f*.7,y))+vec3(1.)*
   }
 })()
 
-export const SCENE: Record<Stagione, (m: Mondo) => Scena> = { inverno, primavera, estate, autunno }
+/** La scena col suo materiale: prima quello che riempie il campo, poi neve, prato o foglie sul bordo. */
+const riempi = (s: Scena, x: Materia): Scena => {
+  let v: Sguardo | null = null
+  return {
+    dopo: x.dopo,
+    passo(dt, t) { x.passo(dt, t, v); s.passo(dt, t) },
+    disegna(g, t, q) { v = q; x.sotto(g, t, q); s.disegna(g, t, q); x.sopra(g, t, q) },
+    tocca(a, b, vx, vy) { x.tocca(a, b, vx, vy); s.tocca(a, b, vx, vy) },
+    tasto(a) { x.tasto(a); s.tasto(a) },
+    soffio() { x.soffio(); s.soffio() },
+  }
+}
+export const SCENE: Record<Stagione, (m: Mondo) => Scena> = {
+  inverno: m => m.intera && !m.giorno ? riempi(inverno(m), ghiaccio(m)) : inverno(m), estate,
+  primavera: m => { const s = primavera(m); return m.intera && !m.giorno ? riempi(s, terra(m, s.piante!)) : s },
+  autunno: m => m.intera && !m.giorno ? riempi(autunno(m), sottobosco(m)) : autunno(m),
+}

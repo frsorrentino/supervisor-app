@@ -18,19 +18,28 @@ export function monta(campo: HTMLElement, primoPosto: Posto, primaScelta: Stagio
   tela.className = 'stagione'; tela.setAttribute('aria-hidden', 'true'); campo.prepend(tela)
   let luogo = primoPosto, scelta = primaScelta, m: Mondo | null = null, scena: Scena | null = null, testi: Riga[] = [], vecchi = true, letti = 0
   const coperto = (x: number, y: number) => sopra(testi, x, y), oggi = () => scelta ?? stagioneDi(new Date())
-  let s: Sguardo = { x: 0, y: 0, w: 0, h: 0, k: 1, ...gradi(1), coperto }, nome: Stagione = 'inverno'
+  const area = campo.querySelector('textarea'), penna = document.createElement('canvas').getContext('2d')!
+  let parole = { x0: 0, x1: 0 }, tasti = { sx: 0, dx: 1e4 }
+  let s: Sguardo = { x: 0, y: 0, w: 0, h: 0, k: 1, ...gradi(1), coperto, parole, tasti }, nome: Stagione = 'inverno'
   let t = 0, forza = 0, fino = 0, prima = 0, giro = 0, topo = { x: 0, y: 0, o: 0 }, cambio: Animation | null = null, attesa: ReturnType<typeof setTimeout> | undefined, viva = true
 
   function misura(): Mondo | null {
     const w = campo.offsetWidth, F = campo.offsetHeight; if (w < STRETTO || !F) return null
     return { w, F, R: parseFloat(getComputedStyle(campo).borderTopLeftRadius) || 28, M: FUORI, T: luogo.alto, B: FUORI, intera: luogo.intera, basso: luogo.basso, giorno: chiaro() }
   }
+  /** Dove arrivano le parole, scritte o segnaposto, e dove stanno i tasti. */
+  function scritto() {
+    if (!area) return
+    const q = getComputedStyle(area), c = campo.getBoundingClientRect(), a = area.getBoundingClientRect(), z = c.width / campo.offsetWidth || 1, sx = parseFloat(q.paddingLeft), dentro = area.clientWidth - sx - parseFloat(q.paddingRight)
+    penna.font = q.font; penna.letterSpacing = q.letterSpacing; const l = Math.max(...(area.value || area.placeholder).split('\n').map(r => penna.measureText(r).width)), x0 = (a.left - c.left) / z + sx
+    parole = { x0, x1: x0 + Math.min(dentro, l) }; tasti = { sx: (a.left - c.left) / z - 4, dx: (a.right - c.left) / z + 4 }; s.parole = parole; s.tasti = tasti
+  }
   // La tela sta sopra la parte in vista, con i punti dello zoom di adesso; la sfumatura ai lati resta quella della scena intera.
   function inquadra() {
     if (!m) return
     const W = m.w + 2 * m.M, H = m.T + m.F + m.B, c = campo.getBoundingClientRect(), v = visualViewport, scala = v?.scale ?? 1, dpr = devicePixelRatio || 1
     const f = { x: v?.offsetLeft ?? 0, y: v?.offsetTop ?? 0, w: v?.width ?? innerWidth, h: v?.height ?? innerHeight, scala }
-    const q = vista({ x: c.left - m.M, y: c.top - m.T, w: W, h: H }, f, dpr); s = { ...q, x: q.x - m.M, y: q.y - m.T, ...gradi(zoom.di(dpr, innerWidth, scala)), coperto }
+    const q = vista({ x: c.left - m.M, y: c.top - m.T, w: W, h: H }, f, dpr); s = { ...q, x: q.x - m.M, y: q.y - m.T, ...gradi(zoom.di(dpr, innerWidth, scala)), coperto, parole, tasti }
     const pw = Math.ceil(q.w * q.k), ph = Math.ceil(q.h * q.k); if (tela.width !== pw || tela.height !== ph) { tela.width = pw; tela.height = ph }
     st.width = `${pw / q.k}px`; st.height = `${ph / q.k}px`; st.left = `calc(${s.x}px - var(--orlo))`; st.top = `calc(${s.y}px - var(--orlo))`
     const su = m.intera ? 60 : 5
@@ -43,14 +52,14 @@ export function monta(campo: HTMLElement, primoPosto: Posto, primaScelta: Stagio
   function prepara() {
     m = misura(); nome = oggi(); scena = m && SCENE[nome](m); tela.hidden = !m; tela.dataset.stagione = nome; tela.dataset.forma = m?.intera ? 'intera' : 'bordo'
     if (!m || !scena) { ferma(); return }
-    leggi(); inquadra(); disegna(); for (let i = 0; i < 90; i++) { t += 1 / 30; scena.passo(1 / 30, t) } disegna()
+    leggi(); scritto(); inquadra(); disegna(); for (let i = 0; i < 90; i++) { t += 1 / 30; scena.passo(1 / 30, t) } disegna()
   }
   const uguale = (a: Mondo | null, b: Mondo | null) => !!a && !!b && a.w === b.w && a.R === b.R && a.T === b.T && a.intera === b.intera && a.basso === b.basso && a.giorno === b.giorno
   /** Rifà la scena se il posto è cambiato: con una dissolvenza se si vede, subito col movimento ridotto. L'altezza da sola si segue e basta. */
   function rivedi(dissolvi = true) {
     if (!viva) return
     const n = misura()
-    if (uguale(m, n) && nome === oggi()) { if (m!.F !== n!.F) m!.F = n!.F; leggi(); inquadra(); disegna(); return }
+    if (uguale(m, n) && nome === oggi()) { if (m!.F !== n!.F) m!.F = n!.F; leggi(); scritto(); inquadra(); disegna(); return }
     if (!dissolvi || !m || !n || reducedMotion() || document.hidden) { cambio?.cancel(); cambio = null; prepara(); return }
     if (cambio) return
     cambio = tela.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out', fill: 'forwards' })
@@ -73,7 +82,7 @@ export function monta(campo: HTMLElement, primoPosto: Posto, primaScelta: Stagio
     if (!m || !scena || reducedMotion()) return
     const c = campo.getBoundingClientRect(), x = e.clientX - c.left, y = e.clientY - c.top, o = performance.now(), d = Math.max(8, o - topo.o) / 1000, vx = (x - topo.x) / d, vy = (y - topo.y) / d, vecchio = o - topo.o > 150
     topo = { x, y, o }; if (vecchio || x < -m.M || x > m.w + m.M || y < -m.T || y > m.F + m.B || !inScena()) return
-    const l = (a: number) => Math.min(900, Math.max(-900, a)); scena.tocca(x, y, l(vx), l(vy)); sveglia(3.5)
+    const l = (a: number) => Math.min(900, Math.max(-900, a)); scena.tocca(x, y, l(vx), l(vy)); sveglia(scena.dopo ?? 3.5)
   }
   // Durante il gesto la tela resta e il browser la ingrandisce; si rifà quando il gesto si ferma, o subito se scopre una parte non disegnata.
   let ordine = 0
@@ -87,7 +96,6 @@ export function monta(campo: HTMLElement, primoPosto: Posto, primaScelta: Stagio
     })
   }
   const nascosta = () => { if (document.hidden) ferma(); else rivedi(false) }
-  const penna = document.createElement('canvas').getContext('2d')!
 
   let rifai: ReturnType<typeof setTimeout> | undefined
   const tema = new MutationObserver(() => { if (m && chiaro() !== m.giorno) rivedi(false) }), chat = campo.closest<HTMLElement>('.chat'), lista = chat?.querySelector<HTMLElement>(':scope > .stage')
@@ -111,9 +119,9 @@ export function monta(campo: HTMLElement, primoPosto: Posto, primaScelta: Stagio
       const q = getComputedStyle(area); penna.font = q.font; penna.letterSpacing = q.letterSpacing
       const riga = area.value.slice(0, area.selectionStart).split('\n').pop() ?? '', dentro = area.clientWidth - parseFloat(q.paddingLeft) - parseFloat(q.paddingRight)
       const c = campo.getBoundingClientRect(), a = area.getBoundingClientRect(), x = a.left - c.left + parseFloat(q.paddingLeft) + (penna.measureText(riga).width % Math.max(40, dentro))
-      scena.tasto(Math.min(m.w - 20, Math.max(20, x))); sveglia(3.5)
+      scritto(); scena.tasto(Math.min(m.w - 20, Math.max(20, x))); sveglia(scena.dopo ?? 3.5)
     },
-    soffio() { if (scena && inScena() && !reducedMotion()) { scena.soffio(); sveglia(6) } },
+    soffio() { if (scena && inScena() && !reducedMotion()) { scritto(); scena.soffio(); sveglia(Math.max(6, scena.dopo ?? 0)) } },
     smonta() {
       viva = false; ferma(); clearTimeout(attesa); clearTimeout(rifai); cancelAnimationFrame(ordine); cambio?.cancel(); clearTimeout(calma); tema.disconnect(); testo.disconnect(); lista?.removeEventListener('scroll', mosse, { capture: true })
       removeEventListener('pointermove', mosso); document.removeEventListener('visibilitychange', nascosta); visualViewport?.removeEventListener('resize', guarda); visualViewport?.removeEventListener('scroll', guarda); tela.width = tela.height = 0; tela.remove()
