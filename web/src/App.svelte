@@ -184,7 +184,6 @@
   import { inVerify, provaOf, readProva, type ProvaRead } from './lib/provaLinks'
   import { closedProve, openProve, provaAlreadyDone, staleProve } from './lib/cardLive'
   import { parseAnswer as parseSubagents } from './lib/subagents'
-  import { parseHandoffs } from './lib/handoffs'
   import { parseFdRuns } from './lib/fdRuns'
   import { monitorsDemo } from './lib/demo'
   import { build, finishedKey, MASTER } from './lib/summary'
@@ -1670,7 +1669,6 @@
   $effect(() => { if (page === 'lavori' && allOn) { const r = st.works_all_rev; untrack(() => void loadWorksAll(run, r)) } })
   const resultsFresh = (name: string) => newResults(ofSession({ groups: withUnseen([], st.results?.items) }, name).groups)
   const subagentsOf = (name: string) => run(newCmd('subagents', name, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))
-  const handoffsOf = (name: string) => run(newCmd('handoffs', name, null)).then(r => (r?.ok ? parseHandoffs(r.text) : null))
   function card(name: string) {
     if (name === MASTER || !wide) { pick(name); return }
     if (cols.includes(name)) document.querySelector<HTMLElement>(`.desk .col[data-col="${CSS.escape(name)}"]`)?.animate([{ boxShadow: '0 0 0 2px var(--wait)' }, { boxShadow: '0 0 0 2px transparent' }], { duration: 1200, easing: 'ease-out' })
@@ -2294,7 +2292,7 @@
   <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
     onOpenWait={openWait} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} bare={!!panel} waiting={waitsChat(name)} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} askedTab={panel ? panelTabs.asked[name] ?? null : null} onTab={panel ? (x) => (panelTabs = tabTaken(panelTabs, name, x)) : null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={own(name, (x: string) => sendTo(name, x))} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} bare={!!panel} waiting={waitsChat(name)} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} askedTab={panel ? panelTabs.asked[name] ?? null : null} onTab={panel ? (x) => (panelTabs = tabTaken(panelTabs, name, x)) : null} onSubagents={() => subagentsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={own(name, (x: string) => sendTo(name, x))} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? own(name, (x: string, at: number) => sendAtTo(name, x, at)) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}
