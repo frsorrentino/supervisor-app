@@ -75,6 +75,9 @@
   // Le pagine mostrate come sorgente col tasto «Codice», per chiave.
   let code = $state<Record<string, boolean>>({})
   import Md from './Md.svelte'
+  import Percorso from './Percorso.svelte'
+  import { righePercorso } from './percorsi'
+  import { percorsiPc } from './percorsiPc.svelte'
   import { turnFiles, type Bozze } from './bozzeLinks'
   import { replaceNames, splitLabels, taskNames } from './chatLabels'
   import { outcomeText, splitOutcome } from './decide'
@@ -288,7 +291,7 @@
       <!-- Un testo da mandare a qualcuno (app-chat-testo-da-inviare-13-11): in un box suo, senza «>», e «Copia» lo copia pulito.
            app-copia-in-cima-30-11: «Copia» su una riga sua in cima, il testo sotto a tutta larghezza; così anche il comando. -->
       <div class="sq" data-testid="chat-citazione"><div class="cbar"><CopyButton text={copyText(b.text)} words /></div><div class="md">{@render richText(b.text, bz)}</div></div>
-    {:else}<div class="cmd"><div class="cbar"><Icon name="run" size={18} color="var(--tx3)" /><CopyButton text={b.text} words /></div><code>{b.text}</code></div>{/if}
+    {:else}<div class="cmd"><div class="cbar"><Icon name="run" size={18} color="var(--tx3)" /><CopyButton text={b.text} words /></div><code>{#if percorsiPc.attivi}{#each righePercorso(b.text) as r}{#if r.percorso}<Percorso p={r.percorso} />{:else}{r.s}{/if}{/each}{:else}{b.text}{/if}</code></div>{/if}
   {/each}
 {/snippet}
 

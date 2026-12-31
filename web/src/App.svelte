@@ -192,6 +192,8 @@
   import { add, columns, columnsFromPref, columnsPref, inspect, replace as replaceCol, sharesFromPref, sharesPref, timelineArg, wide as isWide } from './lib/tablet'
   import { refusalText, superseded } from './lib/questionRules'
   import { onPcWindow, setPcOpener, takeLinkClick } from './lib/linkPc'
+  import { avvisoPercorso } from './lib/percorsi'
+  import { inQuestoPc, setMostraPercorso } from './lib/percorsiPc.svelte'
   import { shouldRead, due, activity, behind, BG_PARALLEL, firstTails, type LastRead, type BgRead } from './lib/readPlan'
   import { of as swipeOf, stable as swipeStable, step as swipeStep, type Pages } from './lib/swipePages'
 
@@ -1008,6 +1010,17 @@
   $effect(() => {
     setPcOpener(pcWindow ? async (url: string) => !!(await run(newCmd('open_url', null, url), false, () => true))?.ok : null)
     return () => setPcOpener(null)
+  })
+  // app-percorsi-in-dolphin-31-12: dalla finestra di questo PC, pannello compreso, un percorso in codice si mostra in Dolphin.
+  const percorsiQui = $derived(!demo && inQuestoPc(st, remote?.uid, !!access))
+  $effect(() => {
+    setMostraPercorso(percorsiQui ? async (p: string) => {
+      const r = await run(newCmd('show_path', null, p), false, () => true)
+      if (!r) return
+      const a = avvisoPercorso(r, { cartella: t.pathGoneFolder, niente: t.pathGone })
+      if (a !== null) say(a ?? `✗ ${r.text}`)
+    } : null)
+    return () => setMostraPercorso(null)
   })
   $effect(() => {
     const onLink = (e: MouseEvent) => { takeLinkClick(e, location.origin) }

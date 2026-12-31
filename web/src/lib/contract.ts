@@ -561,6 +561,8 @@ export type CmdOp = 'answer' | 'prompt' | 'launch' | 'follow' | 'unfollow' | 're
   | 'close_duplicate'
   /** Contratto 1.175 (app-link-pc-09-12): il PC apre `arg` (http o https) nel suo browser; solo da un uid di `pc_devices`, fuori dalla lista. */
   | 'open_url'
+  /** Contratto 1.197 (app-percorsi-in-dolphin-31-12): il PC mostra `arg` (percorso assoluto o con ~/) nel gestore dei file, senza aprirlo; solo da questo PC. */
+  | 'show_path'
   /** Contratto 1.84: cosa si salva chiudendo queste sessioni (arg = nomi separati da virgola), e la chiusura stessa. */
   | 'close_preview' | 'close'
   /** Contratto 1.90: chiude un processo consigliato; arg = «pid:procStart», rifiutato se il consiglio non c'è più. */
@@ -665,7 +667,9 @@ export type CmdResult = { id: string; ok: boolean; text: string; at: number; ses
   /** Contratto 1.159, op `silence`: la scadenza messa (null con `off`) e dove (`ok` la carta, `prova` le prove). */
   silence_until?: number | null; on?: string | null
   /** Contratto 1.173: la risposta di approva-root alle op della registrazione, e il codice di un rifiuto delle op root_*. */
-  risposta?: Record<string, unknown> | null; codice?: string | null }
+  risposta?: Record<string, unknown> | null; codice?: string | null
+  /** Op `show_path`: cosa si vede. «parent» = il file non c'è più e si è aperta la sua cartella; «none» = non c'è più niente; assente = rifiutata. */
+  shown?: 'file' | 'folder' | 'parent' | 'none' }
 
 /**
  * Contratto 1.173 (app-root-approva-07-12): una richiesta di comando di root, coi campi del servizio approva-root intatti. `comando` è
