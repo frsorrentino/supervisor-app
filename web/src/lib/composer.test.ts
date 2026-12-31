@@ -113,3 +113,8 @@ describe('slash', () => {
     expect(slashPanel({ ...cost, text: 'ciao' }, ok('delivered\n\nsomething'))).toBeNull()
   })
 })
+
+describe('un Prossimo ripetuto', () => {
+  // app-scheda-immagine-doppia-31-12: la riga dei Prossimi ha il testo come chiave, e due uguali fermavano la chat.
+  it('è uno solo anche sopra il campo', () => expect(box(['prova', 'altro', 'prova', 'Prova'], 'altro', '', 4, true).rows).toEqual(['prova', 'altro']))
+})

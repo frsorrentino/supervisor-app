@@ -3,7 +3,7 @@
   import type { WaitItem } from './contract'
   import AttesaImmagine from './AttesaImmagine.svelte'
   import { imageRatios } from './mediaCache.svelte'
-  import { outcomeOf, thumbStrip, waitFileKey, type WaitCardsHost } from './scelta'
+  import { chiaveIn, outcomeOf, thumbStrip, waitFileKey, type WaitCardsHost } from './scelta'
   import { t } from './t'
   // Le richieste citate nelle chat come schede compatte (app-scheda-scelta-12-11, descrizione approvata da Franz il 12/11 alle 15:10:
   // «in chat, al posto del link, una scheda compatta: titolo, una riga su cosa decidere, miniature delle opzioni, stato; un tocco la
@@ -46,7 +46,7 @@
         {#if what(w)}<span class="m one">{what(w)}</span>{/if}
         {#if thumbs.length}
           {@const o = outcomeOf(w)}
-          <div class="th" style:--n={thumbs.length + (strip.more ? 1 : 0)}>{#each thumbs as x (waitFileKey(x.file))}<div class="tf" class:dim={o.state === 'chosen' && !!o.letter && x.letter !== o.letter} style:--ar={stripRatio(imageRatios[waitFileKey(x.file)])}><AttesaImmagine small strip file={x.file} letter={x.letter} name={x.name} picked={o.state === 'chosen' && !!o.letter && x.letter === o.letter} label={[x.letter, x.name || x.file.name].filter(Boolean).join(', ')} onAsk={host.file} /></div>{/each}{#if strip.more}<span class="tm" role="img" aria-label={t.sceltaMoreImages(strip.more)} data-testid="scelta-altre">+{strip.more}</span>{/if}</div>
+          <div class="th" style:--n={thumbs.length + (strip.more ? 1 : 0)}>{#each thumbs as x, i (chiaveIn(i, x.file))}<div class="tf" class:dim={o.state === 'chosen' && !!o.letter && x.letter !== o.letter} style:--ar={stripRatio(imageRatios[waitFileKey(x.file)])}><AttesaImmagine small strip file={x.file} letter={x.letter} name={x.name} picked={o.state === 'chosen' && !!o.letter && x.letter === o.letter} label={[x.letter, x.name || x.file.name].filter(Boolean).join(', ')} onAsk={host.file} /></div>{/each}{#if strip.more}<span class="tm" role="img" aria-label={t.sceltaMoreImages(strip.more)} data-testid="scelta-altre">+{strip.more}</span>{/if}</div>
         {/if}
       {/if}
     </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chiaveIn } from './scelta'
   import { untrack } from 'svelte'
   import type { CmdResult, ResultItem, ResultsPage, ResultsSummary, TranscriptFile } from './contract'
   import { line, note as cleanNote, NOTE_MAX, older, others, pos, splitSeen, thumb, withUnseen, type Line } from './guardare'
@@ -180,11 +181,11 @@
       <div class="others" data-testid="risultato-altri">
         <p class="oh">{t.watchOtherFiles(rest.length)}</p>
         {#if rest.some(f => f.mime?.startsWith('image/'))}<div class="ogrid">
-          {#each rest.filter(f => f.mime?.startsWith('image/')) as f (f.path)}{@const ou = urlOf(r, f, true)}{@const nm = f.path.split('/').pop() ?? f.path}
+          {#each rest.filter(f => f.mime?.startsWith('image/')) as f, i (chiaveIn(i, f))}{@const ou = urlOf(r, f, true)}{@const nm = f.path.split('/').pop() ?? f.path}
             <button class="otile" aria-label={t.imageOpenFull} title={nm} onclick={() => { if (ou) zoomed = { src: ou, name: nm } }}>{#if ou}<img src={ou} alt={nm} />{:else if failedFiles[`${r.id}:${f.path}`]}<span class="onm">{nm}</span>{/if}</button>
           {/each}
         </div>{/if}
-        {#each rest.filter(f => !f.mime?.startsWith('image/')) as f (f.path)}
+        {#each rest.filter(f => !f.mime?.startsWith('image/')) as f, i (chiaveIn(i, f))}
           <button class="orow" disabled={!onExternalFile} onclick={() => onExternalFile?.(r, f)}><CatIcon name="doc" size={18} /><span>{f.path.split('/').pop()}</span></button>
         {/each}
       </div>

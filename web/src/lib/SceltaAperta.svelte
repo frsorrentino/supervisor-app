@@ -7,7 +7,7 @@
   import ImageViewer from './ImageViewer.svelte'
   import LongText from './LongText.svelte'
   import { imageRatios, media } from './mediaCache.svelte'
-  import { choiceOf, frameRatio, outcomeOf, REDO_MAX, redoReady, roundsOf, sizeText, waitFileKey, type Round } from './scelta'
+  import { chiaveIn, choiceOf, frameRatio, outcomeOf, REDO_MAX, redoReady, roundsOf, sizeText, waitFileKey, type Round } from './scelta'
   import { locale } from './lang'
   import { t } from './t'
   import { adviceLine, adviceOf } from './tiAspetta'
@@ -149,7 +149,7 @@
           {/if}
           {#if o.line}<div class="ln"><LongText text={o.line} /></div>{/if}
           {#if o.docs.length}
-            <div class="docs">{#each o.docs as f (f.path)}<button class="doc" onclick={() => onFile(f, 'open')}><Icon name={docIcon(f)} size={18} /><span class="dn">{f.name}</span>{#if f.size != null}<span class="ds">{sizeText(f.size)}</span>{/if}</button>{/each}</div>
+            <div class="docs">{#each o.docs as f, i (chiaveIn(i, f))}<button class="doc" onclick={() => onFile(f, 'open')}><Icon name={docIcon(f)} size={18} /><span class="dn">{f.name}</span>{#if f.size != null}<span class="ds">{sizeText(f.size)}</span>{/if}</button>{/each}</div>
           {/if}
         </div>
       </div>

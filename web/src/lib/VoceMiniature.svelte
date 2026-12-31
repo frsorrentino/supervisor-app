@@ -3,7 +3,7 @@
   import type { WaitItem } from './contract'
   import AttesaImmagine from './AttesaImmagine.svelte'
   import { imageRatios } from './mediaCache.svelte'
-  import { thumbStrip, waitFileKey, type WaitCardsHost } from './scelta'
+  import { chiaveIn, thumbStrip, waitFileKey, type WaitCardsHost } from './scelta'
   import { t } from './t'
   // Le immagini di una richiesta sotto la sua riga in «Per te» (app-per-te-solo-scelte-26-12, Franz 26/12 10:35): la stessa fila della sua
   // scheda chiusa in chat (SceltaCards), fino a quattro, con la lettera e il nome dell'opzione e «+N» per quelle oltre. Il tocco apre la
@@ -16,7 +16,7 @@
 
 {#if host && strip.thumbs.length}
   <span class="th" style:--n={Math.max(2, strip.thumbs.length + (strip.more ? 1 : 0))} data-testid="voce-immagini">
-    {#each strip.thumbs as x (waitFileKey(x.file))}<span class="tf" style:--ar={ratio(imageRatios[waitFileKey(x.file)])}><AttesaImmagine small strip file={x.file} letter={x.letter} name={x.name} label={[x.letter, x.name || x.file.name].filter(Boolean).join(', ')} onAsk={host.file} /></span>{/each}
+    {#each strip.thumbs as x, i (chiaveIn(i, x.file))}<span class="tf" style:--ar={ratio(imageRatios[waitFileKey(x.file)])}><AttesaImmagine small strip file={x.file} letter={x.letter} name={x.name} label={[x.letter, x.name || x.file.name].filter(Boolean).join(', ')} onAsk={host.file} /></span>{/each}
     {#if strip.more}<span class="tm" role="img" aria-label={t.sceltaMoreImages(strip.more)}>+{strip.more}</span>{/if}
   </span>
 {/if}

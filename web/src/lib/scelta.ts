@@ -35,6 +35,8 @@ export const WAIT_LANE = '\u0001attesa'
  * l'immagine già arrivata non si richiede; un file dichiarato sta nella corsia delle richieste.
  */
 export const waitFileKey = (f: WaitFile): string => `${f.session ?? WAIT_LANE}\n${f.path}\u0000${f.size != null ? `size=${f.size}` : 'entry=attesa'}`
+/** La chiave di un file nel suo elenco: anche due volte lo stesso file («tutte e tre» e «solo il ghiaccio») ha due chiavi, se no Svelte ferma la pagina. */
+export const chiaveIn = (i: number, f: { path: string }): string => `${i}\n${f.path}`
 
 export type Opt = Lettered & { n: number; label: string; value: string; line: string | null; recommended: boolean; images: WaitFile[]; docs: WaitFile[] }
 const optsOf = (options: WaitOption[] | null | undefined): Opt[] => {

@@ -50,7 +50,7 @@ export function box(steps: string[], terminal: string | null | undefined, draft:
   // terminale quando non è già uno dei Prossimi.
   if (unite) {
     const own = t && !steps.some(x => norm(x) === norm(t)) ? t : null
-    return { field: own && !draft.trim() ? own : null, rows: steps.filter(x => all.includes(x) && !inDraft(draft, x)).slice(0, max) }
+    return { field: own && !draft.trim() ? own : null, rows: all.filter(x => steps.includes(x) && !inDraft(draft, x)).slice(0, max) }
   }
   const field = draft.trim() ? null : all[0]
   return { field, rows: all.filter(x => x !== field && !inDraft(draft, x)).slice(0, max) }

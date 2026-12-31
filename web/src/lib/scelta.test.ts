@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { render } from 'svelte/server'
+import SceltaCards from './SceltaCards.svelte'
+import VoceMiniature from './VoceMiniature.svelte'
 import { decodeWait, decodeWaits } from './decideDecode'
 import type { WaitFile, WaitItem, WaitOption } from './contract'
 import { stripWaitLinks } from './sessionLinks'
-import { choiceOf, frameRatio, isChoice, lettersOf, outcomeOf, redoReady, roundsOf, sizeText, splitFiles, swipeTo, thumbsOf, waitFileKey, REDO_MAX } from './scelta'
+import { chiaveIn, choiceOf, frameRatio, isChoice, lettersOf, outcomeOf, redoReady, roundsOf, sizeText, splitFiles, swipeTo, thumbsOf, waitFileKey, REDO_MAX } from './scelta'
 
 // La scheda di scelta (app-scheda-scelta-12-11, contratto 1.137): gli stessi casi di SceltaTest in Kotlin, dallo stesso file, e la
 // fixture del contratto (…1300 attese, …1301 attesa con un giro scartato, …1390 la scheda dall'archivio).
@@ -121,4 +124,24 @@ describe('scelta: la scheda compatta e il visore', () => {
 
 describe('scelta: i link delle richieste escono dal testo della chat', () => {
   for (const c of cases.strip) it(c.name, () => expect(stripWaitLinks(c.text)).toEqual({ text: c.out, ids: c.ids }))
+})
+
+// app-scheda-immagine-doppia-31-12 (Franz 31/12 12:39: «La chat di master non si apre per un errore della pagina»): «tutte e tre» e «solo il ghiaccio»
+// mostravano la stessa immagine; con il file come chiave Svelte lanciava each_key_duplicate e la chat intera spariva.
+describe('la stessa immagine in due opzioni', () => {
+  const f = (): WaitFile => ({ path: '/x/inverno.png', name: 'inverno.png', mime: 'image/png', kind: 'image', size: 9 })
+  const w = item({ options: [{ n: 1, label: 'Tutte e tre', value: 'a', files: [f()] }, { n: 2, label: 'Solo il ghiaccio', value: 'b', files: [f()] }] })
+  const host = { ask() {}, read: () => w, open() {}, file: async () => {} }, context = new Map([['wait-cards', host]])
+  it('ha chiavi diverse', () => {
+    const k = thumbsOf(w).map((x, i) => chiaveIn(i, x.file)); expect(k).toHaveLength(2); expect(new Set(k).size).toBe(2)
+  })
+  it('si disegna in chat e in «Per te» con le due lettere', () => {
+    for (const h of [render(SceltaCards, { props: { ids: ['w1'] }, context } as never).body, render(VoceMiniature, { props: { wait: w }, context } as never).body]) {
+      expect(h.match(/class="tf/g)).toHaveLength(2); const parole = h.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(parole).toMatch(/A Tutte e tre .*B Solo il ghiaccio/)
+    }
+  })
+  it('nessun elenco di file usa il solo file come chiave', () => {
+    const dir = new URL('.', import.meta.url), rei = readdirSync(dir).filter(n => n.endsWith('.svelte')).flatMap(n => [...readFileSync(new URL(n, dir), 'utf8').matchAll(/\{#each [^\n]*? \((waitFileKey\([^()]*\)|f\.path)\)\}/g)].filter(m => !/\b(list|favs) as f/.test(m[0])).map(m => `${n}: ${m[0]}`))
+    expect(rei).toEqual([])
+  })
 })
