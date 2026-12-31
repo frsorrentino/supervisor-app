@@ -7,6 +7,7 @@
   function setLang(v: string) { chosenLang = v; try { if (v) localStorage.setItem(LANG_KEY, v); else localStorage.removeItem(LANG_KEY) } catch { /* resta questa */ } location.reload() }
   // Il tema (app-tema-giorno-notte-11-11): vale subito, senza ricaricare, e resta nel browser.
   import { loadTheme, setTheme, type ThemeChoice } from './theme'
+  import { accendi, stagioni } from './stagioniAccese.svelte'
   let theme = $state<ThemeChoice>(loadTheme())
   const themeName = (c: ThemeChoice) => (c === 'day' ? t.themeDay : c === 'night' ? t.themeNight : t.themeAuto)
   // «Sessioni al massimo»: mentre il PC risponde il selettore aspetta; un rifiuto si legge sotto il titolo.
@@ -221,6 +222,12 @@
       <select class="pick" data-testid="impostazioni-tema" value={theme} onchange={(e) => { theme = (e.currentTarget as HTMLSelectElement).value as ThemeChoice; setTheme(theme) }}>
         <option value="auto">{t.themeAuto}</option><option value="day">{t.themeDay}</option><option value="night">{t.themeNight}</option>
       </select>
+    </label>
+    <!-- app-campo-stagioni-30-12: vale subito, in questo browser. -->
+    <label class="srow">
+      <span class="sic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4 7l16 10M20 7 4 17M9 4l3 3 3-3M9 20l3-3 3 3" /></svg></span>
+      <span class="st"><b>{t.seasons}</b><small>{t.seasonsSub}</small></span>
+      <input class="switch" type="checkbox" role="switch" data-testid="impostazioni-stagioni" checked={stagioni.accese} onchange={(e) => accendi((e.currentTarget as HTMLInputElement).checked)} />
     </label>
     {#if maxSessions != null}
       <!-- Contratto 1.145 (app-tabellone-frazioni-13-11): si sceglie da 1 a 20 se il relay ha il comando; se no si legge e basta. -->

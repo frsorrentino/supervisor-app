@@ -16,13 +16,17 @@
   import { FILMATO, isFilm, segna, type Foglio, type Origine } from './filmato'
   import { crescita, invio, saltaLettere } from './molla'
   import { lang } from './lang'
+  import { batti, soffia, stagione } from './stagioneCampo'
+  import { stagioni } from './stagioniAccese.svelte'
   import { dictate, dictLang, speechCtor, type Dictation, type DictError } from './dictation'
 
   // La barra di scrittura (Composer dell'app): + per allegati (e le azioni ricorrenti nella master), il suggerimento
   // attenuato nel campo vuoto con «Usa», i comandi slash scrivendo «/», a destra Invia, Invia tonale o Stop.
   // app-posizioni-sistema-27-11 gruppo 3: in una sessione l'anellino del contesto nel campo, accanto al microfono; il promemoria dei
   // tasti sotto il campo non c'è più, resta come suggerimento del tasto Invia.
-  let { st, s, draft = $bindable(), field, toMaster, onSend, onAnswerText, onSlash, onStop, onReopen, onAttach, onRecurring, onMineJump = null, onSendAt = null, onSendTo = null, onCloseSave = null, quotes = $bindable([]), oneLine = false, waiting = false }: {
+  let { st, s, draft = $bindable(), field, toMaster, onSend, onAnswerText, onSlash, onStop, onReopen, onAttach, onRecurring, onMineJump = null, onSendAt = null, onSendTo = null, onCloseSave = null, quotes = $bindable([]), oneLine = false, waiting = false, vuota = false }: {
+    /** La conversazione è nuova, senza messaggi: sopra il campo c'è posto per tutta la scena della stagione (app-campo-stagioni-30-12). */
+    vuota?: boolean
     /** La chat davanti non è ancora arrivata: il campo c'è ma è spento. */
     waiting?: boolean
     st: State; s: Session; draft: string; field: string | null; toMaster: boolean
@@ -87,6 +91,7 @@
   let camera: HTMLInputElement | undefined = $state()
   let any: HTMLInputElement | undefined = $state()
   let area: HTMLTextAreaElement | undefined = $state()
+  let campo: HTMLElement | undefined = $state()
 
   // app-filma-28-12: un filmato non va fra gli allegati in attesa ma nel suo foglio, dove si rileggono le parole; «Manda» parte da lì, col
   // testo scritto nel campo. Più filmati, uno alla volta. Con un PC che non legge le parole resta un file come gli altri.
@@ -149,7 +154,7 @@
     // Un testo che comincia con un comando consentito parte come comando (contratto 1.25); clear ed exit chiedono prima.
     // «@nome testo» dalla master va a quella sessione, come prompt.
     const to = toMaster && onSendTo && !files.length ? parseMention(draft, st.sessions, s.name) : null
-    if (to) { onSendTo!(to[0], to[1]); draft = ''; return }
+    if (to) { onSendTo!(to[0], to[1]); draft = ''; soffia(campo); return }
     const cmd = !files.length && !s.question ? slashParse(draft, st.slash) : null
     // /exit passa dalla stessa domanda di ogni chiusura, col nome e lo stato (Franz, 06/10 12:25).
     if (cmd?.cmd === 'exit') { exitArgs = cmd.args; closer?.ask(s); return }
@@ -160,6 +165,7 @@
     else if (s.question) onAnswerText(textArg(withQuotes(text)))
     else onSend(withQuotes(text))
     draft = ''
+    soffia(campo)
   }
   // Invio manda, Maiusc+Invio va a capo, come sul tablet con la tastiera fisica. Tab con un suggerimento visibile e il campo
   // vuoto lo mette nel campo come testo, pronto per l'invio, e il fuoco resta qui (Franz, 22/10 13:32: come nel terminale).
@@ -214,7 +220,7 @@
     {#if narrow && field && !draft.trim()}
       <button type="button" class="sugrow" onclick={() => { draft = field ?? ''; area?.focus(); took() }}><i>{field}</i><span>{t.use}</span></button>
     {/if}
-    <form class="field" class:master={toMaster} onsubmit={(e) => { e.preventDefault(); send() }}>
+    <form class="field" class:master={toMaster} bind:this={campo} use:stagione={{ accese: stagioni.accese, vuota: vuota && !waiting }} onsubmit={(e) => { e.preventDefault(); send() }}>
       <span class="anchor">
         <button type="button" class="plus" bind:this={plus} aria-label={t.attach} aria-expanded={menu} onclick={() => (menu = !menu)}>
           <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 5v14M5 12h14" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" /></svg>
@@ -243,7 +249,7 @@
       <input bind:this={images} type="file" accept={films ? 'image/*,video/*' : 'image/*'} multiple hidden onchange={picked} />
       <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={picked} />
       <input bind:this={any} type="file" multiple hidden onchange={picked} />
-      <textarea bind:this={area} use:crescita={draft} data-fix="sugg-focus" rows="1" class:sug={!!inField} class:one={(!toMaster || oneLine) && !draft && !inField} bind:value={draft} onkeydown={key} onpaste={paste} {placeholder}></textarea>
+      <textarea bind:this={area} use:crescita={draft} data-fix="sugg-focus" rows="1" class:sug={!!inField} class:one={(!toMaster || oneLine) && !draft && !inField} bind:value={draft} onkeydown={key} oninput={() => batti(campo, area)} onpaste={paste} {placeholder}></textarea>
       {#if Speech && md !== 'reopen'}
         <button type="button" class="round mic" class:on={!!dictation} aria-label={t.micStart} aria-pressed={!!dictation} title={dictation ? t.micStop : t.micStart} onclick={mic}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
@@ -321,8 +327,11 @@
   /* app-campo-pillola-29-12 (Franz 29/12 13:23): il bordo alla stessa distanza dal tasto di destra, 8 sopra, sotto, a destra e nell'angolo; il +
      da 44 è concentrico a sinistra, a 6. I tasti stanno in basso, così con più righe la distanza dall'angolo non cambia. `--orlo` è lo spessore
      del bordo: più spesso col fuoco, e i margini scendono di altrettanto, così niente si sposta. Lo misura scripts/campo-pillola.mjs. */
-  .field { --orlo: 1px; display: flex; align-items: flex-end; gap: 4px; border: var(--orlo) solid rgb(255 255 255 / .25); border-radius: var(--angolo-campo); padding: 0 calc(8px - var(--orlo)) 0 calc(6px - var(--orlo)); min-height: 56px; }
+  .field { --orlo: 1px; position: relative; display: flex; align-items: flex-end; gap: 4px; border: var(--orlo) solid rgb(255 255 255 / .25); border-radius: var(--angolo-campo); padding: 0 calc(8px - var(--orlo)) 0 calc(6px - var(--orlo)); min-height: 56px; }
   .field:focus-within { --orlo: 2px; border-color: var(--icon); }
+  /* app-campo-stagioni-30-12: la tela della stagione (stagioniMotore.ts) sta sul bordo del campo, sotto il testo e i tasti; non prende i tocchi. */
+  .field > :global(canvas.stagione) { position: absolute; pointer-events: none; mask-repeat: no-repeat; mask-composite: intersect; }
+  .field > :not(:global(canvas)) { position: relative; }
   .field > .anchor { margin-bottom: calc(6px - var(--orlo)); }
   .field > :is(.round, .atwrap, .use, .reopen) { margin-bottom: calc(8px - var(--orlo)); }
   .field > textarea { align-self: center; }

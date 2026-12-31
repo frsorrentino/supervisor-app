@@ -45,7 +45,7 @@ const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chr
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p))
 if (!exe) { console.error('Nessun browser Chromium: CHROME=<percorso>'); process.exit(2) }
 const port = 9300 + Math.floor(Math.random() * 600), dir = mkdtempSync(join(tmpdir(), 'pagina-finta-'))
-const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--window-size=860,760', 'about:blank'], { stdio: 'ignore' })
+const browser = spawn(exe, ['--headless=new', ...(process.env.CHROME_FLAGS ?? '--disable-gpu').split(' '), '--no-first-run', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--window-size=860,760', 'about:blank'], { stdio: 'ignore' })
 export const close = async code => { browser.kill(); srv.closeAllConnections(); srv.close(); await v.close(); await sleep(500); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }) } catch {} process.exit(code) }
 let ws
 for (let i = 0; i < 60 && !ws; i++) { await sleep(300); try { ws = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page')?.webSocketDebuggerUrl } catch {} }

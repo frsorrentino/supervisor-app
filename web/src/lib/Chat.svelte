@@ -33,6 +33,8 @@
   import { openFailure, openLimit, passArg, passTargets, ways } from './alertEvents'
   import { append, box as boxOf, inDraft } from './composer'
   import Composer from './Composer.svelte'
+  import { ALTO } from './stagioni'
+  import { stagioni } from './stagioniAccese.svelte'
   import PromptBox from './PromptBox.svelte'
   import Blocco from './Blocco.svelte'
   import { boxOpen, boxToggle } from './riquadri.svelte'
@@ -203,6 +205,9 @@
   // Con pagine più vecchie da caricare i messaggi mandati prima della pagina aspettano la loro: sotto «Carica i messaggi
   // precedenti» c'erano solo i prompt di Franz con «elaborato», senza le risposte (04/11 20:31, inventario-serra).
   const items = $derived(group(merge(entries, mine, onOlder != null)))
+  // app-campo-stagioni-30-12: a conversazione nuova, senza messaggi, la scena della stagione è intera sopra il campo.
+  const vuota = $derived(!items.length && !s.outcome && !s.question && s.state !== 'busy' && s.state !== 'awaiting' && waitingSince == null)
+  let stageH = $state(0)
   // La riga «in attesa del PC»: l'orologio gira solo con una lettura in volo.
   let waitNow = $state(Date.now())
   $effect(() => {
@@ -538,7 +543,7 @@
     {#if resultsRow}{@render resultsRow(false, null, false, () => {})}{/if}
   </div>
   {/if}
-  <div class="stage" class:fade={barOn} class:waiting>
+  <div class="stage" class:fade={barOn} class:waiting bind:clientHeight={stageH}>
   {#if waiting}<div class="sagome" data-testid="sagome" aria-hidden="true" out:fade={{ duration: 110 }}><i></i><i></i></div>{/if}
   <div class="lines" class:dots={home} class:atend={atEnd} bind:this={list} data-chat-list data-at-end={atEnd}>
     {#if home}
@@ -550,7 +555,7 @@
     {#if onNewer}<button class="older" data-testid="chat-successivi" onclick={() => { atEnd = false; onNewer() }}>{t.loadNewer}</button>{/if}
     <!-- A chat già piena la rotella non c'è: una riga sottile dice da quanto la lettura aspetta il PC. -->
     <!-- Senza messaggi, esito, domanda e lavoro in corso una riga, invece di una pagina che sembra rotta (SessionSheet). -->
-    {#if !items.length && !s.outcome && !s.question && s.state !== 'busy' && s.state !== 'awaiting' && waitingSince == null}<p class="emptychat">{t.chatEmpty}</p>{/if}
+    {#if vuota}<p class="emptychat" class:scena={stagioni.accese && stageH >= ALTO + 40}>{t.chatEmpty}</p>{/if}
     {#if waitS != null}<p class="waitpc">{t.chatWaitingPc(waitS)}</p>{:else if updating && entries.length}<p class="waitpc">{t.chatUpdating}</p>{/if}
     {#if s.question}
       <QuestionCard q={s.question} source={s.name} onAnswer={(n) => onCmd('answer', String(n))} onChat={() => onCmd('answer', CHAT_ARG)} onAllowAll={() => onCmd('allow_all')} />
@@ -666,7 +671,7 @@
       <button aria-label={t.mineJumpClose} title={t.mineJumpClose} onclick={jumpClose}><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg></button>
     </div>
   {:else}
-  <Composer bind:this={composer} {waiting} {st} {s} bind:draft field={sheet ? null : stepsBox.field} toMaster={s.name === MASTER} {onSend}
+  <Composer bind:this={composer} {waiting} vuota={vuota && !home} {st} {s} bind:draft field={sheet ? null : stepsBox.field} toMaster={s.name === MASTER} {onSend}
     onAnswerText={(arg) => onCmd('answer', arg)} onSlash={(c, a) => onCmd('slash', c, a ?? undefined)} onStop={() => onCmd('interrupt')}
     onReopen={() => onCmd('reopen')} {onAttach} onCloseSave={s.name !== MASTER && st.ops?.includes('close') ? () => onCmd('close', 'save') : null}
     onRecurring={recurringRows.length ? () => { recurringOpen = !recurringOpen; save('cm.recurring_open', recurringOpen) } : null}
@@ -718,6 +723,8 @@
   .minus { color: var(--b-alert); }
   .older { display: block; width: 100%; padding: 10px; color: var(--icon); font-size: 14px; font-weight: 500; border-radius: 12px; }
   .emptychat { text-align: center; color: var(--text2); font-size: 14px; padding: 32px 16px; }
+  /* Sopra il campo c'è la scena della stagione (app-campo-stagioni-30-12): la riga sta sopra, se la chat è alta abbastanza da averla. */
+  .emptychat.scena { padding-bottom: 182px; }
   /* La master aperta, piatta e velata di celeste come la sua linguetta: la chat su un solo tono più scuro, testata e campo sul
      fondo della master, bolle e Prossimi un passo sopra (Celeste velato, Franz 06/10 21:23). */
   .chat.master { background: var(--master-low); }
