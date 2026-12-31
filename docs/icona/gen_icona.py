@@ -33,6 +33,17 @@ def mark(cx, cy, r_out, fg, track, arc_u=5.6):
                f'android:pathData="M{cx + 2 * g + w / 2:.3f},{y:.3f} L{cx + 23 * g - w / 2:.3f},{y:.3f}" />')
     return out
 
+def note(cx, cy, s, fg, fold):
+    """L'icona «Note» (app-note-31-12): il foglietto con l'angolo piegato, coi tratti e l'ambra dell'icona dell'app. `s`: metà lato."""
+    w = 5.7; f = s * 0.62; r = s * 0.30; x0, y0, x1, y1 = cx - s, cy - s, cx + s, cy + s
+    def line(color, d, width=w): return (f'<path android:strokeColor="{color}" android:strokeWidth="{width:.3f}" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="{d}" />')
+    out = [line(fold, f"M{x1:.3f},{y1 - f:.3f} L{x1 - f + r:.3f},{y1 - f:.3f} A{r:.3f},{r:.3f} 0 0 0 {x1 - f:.3f},{y1 - f + r:.3f} L{x1 - f:.3f},{y1:.3f}")] if fold else []
+    out.append(line(fg, f"M{x1 - f:.3f},{y1:.3f} L{x0 + r:.3f},{y1:.3f} A{r:.3f},{r:.3f} 0 0 1 {x0:.3f},{y1 - r:.3f} L{x0:.3f},{y0 + r:.3f} A{r:.3f},{r:.3f} 0 0 1 {x0 + r:.3f},{y0:.3f} "
+                        f"L{x1 - r:.3f},{y0:.3f} A{r:.3f},{r:.3f} 0 0 1 {x1:.3f},{y0 + r:.3f} L{x1:.3f},{y1 - f:.3f} Z"))
+    out.append(line(fg, f"M{cx - s * 0.46:.3f},{cy - s * 0.36:.3f} L{cx + s * 0.46:.3f},{cy - s * 0.36:.3f}", 3.617))
+    out.append(line(fg, f"M{cx - s * 0.46:.3f},{cy + s * 0.12:.3f} L{cx + s * 0.02:.3f},{cy + s * 0.12:.3f}", 3.617))
+    return out
+
 def vector(name, comment, size_dp, viewport, paths, res=RES):
     body = "\n".join("    " + p for p in paths)
     (res / name).write_text(f'''<?xml version="1.0" encoding="utf-8"?>
@@ -58,4 +69,7 @@ if __name__ == "__main__":
            108, 108, mark(54, 54, 30, AMBER, TRACK, THICK), RES_PHONE)
     vector("ic_launcher_mono.xml", "Livello monocromatico dell'icona adattiva del telefono (icone a tema): senza traccia, perché la tinta unica chiuderebbe il quadrante.",
            108, 108, mark(54, 54, 30, "#FFFFFFFF", None, THICK), RES_PHONE)
+    vector("ic_note_fg.xml", "Primo piano dell'icona «Note»: il foglietto ambra con l'angolo piegato, su sfondo nero (@color/ic_bg).",
+           108, 108, note(54, 54, 21, AMBER, TRACK), RES_PHONE)
+    vector("ic_note_mono.xml", "Livello monocromatico dell'icona «Note» (icone a tema).", 108, 108, note(54, 54, 21, "#FFFFFFFF", None), RES_PHONE)
     print("scritti:", *sorted(p.name for p in RES.glob("ic_launcher_*.xml")), "ic_app_mono.xml ic_tile.xml")

@@ -2697,4 +2697,45 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="hide_shared_sub">Chi guarda vede nero, anche se registri: Android non distingue le due cose. Nei recenti l\'anteprima è vuota.</string>
     <string name="hidden_band">Nascosta a chi guarda</string>
     <string name="hidden_show">Mostra</string>
+    <!-- app-note-31-12: la pagina «Note». -->
+    <string name="notes_title">Note</string>
+    <string name="notes_share">Nota</string>
+    <string name="notes_write">Scrivi una nota</string>
+    <string name="notes_new">Nota nuova</string>
+    <string name="notes_save">Salva la nota</string>
+    <string name="notes_mic">Detta una nota</string>
+    <string name="notes_mic_none">Su questo telefono manca la dettatura</string>
+    <string name="notes_search">Cerca nelle note</string>
+    <string name="notes_search_close">Chiudi la ricerca</string>
+    <string name="notes_search_clear">Svuota la ricerca</string>
+    <string name="notes_none_found">Nessuna nota con queste parole</string>
+    <string name="notes_empty">Ancora nessuna nota</string>
+    <string name="notes_empty_sub">Scrivi qui sotto, anche senza rete: la nota arriva sul PC appena si può.</string>
+    <string name="notes_untitled">Senza titolo</string>
+    <string name="notes_title_hint">Titolo</string>
+    <string name="notes_image">Immagine</string>
+    <string name="notes_image_away">L\'immagine è sul PC: si vede quando risponde.</string>
+    <string name="notes_image_loading">Arriva l\'immagine</string>
+    <string name="notes_image_type">Nelle note solo immagini JPEG, PNG, WebP, GIF e HEIC</string>
+    <string name="notes_image_big">Immagine troppo grande: al massimo %1$s</string>
+    <string name="notes_add_image">Aggiungi un\'immagine</string>
+    <string name="notes_remove_image">Togli l\'immagine</string>
+    <string name="notes_list">Elenco da spuntare</string>
+    <string name="notes_box_empty">Voce vuota</string>
+    <string name="notes_delete">Cancella la nota</string>
+    <string name="notes_deleted">Nota cancellata</string>
+    <string name="notes_undo">Annulla</string>
+    <string name="notes_back">Torna alle note</string>
+    <string name="notes_everywhere">Anche sul PC</string>
+    <string name="notes_here">Solo qui, per ora</string>
+    <string name="notes_refused">Solo qui: %1$s</string>
+    <string name="notes_locked">Troppo lunga per cambiarla dal telefono</string>
+    <string name="notes_today_at">Oggi alle %1$s</string>
+    <string name="notes_yesterday_at">Ieri alle %1$s</string>
+    <string name="notes_day_at">%1$s alle %2$s</string>
+    <string name="notes_link_none">Nessuna app apre questo collegamento</string>
+    <string name="notes_shared">Salvata nelle note</string>
+    <string name="notes_shared_empty">Non c\'è niente da salvare in una nota</string>
+    <!-- Dopo il titolo della seconda nota di un conflitto: «Caldaia (dal Pixel)», come la scrive il PC. -->
+    <string name="notes_copy_words">dal Pixel</string>
 </resources>

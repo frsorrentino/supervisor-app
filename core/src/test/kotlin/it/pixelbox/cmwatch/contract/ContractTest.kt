@@ -359,7 +359,8 @@ class ContractTest {
         // Dal 1.177 le op dell'accesso limitato (app-ospite-12-12): la loro fixture è guest-sample.json e le prova GuestContractTest.
         // Dal 1.184 l'op works (app-lavori-per-aree-27-12): la provano DemoWorksTest e LavoriAreeTest coi casi comuni al web.
         // Dal 1.194 film_words (app-filma-28-12): la sua fixture è film-words-sample.json e la prova FilmatoTest.
-        assertEquals(setOf(CmdOp.WORKS, CmdOp.WORKS_ALL, CmdOp.FILM_WORDS, CmdOp.UNFOLLOW, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.HOME_ORDER, CmdOp.FAVICON, CmdOp.SUBAGENTS, CmdOp.SILENCE, CmdOp.STANDBY,
+        // Dal 1.198 le op delle note (app-note-31-12): la loro fixture è notes-sample.json e le prova NotesContractTest.
+        assertEquals(setOf(CmdOp.NOTES, CmdOp.NOTE_PUT, CmdOp.NOTE_DELETE, CmdOp.WORKS, CmdOp.WORKS_ALL, CmdOp.FILM_WORDS, CmdOp.UNFOLLOW, CmdOp.CHANGES, CmdOp.DIFF, CmdOp.HOME_ORDER, CmdOp.FAVICON, CmdOp.SUBAGENTS, CmdOp.SILENCE, CmdOp.STANDBY,
             CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO, CmdOp.CLOSE_DUPLICATE,
             CmdOp.FAV_ADD, CmdOp.FAV_REMOVE, CmdOp.SHARE_CREATE, CmdOp.SHARES, CmdOp.SHARE_SET, CmdOp.SHARE_REVOKE, CmdOp.CONVERSATIONS), CmdOp.entries.toSet() - cmds.map { it.op }.toSet())
         // Contratto 1.145 (app-tabellone-frazioni-13-11): «max_sessions_set» porta il numero in arg; la risposta buona è il numero

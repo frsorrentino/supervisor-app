@@ -64,6 +64,8 @@ class PhoneApp : Application() {
     /** La lettura vocale vive con l'app e non con la schermata: continua a schermo spento, dal player (app-player-lettura-03-11). */
     val speech by lazy { Speech(this) }
     private val watch by lazy { WatchPresence(this) }
+    /** app-note-31-12: le note, che si allineano anche con la loro pagina chiusa. */
+    val notes by lazy { it.pixelbox.cmwatch.mobile.notes.NotesHost(this, scope) }
     /** app-filma-28-12: i filmati scelti, col loro caricamento e le parole rilette; nell'app perché ruotare il telefono non li perda. */
     val filmati by lazy {
         val share = { repo.snapshot.value.state?.share }
@@ -160,7 +162,7 @@ class PhoneApp : Application() {
         runCatching {
             getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 // Una rete nuova: i comandi in coda partono e gli stream si riaprono subito (piano prestazioni, Task 4).
-                override fun onAvailable(network: android.net.Network) { repo.reconnect(); scope.launch { repo.flushQueue() } }
+                override fun onAvailable(network: android.net.Network) { repo.reconnect(); scope.launch { repo.flushQueue(); notes.sync() } }
             })
         }
         notifier = PhoneNotifier(this).also { it.ensureChannels() }
@@ -207,6 +209,7 @@ class PhoneApp : Application() {
                 if (prev != null) react(prev, cur)
             }
         }
+        notes.start()
         subscribeTopic()
     }
 

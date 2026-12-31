@@ -789,6 +789,8 @@ class FakeTransport(
             CmdOp.PLUGINS -> ok("""{"checked_at": null, "accounts": []}""")
             CmdOp.PLUGIN_CHECK, CmdOp.PLUGIN_UPDATE, CmdOp.PLUGIN_UPDATE_ALL -> ko("the demo does not update plugins")
             CmdOp.KPI -> ko("the demo has no KPI numbers")
+            // app-note-31-12: lo stato della demo non ha `notes`, quindi qui le note non chiedono e non mandano niente.
+            CmdOp.NOTES, CmdOp.NOTE_PUT, CmdOp.NOTE_DELETE -> ko("notes: not in the demo")
             // Contratto 1.173 (app-root-approva-07-12), come demoTransport.ts: la firma della demo è finta e si accetta; il comando «gira»
             // [rootRunMs] e finisce con uscita 0. La registrazione dà la sua finestra, prende la chiave e alla seconda lettura è confermata,
             // come se sullo Yoga avessero scritto «si».

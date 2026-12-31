@@ -210,6 +210,8 @@ enum class CmdOp {
     @SerialName("works_all") WORKS_ALL,
     /** Contratto 1.194 (app-filma-28-12): le parole di un filmato già in /share, prima di mandarlo; `arg` = il suo id. */
     @SerialName("film_words") FILM_WORDS,
+    /** Contratto 1.198 (app-note-31-12): le note; `arg` = il cursore dell'ultima volta o null, oppure un JSON in una stringa. */
+    @SerialName("notes") NOTES, @SerialName("note_put") NOTE_PUT, @SerialName("note_delete") NOTE_DELETE,
     /** Contratto 1.99: Da provare e Da decidere. */
     @SerialName("prove") PROVE, @SerialName("prova") PROVA, @SerialName("decisioni") DECISIONI, @SerialName("decisione") DECISIONE,
     @SerialName("plugins") PLUGINS,
@@ -925,6 +927,8 @@ object PagellaAdviceSerializer : kotlinx.serialization.json.JsonTransformingSeri
     @SerialName("suggestions_7d") val suggestions7d: KpiSuggestions? = null,
     /** Contratto 1.173: le schede «Comando di root», in attesa, in esecuzione e chiuse da meno di un'ora; null con un relay precedente. */
     val root: List<RootRequest>? = null,
+    /** Contratto 1.198: le note; null senza la cartella, con un relay precedente o con l'accesso limitato. */
+    val notes: NotesState? = null,
     /** Contratto 1.189: il dispositivo che può approvare i comandi di root; null = nessuno, o un supervisor di prima. */
     @SerialName("root_device") val rootDevice: RootDevice? = null,
     /** Contratto 1.185: le uscite in corso, dall'ok più recente, al massimo 6; assente quando non esce niente. */
@@ -1323,6 +1327,8 @@ val State.publishedTs: Long get() = publishedAt?.toLong() ?: ts
     @SerialName("silence_until") val silenceUntil: Long? = null,
     /** Contratto 1.173: la risposta del servizio approva-root alle op della registrazione (reg_id, nonce, rp_id, scade; stato, impronta). */
     val risposta: kotlinx.serialization.json.JsonObject? = null,
+    /** Contratto 1.198: un rifiuto che più tardi può riuscire uguale; false = rimandarlo com'è non serve. */
+    val retry: Boolean = false,
     /** Contratto 1.173: il codice di un rifiuto delle op root_* (del servizio: scaduta, gia_usata, firma_non_valida…; del relay: non_installato…). */
     val codice: String? = null,
 )

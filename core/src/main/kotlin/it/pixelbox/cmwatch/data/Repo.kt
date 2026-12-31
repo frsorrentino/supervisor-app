@@ -592,6 +592,8 @@ class Repo(
             // app-root-approva-07-12: una firma non si mette in coda (la richiesta scade in dieci minuti) e il rifiuto lo dice il foglio.
             CmdOp.ROOT_APPROVA, CmdOp.ROOT_RIFIUTA, CmdOp.ROOT_REG_INFO, CmdOp.ROOT_REGISTRA, CmdOp.ROOT_REG_STATO,
             // app-doppioni-08-12: «Chiudi il doppione» si fa adesso o non si fa; l'esito lo dice l'avviso.
-            CmdOp.CLOSE_DUPLICATE)
+            CmdOp.CLOSE_DUPLICATE,
+            // app-note-31-12: le note hanno la loro coda su disco (NotesOutbox), senza scadenza.
+            CmdOp.NOTES, CmdOp.NOTE_PUT, CmdOp.NOTE_DELETE)
     }
 }

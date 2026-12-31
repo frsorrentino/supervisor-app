@@ -14,6 +14,9 @@ object ContractJson {
     /** Contratto 1.72: il `text` dell'op `changes` (la vista «Modifiche») e quello dell'op `diff` (un passaggio intero). */
     fun decodeChanges(raw: String): ChangesView = json.decodeFromString(ChangesView.serializer(), raw)
     fun decodeDiff(raw: String): StepDiff = json.decodeFromString(StepDiff.serializer(), raw)
+    /** Contratto 1.198: il `text` dell'op `notes` e quello di `note_put` e `note_delete`. */
+    fun decodeNotes(raw: String): NotesPage = json.decodeFromString(NotesPage.serializer(), raw)
+    fun decodeNoteAck(raw: String): NoteAck = json.decodeFromString(NoteAck.serializer(), raw)
     /** Contratto 1.44: il rapporto della notte, il `text` dell'op `night`. */
     fun decodeSeguiti(raw: String): SeguitiPage = json.decodeFromString(SeguitiPage.serializer(), raw)
     fun decodeConti(raw: String): ContiPage = json.decodeFromString(ContiPage.serializer(), raw)

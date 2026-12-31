@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Livello monocromatico dell'icona «Note» (icone a tema).
+     Generato da docs/icona/gen_icona.py: non modificare a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.700" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M61.980,75.000 L39.300,75.000 A6.300,6.300 0 0 1 33.000,68.700 L33.000,39.300 A6.300,6.300 0 0 1 39.300,33.000 L68.700,33.000 A6.300,6.300 0 0 1 75.000,39.300 L75.000,61.980 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.617" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44.340,46.440 L63.660,46.440" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.617" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44.340,56.520 L54.420,56.520" />
+</vector>

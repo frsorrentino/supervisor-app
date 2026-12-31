@@ -44,6 +44,30 @@
             </intent-filter>
         </activity>
 
+        <!-- La pagina «Note» con la sua icona fra le app (app-note-31-12): un'attività a parte, coi suoi recenti. -->
+        <activity android:name=".notes.NotesActivity" android:exported="true" android:label="@string/notes_title" android:icon="@mipmap/ic_note" android:roundIcon="@mipmap/ic_note"
+            android:launchMode="singleTask" android:taskAffinity="${applicationId}.note" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- «Condividi» di Android → «Nota»: testo, collegamenti, immagini. -->
+        <activity android:name=".notes.NoteShareActivity" android:exported="true" android:label="@string/notes_share" android:icon="@mipmap/ic_note"
+            android:theme="@style/Theme.CmPhone.Sheet" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".RestartActivity"
             android:process=":restart"
