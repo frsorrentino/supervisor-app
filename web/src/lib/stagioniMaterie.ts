@@ -64,14 +64,21 @@ esce=vec4(quieto(C,P,.20,.026),1.);}`
 type Lastra = { c: HTMLCanvasElement; x: number; y: number; w: number; h: number; n: number }
 /** La scheda grafica dei tre materiali: una tela sola, un programma per materiale. Torna false se il browser non ha WebGL 2: allora resta il disegno fermo. */
 const scheda = (() => {
-  let c: HTMLCanvasElement | null = null, gl: WebGL2RenderingContext | null = null, persa = false, mt: WebGLTexture | null = null, st: WebGLTexture | null = null, bt: WebGLTexture | null = null, ultima = -1, ultimaB = -1
+  let c: HTMLCanvasElement | null = null, gl: WebGL2RenderingContext | null = null, persa = false, mt: WebGLTexture | null = null, st: WebGLTexture | null = null, bt: WebGLTexture | null = null, ultima = -1, ultimaB = -1, misura = ''
   const pronti = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> } | null>()
   const apri = () => {
     c = document.createElement('canvas'); gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }); if (!gl) { persa = true; return }
-    c.addEventListener('webglcontextlost', () => { c = null; gl = null; pronti.clear(); ultima = ultimaB = -1 })
+    c.addEventListener('webglcontextlost', () => { c = null; gl = null; pronti.clear(); ultima = ultimaB = -1; misura = '' })
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-    const nuova = (i: number, min: number) => { const x = gl!.createTexture(); gl!.activeTexture(gl!.TEXTURE0 + i); gl!.bindTexture(gl!.TEXTURE_2D, x); for (const [k, v] of [[gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_MAG_FILTER, gl!.LINEAR], [gl!.TEXTURE_MIN_FILTER, min]]) gl!.texParameteri(gl!.TEXTURE_2D, k, v); return x }
-    mt = nuova(0, gl.LINEAR); st = nuova(1, gl.LINEAR_MIPMAP_LINEAR); bt = nuova(2, gl.LINEAR); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    mt = nuova(0, gl.LINEAR); bt = nuova(2, gl.LINEAR); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+  }
+  const nuova = (i: number, min: number) => { const x = gl!.createTexture(); gl!.activeTexture(gl!.TEXTURE0 + i); gl!.bindTexture(gl!.TEXTURE_2D, x); for (const [k, v] of [[gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_MAG_FILTER, gl!.LINEAR], [gl!.TEXTURE_MIN_FILTER, min]]) gl!.texParameteri(gl!.TEXTURE_2D, k, v); return x }
+  // Ogni misura ha la sua texture, coi livelli già prenotati: nel pannello di Plasma (QtWebEngine), cambiando misura a una texture già usata, `generateMipmap` dava
+  // GL_INVALID_OPERATION e la terra restava senza livelli (31/12, 1.799 righe d'errore in due ore).
+  const lastraSu = (l: Lastra) => {
+    const o = gl!, { width: w, height: h } = l.c, m = `${w}x${h}`
+    if (m !== misura) { o.deleteTexture(st); st = nuova(1, o.LINEAR_MIPMAP_LINEAR); o.texStorage2D(o.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(w, h))), o.RGBA8, w, h); misura = m }
+    o.texSubImage2D(o.TEXTURE_2D, 0, 0, 0, o.RGBA, o.UNSIGNED_BYTE, l.c); o.generateMipmap(o.TEXTURE_2D); ultima = l.n
   }
   const programma = (fs: string) => {
     if (pronti.has(fs)) return pronti.get(fs)!
@@ -86,7 +93,7 @@ const scheda = (() => {
     const W = Math.ceil((x1 - x0) * v.k), H = Math.ceil((y1 - y0) * v.k); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; gl.viewport(0, 0, W, H) }
     const o = gl, u = (n: string) => { if (!k.u.has(n)) k.u.set(n, o.getUniformLocation(k.p, n)); return k.u.get(n)! }
     gl.useProgram(k.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, velo.W, velo.H, 0, gl.RED, gl.UNSIGNED_BYTE, velo.punti()); gl.uniform1i(u('M'), 0)
-    if (lastra) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, st); if (lastra.n !== ultima) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lastra.c); gl.generateMipmap(gl.TEXTURE_2D); ultima = lastra.n } gl.uniform1i(u('S'), 1); gl.uniform4f(u('s'), lastra.x, lastra.y, lastra.w, lastra.h) }
+    if (lastra) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, st); if (lastra.n !== ultima) lastraSu(lastra); gl.uniform1i(u('S'), 1); gl.uniform4f(u('s'), lastra.x, lastra.y, lastra.w, lastra.h) }
     if (brina) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, bt); if (brina.n !== ultimaB) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, brina.c); ultimaB = brina.n } gl.uniform1i(u('B'), 2) }
     gl.uniform2f(u('o'), x0, y0); gl.uniform4f(u('q'), v.parole.x0, v.parole.x1, v.tasti.sx, v.tasti.dx); for (const [n, x] of [['z', v.k], ['h', H], ['w', w], ['F', F], ['t', num.t], ['l', num.l], ['u', num.u]] as [string, number][]) gl.uniform1f(u(n), x)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); g.drawImage(c, x0, y0, W / v.k, H / v.k); return true
