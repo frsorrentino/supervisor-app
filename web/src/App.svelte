@@ -48,7 +48,7 @@
   import { nightTitleParts, okAlso, proveDone } from './lib/decide'
   import { waitGone } from './lib/waitGone'
   import InAppBar from './lib/InAppBar.svelte'
-  import { setContext, untrack, tick, type Snippet } from 'svelte'
+  import { flushSync, setContext, untrack, tick, type Snippet } from 'svelte'
   import type { Attachment } from 'svelte/attachments'
   import { moveInto, offstage, park } from './lib/park'
   import Badge from './lib/Badge.svelte'
@@ -97,6 +97,8 @@
   import DockEmbed from './lib/DockEmbed.svelte'
   import { keepViews, panelSession, panelUrl, panelWide } from './lib/panelEmbed'
   import { keepDraft, mayReload, noteError } from './lib/panelGuard'
+  import { ridotto } from './lib/molla'
+  import { arrivata, chiesto, dove, passa, type Verso } from './lib/passaggio'
   import ChatRotta from './lib/ChatRotta.svelte'
   import { askTab, leaveTab, NO_TABS, tabLine, tabName, tabShown, tabTaken } from './lib/panelTabs'
   import { DOCK_CACHE, dockCacheOf, dockWanted, readDockCache } from './lib/dockEmbed'
@@ -707,7 +709,7 @@
       const cur = untrack(() => transcripts[name]) ?? []
       transcripts = { ...transcripts, [name]: after ? afterOnto(have, cur, p) : withFirstPage(cur, p) }
       return true
-    } catch { return false /* al prossimo stato */ } finally { loadingT.delete(name) }
+    } catch { return false /* al prossimo stato */ } finally { loadingT.delete(name); if (!untrack(() => tried[name])) tried[name] = true }
   }
 
   // Da 840 px la plancia con le colonne, come il tablet; sotto, una colonna sola come il telefono.
@@ -716,14 +718,37 @@
   // Il pannello tiene una pagina sola: `#NOME` passa a quella sessione, e l'indirizzo torna subito `?s=NOME&panel=1`.
   let panel = $state(panelSession(location.search, location.hash))
   let panelViews = $state<string[]>([])
-  function showPanel(first = false) {
-    const n = panelSession(location.search, location.hash)
+  function showPanel(first = false, n = panelSession(location.search, location.hash)) {
     if (!n) return
     const was = untrack(() => panel)
     if (was && was !== n) panelTabs = leaveTab(untrack(() => panelTabs), was)
     panel = n; panelViews = keepViews(untrack(() => panelViews), n); if (!first) page = null
     if (!location.hash.startsWith('#/')) history.replaceState(history.state, '', panelUrl(n, location.search))
     clearTimeout(frontTimer); frontTimer = setTimeout(checkFront, 600)
+  }
+  // app-cambio-sessione-30-12: al ritorno il cambio è già nella pagina (indirizzo, chat davanti, quella di prima `inert`), poi si vede il passaggio
+  // (passaggio.ts). La chat non ancora letta mostra le sagome col campo spento; `tried` dice che la prima lettura è finita, anche a vuoto.
+  let tried = $state<Record<string, true>>({})
+  const waitsChat = (n: string) => !!panel && transcripts[n] === undefined && !tried[n]
+  const views = () => [...document.querySelectorAll<HTMLElement>('.panelpage > [data-panel]')]
+  let late: { name: string } & Verso | null = null
+  function changePanel(x: { name: string } & Verso, hash = false) {
+    const all = views(), was = dove(all), old = all.find(v => !v.inert) ?? null, from = panel
+    flushSync(() => { if (hash) showPanel(); else { showPanel(false, x.name); history.replaceState(history.state, '', panelUrl(x.name, location.search)) } })
+    if (panel === from && old) return
+    const how = { ...x, name: panel!, mosso: x.mosso && !ridotto() }, now = views().find(v => !v.inert) ?? null, ready = !waitsChat(panel!)
+    late = ready ? null : how
+    passa(old, now, was, how, ready)
+  }
+  $effect(() => {
+    if (!panel || waitsChat(panel)) return
+    untrack(() => { if (late?.name === panel) arrivata(views().find(v => !v.inert) ?? null, late); late = null })
+  })
+  if (untrack(() => panel)) (window as unknown as { supervisorPassa?: (name: unknown, x?: unknown) => boolean }).supervisorPassa = (name, x) => {
+    const ask = chiesto(name, x)
+    if (!ask) return false
+    if (ask.name !== panel || page) changePanel(ask)
+    return true
   }
   // app-pannello-chat-ferma-30-12: dopo un cambio la chat davanti dev'essere quella scelta, guardando la pagina e non lo stato, che era giusto anche il 30/12.
   let frontTimer: ReturnType<typeof setTimeout> | undefined
@@ -960,7 +985,7 @@
   const leaveWait = (session: string | null) => { waitId = null; waitFrom = null; if (location.hash.startsWith('#/attesa/')) history.replaceState(null, '', location.pathname + location.search); openPage(null); if (session) pick(session) }
   const closeWait = () => { const to = waitFrom; waitId = null; waitFrom = null; if (location.hash.startsWith('#/attesa/')) history.replaceState(null, '', location.pathname + location.search); openPage(to) }
   $effect(() => {
-    const onHash = () => { if (panel && !location.hash.startsWith('#/')) { showPanel(); return } const w = askedWait(location.hash); if (w) openWait(w); const m = monitorOf(location.hash); if (m) openMonitor(m); const pn = provaOf(location.hash); if (pn != null) openProva(pn) }
+    const onHash = () => { if (panel && !location.hash.startsWith('#/')) { changePanel({ name: '', verso: 0, mosso: false }, true); return } const w = askedWait(location.hash); if (w) openWait(w); const m = monitorOf(location.hash); if (m) openMonitor(m); const pn = provaOf(location.hash); if (pn != null) openProva(pn) }
     // Un link nel testo apre la scheda dentro l'app, senza ricaricare la pagina.
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
@@ -2263,7 +2288,7 @@
   <!-- «Per te» (app-formato-unico-12-11): le richieste che aspettano la persona in questa sessione, riletti quando cambiano nello stato. -->
   {#snippet perTe(bare: boolean, onCount: ((n: number) => void) | null)}{#if st.ops?.includes('attese')}<PerTe {run} session={name} items={uItems} wide={wide && unified} onMaster={unified ? toMaster : null} {bare} {onCount} sig={openWids} now={st.ts}
     onOpenWait={openWait} onAnswered={(w) => waitCardsRefresh(w)} />{/if}{/snippet}
-  <Chat {sheet} bare={!!panel} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} askedTab={panel ? panelTabs.asked[name] ?? null : null} onTab={panel ? (x) => (panelTabs = tabTaken(panelTabs, name, x)) : null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={own(name, (x: string) => sendTo(name, x))} onPick={pick} waitingSince={waitSince[name] ?? null}
+  <Chat {sheet} bare={!!panel} waiting={waitsChat(name)} front={panel === name && !page} {resultsRow} {worksOn} {perTe} onDone={attentionDone} onOpenWait={openWait} openTab={openTabOf[name] ?? null} askedTab={panel ? panelTabs.asked[name] ?? null : null} onTab={panel ? (x) => (panelTabs = tabTaken(panelTabs, name, x)) : null} onSubagents={() => subagentsOf(name)} onHandoffs={() => handoffsOf(name)} focus={focusOf[name] ?? null} onMine={(k) => mineGo(name, k)} onHeadsUp={(text) => sendTo(name, text)} onTask={() => openPage('lavori')} {st} {s} entries={transcripts[name] ?? []} mine={mine.filter(([m]) => m.session === name)} onSend={own(name, (x: string) => sendTo(name, x))} onPick={pick} waitingSince={waitSince[name] ?? null}
     updating={!!tr && s.state !== 'gone' && !fresh[name] && behind(s, bgReads[name])}
     onSendAt={st.ops?.includes('project_new') && name !== MASTER ? own(name, (x: string, at: number) => sendAtTo(name, x, at)) : null}
     onSendTo={name === MASTER ? (n, x) => { sendTo(n, x); say(t.mentionSent(n)) } : null}

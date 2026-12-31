@@ -12,7 +12,7 @@ export const PASSO_MS = 50
 export const CONTINUE = ['edge-run', 'rt-wave', 'sb-wave', 'pr-wave', 'sb-ring', 'pr-spin', 'needs-pulse', 'needs-breathe', 'corre',
   'stella-giro', 'stella-respiro', 'breathe', 'brilla']
 /** Le attese brevi (un caricamento, la lettura a voce): durano finché dura l'attesa, restano alla frequenza dello schermo. */
-export const ATTESE = ['spin', 'giro', 'run', 'bar', 'sp', 'pvspin', 'ring-turn', 'r', 'turn', 'monspin']
+export const ATTESE = ['spin', 'giro', 'run', 'bar', 'sp', 'pvspin', 'ring-turn', 'r', 'turn', 'monspin', 'respira']
 
 /** Quanti passi in un giro. */
 export const passi = (durata: number): number => Math.max(1, Math.round(durata / PASSO_MS))

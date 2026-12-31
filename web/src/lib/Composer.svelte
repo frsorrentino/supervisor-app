@@ -22,7 +22,9 @@
   // attenuato nel campo vuoto con «Usa», i comandi slash scrivendo «/», a destra Invia, Invia tonale o Stop.
   // app-posizioni-sistema-27-11 gruppo 3: in una sessione l'anellino del contesto nel campo, accanto al microfono; il promemoria dei
   // tasti sotto il campo non c'è più, resta come suggerimento del tasto Invia.
-  let { st, s, draft = $bindable(), field, toMaster, onSend, onAnswerText, onSlash, onStop, onReopen, onAttach, onRecurring, onMineJump = null, onSendAt = null, onSendTo = null, onCloseSave = null, quotes = $bindable([]), oneLine = false }: {
+  let { st, s, draft = $bindable(), field, toMaster, onSend, onAnswerText, onSlash, onStop, onReopen, onAttach, onRecurring, onMineJump = null, onSendAt = null, onSendTo = null, onCloseSave = null, quotes = $bindable([]), oneLine = false, waiting = false }: {
+    /** La chat davanti non è ancora arrivata: il campo c'è ma è spento. */
+    waiting?: boolean
     st: State; s: Session; draft: string; field: string | null; toMaster: boolean
     onSend: (text: string) => void; onAnswerText: (arg: string) => void; onSlash: (cmd: string, args: string | null) => void
     onStop: () => void; onReopen: () => void; onAttach: (files: File[], text: string) => void; onRecurring: (() => void) | null
@@ -182,7 +184,7 @@
   // app-posizioni-sistema-27-11 gruppo 4: con l'anellino del contesto (le sessioni, e la master nel suo foglio) il segnaposto sta su una riga.
 </script>
 
-  <div class="bar" bind:clientWidth={barW}>
+  <div class="bar" class:waiting inert={waiting} bind:clientWidth={barW}>
     {#if files.length}
       <div class="thumbs">
         {#each files as f, i}
@@ -292,6 +294,8 @@
 </dialog>
 
 <style>
+  .bar { transition: opacity 120ms; }
+  .bar.waiting { opacity: .35; }
   /* app-bordo-master-30-11 (Franz 30/11 11:35): la pillola sta a 12 dal bordo a sinistra, a destra e in fondo, a ogni larghezza, per la
      master e per le sessioni (masterSheet.FIELD_GAP; prima la master in fondo 4 oltre i 760 px); gli angoli in basso del riquadro attorno
      sono concentrici ai suoi (MasterSheet.svelte, Desk.svelte). */

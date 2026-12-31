@@ -1,4 +1,4 @@
-// La pagina costruita, servita da un relay finto coi dati della demo e aperta in un Chromium senza finestra: la usano pannello-chat.mjs e copia-chat.mjs.
+// La pagina costruita, servita da un relay finto coi dati della demo e aperta in un Chromium senza finestra: la usano pannello-chat.mjs, copia-chat.mjs e cambio-sessione.mjs.
 // La cartella della build è il primo argomento (di base `dist`).
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -13,13 +13,13 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms))
 const v = await vite({ root: web, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } })
 const { DemoTransport } = await v.ssrLoadModule('/src/lib/demoTransport.ts')
 
-// Il relay finto: stato e comandi della demo; `gone` toglie una sessione dallo stato, `spoil` guasta una risposta.
+// Il relay finto: stato e comandi della demo; `gone` toglie una sessione dallo stato, `spoil` guasta una risposta, `slow` ritarda la chat di una sessione.
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' }
-export const relay = { demo: null, gone: new Set(), spoil: null, log: [] }
+export const relay = { demo: null, gone: new Set(), spoil: null, log: [], slow: {} }
 const streams = new Set()
 const state = () => ({ ...relay.demo.state, sessions: relay.demo.state.sessions.filter(x => !relay.gone.has(x.name)) })
 export const push = () => { for (const r of streams) r.write(`event: state\ndata: ${JSON.stringify(state())}\n\n`) }
-export const fresh = (bad = null) => { Object.assign(relay, { demo: new DemoTransport(), gone: new Set(), spoil: bad, log: [] }); relay.demo.subscribe(push) }
+export const fresh = (bad = null) => { Object.assign(relay, { demo: new DemoTransport(), gone: new Set(), spoil: bad, log: [], slow: {} }); relay.demo.subscribe(push) }
 fresh()
 const srv = createServer(async (q, r) => {
   const path = new URL(q.url, 'http://x').pathname, J = (b, s = 200) => { r.writeHead(s, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(b)) }
@@ -28,7 +28,7 @@ const srv = createServer(async (q, r) => {
   if (path === '/api/events') return J(relay.demo.world.events)
   if (path === '/api/cmd') {
     let b = ''; for await (const c of q) b += c
-    const c = JSON.parse(b); relay.log.push(c); await sleep(60)
+    const c = JSON.parse(b); relay.log.push(c); await sleep(c.op === 'transcript' && relay.slow[c.session] || 60)
     if (relay.gone.has(c.session)) return J({ id: c.id, ok: false, text: `no session ${c.session}`, at: 0 })
     const a = structuredClone(await relay.demo.send(c))
     if (relay.spoil && c.op === 'transcript' && a.ok) { const p = JSON.parse(a.text); relay.spoil(p, c.session); a.text = JSON.stringify(p) }

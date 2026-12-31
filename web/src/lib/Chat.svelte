@@ -3,6 +3,7 @@
   import { inAppHash, touchedUrl } from './selezione'
   import { corsaInArrivo, volaFile } from './molla'
   import { untrack } from 'svelte'
+  import { fade } from 'svelte/transition'
   import { COPY_HOLD_MS, newPill } from './animazioni'
   import type { Session, State } from './contract'
   import { MASTER } from './summary'
@@ -58,7 +59,7 @@
   import RigaAzioni from './RigaAzioni.svelte'
   import { ctxChip, pickedOf, rowShown } from './sessionBottom'
   import type { Snippet } from 'svelte'
-  let { onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, worksOn = false, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, bare = false, front = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {}, askedTab = null, onTab = null }: {
+  let { waiting = false, onDone = null, onOpenWait = null, onNewer = null, onLatest = null, focus = null, onFocused = () => {}, resultsRow = null, worksOn = false, perTe = null, onHeadsUp = null, onTask = null, st, s, entries, mine, onSend, onBack, onPick, onAnswer, onCmd, wide, events, sent, read, onRead, onPromptTo, slots, onAttach, onFile, onFiles = () => {}, onHandoff, elsewhere = null, elsewhereAway = null, onElsewhere = () => {}, onElsewhereDismiss = () => {}, waitingSince = null, updating = false, onSendAt = null, onSendTo = null, inject = null, onInjected = () => {}, onUsage = () => {}, onOlder = null, onGo = null, onReopen = null, appMenu = null, onDiff = null, onChanges = null, onMine = null, sheet = false, bare = false, front = false, onSubagents = null, onHandoffs = null, openTab = null, onOpened = () => {}, askedTab = null, onTab = null }: {
     /**
      * app-posizioni-sistema-27-11 gruppo 4: la master nel suo foglio (MasterSheet). Tiene solo la conversazione: in fondo le Azioni in chip
      * e l'anellino del contesto come le sessioni; la riga dei dati e gli Avvisi vanno nel ⋮ della riga del foglio, niente pillole in cima.
@@ -66,6 +67,8 @@
     sheet?: boolean
     /** app-web-dentro-mensola-27-12: nel pannello del desktop, senza intestazione né riga di icone; la tendina resta per «Altre N in Per te». */
     bare?: boolean
+    /** Nel pannello la conversazione si sta ancora leggendo: due sagome al suo posto e il campo spento (app-cambio-sessione-30-12). */
+    waiting?: boolean
     /** Nel pannello, la chat che si vede fra quelle montate: prende la tastiera. */
     front?: boolean
     /** Contratto 1.106: la riga «Risultati» in cima alla chat; nella sessione (gruppo 2) le sue righe nella tendina, `bare`, e i conteggi. */
@@ -318,7 +321,7 @@
   // Nel pannello il campo prende la tastiera quando la chat compare e quando la finestra torna attiva, senza aprire niente.
   // Il fuoco rimasto nella chat appena nascosta (`inert`) non conta.
   $effect(() => {
-    if (!front) return
+    if (!front || waiting) return
     const take = () => { if (takesKeyboard(document.activeElement?.closest('[inert]') ? null : document.activeElement, tab !== 'chat' || changesOpen || !!document.querySelector('dialog[open]'))) composer?.focus() }
     untrack(take)
     window.addEventListener('focus', take)
@@ -535,7 +538,8 @@
     {#if resultsRow}{@render resultsRow(false, null, false, () => {})}{/if}
   </div>
   {/if}
-  <div class="stage" class:fade={barOn}>
+  <div class="stage" class:fade={barOn} class:waiting>
+  {#if waiting}<div class="sagome" data-testid="sagome" aria-hidden="true" out:fade={{ duration: 110 }}><i></i><i></i></div>{/if}
   <div class="lines" class:dots={home} class:atend={atEnd} bind:this={list} data-chat-list data-at-end={atEnd}>
     {#if home}
       <MasterHome {st} master={s} {entries} onConversation={() => (conversation = true)} onStep={pick} onSendStep={onSend}
@@ -662,7 +666,7 @@
       <button aria-label={t.mineJumpClose} title={t.mineJumpClose} onclick={jumpClose}><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg></button>
     </div>
   {:else}
-  <Composer bind:this={composer} {st} {s} bind:draft field={sheet ? null : stepsBox.field} toMaster={s.name === MASTER} {onSend}
+  <Composer bind:this={composer} {waiting} {st} {s} bind:draft field={sheet ? null : stepsBox.field} toMaster={s.name === MASTER} {onSend}
     onAnswerText={(arg) => onCmd('answer', arg)} onSlash={(c, a) => onCmd('slash', c, a ?? undefined)} onStop={() => onCmd('interrupt')}
     onReopen={() => onCmd('reopen')} {onAttach} onCloseSave={s.name !== MASTER && st.ops?.includes('close') ? () => onCmd('close', 'save') : null}
     onRecurring={recurringRows.length ? () => { recurringOpen = !recurringOpen; save('cm.recurring_open', recurringOpen) } : null}
@@ -762,6 +766,14 @@
      alle ultime voci restava in cima, con lo spazio vuoto sotto. `margin-top: auto` sulla prima voce, non `justify-content`, che
      toglierebbe lo scorrimento verso l'alto a una chat lunga. Lo scorrimento arrivato in cima o in fondo non passa alla pagina. */
   .lines { overscroll-behavior: contain; }
+  /* Le sagome della chat che tarda: dopo 120 ms, in basso come l'ultimo messaggio (app-cambio-sessione-30-12). */
+  .stage.waiting > .lines { visibility: hidden; }
+  .sagome { position: absolute; inset: 0; padding: 20px; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; pointer-events: none; animation: sagome-in 240ms cubic-bezier(.23, 1, .32, 1) 120ms backwards; }
+  .sagome i { height: 120px; border-radius: 18px; background: var(--s2); animation: respira 1.6s ease-in-out infinite alternate; }
+  .sagome i + i { width: 34%; height: 46px; align-self: flex-end; }
+  @keyframes sagome-in { from { opacity: 0; } }
+  @keyframes respira { to { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .sagome i { animation: none; } }
   /* app-messaggio-master-effetto-27-11: in fondo l'ancoraggio dello scorrimento non serve (sopra non cambia niente) e spostava la lista di
      tutta l'altezza della risposta appena inserita, un salto prima della sua corsa (arriva, molla.ts). Rileggendo più su resta acceso. */
   .lines.atend { overflow-anchor: none; }
