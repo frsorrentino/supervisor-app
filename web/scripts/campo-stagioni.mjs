@@ -20,11 +20,11 @@ const schermo = (width, height, deviceScaleFactor, mobile = false) => send('Emul
 const ridotto = si => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: si ? 'reduce' : 'no-preference' }] })
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__d = 0; { const c = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.classList.contains('stagione')) window.__d++; return c.apply(this, a) } }` })
 const TELA = `document.querySelector('form.field > canvas.stagione')`
-async function apri(stagione, tema = 'night', altro = '') {
+async function apri(stagione, tema = 'night', altro = '', chi = N) {
   // Vuoto anche il browser: ricorda i messaggi appena mandati e le chat viste, e la chat non sarebbe più vuota.
   await ev(`localStorage.clear(); sessionStorage.clear(); 1`); await send('Storage.clearDataForOrigin', { origin: base, storageTypes: 'indexeddb,cache_storage' })
   await send('Page.navigate', { url: `${base}/version.json` }); await ev(`localStorage.clear(); localStorage.setItem('cm.primaSeen', '1'); localStorage.setItem('cm.stagione', '${stagione}'); localStorage.setItem('cm.theme', '${tema}'); ${altro}; 1`)
-  await send('Page.navigate', { url: `${base}/?s=${N}&panel=1&wide=1&t=x` })
+  await send('Page.navigate', { url: `${base}/?s=${chi}&panel=1&wide=1&t=x` })
   for (let i = 0; i < 40 && !(await ev(`!!${TELA}`)); i++) await sleep(150)
   await sleep(1200)
   if (await ev(`!!document.querySelector('form.field')?.closest('[inert]') || !document.querySelector('form.field')`)) dice(false, 'la chat è davanti')
@@ -108,6 +108,27 @@ await ev(`(i => { const d = new DataTransfer(); d.items.add(new File([new Uint8A
 dice(await forma() === 'bordo' && await ev(`(a => !!a && document.querySelector('form.field').getBoundingClientRect().top - a.getBoundingClientRect().bottom < 12)(document.querySelector('.bar .thumbs'))`), 'con un allegato resta il bordo, e l\'allegato è attaccato al campo', await forma())
 await ev(`document.querySelector('.bar .thumbs .x').click(); 1`); await sleep(900); dice(await forma() === 'intera', 'tolto l\'allegato la scena torna', await forma())
 await schermo(860, 430, 2); vuota(false); await apri('inverno'); dice(await forma() === 'bordo', 'in un pannello basso resta il bordo', await forma()); await schermo(860, 620, 2)
+
+// app-cielo-master-31-12 (Franz 31/12 16:56, «c'è una linea orizzontale che attraversa il cielo»): nella chat della master il riquadro del campo ha un tono suo, e con la
+// scena intera il cielo ci passa sopra. Si confrontano i pixel della pagina subito sopra e subito sotto il bordo del riquadro, su tutta la larghezza.
+const SALTO = png => `(async () => {
+  const b = await createImageBitmap(new Blob([Uint8Array.from(atob('${png}'), c => c.charCodeAt(0))])), g = new OffscreenCanvas(b.width, b.height).getContext('2d'); g.drawImage(b, 0, 0)
+  const d = g.getImageData(0, 0, b.width, b.height).data, m = b.height / 2, tono = (x, y) => { const i = (y * b.width + x) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 3 }, v = []
+  for (let x = 8; x < b.width - 8; x++) v.push((tono(x, m + 1) + tono(x, m + 2) + tono(x, m + 3) - tono(x, m - 2) - tono(x, m - 3) - tono(x, m - 4)) / 3)
+  return +Math.abs(v.sort((a, b) => a - b)[v.length >> 1]).toFixed(1)
+})()`
+const RIQUADRO = `document.querySelector('.chat.master > .bar')`
+console.log('\nnella chat della master')
+for (const tema of ['night', 'day']) for (const st of STAGIONI) {
+  vuota(false); await apri(st, tema, '', 'master'); const nome = `${st}, ${tema === 'night' ? 'notte' : 'giorno'}`
+  const alto = await ev(`${RIQUADRO} ? Math.round(${RIQUADRO}.getBoundingClientRect().top) : 0`); dice(alto > 0 && await forma() === 'intera', `${nome}: la scena è intera`, await forma()); if (!alto) continue
+  await fermo(); const s = await ev(SALTO((await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: alto - 6, width: 860, height: 12, scale: 1 } })).result.data))
+  dice(s <= 1, `${nome}: il cielo è uno solo, senza riga dove comincia il riquadro`, `${s} livelli di salto`)
+  await ev(`document.querySelector('form.field textarea').focus(); 1`); await send('Input.insertText', { text: 'Domani alle sette apro io, tu porta il lievito madre e le ceste' }); await sleep(600)
+  for (const [n, c, prima] of JSON.parse(await ev(CONTRASTO))) dice(c >= Math.min(4.5, prima) || (n !== 'segnaposto' && n !== 'testo' && c >= 3), `${nome}: si legge «${n}»`, `${c} a 1, senza scena ${prima}`)
+}
+await schermo(860, 430, 2); vuota(false); await apri('inverno', 'night', '', 'master')
+dice(await forma() === 'bordo' && await ev(`getComputedStyle(${RIQUADRO}).backgroundColor !== getComputedStyle(${RIQUADRO}.parentElement).backgroundColor && getComputedStyle(${RIQUADRO}).backgroundColor !== 'rgba(0, 0, 0, 0)'`), 'in un pannello basso, senza cielo, il riquadro tiene il suo tono', await forma()); await schermo(860, 620, 2)
 
 console.log('\ntasto della stagione')
 {

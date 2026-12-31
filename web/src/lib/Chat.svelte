@@ -743,6 +743,9 @@
   .chat.master :global(.box) { border: 0; }
   .chat.master :global(.box .row) { border-top-color: var(--line); }
   .chat.master > :global(.bar) { margin-top: 10px; padding-top: 10px; border-radius: var(--angolo) var(--angolo) 0 0; background: var(--master-high); }
+  /* app-cielo-master-31-12: con la scena intera il cielo della stagione passa dietro al riquadro del campo, e un tono suo farebbe una riga dove comincia. `:global`
+     perché `data-scena` la mette stagioneCampo.ts: senza, Svelte toglie la regola. */
+  :global(.chat.master[data-scena=intera] > .bar) { background: none; }
   .chat { display: flex; flex-direction: column; height: 100%; min-width: 0; position: relative; container-type: inline-size; }
   /* Gli hover nella master: un passo sopra il suo fondo celeste, non il grigio delle altre sessioni (Franz, 07/10 14:49). */
   .chat.master > :global(header .ib:hover), .chat.master > :global(header .ctxb:not(:disabled):hover),

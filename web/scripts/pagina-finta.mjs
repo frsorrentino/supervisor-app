@@ -46,6 +46,13 @@ const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chr
 if (!exe) { console.error('Nessun browser Chromium: CHROME=<percorso>'); process.exit(2) }
 const port = 9300 + Math.floor(Math.random() * 600), dir = mkdtempSync(join(tmpdir(), 'pagina-finta-'))
 const browser = spawn(exe, ['--headless=new', ...(process.env.CHROME_FLAGS ?? '--disable-gpu').split(' '), '--no-first-run', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--window-size=860,760', 'about:blank'], { stdio: 'ignore' })
+// Il browser è un processo a parte: se la prova viene interrotta o si rompe prima di `close`, senza questo resta acceso da solo con la sua cartella. I suoi processi ci
+// scrivono ancora per un attimo: si toglie finché non c'è più, al massimo due secondi. In `exit` si può solo aspettare fermi.
+process.on('exit', () => {
+  browser.kill('SIGKILL')
+  for (let i = 0; i < 40 && existsSync(dir); i++) { try { rmSync(dir, { recursive: true, force: true }) } catch {} Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50) }
+})
+for (const [segnale, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(segnale, () => process.exit(code))
 export const close = async code => { browser.kill(); srv.closeAllConnections(); srv.close(); await v.close(); await sleep(500); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }) } catch {} process.exit(code) }
 let ws
 for (let i = 0; i < 60 && !ws; i++) { await sleep(300); try { ws = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page')?.webSocketDebuggerUrl } catch {} }
