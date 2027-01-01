@@ -5,6 +5,7 @@ import type { State } from './contract'
 // app-file-originali-02-12 (Franz 02/12 19:06, «L'app deve accettare i file originali. Se sono troppo grandi, puoi proporre di ridurli, ma non
 // puoi ridurli all'insaputa dell'utente o senza che lo voglia lui»): un'immagine parte originale come un file ('image'); oltre il limite si
 // propone di ridurla ('shrinkOffer') e si riduce solo col sì; un altro file oltre il limite è 'tooBig'.
+// app-note-supervisor-01-01: un file di 0 byte è 'empty', prima di tutto il resto: il PC lo rifiuta, e si dice prima di mandarlo.
 type Share = NonNullable<State['share']>
 
 /** Nonce (12 byte) e tag (16 byte) di AES-GCM. */
@@ -25,9 +26,10 @@ export function maxFileBytes(share: Share | null | undefined): number {
   return singleBytes(share.max_bytes)
 }
 
-export type Incoming = 'image' | 'file' | 'tooBig' | 'shrinkOffer' | 'notSupported'
+export type Incoming = 'image' | 'file' | 'tooBig' | 'shrinkOffer' | 'notSupported' | 'empty'
 
 export function incoming(mime: string | null | undefined, size: number, share: Share | null | undefined): Incoming {
+  if (size === 0) return 'empty'
   const max = maxFileBytes(share)
   if (mime?.startsWith('image/')) return max > 0 && size > max ? 'shrinkOffer' : 'image'
   if (!share?.any) return 'notSupported'

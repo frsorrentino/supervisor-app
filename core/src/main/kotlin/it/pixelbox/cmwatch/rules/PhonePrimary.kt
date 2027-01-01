@@ -18,11 +18,18 @@ object PhonePrimary {
         else -> Button.NONE
     }
 
-    /** Risposta libera se la domanda c'è ancora, altrimenti prompt; null se non si può mandare. */
+    /**
+     * La domanda accetta solo le sue voci (app-note-supervisor-01-01): un permesso non ha «Type something.» e il PC rifiutava il testo. Il
+     * campo resta scrivibile, «Invia» è spento e si legge perché; chiusa la domanda, il testo parte come messaggio.
+     */
+    fun locked(s: Session): Boolean = s.state != SessionState.GONE && s.question?.let { !VociAssenti.type(it) } == true
+
+    /** Risposta libera se la domanda c'è ancora e la accetta, altrimenti prompt; null se non si può mandare. */
     fun target(s: Session, draft: String): Target? = when {
         draft.isBlank() -> null
         // Contratto 1.65: a una sessione chiusa si scrive lo stesso; il relay la riapre e consegna.
         s.state == SessionState.GONE -> Target.PROMPT
+        locked(s) -> null
         s.question != null -> Target.ANSWER_TEXT
         else -> Target.PROMPT
     }
@@ -30,12 +37,14 @@ object PhonePrimary {
     /**
      * Il tasto della barra di scrittura (design 30/09, parti 1 e 7): come in Claude Code, Stop mentre la sessione lavora
      * e il campo è vuoto, e solo se il relay sa fermare (`ops` con «interrupt»); appena si scrive torna Invia. Invia è
-     * tonale quando la prima opzione della domanda è il bottone pieno; una sessione chiusa ha solo Riapri.
+     * tonale quando la prima opzione della domanda è il bottone pieno; una sessione chiusa ha solo Riapri. Spento con un testo che la
+     * domanda non accetta ([locked]), salvo che vada a un'altra sessione ([elsewhere], «@nome testo» dalla master).
      */
     enum class Composer { SEND, SEND_TONAL, STOP, REOPEN, NONE }
 
-    fun composer(s: Session, draft: String, ops: List<String>?): Composer = when {
+    fun composer(s: Session, draft: String, ops: List<String>?, elsewhere: Boolean = false): Composer = when {
         s.state == SessionState.GONE && draft.isBlank() -> Composer.REOPEN
+        draft.isNotBlank() && locked(s) && !elsewhere -> Composer.NONE
         draft.isNotBlank() -> if (button(s, draft) == Button.OPTION) Composer.SEND_TONAL else Composer.SEND
         (s.state == SessionState.BUSY || s.state == SessionState.AWAITING) && ops?.contains("interrupt") == true -> Composer.STOP
         else -> Composer.NONE

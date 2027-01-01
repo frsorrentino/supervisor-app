@@ -1880,7 +1880,10 @@
   let shrinkDlg: ShrinkOffer | undefined = $state()
   async function payload(f: File): Promise<{ mime: string; bytes: Uint8Array } | null> {
     const mime = f.type || 'application/octet-stream'
-    if (attachKind(mime, f.size, st.share) !== 'shrinkOffer') return { mime, bytes: new Uint8Array(await f.arrayBuffer()) }
+    const kind = attachKind(mime, f.size, st.share)
+    // app-note-supervisor-01-01: un file di 0 byte non si manda, e si dice; qui per le carte e per ogni altro ingresso.
+    if (kind === 'empty') throw new Error(t.fileEmpty([f.name]))
+    if (kind !== 'shrinkOffer') return { mime, bytes: new Uint8Array(await f.arrayBuffer()) }
     const yes = shrinkDlg ? await shrinkDlg.ask(f.name, sizeText(f.size), sizeText(maxFileBytes(st.share))) : false
     if (!yes) return null
     return { mime: 'image/jpeg', bytes: new Uint8Array(await (await shrinkJpeg(f)).arrayBuffer()) }
@@ -1892,6 +1895,7 @@
     shoot: (take) => filmDlg?.shoot(take), send: (to, f, text) => void attach(to, [f], text) })
   async function filmUp(f: File): Promise<string> {
     if (!tr) throw new Error(t.noAnswer)
+    if (!f.size) throw new Error(t.fileEmpty([f.name]))
     const sid = crypto.randomUUID()
     // fetch dà TypeError quando la rete manca: il suo testo è in inglese e non dice niente.
     try { await tr.share(sid, f.type || 'video/mp4', new Uint8Array(await f.arrayBuffer()), f.name) } catch (e) { throw e instanceof TypeError || !navigator.onLine ? new Error(t.filmOffline) : e }

@@ -4,6 +4,9 @@ package it.pixelbox.cmwatch.mobile.ui
 
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.liveRegion
+import it.pixelbox.cmwatch.mobile.displayName
+import it.pixelbox.cmwatch.mobile.isEmptyFile
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import it.pixelbox.cmwatch.rules.ChatFollow
 import androidx.compose.ui.unit.toSize
@@ -1138,7 +1141,11 @@ private fun Composer(
     // clear ed exit svuotano o chiudono la sessione: prima si chiede (Franz, 02/10 11:12).
     var confirm by remember(s.id) { mutableStateOf<it.pixelbox.cmwatch.rules.Slash.Parsed?>(null) }
     val image = images.firstOrNull()
-    val base = PhonePrimary.composer(s, draft, ops)
+    // «@nome testo» dalla master va a un'altra sessione: la domanda di questa non lo ferma.
+    val elsewhere = toMaster && images.isEmpty() && actions.sendToSession != null && it.pixelbox.cmwatch.rules.Mention.parse(draft, actions.sessions, s.name) != null
+    // app-note-supervisor-01-01: la domanda accetta solo le sue voci. Il testo resta nel campo e sotto si legge perché «Invia» è spento.
+    val locked = draft.isNotBlank() && images.isEmpty() && !elsewhere && PhonePrimary.locked(s)
+    val base = PhonePrimary.composer(s, draft, ops, elsewhere)
     // Con un'immagine in attesa c'è sempre qualcosa da mandare, anche con il campo vuoto.
     val mode = if (image != null && base != PhonePrimary.Composer.REOPEN && base != PhonePrimary.Composer.SEND && base != PhonePrimary.Composer.SEND_TONAL)
         (if (PhonePrimary.button(s, "x") == PhonePrimary.Button.OPTION) PhonePrimary.Composer.SEND_TONAL else PhonePrimary.Composer.SEND) else base
@@ -1175,6 +1182,17 @@ private fun Composer(
                 }
             }
         }
+        // app-note-supervisor-01-01: un file di 0 byte si dice appena scelto, da dovunque arrivi, e non resta fra gli allegati.
+        val picker = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(images) {
+            if (images.isEmpty()) return@LaunchedEffect
+            val empty = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { images.filter { u -> picker.contentResolver.isEmptyFile(u) }.associateWith { u -> picker.contentResolver.displayName(u) } }
+            if (empty.isEmpty()) return@LaunchedEffect
+            images = images - empty.keys
+            val names = empty.values.toList()
+            val text = if (names.size == 1) picker.getString(R.string.file_empty_named, names[0]) else picker.getString(R.string.files_empty_named, names.joinToString(", "))
+            android.widget.Toast.makeText(picker, text, android.widget.Toast.LENGTH_LONG).show()
+        }
         // Contratto 1.63: la scelta dell'ora di «Manda alle…»; un'ora passata vale domani.
         var pickTime by remember { mutableStateOf(false) }
         if (pickTime) actions.sendAt?.let { sendAt ->
@@ -1200,6 +1218,7 @@ private fun Composer(
             val mention = if (toMaster && images.isEmpty()) it.pixelbox.cmwatch.rules.Mention.parse(draft, actions.sessions, s.name) else null
             val toSession = actions.sendToSession
             when {
+                locked -> Unit
                 mention != null && toSession != null -> { toSession(mention.first, mention.second); onSent() }
                 cmd != null && it.pixelbox.cmwatch.rules.Slash.confirm(cmd.cmd) -> confirm = cmd
                 cmd != null -> { actions.slash(cmd.cmd, cmd.args); onSent() }
@@ -1335,7 +1354,7 @@ private fun Composer(
                 // Il destinatario esplicito, «Scrivi a fable-director» (osservazioni del 03/10). Gruppo 3: accanto all'anellino resta su una
                 // riga, tagliato senza puntini, invece di andare a capo.
                 else Text(
-                    when { s.question?.unreadable == false -> stringResource(R.string.answer_free); toMaster -> stringResource(R.string.master_placeholder); else -> stringResource(if (it.pixelbox.cmwatch.rules.Preposition.ad(s.name)) R.string.write_to_ad else R.string.write_to, s.name) },
+                    when { s.question?.let { q -> it.pixelbox.cmwatch.rules.VociAssenti.type(q) } == true -> stringResource(R.string.answer_free); toMaster -> stringResource(R.string.master_placeholder); else -> stringResource(if (it.pixelbox.cmwatch.rules.Preposition.ad(s.name)) R.string.write_to_ad else R.string.write_to, s.name) },
                     maxLines = if (oneLine) 1 else 2, softWrap = !oneLine, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                 )
             },
@@ -1360,7 +1379,7 @@ private fun Composer(
                 val size = Modifier.padding(end = endPad).size(40.dp).handCursor()
                 // Contratto 1.63: «Manda alle…» accanto a Invia, con un testo nel campo e senza allegati.
                 val sendAt = actions.sendAt
-                if (sendAt != null && draft.isNotBlank() && images.isEmpty() && (mode == PhonePrimary.Composer.SEND || mode == PhonePrimary.Composer.SEND_TONAL)) {
+                if (sendAt != null && draft.isNotBlank() && images.isEmpty() && (locked || mode == PhonePrimary.Composer.SEND || mode == PhonePrimary.Composer.SEND_TONAL)) {
                     IconButton(onClick = { pickTime = true }, modifier = Modifier.size(40.dp).handCursor()) { Icon(Icons.Rounded.Schedule, stringResource(R.string.send_at), tint = Cm.text2) }
                 }
                 when (mode) {
@@ -1376,6 +1395,10 @@ private fun Composer(
                     else -> PromptSend(mode, filled, size, onSend = {}, onStop = {})
                 }
             } },
+        )
+        if (locked) Text(
+            stringResource(R.string.question_only_options), style = MaterialTheme.typography.bodySmall, color = Cm.text2,
+            modifier = Modifier.padding(horizontal = 16.dp).testTag("campo-solo-voci").semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
         )
     }
 }

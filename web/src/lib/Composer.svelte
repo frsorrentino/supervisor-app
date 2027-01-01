@@ -4,8 +4,10 @@
   import { growFromPress } from './motion'
   import CloseDialog from './CloseDialog.svelte'
   import type { Session, State } from './contract'
-  import { mode as modeOf, suggestionKey, slashConfirm, slashParse, slashSuggest } from './composer'
+  import { locked, mode as modeOf, target, suggestionKey, slashConfirm, slashParse, slashSuggest } from './composer'
   import { textArg } from './questionRules'
+  import { incoming } from './shareLimits'
+  import { type as takesText } from './vociAssenti'
   import { markdown, type Quote } from './quotes'
   import { t } from './t'
   import { sendAtEpoch } from './chatRules'
@@ -62,7 +64,11 @@
 
   const MAX_FILES = 5
   let files = $state<{ file: File; url: string | null }[]>([])
-  const md = $derived(files.length && modeOf(s, draft, st.ops) !== 'reopen' ? (s.question?.options.length ? 'send_tonal' : 'send') : modeOf(s, draft, st.ops))
+  // «@nome testo» dalla master va a un'altra sessione: la domanda di questa non lo ferma.
+  const altrove = $derived(!!(toMaster && onSendTo && !files.length && parseMention(draft, st.sessions, s.name)))
+  const md = $derived(files.length && modeOf(s, draft, st.ops) !== 'reopen' ? (s.question?.options.length ? 'send_tonal' : 'send') : modeOf(s, draft, st.ops, altrove))
+  // app-note-supervisor-01-01: il testo resta nel campo e sotto si legge perché «Invia» è spento.
+  const chiuso = $derived(!!draft.trim() && !files.length && !altrove && locked(s))
   const hints = $derived(s.question ? [] : slashSuggest(draft, st.slash))
   const mentions = $derived(toMaster && onSendTo ? suggestMention(draft, st.sessions, s.name) : [])
   const canFiles = $derived(!!st.share?.any)
@@ -121,9 +127,12 @@
    * allegati, gli altri file solo con `share.any` (contratto 1.28). Torna quanti ne ha presi.
    */
   export function addFiles(all: File[], from: Origine = null): number {
-    const shots = films ? all.filter(f => isFilm(f.type, f.name)) : []
+    // app-note-supervisor-01-01: un file di 0 byte si dice qui, prima di mandarlo, e non si allega.
+    vuoti = all.filter(f => incoming(f.type, f.size, st.share) === 'empty').map(f => f.name)
+    const tutti = all.filter(f => f.size > 0)
+    const shots = films ? tutti.filter(f => isFilm(f.type, f.name)) : []
     if (shots.length) void filmati(shots, from)
-    const list = all.filter(f => !shots.includes(f))
+    const list = tutti.filter(f => !shots.includes(f))
     const ok = list.filter(f => (f.type.startsWith('image/') ? !!st.share : canFiles))
     if (!ok.length) return shots.length
     files = [...files, ...ok.map(file => ({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : null }))].slice(0, MAX_FILES)
@@ -131,8 +140,10 @@
   }
   function paste(e: ClipboardEvent) {
     const list = [...(e.clipboardData?.files ?? [])]
-    if (list.length && addFiles(list)) e.preventDefault()
+    if (list.length && (addFiles(list) || vuoti.length)) e.preventDefault()
   }
+  /** I nomi dei file vuoti appena scelti, da dire sotto il campo. */
+  let vuoti = $state<string[]>([])
   function drop(i: number) { const f = files[i]; if (f.url) URL.revokeObjectURL(f.url); files = files.filter((_, j) => j !== i) }
   // Il microfono (Franz, 16/10 23:09): detta nel campo, mai invio da solo; senza API nel browser il tasto non c'è.
   const Speech = speechCtor()
@@ -164,10 +175,13 @@
     if (cmd && slashConfirm(cmd.cmd)) { confirm = cmd; confirmDlg?.showModal(); return }
     if (cmd) onSlash(cmd.cmd, cmd.args)
     else if (files.length) { onAttach(files.map(f => f.file), withQuotes(text)); files.forEach(f => f.url && URL.revokeObjectURL(f.url)); files = [] }
-    else if (!text) return
-    else if (s.question) onAnswerText(textArg(withQuotes(text)))
-    else onSend(withQuotes(text))
-    draft = ''
+    else {
+      const dove = target(s, text)
+      if (!dove) return
+      if (dove === 'answer_text') onAnswerText(textArg(withQuotes(text)))
+      else onSend(withQuotes(text))
+    }
+    draft = ''; vuoti = []
     soffia(campo)
   }
   // Invio manda, Maiusc+Invio va a capo, come sul tablet con la tastiera fisica. Tab con un suggerimento visibile e il campo
@@ -196,7 +210,7 @@
   const premi = (e: PointerEvent) => { if (e.button) return; lungo = false; clearTimeout(tenuto); tenuto = setTimeout(() => { lungo = true; scelta = tastoStagione ?? null }, 450) }
   const lascia = () => clearTimeout(tenuto)
   onDestroy(lascia)
-  const placeholder = $derived(inField ?? (s.question && !s.question.unreadable ? t.answerFree : toMaster ? t.masterPlaceholder : t.writeTo(s.name)))
+  const placeholder = $derived(inField ?? (s.question && takesText(s.question) ? t.answerFree : toMaster ? t.masterPlaceholder : t.writeTo(s.name)))
   // app-posizioni-sistema-27-11 gruppo 4: con l'anellino del contesto (le sessioni, e la master nel suo foglio) il segnaposto sta su una riga.
 </script>
 
@@ -263,7 +277,7 @@
       <input bind:this={images} type="file" accept={films ? 'image/*,video/*' : 'image/*'} multiple hidden onchange={picked} />
       <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={picked} />
       <input bind:this={any} type="file" multiple hidden onchange={picked} />
-      <textarea bind:this={area} use:crescita={draft} data-fix="sugg-focus" rows="1" class:sug={!!inField} class:one={(!toMaster || oneLine) && !draft && !inField} bind:value={draft} onkeydown={key} oninput={() => batti(campo, area)} onpaste={paste} {placeholder}></textarea>
+      <textarea bind:this={area} use:crescita={draft} data-fix="sugg-focus" rows="1" class:sug={!!inField} class:one={(!toMaster || oneLine) && !draft && !inField} bind:value={draft} onkeydown={key} oninput={() => { vuoti = []; batti(campo, area) }} onpaste={paste} {placeholder}></textarea>
       {#if conStagione && larga && !draft.trim()}
         <button type="button" class="stag" bind:this={tastoStagione} data-testid="tasto-stagione" aria-label={t.seasonButton(stagioni.accese ? t.seasonName(vista) : null)} title={t.seasonButton(stagioni.accese ? t.seasonName(vista) : null)}
           aria-haspopup="menu" aria-expanded={scelta === tastoStagione && !!scelta} onpointerdown={premi} onpointerup={lascia} onpointerleave={lascia} onpointercancel={lascia}
@@ -277,7 +291,7 @@
         </button>
       {/if}
       {#if inField && !draft.trim()}<button type="button" class="use" onclick={() => { draft = field ?? ''; area?.focus(); took() }}>{t.use}</button>{/if}
-      {#if onSendAt && draft.trim() && !files.length && (md === 'send' || md === 'send_tonal')}
+      {#if onSendAt && draft.trim() && !files.length && (md === 'send' || md === 'send_tonal' || chiuso)}
         <!-- Contratto 1.63: «Manda alle…» accanto a Invia. -->
         <span class="atwrap">
           <button type="button" class="round" aria-label={t.sendAt} title={t.sendAt} onclick={() => (picking = !picking)}>
@@ -299,12 +313,14 @@
         <!-- Voce 4 del terzo giro (Prompt box; app-animazioni-terzo-c-26-11): un tasto solo, la freccia che diventa lo Stop con
              `invio` in molla.ts, fondo e colore in 200 ms. -->
         <button type={md === 'stop' ? 'button' : 'submit'} class="round psend" class:filled={md === 'send' || md === 'stop'} class:tonal={md === 'send_tonal'} disabled={md === 'none'}
-          aria-label={md === 'stop' ? t.stop : t.send} title={md === 'stop' ? t.stop : t.enterSends} onclick={md === 'stop' ? onStop : undefined} use:invio={md === 'stop'}>
+          aria-label={md === 'stop' ? t.stop : t.send} title={md === 'stop' ? t.stop : chiuso ? t.onlyItsOptions : t.enterSends} onclick={md === 'stop' ? onStop : undefined} use:invio={md === 'stop'}>
           <svg class="ar" viewBox="0 0 24 24" width="22" height="22"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z" fill="currentColor" /></svg>
           <svg class="sq" viewBox="0 0 24 24" width="20" height="20"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" /></svg>
         </button>
       {/if}
     </form>
+    {#if chiuso}<div class="micerr" role="status" data-testid="campo-solo-voci">{t.onlyItsOptions}</div>{/if}
+    {#if vuoti.length}<div class="micerr" role="status" data-testid="file-vuoto">{t.fileEmpty(vuoti)}</div>{/if}
     {#if micErr}<div class="micerr" role="status">{micErr === 'denied' ? t.micDenied : micErr === 'no_speech' ? t.micNoSpeech : t.micFailed}</div>{/if}
   </div>
 

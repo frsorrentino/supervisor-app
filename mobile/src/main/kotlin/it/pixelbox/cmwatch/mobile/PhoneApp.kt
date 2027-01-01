@@ -75,6 +75,7 @@ class PhoneApp : Application() {
             upload = { uri ->
                 val sh = share() ?: throw java.io.IOException(getString(R.string.film_offline))
                 val bytes = kotlinx.coroutines.withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)?.use { s -> s.readBytes() } } ?: throw java.io.IOException(getString(R.string.share_unreadable))
+                if (bytes.isEmpty()) throw java.io.IOException(getString(R.string.file_empty))
                 try { repo.shareFilm(filmMime(uri), bytes, fileName(uri), sh.maxBytes, sh.takeIf { it.parts }?.maxPartsBytes) }
                 catch (e: it.pixelbox.cmwatch.transport.TransportException.Network) { throw java.io.IOException(getString(R.string.film_offline), e) }
             },

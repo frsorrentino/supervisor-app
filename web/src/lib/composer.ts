@@ -1,6 +1,7 @@
 import type { CmdResult, Session } from './contract'
 import type { Sent } from './chatRules'
 import { WID } from './nextSteps'
+import { type as takesText } from './vociAssenti'
 
 // Il campo di scrittura, porte di PhonePrimary.kt, NextSteps.box e Slash.kt: il tasto a destra, dove va il testo, i box
 // «Prossimi» e «Ricorrenti» sopra il campo, i comandi slash.
@@ -15,16 +16,24 @@ export function button(s: Session, draft: string): Button {
   if (s.question?.options.length) return 'option'
   return draft.trim() ? 'send' : 'none'
 }
-/** Risposta libera se la domanda c'è ancora, altrimenti prompt; null se non si può mandare. */
+/**
+ * La domanda accetta solo le sue voci (app-note-supervisor-01-01): un permesso non ha «Type something.» e il PC rifiutava il testo. Il campo
+ * resta scrivibile, «Invia» è spento e si legge perché; chiusa la domanda, il testo parte come messaggio.
+ */
+export const locked = (s: Session): boolean => s.state !== 'gone' && !!s.question && !takesText(s.question)
+/** Risposta libera se la domanda c'è ancora e la accetta, altrimenti prompt; null se non si può mandare. */
 export function target(s: Session, draft: string): Target | null {
   if (!draft.trim()) return null
   // Contratto 1.65: a una sessione chiusa si scrive lo stesso; il relay la riapre e consegna.
   if (s.state === 'gone') return 'prompt'
+  if (locked(s)) return null
   return s.question ? 'answer_text' : 'prompt'
 }
-/** Come in Claude Code: Stop mentre la sessione lavora col campo vuoto, se il relay sa fermare; scrivendo torna Invia. */
-export function mode(s: Session, draft: string, ops: string[] | null | undefined): Mode {
+/** Come in Claude Code: Stop mentre la sessione lavora col campo vuoto, se il relay sa fermare; scrivendo torna Invia, spento se
+ * la domanda non accetta un testo (`locked`), salvo che vada a un'altra sessione (`elsewhere`, «@nome testo» dalla master). */
+export function mode(s: Session, draft: string, ops: string[] | null | undefined, elsewhere = false): Mode {
   if (s.state === 'gone') return draft.trim() ? 'send' : 'reopen'
+  if (draft.trim() && locked(s) && !elsewhere) return 'none'
   if (draft.trim()) return button(s, draft) === 'option' ? 'send_tonal' : 'send'
   if ((s.state === 'busy' || s.state === 'awaiting') && ops?.includes('interrupt')) return 'stop'
   return 'none'

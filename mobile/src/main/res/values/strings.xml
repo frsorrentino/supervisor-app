@@ -473,6 +473,11 @@
     <string name="write_to_ad">Scrivi ad %1$s</string>
     <string name="attached_file">File: %1$s</string>
     <string name="file_too_big">Il file è troppo grande: il limite è %1$s</string>
+    <string name="question_only_options">Questa domanda accetta solo le sue voci</string>
+    <string name="question_only_options_notice">Non mandato, la domanda accetta solo le sue voci: %1$s</string>
+    <string name="file_empty">Il file è vuoto: sceglilo di nuovo</string>
+    <string name="file_empty_named">«%1$s» è vuoto: sceglilo di nuovo</string>
+    <string name="files_empty_named">File vuoti, sceglili di nuovo: %1$s</string>
     <string name="file_gone">Il file non c\'è più sul telefono: allegalo di nuovo</string>
     <string name="stop">Ferma</string>
     <string name="copied_word">Copiato</string>

@@ -6,8 +6,12 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.NextStep
+import it.pixelbox.cmwatch.contract.Option
 import it.pixelbox.cmwatch.contract.Outcome
+import it.pixelbox.cmwatch.contract.Question
+import it.pixelbox.cmwatch.contract.QuestionKind
 import it.pixelbox.cmwatch.contract.SessionState
+import it.pixelbox.cmwatch.contract.Tier
 import it.pixelbox.cmwatch.contract.TranscriptEntry
 import it.pixelbox.cmwatch.contract.TranscriptTurn
 import it.pixelbox.cmwatch.mobile.ui.CmPhoneTheme
@@ -37,10 +41,10 @@ class SessionBottomShotsTest {
     private val none = SheetActions({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
     private val menu = MenuActions(null, "", false, {}, {}, {}, {}, {})
 
-    @Composable private fun sheet(context: Int, typed: String = "", next: List<NextStep>? = null) {
+    @Composable private fun sheet(context: Int, typed: String = "", next: List<NextStep>? = null, ask: Question? = null) {
         // La sessione ferma della fixture, senza il suggerito del terminale: nel campo vuoto resta «Scrivi a field-notes».
         val s = st.sessions.first { it.state == SessionState.IDLE }.let { x ->
-            x.copy(context = context, suggestion = null, outcome = next?.let { Outcome("carrello rifatto", "", st.ts - 500) } ?: x.outcome, nextSteps = next)
+            x.copy(context = context, suggestion = null, outcome = next?.let { Outcome("carrello rifatto", "", st.ts - 500) } ?: x.outcome, nextSteps = next, question = ask, state = if (ask == null) x.state else SessionState.AWAITING)
         }
         val t = st.ts - 600
         val entries = listOf(
@@ -68,6 +72,10 @@ class SessionBottomShotsTest {
     /** app-prossimi-scheda-01-01: «Approva» ha la sua scheda e la apre; con un'altra azione già nel campo resta un tasto. */
     @Test fun prossimoConLaScheda() = paparazzi.snapshot {
         sheet(18, typed = "mostrami le due varianti", next = listOf(NextStep("Approva", true, "w0123456789"), NextStep("mostrami le due varianti")))
+    }
+    /** app-note-supervisor-01-01: un permesso senza «Type something.»: «Invia» spento, il testo resta e sotto si legge perché. */
+    @Test fun campoSoloVoci() = paparazzi.snapshot {
+        sheet(18, typed = "prima cambia il titolo", ask = Question("q1", QuestionKind.PERMISSION, "Posso pubblicare la bozza?", listOf(Option(1, "Sì"), Option(2, "No")), Tier.MEDIUM, st.ts - 60, foot = listOf("chat")))
     }
     @Test fun contesto72() = paparazzi.snapshot { sheet(72) }
 }

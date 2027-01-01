@@ -202,6 +202,7 @@ class MainActivity : ComponentActivity() {
         class Ok(val mime: String, val bytes: ByteArray) : Picked
         object Declined : Picked
         object Unreadable : Picked
+        object Empty : Picked
     }
 
     /** Contratto 1.171: il perché di un «cannot reduce» del relay, in italiano. */
@@ -231,7 +232,11 @@ class MainActivity : ComponentActivity() {
     private suspend fun pickImage(uri: Uri, mime: String, share: it.pixelbox.cmwatch.contract.Share?): Picked {
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contentResolver.openInputStream(uri)?.use { s -> s.readBytes() } }.getOrNull() }
             ?: return Picked.Unreadable
-        if (it.pixelbox.cmwatch.rules.ShareLimits.incoming(mime, bytes.size.toLong(), share) != it.pixelbox.cmwatch.rules.ShareLimits.Incoming.SHRINK_OFFER) return Picked.Ok(mime, bytes)
+        when (ShareLimits.incoming(mime, bytes.size.toLong(), share)) {
+            ShareLimits.Incoming.EMPTY -> return Picked.Empty
+            ShareLimits.Incoming.SHRINK_OFFER -> Unit
+            else -> return Picked.Ok(mime, bytes)
+        }
         val name = runCatching {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }.getOrNull() ?: uri.lastPathSegment ?: "immagine"
@@ -4008,7 +4013,13 @@ class MainActivity : ComponentActivity() {
         app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val copy = runCatching {
                 java.io.File(java.io.File(cacheDir, "sent-files").apply { mkdirs() }, id).also { f -> contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } } }
-            }.getOrNull()
+            }.getOrNull()?.let { f ->
+                // app-note-supervisor-01-01: una copia vuota non si tiene, e un filmato vuoto non parte. Uno già sul PC va col suo id, senza byte.
+                if (f.length() > 0) return@let f
+                f.delete()
+                if (film.id == null) { sayEmpty(name); return@launch }
+                null
+            }
             val shown = listOfNotNull(getString(R.string.attached_file, name), text.takeIf { it.isNotBlank() }).joinToString("\n")
             app.chatLog.add(Sent(id, session, shown, System.currentTimeMillis() / 1000, file = copy?.let { c -> it.pixelbox.cmwatch.rules.SentFile(c.path, name, mime, text, film.words) }))
             val shared = film.id
@@ -4025,6 +4036,11 @@ class MainActivity : ComponentActivity() {
     private suspend fun sendFile(session: String, bytes: ByteArray, name: String, mime: String, text: String, share: it.pixelbox.cmwatch.contract.Share?, retryId: String? = null, words: List<it.pixelbox.cmwatch.contract.FilmWord>? = null) {
         val maxBytes = share?.maxBytes ?: 0
         val limit = it.pixelbox.cmwatch.rules.ShareLimits.maxFileBytes(share)
+        // app-note-supervisor-01-01: 0 byte non si manda, e si dice; da «Riprova» la copia vuota si toglie.
+        if (ShareLimits.incoming(mime, bytes.size.toLong(), share) == ShareLimits.Incoming.EMPTY) {
+            retryId?.let { r -> java.io.File(java.io.File(cacheDir, "sent-files"), r).delete(); app.repo.failUpload(r, getString(R.string.file_empty)) } ?: sayEmpty(name)
+            return
+        }
         if (bytes.size > limit) {
             retryId?.let { r -> app.repo.failUpload(r, getString(R.string.file_too_big, android.text.format.Formatter.formatShortFileSize(this@MainActivity, limit))) }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -4059,6 +4075,7 @@ class MainActivity : ComponentActivity() {
                 val copies = mutableListOf<String>()
                 val names = mutableListOf<String>()
                 var declined = false
+                var empty = false
                 group.forEachIndexed { i, uri ->
                     // Da «Riprova» arrivano le copie (file://), che il sistema non sa tipizzare: il tipo lo dice l'estensione (mimeOf).
                     val mime = mimeOf(uri)
@@ -4067,6 +4084,7 @@ class MainActivity : ComponentActivity() {
                         val img = when (val p = pickImage(uri, mime, share)) {
                             is Picked.Ok -> p
                             Picked.Declined -> { declined = true; return@forEachIndexed }
+                            Picked.Empty -> { empty = true; sayEmpty(if (retryId == null) contentResolver.displayName(uri) else null); return@forEachIndexed }
                             Picked.Unreadable -> return@forEachIndexed
                         }
                         val copy = java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id-$i.${extOf(img.mime)}").apply { writeBytes(img.bytes) }
@@ -4079,6 +4097,7 @@ class MainActivity : ComponentActivity() {
                             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
                         }.getOrNull() ?: "file"
                         val bytes = runCatching { contentResolver.openInputStream(uri)?.use { s -> s.readBytes() } }.getOrNull() ?: return@forEachIndexed
+                        if (bytes.isEmpty()) { empty = true; sayEmpty(name); return@forEachIndexed }
                         if (bytes.size > limit) {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                 android.widget.Toast.makeText(this@MainActivity, getString(R.string.file_too_big, android.text.format.Formatter.formatShortFileSize(this@MainActivity, limit)), android.widget.Toast.LENGTH_LONG).show()
@@ -4089,7 +4108,7 @@ class MainActivity : ComponentActivity() {
                         names += name
                     }
                 }
-                if (parts.isEmpty()) { if (k == 0) retryId?.let { r -> app.repo.failUpload(r, getString(if (declined) R.string.shrink_declined else R.string.share_unreadable)) }; return@forEachIndexed }
+                if (parts.isEmpty()) { if (k == 0) retryId?.let { r -> app.repo.failUpload(r, getString(if (declined) R.string.shrink_declined else if (empty) R.string.file_empty else R.string.share_unreadable)) }; return@forEachIndexed }
                 val t = if (k == 0) text else ""
                 val shown = (names.map { n -> getString(R.string.attached_file, n) } + listOfNotNull(t.takeIf { x -> x.isNotBlank() })).joinToString("\n")
                 if (k != 0 || retryId == null) app.chatLog.add(Sent(id, session, shown, System.currentTimeMillis() / 1000, attachments = copies))
@@ -4120,6 +4139,7 @@ class MainActivity : ComponentActivity() {
                     val img = when (val p = pickImage(uri, mime, share)) {
                         is Picked.Ok -> p
                         Picked.Declined -> return getString(R.string.shrink_declined)
+                        Picked.Empty -> return getString(R.string.file_empty_named, contentResolver.displayName(uri))
                         Picked.Unreadable -> return getString(R.string.share_unreadable)
                     }
                     val copy = withContext(kotlinx.coroutines.Dispatchers.IO) { java.io.File(java.io.File(filesDir, "chat").apply { mkdirs() }, "$id-$i.${extOf(img.mime)}").apply { writeBytes(img.bytes) } }
@@ -4136,6 +4156,7 @@ class MainActivity : ComponentActivity() {
                     if (film?.id != null) { parts += Repo.SharePart(mime, ByteArray(0), name, film.id, film.words); names += name; continue }
                     val bytes = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contentResolver.openInputStream(uri)?.use { s -> s.readBytes() } }.getOrNull() }
                         ?: return getString(R.string.share_unreadable)
+                    if (bytes.isEmpty()) return getString(R.string.file_empty_named, name)
                     if (bytes.size > limit) return getString(R.string.file_too_big, android.text.format.Formatter.formatShortFileSize(this, limit))
                     parts += Repo.SharePart(mime, bytes, name, words = film?.words)
                     names += name
@@ -4185,11 +4206,17 @@ class MainActivity : ComponentActivity() {
         },
     )
 
+    /** app-note-supervisor-01-01: un file di 0 byte non parte, e si dice quale; null per la copia di un'immagine, che non ha il suo nome. */
+    private suspend fun sayEmpty(name: String?) = withContext(kotlinx.coroutines.Dispatchers.Main) {
+        android.widget.Toast.makeText(this@MainActivity, if (name == null) getString(R.string.file_empty) else getString(R.string.file_empty_named, name), android.widget.Toast.LENGTH_LONG).show()
+    }
+
     private fun attachImage(session: String, uri: Uri, text: String, share: it.pixelbox.cmwatch.contract.Share?, retryId: String? = null) {
         app.scope.launch {
             // app-file-originali-02-12: l'originale, a pezzi se il relay li accetta; oltre il limite solo ridotta col sì (pickImage).
             val img = when (val p = pickImage(uri, mimeOf(uri), share)) {
                 is Picked.Ok -> p
+                Picked.Empty -> { retryId?.let { r -> app.repo.failUpload(r, getString(R.string.file_empty)) } ?: sayEmpty(contentResolver.displayName(uri)); return@launch }
                 Picked.Declined -> { retryId?.let { r -> app.repo.failUpload(r, getString(R.string.shrink_declined)) }; return@launch }
                 Picked.Unreadable -> { retryId?.let { r -> app.repo.failUpload(r, getString(R.string.share_unreadable)) }; return@launch }
             }

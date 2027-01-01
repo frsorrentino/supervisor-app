@@ -15,6 +15,7 @@ import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.mobile.ui.CmPhoneTheme
 import it.pixelbox.cmwatch.mobile.ui.ShareAttachment
 import it.pixelbox.cmwatch.mobile.ui.ShareScreen
+import it.pixelbox.cmwatch.mobile.isEmptyFile
 import it.pixelbox.cmwatch.rules.ShareLimits
 import it.pixelbox.cmwatch.transport.TransportException
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ class ShareActivity : ComponentActivity() {
                     ShareLimits.Incoming.SHRINK_OFFER -> ShareAttachment(getString(R.string.share_image_too_big, name, sizeText(size), sizeText(limit)), true)
                     ShareLimits.Incoming.FILE -> ShareAttachment(if (size >= 0) getString(R.string.share_with_file, name, sizeText(size), sizeText(limit)) else getString(R.string.share_with_file_no_size, name, sizeText(limit)), false)
                     ShareLimits.Incoming.TOO_BIG -> ShareAttachment(getString(R.string.share_file_too_big, name, sizeText(size), sizeText(limit)), false, blocked = true)
+                    ShareLimits.Incoming.EMPTY -> ShareAttachment(getString(R.string.file_empty_named, name), false, blocked = true)
                     ShareLimits.Incoming.NOT_SUPPORTED -> ShareAttachment(getString(R.string.share_file_unsupported), false, blocked = true)
                 }
                 ShareScreen(state, text, attached, sending = sending) { session, message ->
@@ -63,6 +65,7 @@ class ShareActivity : ComponentActivity() {
                                 val raw = withContext(Dispatchers.IO) { contentResolver.openInputStream(stream)?.use { it.readBytes() } }
                                     ?: return@runCatching getString(R.string.share_unreadable)
                                 val type = mime ?: "image/jpeg"
+                                if (raw.isEmpty()) return@runCatching getString(R.string.file_empty_named, name)
                                 val partsMax = state.share?.takeIf { it.parts }?.maxPartsBytes
                                 if (ShareLimits.incoming(type, raw.size.toLong(), state.share) == ShareLimits.Incoming.SHRINK_OFFER) {
                                     val ask = kotlinx.coroutines.CompletableDeferred<Boolean>()
@@ -78,6 +81,7 @@ class ShareActivity : ComponentActivity() {
                                 // Lo stesso percorso degli allegati del tasto +: il file com'è, a pezzi se il relay li accetta.
                                 val bytes = withContext(Dispatchers.IO) { contentResolver.openInputStream(stream)?.use { it.readBytes() } }
                                     ?: return@runCatching getString(R.string.share_file_unreadable)
+                                if (bytes.isEmpty()) return@runCatching getString(R.string.file_empty_named, name)
                                 if (bytes.size > limit) return@runCatching getString(R.string.file_too_big, sizeText(limit))
                                 app.repo.report(session, message, mime ?: "application/octet-stream", bytes, state.share?.maxBytes ?: 0, name = name, partsMax = state.share?.takeIf { it.parts }?.maxPartsBytes)
                             }
@@ -100,7 +104,7 @@ class ShareActivity : ComponentActivity() {
 
     private fun nameAndSize(uri: Uri): Pair<String, Long>? = runCatching {
         contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
-            if (c.moveToFirst()) (c.getString(0) ?: "file") to (if (c.isNull(1)) -1L else c.getLong(1)) else null
+            if (c.moveToFirst()) (c.getString(0) ?: "file") to (if (c.isNull(1) || (c.getLong(1) == 0L && !contentResolver.isEmptyFile(uri))) -1L else c.getLong(1)) else null
         }
     }.getOrNull()
 

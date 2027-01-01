@@ -1,0 +1,10 @@
+[
+ {"caso": "domanda che accetta un testo", "stato": "awaiting", "domanda": {"foot": ["type", "chat"]}, "testo": "ciao", "atteso": "answer_text"},
+ {"caso": "domanda di permesso, resta solo «Chat about this»", "stato": "awaiting", "domanda": {"foot": ["chat"]}, "testo": "ciao", "atteso": null},
+ {"caso": "domanda senza voci in fondo", "stato": "awaiting", "domanda": {"foot": []}, "testo": "ciao", "atteso": null},
+ {"caso": "dialogo che il relay non riconosce", "stato": "awaiting", "domanda": {"unreadable": true}, "testo": "ciao", "atteso": null},
+ {"caso": "relay precedente, senza foot", "stato": "awaiting", "domanda": {}, "testo": "ciao", "atteso": "answer_text"},
+ {"caso": "nessuna domanda", "stato": "idle", "domanda": null, "testo": "ciao", "atteso": "prompt"},
+ {"caso": "sessione chiusa con una domanda rimasta", "stato": "gone", "domanda": {"foot": []}, "testo": "ciao", "atteso": "prompt"},
+ {"caso": "campo vuoto", "stato": "awaiting", "domanda": {"foot": ["type"]}, "testo": "  ", "atteso": null}
+]

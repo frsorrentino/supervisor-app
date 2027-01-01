@@ -1,0 +1,7 @@
+[
+ {"caso": "immagine vuota", "mime": "image/png", "byte": 0, "atteso": "empty"},
+ {"caso": "documento vuoto", "mime": "application/pdf", "byte": 0, "atteso": "empty"},
+ {"caso": "file senza tipo, vuoto", "mime": null, "byte": 0, "atteso": "empty"},
+ {"caso": "immagine di un byte", "mime": "image/png", "byte": 1, "atteso": "image"},
+ {"caso": "documento di un byte", "mime": "application/pdf", "byte": 1, "atteso": "file"}
+]

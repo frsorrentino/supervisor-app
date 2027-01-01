@@ -108,8 +108,9 @@ class PhoneNotifier(private val ctx: Context) {
         q.options.take(3).forEach { o ->
             b.addAction(0, it.pixelbox.cmwatch.rules.QuestionRules.optionLabel(o), broadcast(ReplyRoute.OPTION, s.name, o.n, id(s.name) * 10 + o.n))
         }
-        // Contratto 1.181: su un dialogo che il relay non riconosce nessun tasto di risposta.
-        if (!q.unreadable) b.addAction(
+        // Contratto 1.181: su un dialogo che il relay non riconosce nessun tasto di risposta. Lo stesso se la domanda accetta solo le sue
+        // voci (app-note-supervisor-01-01).
+        if (it.pixelbox.cmwatch.rules.VociAssenti.type(q)) b.addAction(
             NotificationCompat.Action.Builder(0, labels.reply, broadcast(ReplyRoute.REPLY, s.name, 0, id(s.name) * 10 + 9, mutable = true))
                 .addRemoteInput(RemoteInput.Builder(ReplyRoute.TEXT).setLabel(labels.reply).build()).build(),
         )
@@ -292,6 +293,13 @@ class PhoneNotifier(private val ctx: Context) {
     fun waitingNetwork(session: String) {
         post(id(session), NotificationCompat.Builder(ctx, CH_QUIET).setSmallIcon(icon(EventKind.LAUNCHED))
             .setContentTitle(session).setContentText(ctx.getString(R.string.waiting_network)).setOnlyAlertOnce(true))
+    }
+
+    /** app-note-supervisor-01-01: la domanda è cambiata mentre si scriveva e accetta solo le sue voci; il testo scritto resta leggibile qui. */
+    fun textNotTaken(session: String, text: String) {
+        val t = ctx.getString(R.string.question_only_options_notice, text)
+        post(id(session), NotificationCompat.Builder(ctx, CH_QUIET).setSmallIcon(icon(EventKind.QUESTION)).setContentTitle(session).setContentText(t)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(t)).setContentIntent(open(openCode(session, queue = true), queue = true)).setOnlyAlertOnce(true))
     }
 
     fun closeQuestion(session: String) = nm.cancel(id(session))

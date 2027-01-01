@@ -29,9 +29,12 @@ object ReplyRoute {
         data class Continue(val session: String, val text: String) : Cmd()
     }
 
-    /** Il testo della notifica risponde solo a una domanda ancora aperta; altrimenti diventa un prompt (revisione 29/09). */
-    fun textTarget(session: Session?, text: String): PhonePrimary.Target =
-        session?.let { PhonePrimary.target(it, text) } ?: PhonePrimary.Target.PROMPT
+    /**
+     * Il testo della notifica risponde solo a una domanda ancora aperta; altrimenti diventa un prompt (revisione 29/09). Null se
+     * la domanda aperta accetta solo le sue voci (app-note-supervisor-01-01): il testo non si manda, e si dice.
+     */
+    fun textTarget(session: Session?, text: String): PhonePrimary.Target? =
+        if (session == null) PhonePrimary.Target.PROMPT else PhonePrimary.target(session, text)
 
     fun from(action: String?, session: String?, n: Int, text: String?, arg: String? = null): Cmd? {
         if (session == null) return null
@@ -60,8 +63,11 @@ class ReplyReceiver : BroadcastReceiver() {
                     is ReplyRoute.Cmd.Quota -> { app.notifier.closeQuotaLimit(cmd.session); app.repo.command(it.pixelbox.cmwatch.contract.CmdOp.QUOTA_ROUTE, cmd.session, cmd.arg) }
                     is ReplyRoute.Cmd.Text -> {
                         val live = app.repo.snapshot.value.state?.sessions?.firstOrNull { it.name == cmd.session }
-                        if (ReplyRoute.textTarget(live, cmd.text) == PhonePrimary.Target.ANSWER_TEXT) app.repo.answerText(cmd.session, cmd.text)
-                        else app.repo.prompt(cmd.session, cmd.text)
+                        when (ReplyRoute.textTarget(live, cmd.text)) {
+                            PhonePrimary.Target.ANSWER_TEXT -> app.repo.answerText(cmd.session, cmd.text)
+                            PhonePrimary.Target.PROMPT -> app.repo.prompt(cmd.session, cmd.text)
+                            null -> { app.notifier.textNotTaken(cmd.session, cmd.text); return@launch }
+                        }
                     }
                 }
                 val session = when (cmd) { is ReplyRoute.Cmd.Option -> cmd.session; is ReplyRoute.Cmd.Text -> cmd.session; is ReplyRoute.Cmd.Quota -> cmd.session; is ReplyRoute.Cmd.Continue -> cmd.session }

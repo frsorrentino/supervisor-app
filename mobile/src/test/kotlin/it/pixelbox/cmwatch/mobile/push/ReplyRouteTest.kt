@@ -17,6 +17,8 @@ class ReplyRouteTest {
     @Test fun textAnswersAnOpenQuestion() = assertEquals(PhonePrimary.Target.ANSWER_TEXT, ReplyRoute.textTarget(s(question), "B"))
     /** Revisione 29/09: la domanda si è chiusa sul PC con la notifica ancora aperta: il testo diventa un prompt. */
     @Test fun textBecomesPromptWhenQuestionClosed() = assertEquals(PhonePrimary.Target.PROMPT, ReplyRoute.textTarget(s(null).copy(state = SessionState.IDLE), "B"))
+    /** app-note-supervisor-01-01: una domanda che accetta solo le sue voci non prende il testo, e il testo non diventa un prompt. */
+    @Test fun textIsNotSentToAQuestionWithoutFreeText() = assertNull(ReplyRoute.textTarget(s(question.copy(foot = listOf("chat"))), "B"))
     @Test fun textForUnknownSessionIsPrompt() = assertEquals(PhonePrimary.Target.PROMPT, ReplyRoute.textTarget(null, "B"))
 
     /**

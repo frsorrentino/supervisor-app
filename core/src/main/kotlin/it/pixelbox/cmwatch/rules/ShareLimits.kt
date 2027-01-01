@@ -17,13 +17,15 @@ object ShareLimits {
      * deve accettare i file originali. Se sono troppo grandi, puoi proporre di ridurli, ma non puoi ridurli all'insaputa dell'utente o senza
      * che lo voglia lui»): [IMAGE] un'immagine che parte originale, byte per byte come un file (prima era sempre ridotta a 1600 px in JPEG);
      * [SHRINK_OFFER] un'immagine oltre il tetto, che si manda ridotta solo se l'utente lo sceglie; [TOO_BIG] un altro file oltre il tetto.
+     * [EMPTY] (app-note-supervisor-01-01) un file di 0 byte, prima di tutto il resto: il PC lo rifiuta, e si dice prima di mandarlo.
      */
-    enum class Incoming { IMAGE, FILE, TOO_BIG, SHRINK_OFFER, NOT_SUPPORTED }
+    enum class Incoming { IMAGE, FILE, TOO_BIG, SHRINK_OFFER, NOT_SUPPORTED, EMPTY }
 
     /** `size` -1: il sistema non lo sa, si controlla leggendo i byte con la stessa regola. */
     fun incoming(mime: String?, size: Long, share: it.pixelbox.cmwatch.contract.Share?): Incoming {
         val max = maxFileBytes(share)
         return when {
+            size == 0L -> Incoming.EMPTY
             mime?.startsWith("image/") == true -> if (max > 0 && size > max) Incoming.SHRINK_OFFER else Incoming.IMAGE
             share?.any != true -> Incoming.NOT_SUPPORTED
             size > max -> Incoming.TOO_BIG
