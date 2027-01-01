@@ -2662,6 +2662,10 @@ It starts at your last message to the master.</string>
     <string name="notes_locked">Too long to change from the phone</string>
     <string name="notes_today_at">Today at %1$s</string>
     <string name="notes_yesterday_at">Yesterday at %1$s</string>
+    <string name="notes_tomorrow_at">Tomorrow at %1$s</string>
+    <string name="notes_today_pay">Today, %1$s</string>
+    <string name="notes_tomorrow_pay">Tomorrow, %1$s</string>
+    <string name="notes_yesterday_pay">Yesterday, %1$s</string>
     <string name="notes_day_at">%1$s at %2$s</string>
     <string name="notes_link_none">No app opens this link</string>
     <string name="notes_shared">Saved in your notes</string>

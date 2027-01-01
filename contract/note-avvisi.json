@@ -1,0 +1,23 @@
+{
+ "minuti_prima": 30,
+ "che_cosa": "Quando suona un impegno, uguale per Yoga e Pixel. «scritta» è il momento in cui la nota arriva sul telefono, «avvisi» quando suona da lì in poi (se si ripete, le prime tre volte). Ogni volta suona una volta sola. Le chiavi che mancano sono null.",
+ "casi": [
+  {"quando": "2027-01-14T15:00", "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-14T14:30"], "perche": "trenta minuti prima, una volta sola"},
+  {"quando": "2027-01-14T15:00", "scritta": "2027-01-14T14:40", "avvisi": ["2027-01-14T15:00"], "perche": "scritta quando manca meno di mezz'ora: all'ora"},
+  {"quando": "2027-01-14T15:00", "scritta": "2027-01-14T14:30", "avvisi": ["2027-01-14T15:00"], "perche": "a trenta minuti esatti è già tardi per quello di prima"},
+  {"quando": "2027-01-14T15:00", "scritta": "2027-01-14T15:00", "avvisi": [], "perche": "già cominciata"},
+  {"quando": "2027-01-14T00:15", "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-13T23:45"], "perche": "l'avviso è del giorno prima: il testo dice «Domani alle 00:15»"},
+  {"quando": "2027-01-14T09:00", "fine": "2027-01-16T18:00", "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-14T08:30"], "perche": "di più giorni conta il primo"},
+  {"quando": "2027-01-14", "scritta": "2027-01-07T09:00", "avvisi": [], "perche": "senza ora e senza importo non suona"},
+  {"quando": "2027-W02", "scritta": "2027-01-07T09:00", "avvisi": [], "perche": "una cosa della settimana non suona"},
+  {"quando": "2027-01-14", "importo": "54,30 €", "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-13T09:00"], "perche": "un pagamento: alle 9 del giorno prima"},
+  {"quando": "2027-01-14", "importo": "54,30 €", "scritta": "2027-01-13T10:00", "avvisi": ["2027-01-14T09:00"], "perche": "scritto dopo le 9 del giorno prima: alle 9 del giorno"},
+  {"quando": "2027-01-14", "importo": "54,30 €", "scritta": "2027-01-14T10:00", "avvisi": [], "perche": "scritto troppo tardi anche per quello"},
+  {"quando": "2027-01-14T15:00", "importo": "54,30 €", "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-14T14:30"], "perche": "con l'ora vale l'ora, anche se c'è l'importo"},
+  {"quando": "2027-01-07T18:00", "ripeti": "ogni settimana", "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-07T17:30", "2027-01-14T17:30", "2027-01-21T17:30"], "perche": "si ripete: le prime tre volte"},
+  {"quando": "2027-01-07T18:00", "ripeti": "ogni settimana", "scritta": "2027-01-07T17:45", "avvisi": ["2027-01-07T18:00", "2027-01-14T17:30", "2027-01-21T17:30"], "perche": "la prima all'ora, le altre trenta minuti prima"},
+  {"quando": "2027-01-07T18:00", "ripeti": "ogni settimana", "fatto": ["2027-01-14"], "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-07T17:30", "2027-01-21T17:30", "2027-01-28T17:30"], "perche": "la volta già spuntata non suona"},
+  {"quando": "2027-01-25", "ripeti": "ogni mese", "importo": "12 €", "scritta": "2027-01-07T09:00", "avvisi": ["2027-01-24T09:00", "2027-02-24T09:00", "2027-03-24T09:00"], "perche": "un pagamento che si ripete"},
+  {"quando": "2027-01-14T15:00", "fatto": ["2027-01-07"], "scritta": "2027-01-07T09:00", "avvisi": [], "perche": "spuntata"}
+ ]
+}

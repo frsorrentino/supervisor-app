@@ -21,6 +21,10 @@ object NoteAgenda {
     private val WEEK = Regex("(\\d{4})-W(\\d{2})")
     private val EVERY = Regex("ogni (?:(giorno|settimana|mese|anno)|([2-9]|[1-9]\\d{1,2}) (giorni|settimane|mesi|anni))")
     private val HM = DateTimeFormatter.ofPattern("HH:mm")
+    /** Quanto prima avvisa un impegno con l'ora: l'ha scelto Franz e vale anche per lo Yoga (app-note-anticipo-01-01). */
+    private const val BEFORE_MIN = 30L
+    /** Un pagamento senza ora avvisa a quest'ora, il giorno prima. */
+    private val MORNING = LocalTime.of(9, 0)
 
     /** Un giorno, un giorno e un'ora, o una settimana ([day] è il lunedì). */
     data class At(val day: LocalDate, val time: LocalTime? = null, val week: Boolean = false) {
@@ -77,14 +81,38 @@ object NoteAgenda {
         return Turn(if (on.week) turn else maxOf(turn, today), on.time, on.week, 0, turn)
     }
 
-    /** La prossima ora in cui avvisare, dopo [now]; null per ciò che non ha un'ora. */
-    fun bell(d: NoteDate, now: LocalDateTime): LocalDateTime? {
-        val on = read(d.on) ?: return null; val time = on.time ?: return null
-        return turns(d, on, now.toLocalDate()).map { it.atTime(time) }.firstOrNull { it > now }
+    /** Un avviso: suona alle [at] per la volta che comincia in [of]. */
+    data class Ring(val at: LocalDateTime, val of: At)
+
+    /** Quando può suonare la volta che comincia in [of]: nel primo di questi momenti ancora da venire, e una volta sola. Vuoto: non avvisa. */
+    private fun moments(d: NoteDate, of: At): List<LocalDateTime> = when {
+        of.week -> emptyList()
+        of.time != null -> of.day.atTime(of.time).let { listOf(it.minusMinutes(BEFORE_MIN), it) }
+        d.amount.isNullOrBlank() -> emptyList()
+        else -> of.day.atTime(MORNING).let { listOf(it.minusDays(1), it) }
     }
 
-    /** [at] è ancora un'ora di questo impegno, e non è stata spuntata. */
-    fun holds(d: NoteDate, at: LocalDateTime): Boolean = bell(d, at.minusMinutes(1)) == at
+    /** Ha un'ora, o è un pagamento. */
+    fun warns(d: NoteDate): Boolean = read(d.on)?.let { moments(d, it).isNotEmpty() } == true
+
+    /** Il prossimo avviso dopo [now]. La volta [rung] è già suonata, e con lei quelle di prima. */
+    fun bell(d: NoteDate, now: LocalDateTime, rung: At? = null): Ring? {
+        val on = read(d.on)?.takeIf { warns(d) } ?: return null
+        val last = rung?.takeIf { isTurn(d, it) }?.day
+        return turns(d, on, now.toLocalDate()).filter { last == null || it > last }.map { At(it, on.time) }.firstNotNullOfOrNull { of -> moments(d, of).firstOrNull { it > now }?.let { Ring(it, of) } }
+    }
+
+    /** [of] è ancora una volta di questo impegno, spuntata o no: se è già suonata non suona più. */
+    fun isTurn(d: NoteDate, of: At): Boolean = holds(d.copy(done = emptyList()), of)
+
+    /** [of] è ancora una volta di questo impegno, e non è stata spuntata. */
+    fun holds(d: NoteDate, of: At): Boolean {
+        val on = read(d.on)?.takeIf { warns(d) && it.time == of.time } ?: return false
+        return of.day in turns(d, on, of.day).takeWhile { it <= of.day }
+    }
+
+    /** L'ultimo momento buono per avvisare della volta [of]: l'ora dell'impegno, o le 9 del giorno del pagamento. */
+    fun lastMoment(d: NoteDate, of: At): LocalDateTime? = moments(d, of).lastOrNull()
 
     /** Spunta, o toglie la spunta. Il giorno è quello in cui si spunta; se si ripete, quello della volta fatta. */
     fun tick(d: NoteDate, today: LocalDate): NoteDate = when {

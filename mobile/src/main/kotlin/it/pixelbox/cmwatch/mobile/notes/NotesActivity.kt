@@ -169,9 +169,9 @@ class NotesActivity : ComponentActivity() {
         return p
     }
 
-    /** Un impegno con l'ora avvisa: senza il permesso delle notifiche non potrebbe. */
+    /** Un impegno con l'ora e un pagamento avvisano: senza il permesso delle notifiche non potrebbero. */
     private fun hour(d: NoteDate) {
-        val needs = NoteAgenda.read(d.on)?.time != null && d.done.isEmpty()
+        val needs = NoteAgenda.warns(d) && d.done.isEmpty()
         if (needs && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
