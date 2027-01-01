@@ -2576,7 +2576,6 @@ It starts at your last message to the master.</string>
     <string name="works_then">Then</string>
     <string name="works_since">since %1$s</string>
     <string name="works_from">from %1$s</string>
-    <string name="works_from_l">from %1$s</string>
     <string name="works_older">%1$d more done</string>
     <string name="works_older_from">%1$d more done, %2$s</string>
     <string name="works_place">#%1$d</string>

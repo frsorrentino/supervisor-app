@@ -84,6 +84,7 @@ import it.pixelbox.cmwatch.contract.WaitItem
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.TieniPremuto
 import it.pixelbox.cmwatch.rules.AnteprimeAnimate
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.Scelta
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -129,7 +130,7 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm")
 internal fun sceltaWhen(at: Long): String {
     val t = Instant.ofEpochSecond(at).atZone(ZoneId.systemDefault())
     val hm = HM.format(t)
-    return if (t.toLocalDate() == LocalDate.now()) stringResource(R.string.scelta_today, hm) else stringResource(R.string.scelta_on, "${t.dayOfMonth}/${t.monthValue}", hm)
+    return if (t.toLocalDate() == LocalDate.now()) stringResource(R.string.scelta_today, hm) else DayArticle.elide(stringResource(R.string.scelta_on, "${t.dayOfMonth}/${t.monthValue}", hm))
 }
 
 /** Il fondo neutro delle cornici: un gradino sopra la superficie su cui stanno, di notte e di giorno. */

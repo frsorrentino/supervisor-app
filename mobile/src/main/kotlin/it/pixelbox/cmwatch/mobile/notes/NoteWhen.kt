@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import it.pixelbox.cmwatch.contract.NoteDate
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.mobile.ui.V3
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.NoteAgenda
 import it.pixelbox.cmwatch.rules.NoteDates
 import it.pixelbox.cmwatch.rules.NotePhrases
@@ -89,7 +90,7 @@ internal fun whenWords(d: NoteDate, today: LocalDate, near: Boolean = true): Str
     if (on.week) {
         val week = if (turn != null) turn.day else on.day
         val now = today.minusDays(today.dayOfWeek.value - 1L)
-        return if (week == now) stringResource(R.string.notes_this_week) else if (week == now.plusDays(7)) stringResource(R.string.notes_next_week) else stringResource(R.string.notes_week_of, NoteDates.day(week, today, l, name = false))
+        return if (week == now) stringResource(R.string.notes_this_week) else if (week == now.plusDays(7)) stringResource(R.string.notes_next_week) else DayArticle.elide(stringResource(R.string.notes_week_of, NoteDates.day(week, today, l, name = false)))
     }
     val day = if (d.repeat != null && turn != null) turn.turn else on.day
     val end = NoteAgenda.read(d.end)?.let { it.copy(day = it.day.plusDays(day.toEpochDay() - on.day.toEpochDay())) }

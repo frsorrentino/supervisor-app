@@ -97,6 +97,7 @@ import it.pixelbox.cmwatch.contract.Work
 import it.pixelbox.cmwatch.contract.WorkFile
 import it.pixelbox.cmwatch.contract.WorksPage
 import it.pixelbox.cmwatch.mobile.R
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.Guardare
 import it.pixelbox.cmwatch.rules.Kpi
 import it.pixelbox.cmwatch.rules.LavoriAree
@@ -121,7 +122,7 @@ private fun ddmm(epoch: Long): String = DateTimeFormatter.ofPattern("dd/MM").for
 
 /** «dal 09/12», «dall’11/12»: l'elisione davanti all'8 e all'11. */
 @Composable
-private fun fromDay(epoch: Long): String = ddmm(epoch).let { d -> stringResource(if (d.startsWith("08") || d.startsWith("11")) R.string.works_from_l else R.string.works_from, d) }
+private fun fromDay(epoch: Long): String = DayArticle.elide(stringResource(R.string.works_from, ddmm(epoch)))
 
 /** Da quando: «dalle 10:31» se è di oggi, «dal 09/12» se no. */
 @Composable

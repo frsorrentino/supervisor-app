@@ -23,6 +23,7 @@ import it.pixelbox.cmwatch.contract.AltroveRun
 import it.pixelbox.cmwatch.contract.RimastoItem
 import it.pixelbox.cmwatch.contract.SeguitiPage
 import it.pixelbox.cmwatch.mobile.R
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.Seguiti
 
 /**
@@ -60,10 +61,10 @@ fun SeguitiBody(page: SeguitiPage?, failed: Boolean, onAction: (String, String?,
         ItemList(page.promemoria.map { ItemRows.promemoria(it) }, "promemoria") { r -> page.promemoria.firstOrNull { x -> "p-${x.id}" == r.key }?.let { p ->
             Card {
                 Text(when {
-                    p.atTime != null -> stringResource(R.string.seguiti_at_time, Seguiti.whenText(p.atTime!!))
+                    p.atTime != null -> DayArticle.elide(stringResource(R.string.seguiti_at_time, Seguiti.whenText(p.atTime!!)))
                     else -> stringResource(R.string.seguiti_until)
                 }, style = MaterialTheme.typography.bodyMedium, color = Cm.text2)
-                p.expiresAt?.let { Text(stringResource(R.string.seguiti_expires, Seguiti.whenText(it)), style = MaterialTheme.typography.bodyMedium, color = Cm.text2) }
+                p.expiresAt?.let { Text(DayArticle.elide(stringResource(R.string.seguiti_expires, Seguiti.whenText(it))), style = MaterialTheme.typography.bodyMedium, color = Cm.text2) }
                 var gone by androidx.compose.runtime.remember(p.id) { androidx.compose.runtime.mutableStateOf(false) }
                 TextButton(onClick = { gone = true; onAction("remind_remove", null, p.id) }, enabled = !gone, modifier = Modifier.align(Alignment.End)) { Text((if (gone) "✓ " else "") + stringResource(R.string.seguiti_remove)) }
             }
@@ -75,7 +76,7 @@ fun SeguitiBody(page: SeguitiPage?, failed: Boolean, onAction: (String, String?,
             page.promemoriaScattati.forEach { p ->
                 Boxed {
                     LongText(p.text, style = MaterialTheme.typography.bodyLarge, color = Cm.text)
-                    p.at?.let { Text(stringResource(if (Seguiti.fired(p)) R.string.seguiti_fired else R.string.seguiti_expired, Seguiti.whenText(it)), style = MaterialTheme.typography.bodyMedium, color = Cm.text2) }
+                    p.at?.let { Text(DayArticle.elide(stringResource(if (Seguiti.fired(p)) R.string.seguiti_fired else R.string.seguiti_expired, Seguiti.whenText(it))), style = MaterialTheme.typography.bodyMedium, color = Cm.text2) }
                 }
             }
         }

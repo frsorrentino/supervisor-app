@@ -57,6 +57,7 @@ import it.pixelbox.cmwatch.contract.CmdResult
 import it.pixelbox.cmwatch.crypto.RootFirma
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.mobile.root.RootKey
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.RootCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -196,7 +197,7 @@ internal fun RootSetupBody(ui: RootSetupUi, codice: String, onCodice: (String) -
                             Text(stringResource(R.string.root_done), style = TextStyle(fontFamily = V3.Display, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = V3.Good)) }
                         Impronta(ui.impronta)
                         Kv(ui.strongBox, null)
-                        Text(stringResource(R.string.root_done_since, java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy").format(java.time.Instant.ofEpochSecond(ui.at).atZone(java.time.ZoneId.systemDefault()))),
+                        Text(DayArticle.elide(stringResource(R.string.root_done_since, java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy").format(java.time.Instant.ofEpochSecond(ui.at).atZone(java.time.ZoneId.systemDefault())))),
                             style = Intro.copy(fontSize = 14.sp), modifier = Modifier.padding(top = 12.dp))
                         HoldButton(stringResource(R.string.root_remove), onTogli, Modifier.fillMaxWidth().padding(top = 16.dp), holdMs = 1200, tone = HoldTone.RED, said = stringResource(R.string.root_remove_said), tag = "root-togli")
                     }

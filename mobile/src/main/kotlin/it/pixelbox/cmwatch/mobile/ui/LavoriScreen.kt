@@ -72,6 +72,7 @@ import it.pixelbox.cmwatch.contract.DonePage
 import it.pixelbox.cmwatch.contract.Event
 import it.pixelbox.cmwatch.contract.State
 import it.pixelbox.cmwatch.mobile.R
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.Lavori
 import it.pixelbox.cmwatch.rules.RecapActions
 import it.pixelbox.cmwatch.rules.RecapAgenda
@@ -224,7 +225,7 @@ fun LavoriScreen(
             state.night.report?.let { r ->
                 item("last-night") {
                     val d = runCatching { LocalDate.parse(r.date) }.getOrNull()
-                    Fold(stringResource(R.string.lavori_last_night, d?.let { dayMonth(it) } ?: r.date), null, onNight)
+                    Fold(DayArticle.elide(stringResource(R.string.lavori_last_night, d?.let { dayMonth(it) } ?: r.date)), null, onNight)
                 }
             }
         }
@@ -356,7 +357,7 @@ private fun lineKey(l: Lavori.Line): String = l.works.first().row?.c?.task ?: l.
 @Composable
 private fun since(at: Long, today: LocalDate, zone: ZoneId): String {
     val d = Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
-    return if (d == today) stringResource(R.string.lavori_since_at, hhmm(at, zone)) else stringResource(R.string.lavori_since_on, dayMonth(d))
+    return if (d == today) stringResource(R.string.lavori_since_at, hhmm(at, zone)) else DayArticle.elide(stringResource(R.string.lavori_since_on, dayMonth(d)))
 }
 
 /**
@@ -379,11 +380,11 @@ private fun WorkLine(l: Lavori.Line, today: LocalDate, zone: ZoneId) {
         Lavori.Who.YOU -> l.reason ?: l.next ?: l.session
         Lavori.Who.WORKING -> listOfNotNull(
             l.session,
-            l.reason ?: l.approvedAt?.let { at -> val d = Instant.ofEpochSecond(at).atZone(zone).toLocalDate(); if (d == today) stringResource(R.string.lavori_ok_at, hhmm(at, zone)) else stringResource(R.string.lavori_ok_on, dayMonth(d), hhmm(at, zone)) },
+            l.reason ?: l.approvedAt?.let { at -> val d = Instant.ofEpochSecond(at).atZone(zone).toLocalDate(); if (d == today) stringResource(R.string.lavori_ok_at, hhmm(at, zone)) else DayArticle.elide(stringResource(R.string.lavori_ok_on, dayMonth(d), hhmm(at, zone))) },
         ).joinToString(" · ").ifBlank { null }
     }
     val right = when (l.who) {
-        Lavori.Who.OTHERS -> a?.until?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { stringResource(R.string.lavori_until, dayMonth(it)) }
+        Lavori.Who.OTHERS -> a?.until?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { DayArticle.elide(stringResource(R.string.lavori_until, dayMonth(it))) }
         else -> l.since?.let { since(it, today, zone) }
     }
     Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(Cm.surfaceLow)) {

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.contract.MonitorCard
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.Monitors
 import java.time.Instant
 import java.time.ZoneId
@@ -429,7 +430,7 @@ private fun BarsForm(c: MonitorCard) {
     val labelStyle = V3.Meter.copy(color = labelC, fontSize = 11.5.sp)
     val ticks = s.ticks.map { t -> t to num(t, null) }
     val mx = Monitors.maxIndex(values)
-    val maxLabel = mx?.let { i -> stringResource(R.string.monitor_max_on, num(values[i]!!, null), day(ts[i])) }
+    val maxLabel = mx?.let { i -> DayArticle.elide(stringResource(R.string.monitor_max_on, num(values[i]!!, null), day(ts[i]))) }
     var left by remember { mutableStateOf(0f) }
     Canvas(Modifier.fillMaxWidth().height(130.dp).pointerInput(c) {
         detectTapGestures { o -> val i = ((o.x - left) / ((size.width - left) / values.size)).toInt().coerceIn(0, values.lastIndex); sel = if (sel == i) null else i }

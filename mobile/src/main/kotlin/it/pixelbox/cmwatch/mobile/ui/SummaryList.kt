@@ -113,6 +113,7 @@ import it.pixelbox.cmwatch.rules.RecapAgenda
 import it.pixelbox.cmwatch.rules.AppUpdate
 import it.pixelbox.cmwatch.rules.Commitments
 import it.pixelbox.cmwatch.mobile.update.AppUpdater
+import it.pixelbox.cmwatch.rules.DayArticle
 
 /** Le righe del nome di ogni scheda di sessione disegnata, per i test della plancia (app-home-sessioni-a-se-08-11). */
 internal val LocalNameLines = androidx.compose.runtime.staticCompositionLocalOf<((String, Int) -> Unit)?> { null }
@@ -2052,7 +2053,7 @@ private fun TonightBlock(
         last?.let { p ->
             line()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.tonight_last, p.dayBefore.dayOfMonth, p.day.dayOfMonth), style = MaterialTheme.typography.bodyMedium, color = Cm.text2)
+                Text(DayArticle.elide(stringResource(R.string.tonight_last, p.dayBefore.dayOfMonth, p.day.dayOfMonth)), style = MaterialTheme.typography.bodyMedium, color = Cm.text2)
                 if (p.counts.done > 0) MarkedText(StateIcons.done, pluralStringResource(R.plurals.night_c_done, p.counts.done, p.counts.done), Cm.briefGood, MaterialTheme.typography.bodyMedium)
                 if (p.counts.stopped > 0) MarkedText(StateIcons.stopped, pluralStringResource(R.plurals.night_c_stopped, p.counts.stopped, p.counts.stopped), Cm.gone, MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.weight(1f))
@@ -2770,7 +2771,7 @@ internal fun expiryText(at: Long, now: Long): String {
     return when (e.day) {
         it.pixelbox.cmwatch.contract.Durations.Day.TODAY -> stringResource(R.string.expires_at, e.hm)
         it.pixelbox.cmwatch.contract.Durations.Day.TOMORROW -> stringResource(R.string.expires_tomorrow, e.hm)
-        it.pixelbox.cmwatch.contract.Durations.Day.LATER -> stringResource(R.string.expires_on, e.date.orEmpty(), e.hm)
+        it.pixelbox.cmwatch.contract.Durations.Day.LATER -> DayArticle.elide(stringResource(R.string.expires_on, e.date.orEmpty(), e.hm))
     }
 }
 

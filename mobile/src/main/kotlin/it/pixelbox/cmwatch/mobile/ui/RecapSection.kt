@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.contract.AgendaPage
 import it.pixelbox.cmwatch.contract.AgendaRow
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.RecapActions
 import it.pixelbox.cmwatch.rules.RecapAgenda
 
@@ -93,7 +94,7 @@ internal fun RecapSendSheet(a: RecapActions.Action, day: String, onDismiss: () -
             Text(
                 from ?: when {
                     a.agenda -> stringResource(R.string.recap_send_from_agenda)
-                    a.recap -> stringResource(R.string.recap_send_from_recap, day, a.from)
+                    a.recap -> DayArticle.elide(stringResource(R.string.recap_send_from_recap, day, a.from))
                     else -> stringResource(R.string.recap_send_from_session, a.from)
                 },
                 style = MaterialTheme.typography.bodyMedium, color = Cm.text2,

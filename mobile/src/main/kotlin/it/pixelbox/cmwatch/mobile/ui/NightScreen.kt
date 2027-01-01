@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.contract.NightIndex
+import it.pixelbox.cmwatch.rules.DayArticle
 import it.pixelbox.cmwatch.rules.NightGantt
 import it.pixelbox.cmwatch.rules.NightPage
 import it.pixelbox.cmwatch.rules.uniqueKeys
@@ -331,5 +332,5 @@ private fun ProjectRow(p: NightPage.Project) {
 internal fun nightTitle(before: java.time.LocalDate, day: java.time.LocalDate): String {
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val p = it.pixelbox.cmwatch.rules.NightTitle.parts(before, day) { m -> m.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, locale) }
-    return p.monthA?.let { a -> stringResource(R.string.night_title_two, p.dayA, a, p.dayB, p.monthB) } ?: stringResource(R.string.night_title, p.dayA, p.dayB, p.monthB)
+    return p.monthA?.let { a -> DayArticle.elide(stringResource(R.string.night_title_two, p.dayA, a, p.dayB, p.monthB)) } ?: DayArticle.elide(stringResource(R.string.night_title, p.dayA, p.dayB, p.monthB))
 }

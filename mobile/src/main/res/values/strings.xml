@@ -2645,7 +2645,6 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="works_then">Poi</string>
     <string name="works_since">dalle %1$s</string>
     <string name="works_from">dal %1$s</string>
-    <string name="works_from_l">dall’%1$s</string>
     <string name="works_older">Altri %1$d fatti</string>
     <string name="works_older_from">Altri %1$d fatti, %2$s</string>
     <string name="works_place">%1$d°</string>

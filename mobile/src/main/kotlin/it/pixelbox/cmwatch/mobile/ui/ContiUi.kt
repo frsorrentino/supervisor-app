@@ -40,6 +40,7 @@ import it.pixelbox.cmwatch.contract.ContiPage
 import it.pixelbox.cmwatch.contract.Pagella
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.rules.ContiRules
+import it.pixelbox.cmwatch.rules.DayArticle
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -90,7 +91,7 @@ fun RendicontiBody(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(c.name, style = V3.Name.copy(fontSize = 15.sp), maxLines = 1)
-                val n = listOfNotNull(pluralStringResource(R.plurals.conti_tasks, c.n, c.n), c.draftAt?.let { at -> stringResource(R.string.conti_draft_on, day.format(Instant.ofEpochSecond(at).atZone(zone))) }).joinToString(" · ")
+                val n = listOfNotNull(pluralStringResource(R.plurals.conti_tasks, c.n, c.n), c.draftAt?.let { at -> DayArticle.elide(stringResource(R.string.conti_draft_on, day.format(Instant.ofEpochSecond(at).atZone(zone)))) }).joinToString(" · ")
                 Text(n, style = V3.Small.copy(fontSize = 14.sp), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                 Icon(if (d != null) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = V3.Tx3)
             }
@@ -129,7 +130,7 @@ fun PagellaBody(pagella: Pagella, zone: ZoneId = ZoneId.systemDefault()) {
     val rows = ContiRules.pagellaRows(pagella)
     val kinds = mapOf("fix" to R.string.pagella_kind_fix, "feature" to R.string.pagella_kind_feature, "refactor" to R.string.pagella_kind_refactor, "docs" to R.string.pagella_kind_docs, "test" to R.string.pagella_kind_test)
     Column(Modifier.fillMaxWidth().testTag("pagella").padding(top = 4.dp, bottom = 8.dp)) {
-        Text(stringResource(R.string.pagella_since, DateTimeFormatter.ofPattern("d/M").format(Instant.ofEpochSecond(pagella.since).atZone(zone)), pagella.min), style = V3.Small.copy(fontSize = 14.sp), modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp))
+        Text(DayArticle.elide(stringResource(R.string.pagella_since, DateTimeFormatter.ofPattern("d/M").format(Instant.ofEpochSecond(pagella.since).atZone(zone)), pagella.min)), style = V3.Small.copy(fontSize = 14.sp), modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp))
         rows.forEach { r ->
             Box(Modifier.fillMaxWidth().height(1.dp).background(V3.Line))
             val pct = ContiRules.ratePct(r)
