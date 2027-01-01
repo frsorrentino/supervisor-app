@@ -31,6 +31,7 @@ import it.pixelbox.cmwatch.BuildConfig
 import it.pixelbox.cmwatch.R
 import it.pixelbox.cmwatch.contract.CmdOp
 import it.pixelbox.cmwatch.rules.LaunchRules
+import it.pixelbox.cmwatch.rules.PhonePrimary
 import it.pixelbox.cmwatch.rules.Screen
 import it.pixelbox.cmwatch.rules.ViewState
 import it.pixelbox.cmwatch.settings.Settings
@@ -172,15 +173,27 @@ class MainActivity : ComponentActivity() {
         }
         // Tastiera di sistema: il testo libero va alla sessione scelta come «prompt».
         var writeTarget by rememberSaveable { mutableStateOf<String?>(null) }
+        // La conferma animata ([CmConfirm], più sotto): sta qui perché la usa anche il testo che la domanda non accetta.
+        var conferma by remember { mutableStateOf<CmConfirmState?>(null) }
+        fun onlyOptions() {
+            Haptics.play(this@MainActivity, Haptics.Kind.ERROR)
+            conferma = CmConfirmState(Icons.Rounded.Close, CmColors.gone, getString(R.string.question_only_options), holdMs = 2500)
+        }
+        // Tastiera e dettatura mandano il testo da qui: risposta libera, messaggio, o niente se la domanda accetta solo le sue voci
+        // (app-orologio-domanda-01-01); in quel caso il testo resta leggibile nell'avviso della sessione.
+        fun sendText(name: String, text: String) {
+            val to = TextRoute.textTarget(snapshot.state?.sessions?.firstOrNull { it.name == name }, text, forcePrompt)
+            forcePrompt = false
+            if (to == null) { onlyOptions(); app.notifier.textNotTaken(name, text); return }
+            scope.launch {
+                sentId = if (to == PhonePrimary.Target.ANSWER_TEXT) app.repo.answerText(name, text) else app.repo.prompt(name, text)
+                Haptics.play(this@MainActivity, Haptics.Kind.SENT)
+            }
+        }
         val keyboard = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
             val text = Keyboard.result(res.data); val target = writeTarget
             // Con la domanda aperta il testo va a «Type something.» (contratto 1.10); dopo «Parliamone» è un messaggio.
-            val aperta = !forcePrompt && snapshot.state?.sessions?.firstOrNull { it.name == target }?.question != null
-            forcePrompt = false
-            if (text != null && target != null) scope.launch {
-                sentId = if (aperta) app.repo.answerText(target, text) else app.repo.prompt(target, text)
-                Haptics.play(this@MainActivity, Haptics.Kind.SENT)
-            }
+            if (text != null && target != null) sendText(target, text) else forcePrompt = false
         }
         // «Nuova sessione» (contratto 1.13): il primo messaggio dalla tastiera, poi il launch; il `/result` dice come si
         // chiama la sessione nata, e appena compare nello stato si apre la sua Scheda.
@@ -203,14 +216,11 @@ class MainActivity : ComponentActivity() {
             val dettato = app.demoDictation
             if (settings?.demoMode == true && dettato != null) {
                 app.demoDictation = null
-                val aperta = !forcePrompt && snapshot.state?.sessions?.firstOrNull { it.name == name }?.question != null
-                forcePrompt = false
-                scope.launch {
-                    sentId = if (aperta) app.repo.answerText(name, dettato) else app.repo.prompt(name, dettato)
-                    Haptics.play(this@MainActivity, Haptics.Kind.SENT)
-                }
+                sendText(name, dettato)
                 return
             }
+            // La domanda è già lì e accetta solo le sue voci: si dice prima di aprire la tastiera, non dopo aver dettato.
+            if (!forcePrompt && snapshot.state?.sessions?.firstOrNull { it.name == name }?.let { PhonePrimary.locked(it) } == true) { onlyOptions(); return }
             writeTarget = name
             runCatching { keyboard.launch(Keyboard.intent(getString(R.string.write_hint, name))) }
                 .onFailure { Haptics.play(this@MainActivity, Haptics.Kind.ERROR) }   // nessuna tastiera Wear (es. ARC)
@@ -258,7 +268,6 @@ class MainActivity : ComponentActivity() {
         // croce, insieme alla vibrazione. Solo le azioni dell'utente: le catture del Terminale dal vivo vibravano a ogni giro.
         // La conferma porta con sé la sua frase (Franz, 16/09 01:58): dopo una pressione lunga «Ti avviso quando finisce»,
         // non «Fatto». Le azioni che non hanno una frase propria mostrano «Fatto» quando il PC risponde.
-        var conferma by remember { mutableStateOf<CmConfirmState?>(null) }
         fun conferma(icon: ImageVector, tint: Color, text: String) { conferma = CmConfirmState(icon, tint, text) }
         // Dopo «Nuova sessione»: appena il PC dice il nome della sessione nata e quella compare nello stato, si apre la
         // sua Scheda. Rifiutato senza sessione: il motivo del PC nella conferma. Nata ma messaggio non consegnato: si apre

@@ -197,6 +197,13 @@ class Notifier(private val ctx: Context) {
         post(id(session), simple(session, NotificationPlan.CH_QUESTIONS, line, SessionState.BUSY))
     }
 
+    /** app-orologio-domanda-01-01: la domanda accetta solo le sue voci; il testo non è partito e resta leggibile qui. */
+    fun textNotTaken(session: String, text: String) {
+        val t = ctx.getString(R.string.question_only_options_notice, text)
+        post(id(session), simple(session, NotificationPlan.CH_QUESTIONS, t, SessionState.WAITING).setStyle(NotificationCompat.BigTextStyle().bigText(t))
+            .setContentIntent(open("cmwatch://question/$session", id(session))))
+    }
+
     fun confirmed(cmdId: String) {
         val session = pendingBySession.remove(cmdId) ?: return
         post(id(session), simple(session, NotificationPlan.CH_QUESTIONS, NotificationPlan.confirmedLine(labels), SessionState.BUSY).setTimeoutAfter(5_000))

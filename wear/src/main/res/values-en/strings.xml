@@ -24,6 +24,8 @@
     <string name="write_hint">Message for %1$s</string>
     <string name="question_hold">Hold to confirm</string>
     <string name="question_write">Write</string>
+    <string name="question_only_options">This question only takes its own options</string>
+    <string name="question_only_options_notice">Not sent, this question only takes its own options: %1$s</string>
     <string name="question_allow_all">Always allow</string>
     <string name="question_answered_elsewhere">Already answered elsewhere</string>
     <string name="question_sent">Sent</string>

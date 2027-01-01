@@ -59,8 +59,11 @@ object NotificationPlan {
     fun question(s: Session, l: Labels, history: List<Qa>): Plan {
         val q = s.question ?: error("no question")
         val high = q.tier == Tier.HIGH
+        // app-orologio-domanda-01-01: testo libero solo se la domanda lo accetta. Senza, «Rispondi» offre le sole voci, e serve se sono
+        // più delle due che hanno già il loro tasto.
+        val free = !high && VociAssenti.type(q)
         val actions = buildList {
-            if (!high) { q.options.take(2).forEach { add(Act.Option(it.n, optionLabel(it.n, it.label))) }; add(Act.Reply) }
+            if (!high) { q.options.take(2).forEach { add(Act.Option(it.n, optionLabel(it.n, it.label))) }; if (free || q.options.size > 2) add(Act.Reply) }
             add(Act.Open)
         }
         return Plan(
@@ -70,7 +73,7 @@ object NotificationPlan {
             session = s.name, title = s.name, person = s.name,
             messages = history.map { "${it.question} → ${it.answer}" } + QuestionRules.notificationText(q, l.permissionAsks, l.noQuestionText), bigText = null,
             actions = actions, choices = if (high) emptyList() else q.options.map { optionLabel(it.n, it.label) },
-            freeForm = !high, channel = CH_QUESTIONS, whenS = q.askedAt, chronometer = true, subText = s.account,
+            freeForm = free, channel = CH_QUESTIONS, whenS = q.askedAt, chronometer = true, subText = s.account,
             autoCancel = false, timeoutMs = null, progress = null, accent = SessionState.WAITING,
         )
     }

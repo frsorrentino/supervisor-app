@@ -12,6 +12,7 @@ import it.pixelbox.cmwatch.wear.ui.screens.TerminalScreen
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import it.pixelbox.cmwatch.wear.ui.components.CmConfirm
@@ -96,6 +97,11 @@ class ScreensSnapshotTest {
         CmTheme { CmConfirm(CmConfirmState(Icons.Rounded.NotificationsOff, CmColors.text2, "Alerts off")) {} }
     }
 
+    /** app-orologio-domanda-01-01: il testo non va a una domanda che accetta solo le sue voci, e si legge intero. */
+    @Test fun confirmOnlyOptions() = paparazzi.snapshot {
+        CmTheme { CmConfirm(CmConfirmState(Icons.Rounded.Close, CmColors.gone, "Questa domanda accetta solo le sue voci")) {} }
+    }
+
 }
 
 private val terminalSample = listOf(
@@ -154,5 +160,9 @@ class SmallScreenSnapshotTest {
     @Test fun settingsSmall() = paparazzi.snapshot { CmTheme { SettingsScreen(Settings(), onChange = {}, onRepair = {}) } }
     @Test fun confirmFollowSmall() = paparazzi.snapshot {
         CmTheme { CmConfirm(CmConfirmState(Icons.Rounded.Notifications, CmColors.followed, "Alerts on")) {} }
+    }
+
+    @Test fun confirmOnlyOptionsSmall() = paparazzi.snapshot {
+        CmTheme { CmConfirm(CmConfirmState(Icons.Rounded.Close, CmColors.gone, "Questa domanda accetta solo le sue voci")) {} }
     }
 }

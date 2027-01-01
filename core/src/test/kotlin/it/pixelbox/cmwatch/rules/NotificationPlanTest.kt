@@ -50,6 +50,26 @@ class NotificationPlanTest {
         assertEquals(listOf(Act.Open), p.actions); assertTrue(p.choices.isEmpty()); assertFalse(p.freeForm)
     }
 
+    // app-orologio-domanda-01-01: una domanda che accetta solo le sue voci non offre testo libero. «Rispondi» resta coi soli tasti
+    // delle voci quando sono più delle due già in vista.
+    @Test fun aQuestionWithOnlyItsOptionsHasNoFreeText() {
+        val q = ledger.question!!.copy(foot = emptyList())
+        val two = NotificationPlan.question(ledger.copy(question = q), l, emptyList())
+        assertFalse(two.freeForm); assertEquals(listOf(Act.Option(1, "1 yes"), Act.Option(2, "2 no"), Act.Open), two.actions)
+        val three = NotificationPlan.question(ledger.copy(question = q.copy(options = q.options + it.pixelbox.cmwatch.contract.Option(3, "later"))), l, emptyList())
+        assertFalse(three.freeForm); assertTrue(Act.Reply in three.actions); assertEquals(listOf("1 yes", "2 no", "3 later"), three.choices)
+    }
+
+    @Test fun aQuestionTheRelayCannotReadHasNoReply() {
+        val p = NotificationPlan.question(ledger.copy(question = ledger.question!!.copy(options = emptyList(), unreadable = true)), l, emptyList())
+        assertFalse(p.freeForm); assertEquals(listOf(Act.Open), p.actions)
+    }
+
+    @Test fun aQuestionWithFreeTextKeepsIt() {
+        val p = NotificationPlan.question(ledger.copy(question = ledger.question!!.copy(foot = listOf("type", "chat"))), l, emptyList())
+        assertTrue(p.freeForm); assertTrue(Act.Reply in p.actions)
+    }
+
     @Test fun historyStaysInTheThread() {
         val p = NotificationPlan.question(ledger, l, history = listOf(NotificationPlan.Qa("Run tests?", "1 yes", 1789200000L)))
         assertEquals(2, p.messages.size)

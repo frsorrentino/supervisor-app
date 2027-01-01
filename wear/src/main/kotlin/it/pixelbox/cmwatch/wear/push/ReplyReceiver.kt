@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.RemoteInput
 import it.pixelbox.cmwatch.contract.CmdOp
+import it.pixelbox.cmwatch.rules.PhonePrimary
 import it.pixelbox.cmwatch.wear.CmApp
+import it.pixelbox.cmwatch.wear.TextRoute
 import it.pixelbox.cmwatch.wear.complication.CmComplicationService
 import it.pixelbox.cmwatch.wear.haptics.Haptics
 import it.pixelbox.cmwatch.wear.tile.CmTileService
@@ -32,11 +34,12 @@ class ReplyReceiver : BroadcastReceiver() {
                         // Un chip «2 no» (o «2») è un'opzione; tutto il resto è testo libero → prompt.
                         val n = Regex("^(\\d{1,2})(\\s|$)").find(text)?.groupValues?.get(1)?.toInt()
                         // Con la domanda ancora aperta il testo libero passa da «Type something.» (contratto 1.10).
-                        val aperta = app.repo.snapshot.value.state?.sessions?.firstOrNull { it.name == session }?.question != null
-                        val id = when {
-                            n != null -> app.repo.answer(session, n)
-                            aperta -> app.repo.answerText(session, text)
-                            else -> app.repo.prompt(session, text)
+                        // Se accetta solo le sue voci il testo non parte, e l'avviso lo dice (app-orologio-domanda-01-01).
+                        val live = app.repo.snapshot.value.state?.sessions?.firstOrNull { it.name == session }
+                        val id = if (n != null) app.repo.answer(session, n) else when (TextRoute.textTarget(live, text)) {
+                            PhonePrimary.Target.ANSWER_TEXT -> app.repo.answerText(session, text)
+                            PhonePrimary.Target.PROMPT -> app.repo.prompt(session, text)
+                            null -> { app.notifier.textNotTaken(session, text); Haptics.play(context, Haptics.Kind.ERROR); return@launch }
                         }
                         app.notifier.sent(session, n, if (n != null) text.substringAfter(' ', "").ifEmpty { null } else null, id)
                         Haptics.play(context, Haptics.Kind.SENT)

@@ -28,8 +28,8 @@ import androidx.wear.compose.material3.Text
 import it.pixelbox.cmwatch.wear.ui.ambient.animationsOff
 import it.pixelbox.cmwatch.ui.tokens.CmColors
 
-/** Cosa mostrare: il segno, il suo colore e una frase breve. La costruisce chi fa l'azione. */
-data class CmConfirmState(val icon: ImageVector, val tint: Color, val text: String)
+/** Cosa mostrare: il segno, il suo colore e una frase breve. La costruisce chi fa l'azione. [holdMs]: quanto resta, per una frase più lunga di una parola; null = il solito attimo. */
+data class CmConfirmState(val icon: ImageVector, val tint: Color, val text: String, val holdMs: Long? = null)
 
 /**
  * La nostra conferma (Franz, 16/09 03:08: «quelle di sistema sono brutte»): velo scuro, un cerchio con il segno di
@@ -46,7 +46,7 @@ fun CmConfirm(state: CmConfirmState?, onDone: () -> Unit) {
     val molla = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(state) {
         if (!ferme) enter.animateTo(1f, molla) else enter.snapTo(1f)
-        kotlinx.coroutines.delay(if (ferme) 900 else 1200)
+        kotlinx.coroutines.delay(state.holdMs ?: if (ferme) 900 else 1200)
         onDone()
     }
     Box(
@@ -64,7 +64,7 @@ fun CmConfirm(state: CmConfirmState?, onDone: () -> Unit) {
             }
             Text(
                 state.text, style = MaterialTheme.typography.titleSmall, color = CmColors.text,
-                textAlign = TextAlign.Center, maxLines = 2,
+                textAlign = TextAlign.Center, maxLines = 3,
             )
         }
     }
