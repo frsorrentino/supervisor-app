@@ -26,7 +26,7 @@ object SessionDetail {
             ?.takeIf { it.isNotEmpty() && !it.equals(shown?.trim(), ignoreCase = true) }
         // La voce che ha già il suo «Ok» non si ripete; con «Fatto» (needs-you, «Da te») le voci di Prossimi sono tutte nuove.
         val ok = AttentionQueue.okOf(s)?.lowercase()
-        val steps = if (!asks) emptyList() else s.nextSteps.orEmpty().map { it.text.trim() }.filter { it.isNotEmpty() && it.lowercase() != ok }
+        val steps = if (!asks) emptyList() else NextSteps.toSend(s.nextSteps).map { it.text.trim() }.filter { it.isNotEmpty() && it.lowercase() != ok }
         val inTurn = s.outcome == null || (s.turnStarted ?: 0) > s.outcome!!.at
         val doing = listOfNotNull(s.tool?.trim()?.takeIf { it.isNotEmpty() }, s.toolNote?.trim()?.takeIf { it.isNotEmpty() })
             .takeIf { group == Summary.Group.WORKING && inTurn && s.tool?.isNotBlank() == true }?.joinToString(" · ")

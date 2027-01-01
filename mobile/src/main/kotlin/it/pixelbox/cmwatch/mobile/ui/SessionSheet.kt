@@ -347,15 +347,16 @@ fun SessionSheet(
     val lastTool = remember(groupedFeed) { groupedFeed?.asReversed()?.firstNotNullOfOrNull { i -> (i as? ChatFeed.Item.Steps)?.entries?.lastOrNull() ?: (i as? ChatFeed.Item.Tool)?.entry } }
     val stepSeen = remember { mutableStateOf(false) }
     val liveStep = remember(lastTool?.id) { LiveStep(lastTool?.id, stepSeen) }
-    val steps = remember(groupedFeed) {
+    // app-prossimi-scheda-01-01: quali voci ci sono ancora lo dice lo stato, se è di dopo il messaggio; una voce con la sua scheda la apre, e
+    // sparisce quando la scheda si chiude. `steps` sono le altre, che vanno nel campo come prima.
+    val nextRow = remember(groupedFeed, s.nextSteps, s.outcome?.at) {
         groupedFeed?.let { g -> g.lastOrNull { x -> x !is ChatFeed.Item.Tool && x !is ChatFeed.Item.Steps } as? ChatFeed.Item.Claude }
-            ?.let { c -> NextSteps.parse(c.entry.text.orEmpty()).steps }.orEmpty()
+            ?.let { c -> NextSteps.row(c.entry.text.orEmpty(), c.entry.at, s.outcome?.at, s.nextSteps) }.orEmpty()
     }
-    // Contratto 1.38: quali Prossimi sbloccano, dal «!» dell'ultima risposta o da `next_steps` della sessione.
-    val stepsBlocking = remember(groupedFeed, s.nextSteps) {
-        val c = groupedFeed?.lastOrNull { x -> x !is ChatFeed.Item.Tool && x !is ChatFeed.Item.Steps } as? ChatFeed.Item.Claude
-        NextSteps.parse(c?.entry?.text.orEmpty()).blocking + s.nextSteps.orEmpty().filter { it.blocking }.map { it.text }
-    }
+    val steps = remember(nextRow) { NextSteps.toSend(nextRow).map { it.text } }
+    val stepsBlocking = remember(nextRow) { NextSteps.toSend(nextRow).filter { it.blocking }.map { it.text }.toSet() }
+    val cardUri = androidx.compose.ui.platform.LocalUriHandler.current
+    val openCard: (String) -> Unit = { w -> cardUri.openUri(it.pixelbox.cmwatch.rules.TiAspetta.link(w)) }
     // app-posizioni-sistema-27-11 gruppo 4 (B «Foglio»: «la master tiene solo la conversazione, così niente compare due volte»): sul telefono
     // la master nel suo foglio (la home col foglio, non il tablet). Come sul web (Chat `sheet`): in fondo quello delle sessioni (gruppo 3:
     // le Azioni in chip sopra il campo, l'anellino del contesto nel campo, il chip dell'handoff alle stesse condizioni); in cima niente riga
@@ -462,18 +463,18 @@ fun SessionSheet(
     // Gruppo 4: nel foglio della master il suggerito del terminale è il primo chip (riempie il campo come «Usa»), invece di una riga sua sopra
     // il campo stretto: alla conversazione restano almeno 200 dp a metà, a 360 × 780.
     val sheetSug = if (inSheet) chipBox.field else null
-    val azioni = remember(chipSplit, stepsBlocking, sheetSug) {
+    val azioni = remember(nextRow, chipSplit, stepsBlocking, sheetSug, idle) {
         listOfNotNull(sheetSug?.let { x -> AzioneChip(x, terminal = true) }) +
-            chipSplit.fresh.map { x -> AzioneChip(x, blocking = x in stepsBlocking) } + chipSplit.old.map { x -> AzioneChip(x, blocking = x in stepsBlocking, old = true) }
+            (if (idle) NextSteps.withCards(nextRow, chipSplit.fresh) else emptyList()).map { x -> AzioneChip(x.text, blocking = x.blocking, wid = x.wid) } + chipSplit.old.map { x -> AzioneChip(x, blocking = x in stepsBlocking, old = true) }
     }
     // Le azioni già nel campo (SessionBottom.picked), lette in un derivato: la riga si ricompone solo quando cambiano.
-    val picked by remember(draftHolder, azioni) { derivedStateOf { SessionBottom.picked(azioni.map { it.text }, draftHolder.value) } }
+    val picked by remember(draftHolder, azioni) { derivedStateOf { SessionBottom.picked(azioni.filter { it.wid == null }.map { it.text }, draftHolder.value) } }
     var ctxOpen by remember(s.name) { mutableStateOf(false) }
     // La nicchia del controller (Franz, 10/10 08:19: «una nicchia vuota sotto così non nasconde informazioni»): con un box
     // sopra il campo (Prossimi o Ricorrenti) il controller si posa su uno spazio vuoto suo fra il box e il campo, invece di
     // coprirne le righe; senza box resta sopra la fine della conversazione, che gli lascia posto in fondo. Nella sessione conta la riga
     // delle Azioni anche mentre si scrive, così la nicchia non cambia a ogni lettera.
-    val niche = (if (bottomOn) azioni.isNotEmpty() || chipCtx != null else stepsSplit.fresh.isNotEmpty() || stepsSplit.old.isNotEmpty()) ||
+    val niche = (if (bottomOn) azioni.isNotEmpty() || chipCtx != null else (idle && nextRow.any { it.wid != null }) || stepsSplit.fresh.isNotEmpty() || stepsSplit.old.isNotEmpty()) ||
         (boxes.recurringOpen && recurringRows.isNotEmpty())
     // app-player-sopra-campo-30-11 (Franz 30/11 14:56, «Sopra il campo»): nel foglio aperto della master il controller ha sempre il suo posto
     // subito sopra il campo, alto quanto lui (sotto, nel piede): la conversazione e i chip salgono e lei non gli lascia altro spazio in fondo.
@@ -954,7 +955,8 @@ fun SessionSheet(
             // campo vuoto. Si chiude a una riga, e resta chiuso finché non lo si riapre.
             // app-riquadri-chiusi-16-11: «Azioni» e l'avviso del contesto in una riga di pillole sopra il campo, aperte al tocco e
             // ricordate per sessione.
-            val stepsOn = stepsSplit.fresh.isNotEmpty() || stepsSplit.old.isNotEmpty()
+            val boxRow = if (idle) NextSteps.withCards(nextRow, stepsSplit.fresh) else emptyList()
+            val stepsOn = boxRow.isNotEmpty() || stepsSplit.old.isNotEmpty()
             val nudgeOn = nudge != null && goHandoff != null
             if (bottomOn) {
                 // Gruppo 3: le Azioni in chip sopra il campo, a campo vuoto o con un'azione già toccata (app-prossimi-concatenabili-01-12: le
@@ -963,15 +965,15 @@ fun SessionSheet(
                 val rowOn by remember(draftHolder, azioni.size, chipCtx) { derivedStateOf { SessionBottom.rowShown(azioni.size, chipCtx != null, draftHolder.value, picked.isNotEmpty()) } }
                 if (rowOn && !jumping) AzioniRow(
                     azioni, chipCtx, onPick = { x -> if (!NextSteps.inDraft(draft, x)) draft = NextSteps.append(draft, x, then) }, onHandoff = { goHandoff?.invoke() },
-                    onDismiss = dismissStep, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp), picked = picked,
+                    onDismiss = dismissStep, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp), picked = picked, onCard = openCard,
                 )
             } else if (stepsOn || nudgeOn) RiquadriRow(Modifier.padding(top = 6.dp, bottom = 2.dp)) {
                 if (stepsOn) PromptBox(
-                    stringResource(R.string.next_steps), stepsSplit.fresh.map { PromptRow(it, it, direct = true, blocking = it in stepsBlocking) },
+                    stringResource(R.string.next_steps), boxRow.map { PromptRow(it.text, it.text, direct = true, blocking = it.blocking, wid = it.wid) },
                     old = stepsSplit.old.map { PromptRow(it, it, direct = true, blocking = it in stepsBlocking) }, onDismiss = { r -> dismissStep(r.text) },
                     open = sb2.isOpen(s.name, it.pixelbox.cmwatch.rules.Riquadri.Kind.AZIONI), onOpen = { _ -> sb2.toggle(s.name, it.pixelbox.cmwatch.rules.Riquadri.Kind.AZIONI) },
                     draftBlank = draftBlank, pill = true,
-                    onPick = { r -> draft = NextSteps.append(draft, r.text, then) },
+                    onPick = { r -> r.wid?.let(openCard) ?: run { draft = NextSteps.append(draft, r.text, then) } },
                     onSend = { r -> actions.send(PhonePrimary.Target.PROMPT, r.text); follow = true },
                 )
                 if (nudgeOn) ChatBlock(
@@ -1441,7 +1443,8 @@ private fun PhraseChip(text: String, onSend: () -> Unit, onEdit: () -> Unit) {
 
 /** Una riga di un box sopra il campo: quello che si legge, quello che va nel campo, e se può partire subito. */
 /** `blocking`: un Prossimo che sblocca un lavoro fermo (contratto 1.38): riga ambra a sinistra e lucchetto. */
-private data class PromptRow(val label: String, val text: String, val direct: Boolean, val blocking: Boolean = false)
+/** `wid`: la scheda della voce (app-prossimi-scheda-01-01): il tocco la apre, e non c'è niente da mandare, accodare o togliere. */
+private data class PromptRow(val label: String, val text: String, val direct: Boolean, val blocking: Boolean = false, val wid: String? = null)
 
 /**
  * I box sopra il campo, «Prossimi» e «Ricorrenti» (Franz, 04/10 20:21 e 20:24): un riquadro a tutta larghezza, una riga
@@ -1494,7 +1497,7 @@ private fun PromptBoxRow(
     val row: @Composable () -> Unit = {
         Row(
             Modifier.fillMaxWidth().background(Cm.surfaceLow).handCursor()
-                .combinedClickable(onClick = { onPick(r) }, onLongClick = onDismiss?.let { d -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); d(r) } })
+                .combinedClickable(onClick = { onPick(r) }, onLongClick = onDismiss?.takeIf { r.wid == null }?.let { d -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); d(r) } })
                 .padding(start = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1505,14 +1508,14 @@ private fun PromptBoxRow(
                     modifier = Modifier.border(1.dp, Cm.line, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-            if (draftBlank && r.direct) IconButton(onClick = { onSend(r) }, modifier = Modifier.handCursor()) {
+            if (r.wid != null) Unit else if (draftBlank && r.direct) IconButton(onClick = { onSend(r) }, modifier = Modifier.handCursor()) {
                 Icon(Icons.Rounded.NorthEast, stringResource(R.string.send), tint = Cm.actionIcon, modifier = Modifier.size(20.dp))
             } else IconButton(onClick = { onPick(r) }, modifier = Modifier.handCursor()) {
                 Icon(Icons.Rounded.Add, stringResource(R.string.box_append), tint = Cm.actionIcon, modifier = Modifier.size(20.dp))
             }
         }
     }
-    if (onDismiss == null) { row(); return }
+    if (onDismiss == null || r.wid != null) { row(); return }
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { v -> if (v != SwipeToDismissBoxValue.Settled) { onDismiss(r); true } else false })
     SwipeToDismissBox(state, backgroundContent = {
         Box(Modifier.fillMaxSize().background(Cm.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {

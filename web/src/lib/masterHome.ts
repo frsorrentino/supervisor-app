@@ -1,5 +1,5 @@
 import type { Event, Session, State } from './contract'
-import { blockingOf, parseSteps } from './nextSteps'
+import { parseSteps, rowOf, stepsState, toSend, type Step } from './nextSteps'
 import { FINISHED_S, MASTER, finishedKey, type Sent } from './summary'
 import { dtf } from './dtf'
 import { handoffPrompt } from './masterService'
@@ -18,7 +18,8 @@ export type ForYouRow = {
 }
 export type ForYou = { rows: ForYouRow[]; more: number }
 /** `text`: la risposta vera dall'inizio, senza la riga per l'orologio (la riga in basso, app-master-riga-maniglie-04-11). */
-export type Hero = { headline: string; body: string; text: string; steps: string[]; blocking: Set<string>; at: number | null }
+/** `cards`: i Prossimi con la loro scheda, che si aprono e non si mandano (app-prossimi-scheda-01-01). */
+export type Hero = { headline: string; body: string; text: string; steps: string[]; cards: Step[]; blocking: Set<string>; at: number | null }
 export type Entry = { role: string; text?: string | null; at?: number | null }
 /** Un messaggio programmato da questo dispositivo: aspetta finché `sentAt` è prima di `scheduledFor`. */
 export type Scheduled = Sent & { scheduledFor?: number | null }
@@ -96,13 +97,15 @@ export function hero(entries: Entry[], master: Session): Hero | null {
   const watch = all.find(isWatch)?.trim().slice('Watch:'.length).trim() || null
   const lines = all.filter(l => !isWatch(l))
   const outcome = lines.findIndex(l => l.trimStart().startsWith('Esito:'))
-  const blocking = blockingOf(master, parsed.blocking)
+  const row = rowOf(raw, at, stepsState(master))
+  const mine = toSend(row)
+  const next = { steps: mine.map(x => x.text), cards: row.filter(x => x.wid), blocking: new Set(mine.filter(x => x.blocking).map(x => x.text)) }
   const text = lines.join('\n').trim()
-  if (outcome < 0 && watch) return { headline: watch, body: text, text, steps: parsed.steps, blocking, at }
+  if (outcome < 0 && watch) return { headline: watch, body: text, text, ...next, at }
   const head = outcome >= 0 ? outcome : lines.findIndex(l => l.trim())
   if (head < 0) return null
   const headline = lines[head].trim().replace(/^Esito:/, '').trim()
-  return { headline, body: lines.filter((_, i) => i !== head).join('\n').trim(), text, steps: parsed.steps, blocking, at }
+  return { headline, body: lines.filter((_, i) => i !== head).join('\n').trim(), text, ...next, at }
 }
 
 /** Il gruppo «al lavoro» dentro «Per te»: solo chi lavora adesso, senza la master, con l'ultimo esito intero. */

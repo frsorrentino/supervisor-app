@@ -1,0 +1,212 @@
+[
+ {
+  "caso": "scheda aperta, scritta con l'id",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Approva #w0123456789 · rilancia i test",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 1003,
+   "next_steps": [
+    {
+     "text": "Approva",
+     "blocking": true,
+     "wid": "w0123456789"
+    },
+    {
+     "text": "rilancia i test",
+     "blocking": false
+    }
+   ]
+  },
+  "riga": [
+   {
+    "text": "Approva",
+    "blocking": true,
+    "wid": "w0123456789"
+   },
+   {
+    "text": "rilancia i test",
+    "blocking": false,
+    "wid": null
+   }
+  ]
+ },
+ {
+  "caso": "la stessa, a scheda chiusa",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Approva #w0123456789 · rilancia i test",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 1003,
+   "next_steps": [
+    {
+     "text": "rilancia i test",
+     "blocking": false
+    }
+   ]
+  },
+  "riga": [
+   {
+    "text": "rilancia i test",
+    "blocking": false,
+    "wid": null
+   }
+  ]
+ },
+ {
+  "caso": "scheda aperta, scritta col nome del compito",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Approva #sito-nuovo-01-01",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 1003,
+   "next_steps": [
+    {
+     "text": "Approva",
+     "blocking": true,
+     "wid": "w0123456789"
+    }
+   ]
+  },
+  "riga": [
+   {
+    "text": "Approva",
+    "blocking": true,
+    "wid": "w0123456789"
+   }
+  ]
+ },
+ {
+  "caso": "la stessa chiusa, ed era l'unica",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Approva #sito-nuovo-01-01",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 1003,
+   "next_steps": []
+  },
+  "riga": []
+ },
+ {
+  "caso": "un nome che non è un compito resta com'è",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Scegli il colore #arancio",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 1003,
+   "next_steps": [
+    {
+     "text": "Scegli il colore #arancio",
+     "blocking": true
+    }
+   ]
+  },
+  "riga": [
+   {
+    "text": "Scegli il colore #arancio",
+    "blocking": true,
+    "wid": null
+   }
+  ]
+ },
+ {
+  "caso": "senza schede non cambia niente",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: rilancia i test · guarda il registro",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 1003,
+   "next_steps": [
+    {
+     "text": "rilancia i test",
+     "blocking": false
+    },
+    {
+     "text": "guarda il registro",
+     "blocking": false
+    }
+   ]
+  },
+  "riga": [
+   {
+    "text": "rilancia i test",
+    "blocking": false,
+    "wid": null
+   },
+   {
+    "text": "guarda il registro",
+    "blocking": false,
+    "wid": null
+   }
+  ]
+ },
+ {
+  "caso": "lo stato è di prima del messaggio: vale il testo, senza l'id",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Approva #w0123456789 · rilancia i test",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 900,
+   "next_steps": [
+    {
+     "text": "vecchia",
+     "blocking": false
+    }
+   ]
+  },
+  "riga": [
+   {
+    "text": "Approva",
+    "blocking": true,
+    "wid": "w0123456789"
+   },
+   {
+    "text": "rilancia i test",
+    "blocking": false,
+    "wid": null
+   }
+  ]
+ },
+ {
+  "caso": "lo stato è di prima, col nome: non si sa se è una scheda e resta",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Approva #sito-nuovo-01-01",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 900,
+   "next_steps": [
+    {
+     "text": "vecchia",
+     "blocking": false
+    }
+   ]
+  },
+  "riga": [
+   {
+    "text": "Approva #sito-nuovo-01-01",
+    "blocking": true,
+    "wid": null
+   }
+  ]
+ },
+ {
+  "caso": "senza stato",
+  "testo": "Ho finito.\nEsito: la scheda è aperta\nTipo: aspetta\nProssimi: ! Approva #w0123456789 · rilancia i test",
+  "alle": 1000,
+  "stato": null,
+  "riga": [
+   {
+    "text": "Approva",
+    "blocking": true,
+    "wid": "w0123456789"
+   },
+   {
+    "text": "rilancia i test",
+    "blocking": false,
+    "wid": null
+   }
+  ]
+ },
+ {
+  "caso": "messaggio senza la riga",
+  "testo": "Ho risposto.\nEsito: risposto",
+  "alle": 1000,
+  "stato": {
+   "outcome_at": 1003,
+   "next_steps": []
+  },
+  "riga": []
+ }
+]

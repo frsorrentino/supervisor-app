@@ -493,7 +493,7 @@ object LiveDesk {
                     0, LiveCard.Kind.QUESTION, title, s.question.text, s.question.options.map { QuestionRules.optionText(it.label) }, buzz = buzz,
                 )
                 n.kind == Kind.OUTCOME && s?.outcome != null -> {
-                    val steps = s.nextSteps.orEmpty().sortedBy { !it.blocking }
+                    val steps = NextSteps.toSend(s.nextSteps).sortedBy { !it.blocking }
                     LiveCard(0, LiveCard.Kind.OUTCOME, title, s.outcome.short, steps.map { it.text }, steps.map { it.blocking }, buzz)
                 }
                 n.kind == Kind.APPROVAL -> {

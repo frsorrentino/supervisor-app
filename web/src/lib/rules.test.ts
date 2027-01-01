@@ -35,7 +35,7 @@ describe('Prossimi', () => {
     expect([...r.blocking]).toEqual(['ok push e deploy'])
   })
   it('senza riga niente consigli', () => {
-    expect(parseSteps('Fatto.\n\nEsito: tutto ok.')).toEqual({ text: 'Fatto.\n\nEsito: tutto ok.', steps: [], blocking: new Set() })
+    expect(parseSteps('Fatto.\n\nEsito: tutto ok.')).toEqual({ text: 'Fatto.\n\nEsito: tutto ok.', steps: [], blocking: new Set(), row: [] })
   })
 })
 

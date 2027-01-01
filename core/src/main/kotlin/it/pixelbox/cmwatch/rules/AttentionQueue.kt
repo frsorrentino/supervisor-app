@@ -36,7 +36,7 @@ object AttentionQueue {
     fun okOf(s: Session): String? {
         if (s.state == SessionState.GONE || !s.needsYou?.reason.isNullOrBlank()) return null
         val v = s.turnBlocking?.text?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
-        return s.nextSteps.orEmpty().firstOrNull { it.blocking && it.text.trim().lowercase() == v }?.text?.trim()
+        return NextSteps.toSend(s.nextSteps).firstOrNull { it.blocking && it.text.trim().lowercase() == v }?.text?.trim()
     }
 
     /** Le domande aperte e le ferme per Franz, dalla più vecchia. */

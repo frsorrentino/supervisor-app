@@ -3,7 +3,7 @@
   import { locale } from './lang'
   import type { CmdOp, Event, Session, State } from './contract'
   import { forYou, forYouFirst, hero as heroOf, nextKey, working, type Entry, type ForYouRow, type Scheduled } from './masterHome'
-  import { parseSteps } from './nextSteps'
+  import { parseSteps, rowOf, stepsState } from './nextSteps'
   import { age } from './summary'
   import { PATHS } from './badge'
   import { handoffPrompt } from './masterService'
@@ -17,10 +17,12 @@
   // La casa della master (casa A, MasterHome.kt): l'ultimo esito in grande con i consigli, «Per te» con chi ti aspetta,
   // chi ha finito e chi lavora, la quota in due barre. Con una domanda aperta «Per te» va in testa.
   // `onSpeak` non serve più (app-play-lettura-ovunque-27-11): i ▶ sono ReadButton, con la master come fonte; resta per chi lo passa.
-  let { st, master, entries, events, sent, read, onRead, onConversation, onStep, onSendStep, onAnswer, onSession, onPrompt, onCmd }: {
+  let { st, master, entries, events, sent, read, onRead, onConversation, onStep, onSendStep, onAnswer, onSession, onPrompt, onCmd, onOpenWait = null }: {
     st: State; master: Session; entries: Entry[]; events: Event[]; sent: Scheduled[]; read: Set<string>; onRead: (key: string) => void
     onConversation: () => void; onStep: (text: string) => void; onSendStep: (text: string) => void
     onAnswer: (session: string, n: number) => void; onSession: (name: string) => void; onSpeak?: (text: string) => void
+    /** Apre la scheda di un Prossimo che ne nomina una (app-prossimi-scheda-01-01). */
+    onOpenWait?: ((wid: string) => void) | null
     onPrompt: (session: string, text: string) => void; onCmd: (op: CmdOp, arg?: string, text?: string) => void
   } = $props()
 
@@ -102,9 +104,12 @@
         <svg viewBox="0 0 24 24" width="20" height="20"><path d="M10 7l5 5-5 5" fill="none" stroke="var(--icon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
     </div>
-    {#if h?.steps.length}
+    {#if h && (h.steps.length || h.cards.length)}
       <hr />
       <div class="mono">{t.next}</div>
+      {#each h.cards as c (c.wid + c.text)}
+        <button class="step" class:unblock={c.blocking} onclick={(e) => { e.stopPropagation(); onOpenWait?.(c.wid!) }}>{#if c.blocking}<svg class="lock" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--wait)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>{:else}↳{/if} {c.text}</button>
+      {/each}
       {#each h.steps as step}
         <!-- Come sotto l'ultima risposta: clic = nel campo, doppio clic = invio subito. -->
         <button class="step" class:unblock={h.blocking.has(step)} title={t.stepHint} onclick={(e) => { e.stopPropagation(); onStep(step) }} ondblclick={(e) => { e.stopPropagation(); onSendStep(step) }}>{#if h.blocking.has(step)}<svg class="lock" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--wait)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>{:else}↳{/if} {step}</button>
@@ -117,6 +122,8 @@
   {@const open = expanded === i.id}
   {@const p = parseSteps(i.detail ?? '')}
   {@const body = strip(p.text).trim()}
+  {@const ses = st.sessions.find(s => s.name === i.session)}
+  {@const row = rowOf(i.detail ?? '', ses?.outcome?.at, ses ? stepsState(ses) : null)}
   {@const q = i.variant === 'waiting' ? st.sessions.find(s => s.name === i.session)?.question : null}
   {@const a = ageOf(i)}
   <div class="att" class:open style="--t:{tone[i.variant]}">
@@ -136,8 +143,8 @@
         <!-- app-play-lettura-ovunque-27-11: aperta, la riga mostra il testo intero col ▶ accanto, se va oltre una riga. -->
         {#if body}<div class="abt"><LongText text={body} /></div>{/if}
         {#if q}<Options {q} onAnswer={(n) => onAnswer(i.session, n)} />{/if}
-        {#if !q && p.steps.length}
-          <div class="chips">{#each p.steps as step}<button class="chip" onclick={() => onSendStep(step)}>{step}</button>{/each}</div>
+        {#if !q && row.length}
+          <div class="chips">{#each row as x}<button class="chip" onclick={() => (x.wid ? onOpenWait?.(x.wid) : onSendStep(x.text))}>{x.text}</button>{/each}</div>
         {/if}
         <button class="link" onclick={() => onSession(i.session)}>{t.openConversation}</button>
       </div>

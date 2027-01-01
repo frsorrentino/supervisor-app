@@ -40,7 +40,7 @@
   import { boxOpen, boxToggle } from './riquadri.svelte'
   import { huSeen } from './headsUpSeen.svelte'
   import { bgWarns, visibleHeadsUp } from './decide'
-  import { blockingOf, parseSteps } from './nextSteps'
+  import { rowOf, stepsState, toSend, withCards } from './nextSteps'
   import { t } from './t'
   import { waitingPc } from './durations'
   import { ctxNudge, handoffPrompt } from './masterService'
@@ -226,9 +226,10 @@
   const failure = $derived(openFailure(events, s, st.ts, st.attention ?? []))
   // I consigli dell'ultima risposta di Claude, se dopo non c'è altro che passaggi.
   const last = $derived.by(() => { const it = [...items].reverse().find(i => i.type !== 'tool' && i.type !== 'steps'); return it?.type === 'claude' ? it.entry : null })
-  const lastParsed = $derived(last ? parseSteps(last.text ?? '') : null)
-  const steps = $derived(lastParsed?.steps ?? [])
-  const stepsBlocking = $derived(blockingOf(s, lastParsed?.blocking ?? new Set()))
+  // app-prossimi-scheda-01-01: quali voci ci sono ancora lo dice lo stato, se è di dopo il messaggio; una voce con la sua scheda la apre, e
+  // sparisce quando la scheda si chiude. `steps` sono le altre, che vanno nel campo come prima.
+  const nextRow = $derived(last ? rowOf(last.text ?? '', last.at, stepsState(s)) : [])
+  const steps = $derived(toSend(nextRow).map(x => x.text))
 
   let composer: Composer | undefined = $state()
   let injected = 0
@@ -249,6 +250,7 @@
   // Gruppo 4: nel foglio anche la master ha i Prossimi solo nei chip, come le sessioni; nel campo resta il suggerito del terminale.
   // app-prossimi-un-posto-30-11 (Franz 30/11 10:16, «Solo sopra il box»): così anche la master in colonna, e nessun messaggio li ripete nel piede.
   const stepsBox = $derived(idle ? boxOf(steps, s.suggestion, draft, 4, true) : { field: null, rows: [] })
+  const boxRow = $derived(idle ? withCards(nextRow, stepsBox.rows) : [])
   // app-prossimi-concatenabili-01-12: la riga delle Azioni tiene anche quelle già toccate, al loro posto con la spunta, così le altre si
   // toccano in fila; le sue azioni vengono dal box a campo vuoto, che non toglie quelle già nel campo.
   const chipBox = $derived(idle ? boxOf(steps, s.suggestion, '', 4, true) : { field: null, rows: [] })
@@ -342,8 +344,8 @@
   // Gruppo 4: nel foglio il suggerito del terminale è il primo chip (riempie il campo come «Usa»), invece di una riga sua sopra il campo
   // stretto: alla conversazione della master restano almeno 200 px a metà, a 360 × 780.
   const sheetSug = $derived(sheet ? chipBox.field : null)
-  const azioni = $derived(bottomOn && !home ? [...(sheetSug ? [{ text: sheetSug, blocking: false, terminal: true }] : []), ...chipBox.rows.map(x => ({ text: x, blocking: stepsBlocking.has(x) }))] : [])
-  const picked = $derived(pickedOf(azioni.map(a => a.text), draft))
+  const azioni = $derived<{ text: string; blocking: boolean; terminal?: boolean; wid?: string | null }[]>(bottomOn && !home ? [...(sheetSug ? [{ text: sheetSug, blocking: false, terminal: true }] : []), ...(idle ? withCards(nextRow, chipBox.rows) : [])] : [])
+  const picked = $derived(pickedOf(azioni.filter(a => !a.wid).map(a => a.text), draft))
   const chipCtx = $derived(bottomOn ? ctxChip(s.context, s.state === 'idle', handoffPrompt(st, s, () => '') != null) : null)
   const azioniOn = $derived(bottomOn && rowShown(azioni.length, chipCtx != null, draft, picked.size > 0))
   // File trascinati sulla colonna: vanno nel campo come quelli scelti con il +.
@@ -548,7 +550,7 @@
   <div class="lines" class:dots={home} class:atend={atEnd} bind:this={list} data-chat-list data-at-end={atEnd}>
     {#if home}
       <MasterHome {st} master={s} {entries} onConversation={() => (conversation = true)} onStep={pick} onSendStep={onSend}
-        {onAnswer} onSession={onPick} onSpeak={(x) => toggle(x, s.name)} {events} {sent} {read} {onRead} onPrompt={onPromptTo} {onCmd} />
+        {onAnswer} {onOpenWait} onSession={onPick} onSpeak={(x) => toggle(x, s.name)} {events} {sent} {read} {onRead} onPrompt={onPromptTo} {onCmd} />
     {:else}
     {#if onOlder}<button class="older" onclick={() => { atEnd = false; onOlder() }}>{t.loadOlder}</button>{/if}
     {#key s.name}<Feed {flash} {focus} {s} {items} now={st.ts} {onFile} {onFiles} {onDiff} sessions={st.sessions} onSession={onPick} commitments={st.commitments} onTask={onTask} />{/key}
@@ -639,9 +641,9 @@
   <!-- Sopra il campo, «Azioni» e «Contesto» come pillole (app-riquadri-chiusi-16-11); restano nella master fino al suo foglio (gruppo 4). -->
   {#if !bottomOn}
   <div class="riq low" data-testid="chat-riquadri-sotto">
-    {#if stepsBox.rows.length && !home}
-      <PromptBox pill title={t.next} rows={stepsBox.rows.map(x => ({ label: x, text: x, direct: true, blocking: stepsBlocking.has(x) }))} open={boxOpen(s.name, 'azioni')}
-        onOpen={() => boxToggle(s.name, 'azioni')} draftBlank={!draft.trim()} onPick={(r) => pick(r.text)} onSend={(r) => onSend(r.text)} />
+    {#if boxRow.length && !home}
+      <PromptBox pill title={t.next} rows={boxRow.map(x => ({ label: x.text, text: x.text, direct: true, blocking: x.blocking, wid: x.wid }))} open={boxOpen(s.name, 'azioni')}
+        onOpen={() => boxToggle(s.name, 'azioni')} draftBlank={!draft.trim()} onPick={(r) => (r.wid ? onOpenWait?.(r.wid) : pick(r.text))} onSend={(r) => onSend(r.text)} />
     {/if}
     {#if nudge != null}<Blocco pill icon="layers" title={t.boxContext} n={`${s.context ?? nudge}%`} amber open={boxOpen(s.name, 'contesto')} testid="chat-contesto" onToggle={() => boxToggle(s.name, 'contesto')}>
       <div class="nudge" role="status">
@@ -655,7 +657,7 @@
   {:else if azioniOn && !jumping}
     <!-- Gruppo 3: le Azioni in una riga di chip sopra il campo, a campo vuoto o con un'azione già toccata (app-prossimi-concatenabili-01-12);
          il chip del contesto per primo. -->
-    <RigaAzioni actions={azioni} ctx={chipCtx} {picked} onPick={pick} {onHandoff} />
+    <RigaAzioni actions={azioni} ctx={chipCtx} {picked} onPick={pick} {onOpenWait} {onHandoff} />
   {/if}
   {#if recurringOpen && recurringRows.length}
     <PromptBox title={t.recurring} rows={recurringRows} open={true} onOpen={() => { recurringOpen = false; save('cm.recurring_open', false) }} draftBlank={!draft.trim()}

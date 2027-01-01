@@ -124,7 +124,7 @@ object MasterHome {
         val watch = all.firstOrNull { it.trimStart().startsWith(WATCH) }?.trim()?.removePrefix(WATCH)?.trim()?.takeIf { it.isNotEmpty() }
         val lines = all.filterNot { it.trimStart().startsWith(WATCH) }
         val outcome = lines.indexOfFirst { it.trimStart().startsWith(OUTCOME) }
-        val blocking = parsed.blocking + master.nextSteps.orEmpty().filter { it.blocking }.map { it.text }
+        val blocking = parsed.blocking + NextSteps.toSend(master.nextSteps).filter { it.blocking }.map { it.text }
         val text = lines.joinToString("\n").trim()
         if (outcome < 0 && watch != null) return Hero(watch, text, parsed.steps, last?.at ?: master.outcome?.at, blocking, text)
         val head = if (outcome >= 0) outcome else lines.indexOfFirst { it.isNotBlank() }

@@ -66,6 +66,13 @@ class LiveFeedTest {
         assertTrue(plan(Feed(), withOutcome("Old", 50), cur).byKey("s:atlas-shop").text.endsWith("Azioni: uno. ok to deploy. due. review the seeds."))
     }
 
+    /** app-prossimi-scheda-01-01: un Prossimo con la sua scheda si apre, non si manda: la voce non lo propone fra le azioni. */
+    @Test fun aStepWithACardIsNotReadAmongTheActions() {
+        val steps = listOf(it.pixelbox.cmwatch.contract.NextStep("Approva", blocking = true, wid = "w0123456789"), it.pixelbox.cmwatch.contract.NextStep("review the seeds"))
+        val cur = withOutcome("Done", 100).let { s -> s.copy(sessions = s.sessions.map { it.copy(nextSteps = steps) }) }
+        assertTrue(plan(Feed(), withOutcome("Old", 50), cur).byKey("s:atlas-shop").text.endsWith("Azioni: uno. review the seeds."))
+    }
+
     // Franz, 10/10 08:38: «quando rispondo in una sessione il recap live dovrebbe aggiornarsi, adesso continua a ripetere la
     // domanda». Una sessione che lavora alla tua risposta non ti aspetta più, anche se l'esito di prima aveva Prossimi con «!».
     @Test fun aSessionWorkingOnYourAnswerNoLongerWaits() {

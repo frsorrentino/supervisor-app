@@ -103,7 +103,8 @@ export type Session = {
 /** Contratto 1.155: `handoff` e `file` = chiusa dopo il passaggio di consegne; `reason` = il salvataggio è scaduto. */
 export type ClosedState = { at: number; outcome?: string | null; next?: string | null; dirty_n?: number | null; dirty?: string[] | null; session_id?: string | null; handoff?: boolean | null; file?: string | null; reason?: string | null }
 
-export type NextStep = { text: string; blocking: boolean }
+/** Contratto 1.152: `wid` = la scheda della voce, che il tocco apre. */
+export type NextStep = { text: string; blocking: boolean; wid?: string | null }
 
 /** Contratto 1.37: il consiglio di fable-director; `when` "now" o "next_task", `differs` = il puntino sul tasto. */
 export type Advice = { model: string; effort: string; reason: string; switch_cost_tokens: number; at: number; source: string; when: 'now' | 'next_task'; differs: boolean }

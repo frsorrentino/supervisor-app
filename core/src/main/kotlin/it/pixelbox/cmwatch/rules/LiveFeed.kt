@@ -252,7 +252,7 @@ object LiveFeed {
         val ends = rows.runningFold(0) { n, r -> n + r.length + 1 }.drop(1)
         val kept = rows.take(ends.count { it <= CHOICES_MAX })
         val head = if (kept.isEmpty()) base else "$base " + l.choices.format(kept.joinToString(" "))
-        val steps = s.nextSteps.orEmpty().sortedBy { !it.blocking }
+        val steps = NextSteps.toSend(s.nextSteps).sortedBy { !it.blocking }
         if (steps.isEmpty()) return head
         // Un punto fra un'azione e l'altra, e fra numero e azione nel testo di `step`: la voce fa la pausa (Franz, 08/10 20:28).
         return "$head " + l.next.format(steps.mapIndexed { i, st -> l.step.format(number(i + 1, l), bare(st.text, l)) }.joinToString(". "))

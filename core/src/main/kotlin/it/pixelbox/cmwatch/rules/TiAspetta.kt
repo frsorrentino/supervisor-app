@@ -87,6 +87,9 @@ object TiAspetta {
     /** Contratto 1.130: l'id di una domanda da un link `<web_app_url>/#/attesa/<id>`; null per ogni altro indirizzo. */
     fun waitOf(link: String): String? = LINK.find(link.trim())?.groupValues?.get(1)
 
+    /** Il link che apre la scheda [wid] dentro l'app, per i tasti (app-prossimi-scheda-01-01). */
+    fun link(wid: String): String = "#/attesa/$wid"
+
     /** Da quanto aspetta: minuti (almeno 1), poi ore, poi giorni. */
     fun age(seconds: Long): String = when {
         seconds < 3600 -> "${maxOf(1, seconds / 60)} min"

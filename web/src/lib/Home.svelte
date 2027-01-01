@@ -72,7 +72,7 @@
   import ReadButton from './ReadButton.svelte'
   import { groups as deskGroups } from './tablet'
   import { summary as outcomeSummary } from './outcome'
-  import { blockingOf, parseSteps } from './nextSteps'
+  import { parseSteps, rowOf, stepsState, toSend, type Step } from './nextSteps'
   import { t } from './t'
   import Badge from './Badge.svelte'
   import { choices } from './approvals'
@@ -937,7 +937,10 @@
   function text(r: Row) {
     const parsed = parseSteps(r.text ?? '')
     const shown = r.group === 'waiting' ? parsed.text : r.session.outcome ? outcomeSummary(r.session.outcome) : parsed.text
-    return { body: shown.replace(/\*\*|__|`/g, '').trim(), steps: r.group === 'waiting' ? [] : parsed.steps, blocking: blockingOf(r.session, parsed.blocking) }
+    // app-prossimi-scheda-01-01: le voci con la loro scheda (`cards`) la aprono e non si mandano; chiusa, non ci sono più.
+    const row = rowOf(r.text ?? '', r.session.outcome?.at, stepsState(r.session))
+    const mine = toSend(row)
+    return { body: shown.replace(/\*\*|__|`/g, '').trim(), steps: r.group === 'waiting' ? [] : mine.map(x => x.text), blocking: new Set(mine.filter(x => x.blocking).map(x => x.text)), cards: row.filter(x => x.wid) }
   }
   const seguitiN = $derived(seguitiTotal(st.seguiti))
   // Il testo a destra delle voci nuove (Franz 02/11 09:41): quello che il numero non dice, come le altre voci.
@@ -1387,8 +1390,9 @@
   {/each}
 </dialog>
 
-{#snippet chipRow(s: Session, steps: string[], blocking: Set<string>)}
+{#snippet chipRow(s: Session, steps: string[], blocking: Set<string>, cards: Step[])}
         <div class="chips">
+          {#each cards as c (c.wid + c.text)}<button class="chip" class:unblock={c.blocking} data-testid="prossimo-scheda" onclick={(e) => { e.stopPropagation(); onWait(c.wid!) }}>{#if c.blocking}<svg class="lock" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--wait)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>{/if}{c.text}</button>{/each}
           {#each steps as step}{@const k = stepKey(s, step)}<button class="chip" class:unblock={blocking.has(step)} class:sent={sentSteps.has(k)} disabled={sentSteps.has(k)} aria-label={sentSteps.has(k) ? t.stepSent(step) : undefined} onclick={(e) => { e.stopPropagation(); sentSteps = new Set([...sentSteps, k]); onStep(s.name, step) }}>{#if sentSteps.has(k)}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--good)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>{:else if blocking.has(step)}<svg class="lock" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--wait)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>{/if}{step}</button>{/each}
         </div>
 {/snippet}
@@ -1674,6 +1678,7 @@
         {@const kt = wh?.now ? (st.commitments?.find(cm => cm.task === wh.now!.id) ?? { task: wh.now.id, short: wh.now.short, title: wh.now.short, session: s.name, state: 'running' } as Commitment) : kTask(st.commitments, s.name)}
         {@const kn = kNext(kt, unified ? [] : steps, st.commitments, s.name)}
         {@const kRest = unified ? [] : steps.filter(y => y.trim() !== kn)}
+        {@const kCards = unified ? [] : x.cards}
         {@const waitsHere = group === 'waiting' || r.approvals.length > 0 || mine.length > 0}
         {@const pv = s.steps?.items?.length ? s.steps : null}
         {@const pvHere = !!pv && !!kt && pv.task === kt.task}
@@ -1727,10 +1732,10 @@
             <section class="kg ksec" data-testid="k-verifica"><h4>{t.kVerify}</h4><div class="ktk"><b>{pvTitle}</b></div><StepBar steps={pv} /></section>
           {/if}
           {#if works && s.works_rev}<LavoriBrevi run={works.run} session={s.name} rev={s.works_rev} {now} still={!going(sessione(s, now))} onOpen={(a) => works.open(s.name, a)} />{/if}
-          {#if kn || waitsHere || kRest.length || (!unified && sessionTodo && (todo[s.name]?.d || todo[s.name]?.v))}
+          {#if kn || waitsHere || kRest.length || kCards.length || (!unified && sessionTodo && (todo[s.name]?.d || todo[s.name]?.v))}
             <section class="kg ksec you" data-testid="k-prossimo"><h4>{t.kYourTurn}</h4>
               {#if kn}<div class="kline strong"><LongText text={kn} /></div>{/if}
-              {#if kRest.length}{@render chipRow(s, kRest, x.blocking)}{/if}
+              {#if kRest.length || kCards.length}{@render chipRow(s, kRest, x.blocking, kCards)}{/if}
         {#if open && !unified && sessionTodo && (todo[s.name]?.d || todo[s.name]?.v)}<div class="tdbody" role="presentation" onclick={(e) => e.stopPropagation()}>{@render sessionTodo(s.name)}</div>{/if}
               {#if waitsHere}
                 <div class="kr kw"><span class="kl">{t.kWaits}</span><div class="kx">

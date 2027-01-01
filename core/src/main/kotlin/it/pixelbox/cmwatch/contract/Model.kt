@@ -449,8 +449,8 @@ enum class CmdOp {
 
 @Serializable data class TurnBlocking(val text: String, val at: Long = 0)
 
-/** Contratto 1.38: una voce di «Prossimi:»; `blocking` = sblocca un lavoro fermo (un ok, una scelta). */
-@Serializable data class NextStep(val text: String, val blocking: Boolean = false)
+/** Contratto 1.38: una voce di «Prossimi:»; `blocking` = sblocca un lavoro fermo (un ok, una scelta). 1.152: `wid` = la sua scheda, che il tocco apre. */
+@Serializable data class NextStep(val text: String, val blocking: Boolean = false, val wid: String? = null)
 
 /** Contratto 1.37: `when` "now" o "next_task"; `differs` = la scelta attuale è diversa (il puntino sul tasto). */
 @Serializable data class Advice(

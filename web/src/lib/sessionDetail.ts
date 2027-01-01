@@ -1,5 +1,6 @@
 import type { Session } from './contract'
 import { summary } from './outcome'
+import { toSend } from './nextSteps'
 import { okOf } from './queue'
 import type { Group } from './summary'
 
@@ -18,7 +19,7 @@ export function detailOf(s: Session, group: Group, shown: string | null): Detail
   const said = raw && raw.toLowerCase() !== (shown ?? '').trim().toLowerCase() ? raw : null
   // La voce che ha già il suo «Ok» non si ripete; con «Fatto» (needs-you, «Da te») le voci di Prossimi sono tutte nuove.
   const ok = okOf(s)?.toLowerCase() ?? null
-  const steps = asks ? (s.next_steps ?? []).map(n => n.text.trim()).filter(x => x && x.toLowerCase() !== ok) : []
+  const steps = asks ? toSend(s.next_steps).map(n => n.text.trim()).filter(x => x && x.toLowerCase() !== ok) : []
   const inTurn = !s.outcome || (s.turn_started ?? 0) > s.outcome.at
   const doing = group === 'working' && inTurn && s.tool?.trim() ? [s.tool.trim(), s.tool_note?.trim()].filter(Boolean).join(' · ') : null
   return { said, saidAt: said ? o!.at : null, steps, doing }

@@ -1,5 +1,6 @@
 import type { CmdResult, Session } from './contract'
 import type { Sent } from './chatRules'
+import { WID } from './nextSteps'
 
 // Il campo di scrittura, porte di PhonePrimary.kt, NextSteps.box e Slash.kt: il tasto a destra, dove va il testo, i box
 // «Prossimi» e «Ricorrenti» sopra il campo, i comandi slash.
@@ -42,7 +43,8 @@ export type Box = { field: string | null; rows: string[] }
  * altri stanno nel box senza doppioni, il suggerito del terminale entra solo se diverso. Una riga già nel campo esce dal box.
  */
 export function box(steps: string[], terminal: string | null | undefined, draft: string, max = 3, unite = false): Box {
-  const t = terminal?.trim() || null
+  // Il suggerito che nomina una scheda non si legge e non si manda: la scheda ha il suo tasto.
+  const t = (terminal && !WID.test(terminal) && terminal.trim()) || null
   if (!steps.length) return { field: t && !draft.trim() ? t : null, rows: [] }
   const seen = new Set<string>()
   const all = [...steps, ...(t ? [t] : [])].filter(x => { const k = norm(x); if (seen.has(k)) return false; seen.add(k); return true })

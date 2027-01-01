@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import it.pixelbox.cmwatch.contract.ContractJson
+import it.pixelbox.cmwatch.contract.NextStep
+import it.pixelbox.cmwatch.contract.Outcome
 import it.pixelbox.cmwatch.contract.SessionState
 import it.pixelbox.cmwatch.contract.TranscriptEntry
 import it.pixelbox.cmwatch.contract.TranscriptTurn
@@ -35,9 +37,11 @@ class SessionBottomShotsTest {
     private val none = SheetActions({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
     private val menu = MenuActions(null, "", false, {}, {}, {}, {}, {})
 
-    @Composable private fun sheet(context: Int, typed: String = "") {
+    @Composable private fun sheet(context: Int, typed: String = "", next: List<NextStep>? = null) {
         // La sessione ferma della fixture, senza il suggerito del terminale: nel campo vuoto resta «Scrivi a field-notes».
-        val s = st.sessions.first { it.state == SessionState.IDLE }.copy(context = context, suggestion = null)
+        val s = st.sessions.first { it.state == SessionState.IDLE }.let { x ->
+            x.copy(context = context, suggestion = null, outcome = next?.let { Outcome("carrello rifatto", "", st.ts - 500) } ?: x.outcome, nextSteps = next)
+        }
         val t = st.ts - 600
         val entries = listOf(
             TranscriptEntry("u1.0", "user", text = "Il carrello sul telefono: quale delle due costruisco?", at = t, origin = "phone"),
@@ -61,5 +65,9 @@ class SessionBottomShotsTest {
     @Test fun campoScritto() = paparazzi.snapshot { sheet(18, typed = "va bene la B, prosegui") }
     @Test fun azioneToccata() = paparazzi.snapshot { sheet(18, typed = "scegli B e prosegui") }
     @Test fun dueAzioniToccate() = paparazzi.snapshot { sheet(18, typed = "scegli B e prosegui e poi mostrami le due varianti") }
+    /** app-prossimi-scheda-01-01: «Approva» ha la sua scheda e la apre; con un'altra azione già nel campo resta un tasto. */
+    @Test fun prossimoConLaScheda() = paparazzi.snapshot {
+        sheet(18, typed = "mostrami le due varianti", next = listOf(NextStep("Approva", true, "w0123456789"), NextStep("mostrami le due varianti")))
+    }
     @Test fun contesto72() = paparazzi.snapshot { sheet(72) }
 }

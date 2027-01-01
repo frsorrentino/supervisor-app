@@ -1471,6 +1471,11 @@ private fun SummaryCard(
     var sentSteps by rememberSaveable(s.name, s.outcome?.at) { mutableStateOf(listOf<String>()) }
     val waiting = r.group == Summary.Group.WAITING
     val parsed = androidx.compose.runtime.remember(r.text) { it.pixelbox.cmwatch.rules.NextSteps.parse(r.text.orEmpty()) }
+    // app-prossimi-scheda-01-01: le voci che ci sono ancora; una con la sua scheda la apre, e sparisce quando la scheda si chiude.
+    val nextRow = androidx.compose.runtime.remember(r.text, s.nextSteps, s.outcome?.at) { it.pixelbox.cmwatch.rules.NextSteps.row(r.text.orEmpty(), s.outcome?.at, s.outcome?.at, s.nextSteps) }
+    val nextSend = it.pixelbox.cmwatch.rules.NextSteps.toSend(nextRow)
+    val nextCards = nextRow.filter { it.wid != null }
+    val cardUri = androidx.compose.ui.platform.LocalUriHandler.current
     // L'esito per primo e senza l'etichetta «Esito:»; la domanda così com'è.
     val shown = if (waiting) parsed.text else s.outcome?.let { o -> it.pixelbox.cmwatch.rules.OutcomeText.summary(o) } ?: parsed.text
     val body = it.pixelbox.cmwatch.rules.Markdown.parse(shown).text.trim()
@@ -1716,18 +1721,20 @@ private fun SummaryCard(
         // I consigli come tasti, sempre visibili (Franz, 03/10 17:27): il tocco li manda subito a quella sessione, che li
         // prende a fine turno se sta lavorando. Aperta, una ferma mostra anche le altre voci di «Prossimi:» (app-attesa-dettagli-02-11).
         val stepsBlock: @Composable (skip: String?) -> Unit = { skip ->
+            if (perTe < 0 && (if (waiting) open else !compact) && nextCards.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { nextCards.forEach { c -> StepChip(c.text, c.blocking) { cardUri.openUri(it.pixelbox.cmwatch.rules.TiAspetta.link(c.wid!!)) } } }
             if (perTe < 0 && waiting && open && detail.steps.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val blocking = s.nextSteps.orEmpty().filter { it.blocking }.map { it.text.trim() }
+                val blocking = nextSend.filter { it.blocking }.map { it.text }
                 detail.steps.filter { it.trim() != skip }.forEach { step -> StepChip(step, step in blocking, sent = step in sentSteps) { sentSteps = sentSteps + step; onStep(step) } }
             }
-            if (perTe < 0 && !waiting && !compact && parsed.steps.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
+            if (perTe < 0 && !waiting && !compact && nextSend.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Contratto 1.38, variante 2: chi sblocca ha il filo ambra e il lucchetto (dal «!» o da `next_steps`).
-                val blocking = parsed.blocking + s.nextSteps.orEmpty().filter { it.blocking }.map { it.text }
-                parsed.steps.filter { it.trim() != skip }.forEach { step -> StepChip(step, step in blocking, sent = step in sentSteps) { sentSteps = sentSteps + step; onStep(step) } }
+                nextSend.filter { it.text != skip }.forEach { x -> val step = x.text; StepChip(step, x.blocking, sent = step in sentSteps) { sentSteps = sentSteps + step; onStep(step) } }
             }
         }
         // Contratto 1.37: compito chiuso o doppione, a sessione ferma; «Chiudi» solo senza finestra. Chi ha finito resta qui e
@@ -1815,7 +1822,7 @@ private fun SummaryCard(
                 lavoriHead?.now?.let { w -> menuState?.commitments?.firstOrNull { c -> c.task == w.id } ?: it.pixelbox.cmwatch.contract.Commitment(task = w.id, title = w.short, session = s.name, state = "running", short = w.short) }
                     ?: it.pixelbox.cmwatch.rules.SessionK.task(menuState?.commitments, s.name)
             }
-            val stepList = if (waiting) detail.steps else parsed.steps
+            val stepList = if (waiting) detail.steps else nextSend.map { it.text }
             val next = it.pixelbox.cmwatch.rules.SessionK.nextStep(task, if (perTe < 0) stepList else emptyList(), menuState?.commitments, s.name)
             // app-scheda-sessione-a-26-11 (proposta A approvata da Franz il 26/11): sezioni a tutta larghezza con una piccola etichetta,
             // senza binario né colonna delle etichette; le tappe della prova come barra sotto il compito che verificano; «Tocca a te» in
@@ -1863,7 +1870,7 @@ private fun SummaryCard(
                 }
                 if (lavori != null && s.worksRev != null) LavoriBrevi(lavoriPage, lavori.failed(s.name), now, idle = !it.pixelbox.cmwatch.rules.Insieme.going(it.pixelbox.cmwatch.rules.Insieme.sessione(s, now))) { a -> lavori.open(s.name, a) }
                 val waitsHere = waiting || r.approvals.isNotEmpty() || works.isNotEmpty() || okStep0 != null
-                if (next != null || waitsHere || (perTe < 0 && stepList.size > 1)) KSection(stringResource(R.string.k_your_turn), "k-prossimo", you = true) {
+                if (next != null || waitsHere || (perTe < 0 && (stepList.size > 1 || nextCards.isNotEmpty()))) KSection(stringResource(R.string.k_your_turn), "k-prossimo", you = true) {
                     next?.let { n -> LongText(n, style = V3.Body) }
                     stepsBlock(next?.trim())
                     if (open && perTe < 0 && sessionTodo != null && todo != null && (todo.first > 0 || todo.second > 0)) Box(Modifier.padding(top = 4.dp)) {

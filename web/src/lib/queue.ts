@@ -1,5 +1,6 @@
 import type { Session, State } from './contract'
 import { approves } from './questionRules'
+import { toSend } from './nextSteps'
 import { stop } from './strongAlert'
 
 // La coda «Ti aspettano», porta di AttentionQueue.kt: le domande aperte di tutte le sessioni, da rispondere in fila.
@@ -25,7 +26,7 @@ export function okOf(s: Session): string | null {
   if (s.state === 'gone' || s.needs_you?.reason?.trim()) return null
   const v = s.turn_blocking?.text?.trim().toLowerCase()
   if (!v) return null
-  return s.next_steps?.find(n => n.blocking && n.text.trim().toLowerCase() === v)?.text.trim() ?? null
+  return toSend(s.next_steps).find(n => n.blocking && n.text.trim().toLowerCase() === v)?.text.trim() ?? null
 }
 
 /** Le domande aperte e le ferme per Franz, dalla più vecchia. */

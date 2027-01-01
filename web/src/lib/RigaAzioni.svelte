@@ -7,14 +7,15 @@
   // possono più concatenare»); quella già nel campo resta al suo posto con la spunta e non si tocca di nuovo. Quelle che sbloccano un
   // lavoro fermo hanno il lucchetto ambra al posto del fulmine. Dal 70 % di contesto il primo chip, ambra, è «Contesto 72% · Handoff» e
   // fa l'handoff di prima.
-  let { actions, ctx = null, picked = new Set(), onPick, onHandoff }: {
+  let { actions, ctx = null, picked = new Set(), onPick, onOpenWait = null, onHandoff }: {
     /** `terminal`: il suggerito del terminale (gruppo 4, nel foglio della master), col segno del prompt. */
-    actions: { text: string; blocking: boolean; terminal?: boolean }[]
+    /** `wid`: la scheda dell'azione (app-prossimi-scheda-01-01): il tocco la apre, non va nel campo e non si accoda. */
+    actions: { text: string; blocking: boolean; terminal?: boolean; wid?: string | null }[]
     /** La percentuale del chip del contesto (`ctxChip`); null = niente chip. */
     ctx?: number | null
     /** Le azioni già nel campo (`pickedOf`). */
     picked?: Set<string>
-    onPick: (text: string) => void; onHandoff: () => void
+    onPick: (text: string) => void; onOpenWait?: ((wid: string) => void) | null; onHandoff: () => void
   } = $props()
 </script>
 
@@ -25,10 +26,10 @@
       <span class="tx">{t.ctxChip(ctx)}</span>
     </button>
   {/if}
-  {#each actions as a (a.text)}
-    {@const done = picked.has(a.text)}
+  {#each actions as a ((a.wid ?? '') + a.text)}
+    {@const done = !a.wid && picked.has(a.text)}
     <button type="button" class="chip" class:lock={a.blocking} class:in={done} title={a.text} disabled={done} aria-label={done ? t.chipInField(a.text) : undefined}
-      onclick={() => onPick(a.text)}>
+      onclick={() => (a.wid ? onOpenWait?.(a.wid) : onPick(a.text))}>
       {#if done}<Check inline />
       {:else if a.terminal}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" /></svg>
       {:else if a.blocking}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>
