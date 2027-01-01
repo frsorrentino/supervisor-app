@@ -49,7 +49,7 @@ class NoteDatesTest {
     /** La stessa tabella vale per il calendario dello Yoga: le frasi si capiscono uguali da tutte e due le parti. */
     @Test fun theSharedTableOfSentences() {
         val rows = table.getValue("frasi").jsonArray.map { it.jsonObject }
-        assertTrue("${rows.size}", rows.size >= 31)
+        assertTrue("${rows.size}", rows.size >= 176)
         fun line(f: String?, d: NoteDate, text: String?) = "$f: ${d.on} ${d.end} ${d.repeat} ${d.amount} «$text»"
         assertEquals(
             rows.joinToString("\n") { line(it.str("frase"), NoteDate(it.str("quando"), it.str("fine"), it.str("ripeti"), it.str("importo")), it.str("testo")) },
@@ -61,12 +61,72 @@ class NoteDatesTest {
         fun lit(s: String) = NotePhrases.read(s, today).words.map { s.substring(it) }
         assertEquals(listOf("gio 14", "alle 15"), lit("gio 14 alle 15 dentista"))
         assertEquals(listOf("12 €", "il 25 di ogni mese"), lit("Figma 12 € il 25 di ogni mese"))
+        assertEquals(listOf("domani sera", "alle 8"), lit("domani sera alle 8 cena"))
         assertEquals("senza un giorno non si accende niente", emptyList<String>(), lit("pane 3 €"))
     }
 
     @Test fun whatIsNotADayStaysText() {
         for (s in listOf("alle 45 persone un invito", "31/2 non esiste", "il 40 non esiste", "sabbia per il gatto", "codice 12/2027", "pane 3 €", "ogni mese risparmiare", "fra 99999999999 giorni"))
             assertEquals(s, NotePhrases.Read(NoteDate(), s, emptyList()), NotePhrases.read(s, today))
+    }
+
+    private fun said(s: String, day: LocalDate = today) = NotePhrases.read(s, day).let { "${it.date.on} ${it.date.end} «${it.text}»" }
+
+    /** Un'ora sbagliata fa suonare l'avviso all'ora sbagliata: ciò che non si sa leggere per intero resta scritto (app-note-frasi-01-01). */
+    @Test fun anHourNotReadInFullIsNotAnHour() {
+        for (s in listOf("alle 15 e 5 dentista", "alle 15 e 75 dentista", "alle 15 e 300 persone un invito", "alle 9 e tre quarti banca", "alle 11 di notte treno", "alle 15.5 dentista", "alle 15.75 dentista", "alle 1.200 persone un invito", "dalle 9 e tre quarti alle 11 corso", "ogni 8 ore 15 gocce", "alle 24 festa"))
+            assertEquals("null null «$s»", said(s))
+        assertEquals("il giorno resta", "2027-01-08 null «alle 9 e tre quarti banca»", said("domani alle 9 e tre quarti banca"))
+        assertEquals("2027-01-07T09:30 2027-01-07T11:00 «corso»", said("dalle 9 e 30 alle 11 corso"))
+    }
+
+    @Test fun thePartOfTheDayMovesBothEnds() {
+        assertEquals("2027-01-07T15:00 2027-01-07T17:00 «corso»", said("dalle 3 alle 5 del pomeriggio corso"))
+        assertEquals("2027-01-07T10:00 2027-01-07T13:00 «corso»", said("dalle 10 alle 1 del pomeriggio corso"))
+        assertEquals("2027-01-08T20:00 2027-01-08T22:00 «cinema»", said("domani sera dalle 8 alle 10 cinema"))
+        assertEquals("2027-01-08T22:00 2027-01-09T01:00 «festa»", said("domani sera dalle 10 alle 1 festa"))
+        assertEquals("2027-01-11T20:00 null «corso»", said("ogni lunedì sera alle 8 corso"))
+        assertEquals("2027-01-07T21:30 null «telefonata»", said("alle 9 e mezzo di sera telefonata"))
+    }
+
+    /** Qualunque coppia di ore si scriva, il campo la legge e la fine viene dopo l'inizio: «dalle 12 alle 12» non sono le 24. */
+    @Test fun everyPairOfHoursEndsAfterItBegins() {
+        for (day in listOf("domani", "domani sera", "domani pomeriggio")) for (a in 0..24) for (b in 0..24) for (m in listOf("", ":30")) for (p in listOf("", " di sera", " del pomeriggio")) {
+            val s = "$day dalle $a$m alle $b$p corso"; val d = NotePhrases.read(s, today).date
+            assertTrue("$s: $d", d.end == null || d.end!! > d.on!!)
+        }
+        assertEquals("2027-01-08T12:00 2027-01-09T12:00 «guardia»", said("domani dalle 12 alle 12 guardia"))
+    }
+
+    @Test fun aDayThatDoesNotExistIsNotAnotherDay() {
+        for (s in listOf("il 31 febbraio visita", "sabato 31 febbraio visita", "sabato 31/2 visita", "29 febbraio 2027 visita", "dal 20 marzo al 10 marzo fiera", "il 3,5 per cento di sconto", "3/3/2000 volantini",
+            // neanche quando c'è un'ora: non diventa oggi
+            "il 31 febbraio alle 10 bollo", "31/2 alle 10 bollo", "il 40 alle 10 bollo", "gio 40 alle 10 bollo", "3/3/2000 alle 10 volantini", "dal 20 marzo al 10 marzo dalle 9 alle 11 fiera"))
+            assertEquals("null null «$s»", said(s))
+    }
+
+    @Test fun fromOneDayToAnother() {
+        assertEquals("già cominciata", "2027-01-05 2027-01-10 «fiera»", said("dal 5 al 10 gennaio fiera"))
+        assertEquals("2026-12-28 2027-01-03 «ferie»", said("dal 28 dicembre al 3 gennaio ferie", LocalDate.parse("2027-01-02")))
+        assertEquals("2027-12-28 2028-01-03 «ferie»", said("dal 28 al 3 gennaio ferie"))
+        assertEquals("2027-01-30 2027-02-02 «neve»", said("dal 30 gennaio al 2 neve"))
+        assertEquals("2028-04-01 2028-04-05 «fiera»", said("dal primo al 5 aprile 2028 fiera"))
+    }
+
+    @Test fun theSignsLeftAloneGo() {
+        assertEquals("2027-01-08T15:00 null «Ida»", said("Ida - domani alle 15"))
+        assertEquals("2027-01-08T15:00 null «Dentista, da Ugo»", said("Dentista, domani alle 15, da Ugo"))
+        assertEquals("2027-01-08T15:00 null «Dentista»", said("Dentista (domani alle 15)"))
+        assertEquals("gli altri restano", "2027-01-08 null «pane & latte»", said("pane & latte domani"))
+        assertEquals("2027-01-08 null «- [ ] pane»", said("- [ ] domani pane"))
+    }
+
+    /** Il campo legge a ogni lettera: una frase a metà non lo ferma, e i pezzi accesi stanno dentro e non si toccano. */
+    @Test fun everyLetterTypedIsReadable() {
+        for (f in table.getValue("frasi").jsonArray.map { it.jsonObject.str("frase")!! }) for (n in 0..f.length) {
+            val s = f.take(n); val w = NotePhrases.read(s, today).words
+            assertTrue("«$s» $w", w.all { it.first <= it.last && it.last < n } && w.zipWithNext().all { (a, b) -> a.last < b.first })
+        }
     }
 
     @Test fun theFieldBecomesANote() {
