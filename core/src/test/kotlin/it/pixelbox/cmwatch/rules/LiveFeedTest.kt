@@ -26,6 +26,9 @@ class LiveFeedTest {
 
     private fun Feed.byKey(key: String) = items.single { it.key == key }
 
+    /** state-1 con atlas-shop che ha appena finito: nella fixture è ripartita, e i suoi Prossimi non valgono più (app-prossimi-ripartita-01-01). */
+    private val ended get() = q.copy(sessions = q.sessions.map { if (it.name == "atlas-shop") it.copy(turnStarted = null) else it })
+
     /** state-2 con l'esito di atlas-shop cambiato: un esito nuovo di livello 2. */
     private fun withOutcome(short: String, at: Long, s: State = idle) =
         s.copy(sessions = s.sessions.map { if (it.name == "atlas-shop") it.copy(outcome = Outcome(short, "Esito: $short", at)) else it })
@@ -51,7 +54,7 @@ class LiveFeedTest {
     // atlas-shop in state-1 ha «!ok to deploy on staging»: serve Franz, e i Prossimi con «!» si dicono per primi.
     @Test fun anOutcomeWithABlockingNextStepIsLevelOne() {
         val prev = q.copy(sessions = q.sessions.map { if (it.name == "atlas-shop") it.copy(outcome = null, nextSteps = null) else it })
-        val n = plan(Feed(), prev, q).byKey("s:atlas-shop")
+        val n = plan(Feed(), prev, ended).byKey("s:atlas-shop")
         assertEquals(1, n.level)
         assertEquals(Kind.OUTCOME, n.kind)
         assertEquals(
@@ -144,9 +147,11 @@ class LiveFeedTest {
 
     // Avvio della live: si annuncia quello che aspetta Franz, non gli esiti vecchi.
     @Test fun theFirstStateQueuesOnlyLevelOne() {
-        val f = plan(Feed(), null, q)
+        val f = plan(Feed(), null, ended)
         assertEquals(setOf("s:ledger-api", "s:atlas-shop", "ok:atlas-release-2-4"), f.items.map { it.key }.toSet())
         assertTrue(f.items.all { it.level == 1 })
+        // Ripartita, atlas-shop non aspetta più niente.
+        assertEquals(setOf("s:ledger-api", "ok:atlas-release-2-4"), plan(Feed(), null, q).items.map { it.key }.toSet())
     }
 
     @Test fun anUnchangedSessionStaysSilent() {

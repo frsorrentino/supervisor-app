@@ -8,7 +8,8 @@ import org.junit.Test
 
 // La sezione Recap (approvata l'08/10 alle 21:08): le azioni delle sessioni vive e del recap, con a chi vanno.
 class RecapActionsTest {
-    private val st = ContractJson.decodeState(Fixtures.stateQuestion)
+    // Nella fixture atlas-shop è ripartita dopo l'esito, e i suoi Prossimi non valgono più (app-prossimi-ripartita-01-01): qui ha appena finito.
+    private val st = ContractJson.decodeState(Fixtures.stateQuestion).let { s -> s.copy(sessions = s.sessions.map { if (it.name == "atlas-shop") it.copy(turnStarted = null) else it }) }
 
     @Test fun sessionActionsGoToTheSessionAndRecapOnesToTheLiveProjectOrTheMaster() {
         val withGone = st.copy(recap = st.recap.copy(items = st.recap.items + RecapItem("orbit-docs", "Pricing page drafted", "Publish the pricing page")))

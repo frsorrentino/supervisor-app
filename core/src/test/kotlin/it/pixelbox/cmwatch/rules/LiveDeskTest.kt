@@ -21,7 +21,8 @@ import org.junit.Test
 import java.time.ZoneId
 
 class LiveDeskTest {
-    private val q = ContractJson.decodeState(Fixtures.stateQuestion)
+    // Nella fixture atlas-shop è ripartita dopo l'esito, e i suoi Prossimi non valgono più (app-prossimi-ripartita-01-01): qui ha appena finito.
+    private val q = ContractJson.decodeState(Fixtures.stateQuestion).let { s -> s.copy(sessions = s.sessions.map { if (it.name == "atlas-shop") it.copy(turnStarted = null) else it }) }
     // La fixture 1.81 porta un ok da scegliere: qui serve lo stato quieto, senza nessuno che aspetti.
     private val idle = ContractJson.decodeState(Fixtures.stateIdle).copy(approvals = emptyList())
     private val events = ContractJson.decodeEvents(Fixtures.events)

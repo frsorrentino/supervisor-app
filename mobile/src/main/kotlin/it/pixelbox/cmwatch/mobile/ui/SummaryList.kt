@@ -1472,8 +1472,8 @@ private fun SummaryCard(
     var sentSteps by rememberSaveable(s.name, s.outcome?.at) { mutableStateOf(listOf<String>()) }
     val waiting = r.group == Summary.Group.WAITING
     val parsed = androidx.compose.runtime.remember(r.text) { it.pixelbox.cmwatch.rules.NextSteps.parse(r.text.orEmpty()) }
-    // app-prossimi-scheda-01-01: le voci che ci sono ancora; una con la sua scheda la apre, e sparisce quando la scheda si chiude.
-    val nextRow = androidx.compose.runtime.remember(r.text, s.nextSteps, s.outcome?.at) { it.pixelbox.cmwatch.rules.NextSteps.row(r.text.orEmpty(), s.outcome?.at, s.outcome?.at, s.nextSteps) }
+    // app-prossimi-scheda-01-01: le voci che ci sono ancora; una con la sua scheda la apre, e sparisce quando la scheda si chiude. Ripartita, nessuna.
+    val nextRow = androidx.compose.runtime.remember(r.text, s.nextSteps, s.outcome?.at, s.turnStarted) { it.pixelbox.cmwatch.rules.NextSteps.row(r.text.orEmpty(), s.outcome?.at, s.outcome?.at, it.pixelbox.cmwatch.rules.NextSteps.of(s)) }
     val nextSend = it.pixelbox.cmwatch.rules.NextSteps.toSend(nextRow)
     val nextCards = nextRow.filter { it.wid != null }
     val cardUri = androidx.compose.ui.platform.LocalUriHandler.current

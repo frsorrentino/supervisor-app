@@ -12,6 +12,13 @@ export type Step = { text: string; blocking: boolean; wid: string | null }
 export const WID = /\s*#(w[0-9a-f]{10})\b/
 /** Al massimo tre, non troppo lunghe; la stessa scheda con le stesse parole una volta sola. */
 const fit = (row: Step[]) => row.filter((x, i) => x.text && x.text.length <= MAX_CHARS && !(x.wid && row.findIndex(y => y.wid === x.wid && y.text === x.text) < i)).slice(0, MAX)
+/**
+ * Le voci di una sessione che valgono adesso (app-prossimi-ripartita-01-01). Partito un turno dopo l'esito, quelle del turno prima hanno già avuto
+ * la loro risposta: lo stato le tiene fino alla fine del turno, ma non si mostrano e non si mandano più. Come NextSteps.of dell'app.
+ */
+export const stepsNow = (s: Session): NextStep[] => (restarted(s) ? [] : s.next_steps ?? [])
+/** È partito un turno dopo l'ultimo esito. Anche nello stesso secondo (un messaggio in coda): gli orari sono interi, e a sessione ferma `turn_started` è null. */
+export const restarted = (s: Session): boolean => !!s.outcome && (s.turn_started ?? 0) >= s.outcome.at
 /** Le voci che si mandano alla sessione: una con la sua scheda la apre, e non si manda mai. */
 export const toSend = <T extends NextStep>(steps: T[] | null | undefined): T[] => (steps ?? []).filter(x => !x.wid)
 
@@ -45,7 +52,7 @@ export function rowOf(text: string, alle: number | null | undefined, stato: { ou
   return fit((stato.next_steps ?? []).map(n => ({ text: n.text.trim(), blocking: !!n.blocking, wid: n.wid ?? null })))
 }
 /** Quello che `rowOf` chiede allo stato di una sessione. */
-export const stepsState = (s: Session) => ({ outcome_at: s.outcome?.at, next_steps: s.next_steps })
+export const stepsState = (s: Session) => ({ outcome_at: s.outcome?.at, next_steps: stepsNow(s) })
 
 /** La riga sopra il campo: le voci con la scheda tutte, al loro posto, e delle altre quelle che restano in `rows`. */
 export function withCards(row: Step[], rows: string[]): Step[] {

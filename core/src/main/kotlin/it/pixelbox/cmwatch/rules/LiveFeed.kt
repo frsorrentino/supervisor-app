@@ -114,6 +114,10 @@ object LiveFeed {
                 Kind.QUOTA -> cur.quota[n.key.removePrefix("quota:")]?.let(::hot) != true
                 else -> false
             }
+        }.map { n ->
+            // Un esito ancora in coda, con la sessione già ripartita: si dice lo stesso, senza le azioni che hanno già avuto risposta.
+            val s = n.session?.takeIf { n.kind == Kind.OUTCOME }?.let { byName[it] }
+            if (s?.outcome != null && NextSteps.restarted(s)) n.copy(level = 2, text = outcomeText(s, l)) else n
         })
     }
 
@@ -252,7 +256,7 @@ object LiveFeed {
         val ends = rows.runningFold(0) { n, r -> n + r.length + 1 }.drop(1)
         val kept = rows.take(ends.count { it <= CHOICES_MAX })
         val head = if (kept.isEmpty()) base else "$base " + l.choices.format(kept.joinToString(" "))
-        val steps = NextSteps.toSend(s.nextSteps).sortedBy { !it.blocking }
+        val steps = NextSteps.toSend(NextSteps.of(s)).sortedBy { !it.blocking }
         if (steps.isEmpty()) return head
         // Un punto fra un'azione e l'altra, e fra numero e azione nel testo di `step`: la voce fa la pausa (Franz, 08/10 20:28).
         return "$head " + l.next.format(steps.mapIndexed { i, st -> l.step.format(number(i + 1, l), bare(st.text, l)) }.joinToString(". "))
@@ -276,7 +280,7 @@ object LiveFeed {
 
     private fun hot(q: QuotaAccount) = maxOf(q.h5 ?: 0, q.w7 ?: 0) >= QUOTA_HOT
     private fun low(s: Session) = s.lowPriority == LOW_ACTIVE
-    private fun blocking(s: Session) = s.outcome != null && s.nextSteps.orEmpty().any { it.blocking }
+    private fun blocking(s: Session) = s.outcome != null && NextSteps.of(s).any { it.blocking }
     /** Al lavoro sulla tua risposta: anche AWAITING, che è il prompt appena consegnato (app-awaiting-uniforme-15-11). */
     private fun working(s: Session) = s.state.atWork
 

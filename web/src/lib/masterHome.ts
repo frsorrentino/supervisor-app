@@ -1,5 +1,5 @@
 import type { Event, Session, State } from './contract'
-import { parseSteps, rowOf, stepsState, toSend, type Step } from './nextSteps'
+import { parseSteps, restarted, rowOf, stepsState, toSend, type Step } from './nextSteps'
 import { FINISHED_S, MASTER, finishedKey, type Sent } from './summary'
 import { dtf } from './dtf'
 import { handoffPrompt } from './masterService'
@@ -119,6 +119,6 @@ export function working(state: State): { session: Session; detail: string | null
  * 08/10 14:03), cosa fa adesso: strumento e nota, o niente.
  */
 export function workingText(s: Session): string | null {
-  if (s.outcome && (s.turn_started ?? 0) > s.outcome.at) return [s.tool, s.tool_note].filter(Boolean).join(' · ') || null
+  if (restarted(s)) return [s.tool, s.tool_note].filter(Boolean).join(' · ') || null
   return s.outcome?.full ?? null
 }

@@ -27,7 +27,7 @@ object RecapActions {
      */
     fun of(state: State, resume: String = "Riprendi %1\$s: %2\$s", withSessions: Boolean = true): List<Action> {
         val live = state.sessions.filter { it.state != SessionState.GONE && it.name != ContextActions.MASTER }
-        val fromSessions = if (!withSessions) emptyList() else live.flatMap { s -> NextSteps.toSend(s.nextSteps).map { Action(it.text, it.text, s.name, s.name, false) } }
+        val fromSessions = if (!withSessions) emptyList() else live.flatMap { s -> NextSteps.toSend(NextSteps.of(s)).map { Action(it.text, it.text, s.name, s.name, false) } }
         val fromRecap = state.recap.items.mapNotNull { r ->
             val next = r.next?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val s = live.firstOrNull { it.name == r.project || it.project.substringAfterLast('/') == r.project }

@@ -78,6 +78,28 @@ class ProssimiSchedaToccoTest {
         assertEquals(listOf("apri #/attesa/$a", "campo ", "manda pubblica la bozza", "campo ", "apri #/attesa/$a", "campo ", "restano 0"), calls)
     }
 
+    /** app-prossimi-ripartita-01-01: ripartita dopo l'esito, la scheda aperta nella home dice cosa fa e non offre più le voci del turno prima. */
+    @Test fun aSessionThatStartedAgainDoesNotOfferTheStepsOfTheTurnBefore() = assertEquals(setOf("Bash"), onTheCard(turnStarted = st.ts - 50))
+
+    /** Lo stesso turno dell'esito: le voci sono ancora da scegliere. */
+    @Test fun inTheTurnOfTheOutcomeTheStepsAreThere() = assertEquals(setOf("Approva", "rilancia i test", "pubblica la bozza"), onTheCard(turnStarted = st.ts - 200) - "Bash")
+
+    private fun onTheCard(turnStarted: Long): Set<String> {
+        val seen = mutableSetOf<String>()
+        val s = session(listOf(NextStep("Approva", true, a), NextStep("rilancia i test"), NextStep("pubblica la bozza"))).copy(state = SessionState.BUSY, tool = "Bash", toolNote = null, turnStarted = turnStarted)
+        val s2 = st.copy(sessions = listOf(s), approvals = emptyList())
+        val view = ComposeView(paparazzi.context)
+        view.setContent {
+            CmPhoneTheme(still = true) { Column { SummaryList(Summary.build(s2, emptyList(), emptyList(), s2.ts, java.time.ZoneId.of("Europe/Rome"), emptySet()), {}, { _, _ -> }, { _, _ -> }, {}, {}, initiallyOpen = "WORKING:field-notes", now = s2.ts, menuState = s2) } }
+            LaunchedEffect(Unit) {
+                repeat(12) { withFrameNanos {} }
+                seen += all((view.getChildAt(0) as ViewRootForTest).semanticsOwner.unmergedRootSemanticsNode).flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+            }
+        }
+        paparazzi.gif(view, end = 500, fps = 60)
+        return seen intersect setOf("Approva", "rilancia i test", "pubblica la bozza", "Bash")
+    }
+
     private var field: MutableState<String>? = null
 
     private fun play(calls: MutableList<String>, open: List<NextStep>, taps: List<Pair<String, Int>>, content: @Composable (MutableState<List<NextStep>>) -> Unit) {

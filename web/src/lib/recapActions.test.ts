@@ -5,7 +5,9 @@ import { recapActions } from './recapActions'
 
 // Gli stessi casi di RecapActionsTest in Kotlin.
 describe('recapActions', () => {
-  const st = decodeState(readFileSync(new URL('../../../contract/state-1-question.json', import.meta.url), 'utf8'))
+  // Nella fixture atlas-shop è ripartita dopo l'esito, e i suoi Prossimi non valgono più (app-prossimi-ripartita-01-01): qui ha appena finito.
+  const raw = decodeState(readFileSync(new URL('../../../contract/state-1-question.json', import.meta.url), 'utf8'))
+  const st = { ...raw, sessions: raw.sessions.map(s => (s.name === 'atlas-shop' ? { ...s, turn_started: null } : s)) }
   it('le azioni delle sessioni vanno a loro, quelle del recap alla sessione viva del progetto o alla master', () => {
     const withGone = { ...st, recap: { ...st.recap, items: [...st.recap.items, { project: 'orbit-docs', done: 'Pricing page drafted', next: 'Publish the pricing page' }] } }
     const a = recapActions(withGone)

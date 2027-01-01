@@ -1,6 +1,7 @@
 package it.pixelbox.cmwatch.rules
 
 import it.pixelbox.cmwatch.contract.NextStep
+import it.pixelbox.cmwatch.contract.Session
 
 /**
  * I consigli che la sessione scrive in fondo alla risposta quando si ferma (design 01/10, variante C): l'ultima riga
@@ -52,6 +53,18 @@ object NextSteps {
     private fun fit(steps: List<NextStep>) = steps.filterIndexed { i, x ->
         x.text.isNotEmpty() && x.text.length <= MAX_CHARS && !(x.wid != null && steps.indexOfFirst { it.wid == x.wid && it.text == x.text } < i)
     }.take(MAX)
+
+    /**
+     * Le voci di una sessione che valgono adesso (app-prossimi-ripartita-01-01). Partito un turno dopo l'esito, quelle del turno prima hanno già
+     * avuto la loro risposta: lo stato le tiene fino alla fine del turno, ma non si mostrano e non si mandano più. Come `stepsNow` di nextSteps.ts.
+     */
+    fun of(s: Session): List<NextStep> = if (restarted(s)) emptyList() else s.nextSteps.orEmpty()
+
+    /**
+     * È partito un turno dopo l'ultimo esito. Anche nello stesso secondo (un messaggio in coda): gli orari sono interi, e a sessione ferma
+     * [Session.turnStarted] è null.
+     */
+    fun restarted(s: Session): Boolean = s.outcome != null && (s.turnStarted ?: 0) >= s.outcome.at
 
     /** Le voci che si mandano alla sessione: una con la sua scheda la apre, e non si manda mai. */
     fun toSend(steps: List<NextStep>?): List<NextStep> = steps.orEmpty().filter { it.wid == null }
