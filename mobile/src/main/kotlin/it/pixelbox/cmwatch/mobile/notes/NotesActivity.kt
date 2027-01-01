@@ -63,7 +63,6 @@ class NotesActivity : ComponentActivity() {
 
     /** La nota chiesta da un avviso (app-note-date-31-12): si apre appena la pagina è pronta. */
     private var asked by mutableStateOf<String?>(null)
-    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); asked = intent.getStringExtra(NOTE) }
 
@@ -81,6 +80,12 @@ class NotesActivity : ComponentActivity() {
         val setDraft = { t: String -> draft = t; host.ui.launch { withContext(host.writes) { box.draft = t } }; Unit }
         val mic = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { said -> setDraft(if (draft.isBlank()) said else "${draft.trimEnd()} $said") }
+        }
+        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        /** Un impegno con l'ora e un pagamento avvisano: senza il permesso delle notifiche non potrebbero. */
+        fun hour(d: NoteDate) {
+            val needs = NoteAgenda.warns(d) && d.done.isEmpty()
+            if (needs && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
         val today = now.toLocalDate()
         // «× »: la frase resta com'è scritta, finché il campo non si svuota.
@@ -167,12 +172,6 @@ class NotesActivity : ComponentActivity() {
             value = f?.let { withContext(Dispatchers.IO) { decodeScaled(it.path, 1600) } }?.let(Picture::Ready) ?: if (value is Picture.Ready) value else Picture.Away
         }
         return p
-    }
-
-    /** Un impegno con l'ora e un pagamento avvisano: senza il permesso delle notifiche non potrebbero. */
-    private fun hour(d: NoteDate) {
-        val needs = NoteAgenda.warns(d) && d.done.isEmpty()
-        if (needs && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
     companion object { /** L'id della nota da aprire, da un avviso. */ const val NOTE = "nota" }
