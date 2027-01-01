@@ -4,6 +4,7 @@ import it.pixelbox.cmwatch.contract.CmdOp
 import it.pixelbox.cmwatch.contract.CmdResult
 import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.NoteAck
+import it.pixelbox.cmwatch.contract.NoteDate
 import it.pixelbox.cmwatch.contract.NoteFile
 import it.pixelbox.cmwatch.contract.NoteRow
 import it.pixelbox.cmwatch.rules.NoteText
@@ -28,7 +29,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /**
- * Le note di Franz sul telefono (app-note-31-12, contratto 1.198): la copia di tutte, un file per nota, e la coda di ciò che il PC non ha
+ * Le note di Franz sul telefono (app-note-31-12, contratto 1.198; la data di app-note-date-31-12, 1.199): la copia di tutte, un file per nota, e la coda di ciò che il PC non ha
  * ancora. Si legge e si scrive senza rete e col PC spento; [sync] manda e riceve quando il canale risponde.
  *
  * Non si perde mai testo. Quello scritto qui resta finché il PC non risponde di averlo; una risposta persa si richiede con le stesse parole,
@@ -59,6 +60,7 @@ class NotesOutbox(
     data class Note(
         val id: String, val text: String, val created: String, val modified: String, val where: Where = Where.EVERYWHERE,
         val refused: String? = null, val locked: Boolean = false, val from: String? = null, val labels: List<String> = emptyList(),
+        val date: NoteDate = NoteDate(),
     ) {
         val images: List<String> get() = NoteText.images(text)
     }
@@ -69,7 +71,7 @@ class NotesOutbox(
     // ------------------------------------------------------------------ sul disco
 
     /** Un comando partito e senza risposta: si rimanda uguale. [again]: le immagini sono già state ricaricate una volta. */
-    @Serializable private data class Sent(val arg: String, val text: String, val pics: List<String> = emptyList(), val again: Boolean = false)
+    @Serializable private data class Sent(val arg: String, val text: String, val pics: List<String> = emptyList(), val again: Boolean = false, val edits: Map<String, JsonElement> = emptyMap())
     @Serializable private data class Waiting(val name: String, val mime: String)
 
     @Serializable private data class Local(
@@ -80,19 +82,26 @@ class NotesOutbox(
         val pc: NoteRow? = null,
         val dirty: Boolean = false, val sent: Sent? = null, val pics: List<Waiting> = emptyList(),
         val from: String? = null, val deletedAt: Long? = null, val refused: String? = null,
+        /** Le chiavi della data cambiate qui e non ancora confermate dal PC (1.199): si mandano solo queste. */
+        val edits: Map<String, JsonElement> = emptyMap(),
     ) {
+        val date get() = (pc?.date ?: NoteDate()).with(edits)
         val locked get() = pc?.locked == true
         /** Nuova e senza niente dentro: non si manda e non si tiene. */
-        val empty get() = base == null && sent == null && pics.isEmpty() && text.isBlank()
+        val empty get() = base == null && sent == null && pics.isEmpty() && edits.isEmpty() && text.isBlank()
         val waiting get() = sent != null || deletedAt != null || (dirty && refused == null && !empty)
         fun shown() = Note(
             id, text, created, modified, if (refused != null) Where.REFUSED else if (dirty || sent != null) Where.HERE else Where.EVERYWHERE,
-            refused, locked, from ?: pc?.from, pc?.labels.orEmpty(),
+            refused, locked, from ?: pc?.from, pc?.labels.orEmpty(), date,
         )
     }
 
     /** [full]: gli id arrivati finora in una lettura da capo non finita; su disco, perché si possa finirla dopo un riavvio. */
-    @Serializable private data class Index(val cursor: String? = null, val full: List<String>? = null)
+    @Serializable private data class Index(
+        val cursor: String? = null, val full: List<String>? = null,
+        /** Le note lette hanno la loro data. La prima versione (0.2.2756) non la leggeva: quelle si rileggono da capo, una volta. */
+        val dates: Boolean = false,
+    )
 
     private val all = LinkedHashMap<String, Local>()
     private var index = Index()
@@ -111,7 +120,7 @@ class NotesOutbox(
         }
         // Un foglio nuovo rimasto aperto quando l'app è finita, senza niente dentro.
         all.values.filter { it.empty }.forEach { drop(it.id) }
-        index = runCatching { ContractJson.json.decodeFromString(Index.serializer(), File(dir, INDEX).readText()) }.getOrDefault(Index())
+        index = runCatching { ContractJson.json.decodeFromString(Index.serializer(), File(dir, INDEX).readText()) }.getOrDefault(Index()).let { if (it.dates) it else Index(dates = true) }
         show()
     }
 
@@ -124,9 +133,9 @@ class NotesOutbox(
 
     // ------------------------------------------------------------------ scrivere
 
-    @Synchronized fun create(text: String, from: String? = null, images: List<Pic> = emptyList()): String {
+    @Synchronized fun create(text: String, from: String? = null, images: List<Pic> = emptyList(), date: NoteDate = NoteDate()): String {
         val id = freshId(); val t = stamp()
-        var n = Local(id, text, t, t, dirty = true, from = from)
+        var n = Local(id, text, t, t, dirty = true, from = from, edits = date.changedFrom(NoteDate()))
         for (p in images) n = withImage(n, p)
         put(n)
         return id
@@ -148,10 +157,17 @@ class NotesOutbox(
         return moved(id, old, new) ?: run {
             val second = freshId(); val text = asSecond(new, id, second); val t = stamp()
             copyImages(id, second)
-            put(Local(second, text, t, t, dirty = true, pics = n.pics.filter { it.name in NoteText.images(text) }))
+            put(Local(second, text, t, t, dirty = true, pics = n.pics.filter { it.name in NoteText.images(text) }, edits = n.date.changedFrom(NoteDate())))
             moves[id] = Move(second, mutableSetOf(old, new))
             Written(second, text)
         }
+    }
+
+    /** La data di una nota, da [old] a [new]: cambia solo ciò che è diverso fra le due, il resto resta com'è adesso, anche se il PC l'ha spostato. */
+    @Synchronized fun plan(id: String, old: NoteDate, new: NoteDate) {
+        val n = all[id] ?: moves[id]?.let { all[it.to] } ?: return
+        val keys = new.changedFrom(old)
+        if (!n.locked && n.date.with(keys) != n.date) put(n.copy(edits = n.edits + keys, modified = stamp(), dirty = true, refused = null))
     }
 
     /** Aggiunge un'immagine in fondo alla nota; le stesse regole di [write]. */
@@ -269,27 +285,30 @@ class NotesOutbox(
             // Il testo è quello di adesso; un'immagine tolta mentre si caricava parte lo stesso e il PC la mette in fondo, meglio di perderla.
             val m = all[n.id] ?: return@synchronized n
             val text = clean(m.text)
+            val edits = if (m.base == null) m.edits.filterValues { it != JsonNull } else m.edits
             val arg = JsonObject(buildMap<String, JsonElement> {
                 put("id", JsonPrimitive(m.id)); put("base", m.base?.let(::JsonPrimitive) ?: JsonNull); put("text", JsonPrimitive(text))
                 // Colore ed etichette qui non si cambiano: assenti vuol dire «come sono».
                 if (m.base == null && m.from != null) put("from", JsonPrimitive(m.from))
                 put("created", JsonPrimitive(m.created)); put("modified", JsonPrimitive(m.modified)); put("written_on", JsonPrimitive(DEVICE))
+                putAll(edits)
                 if (shares.isNotEmpty()) put("attach", JsonArray(shares.map(::JsonPrimitive)))
             }).toString()
-            m.copy(sent = Sent(arg, text, pics.map { it.name }, again), pics = m.pics.filter { it.name in NoteText.images(m.text) && image(m.id, it.name) != null }).also(::put)
+            m.copy(sent = Sent(arg, text, pics.map { it.name }, again, edits), pics = m.pics.filter { it.name in NoteText.images(m.text) && image(m.id, it.name) != null }).also(::put)
         }
     }
 
     @Synchronized private fun acked(id: String, s: Sent, a: NoteAck) {
         val n = all[id] ?: return
         val left = n.pics.filter { it.name !in s.pics }
-        val changed = !same(n.text, s.text) || left.isNotEmpty()
+        val edits = n.edits - s.edits
+        val changed = !same(n.text, s.text) || left.isNotEmpty() || edits.isNotEmpty()
         val rev = a.rev.orEmpty()
         if (!a.conflict) {
             // Letta dal PC una versione più nuova di quella appena confermata: se qui non c'è altro, vale quella.
             val newer = n.pc?.takeIf { it.rev != n.base && it.rev != rev }
-            val row = newer ?: (n.pc ?: NoteRow(id, rev, created = n.created, from = n.from)).copy(rev = rev, text = s.text, modified = n.modified, writtenOn = DEVICE)
-            val next = n.copy(base = rev, pc = row, sent = null, pics = left, dirty = changed, refused = null)
+            val row = newer ?: (n.pc ?: NoteRow(id, rev, created = n.created, from = n.from)).let { it.copy(rev = rev, text = s.text, modified = n.modified, writtenOn = DEVICE).with(it.date.with(s.edits)) }
+            val next = n.copy(base = rev, pc = row, sent = null, pics = left, dirty = changed, refused = null, edits = edits)
             put(if (newer != null && !changed && n.deletedAt == null) taken(next, newer) else next)
             return
         }
@@ -297,8 +316,8 @@ class NotesOutbox(
         copyImages(id, a.id)
         val text = asSecond(n.text, id, a.id)
         put(Local(
-            a.id, text, n.modified, n.modified, base = rev, pc = NoteRow(a.id, rev, created = n.modified, modified = n.modified, writtenOn = DEVICE, text = asSecond(s.text, id, a.id)),
-            dirty = changed, pics = left, deletedAt = n.deletedAt,
+            a.id, text, n.modified, n.modified, base = rev, pc = NoteRow(a.id, rev, created = n.modified, modified = n.modified, writtenOn = DEVICE, text = asSecond(s.text, id, a.id)).with((n.pc?.date ?: NoteDate()).with(s.edits)),
+            dirty = changed, pics = left, deletedAt = n.deletedAt, edits = edits,
         ))
         moves[id] = Move(a.id, mutableSetOf(n.text, s.text))
         val pc = n.pc
@@ -343,7 +362,7 @@ class NotesOutbox(
                     all.values.filter { it.id !in there && it.base != null && !it.dirty && it.sent == null }.forEach { drop(it.id) }
                     full = null
                 }
-                index = Index(p.cursor, full)
+                index = Index(p.cursor, full, dates = true)
                 write(File(dir, INDEX), ContractJson.json.encodeToString(Index.serializer(), index).toByteArray())
             }
             if (!p.more) return true
@@ -360,21 +379,21 @@ class NotesOutbox(
             }
             n == null -> put(taken(Local(row.id, "", "", ""), row))
             // Mentre una risposta manca, le stesse parole sul PC dicono che era arrivata.
-            n.sent != null && n.sent.pics.isEmpty() && same(n.sent.text, row.text.orEmpty()) ->
-                put(n.copy(base = row.rev, pc = row, sent = null, dirty = !same(n.text, n.sent.text) || n.pics.isNotEmpty()).let { if (it.dirty) it else taken(it, row) })
+            n.sent != null && n.sent.pics.isEmpty() && same(n.sent.text, row.text.orEmpty()) && row.date.with(n.sent.edits) == row.date ->
+                put((n.edits - n.sent.edits).let { n.copy(base = row.rev, pc = row, sent = null, edits = it, dirty = !same(n.text, n.sent.text) || n.pics.isNotEmpty() || it.isNotEmpty()) }.let { if (it.dirty) it else taken(it, row) })
             n.sent != null || n.dirty || n.deletedAt != null -> put(n.copy(pc = row))
             else -> put(taken(n, row))
         }
     }
 
     /** Il PC non l'ha più e qui resta: torna come nuova, con le immagini che ci sono qui. */
-    private fun back(n: Local) = n.copy(base = null, pc = null, pics = NoteText.images(n.text).filter { image(n.id, it) != null }.map { f ->
+    private fun back(n: Local) = n.copy(base = null, pc = null, edits = n.date.changedFrom(NoteDate()), pics = NoteText.images(n.text).filter { image(n.id, it) != null }.map { f ->
         Waiting(f, TYPES.entries.firstOrNull { f.endsWith(".${it.value}", ignoreCase = true) }?.key ?: "image/jpeg")
     })
 
     /** La nota com'è sul PC. Gli a capo in fondo il PC li toglie: chi sta scrivendo li tiene. */
     private fun taken(n: Local, row: NoteRow): Local = n.copy(
-        text = row.text.orEmpty().let { if (same(n.text, it)) n.text else it }, base = row.rev, pc = row, dirty = false, refused = null,
+        text = row.text.orEmpty().let { if (same(n.text, it)) n.text else it }, base = row.rev, pc = row, dirty = false, refused = null, edits = emptyMap(),
         created = row.created ?: n.created.ifEmpty { stamp() }, modified = row.modified ?: row.created ?: n.modified.ifEmpty { stamp() }, from = null,
     )
 
@@ -392,6 +411,9 @@ class NotesOutbox(
         if (n.text != text) put(n.copy(text = text, modified = stamp(), dirty = true, refused = null, deletedAt = null))
         return Written(m.to, text)
     }
+
+    /** Le chiavi cambiate ancora dopo quelle già partite. */
+    private operator fun Map<String, JsonElement>.minus(sent: Map<String, JsonElement>) = filter { (k, v) -> sent[k] != v }
 
     private fun asSecond(text: String, from: String, to: String) = NoteText.copyTitle(text, copyWords()).replace("allegati/$from/", "allegati/$to/")
 

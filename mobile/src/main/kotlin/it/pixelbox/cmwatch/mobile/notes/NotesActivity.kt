@@ -2,6 +2,7 @@ package it.pixelbox.cmwatch.mobile.notes
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -13,21 +14,28 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.res.stringResource
+import it.pixelbox.cmwatch.contract.NoteDate
 import it.pixelbox.cmwatch.data.NotesOutbox
 import it.pixelbox.cmwatch.mobile.PhoneApp
 import it.pixelbox.cmwatch.mobile.R
 import it.pixelbox.cmwatch.mobile.ui.CmPhoneTheme
+import it.pixelbox.cmwatch.mobile.ui.ModalBottomSheet
 import it.pixelbox.cmwatch.mobile.ui.decodeScaled
+import it.pixelbox.cmwatch.rules.NoteAgenda
+import it.pixelbox.cmwatch.rules.NotePhrases
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -35,11 +43,13 @@ import kotlinx.coroutines.withContext
 import java.time.OffsetDateTime
 
 /** La pagina «Note», con la sua icona fra le app del telefono (app-note-31-12): si apre da sola, senza la home di Supervisor. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 class NotesActivity : ComponentActivity() {
     private val app get() = application as PhoneApp
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) asked = intent.getStringExtra(NOTE)
         enableEdgeToEdge()
         setContent {
             CmPhoneTheme {
@@ -50,6 +60,12 @@ class NotesActivity : ComponentActivity() {
             }
         }
     }
+
+    /** La nota chiesta da un avviso (app-note-date-31-12): si apre appena la pagina è pronta. */
+    private var asked by mutableStateOf<String?>(null)
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); asked = intent.getStringExtra(NOTE) }
 
     override fun onStart() { super.onStart(); app.notes.ui.launch { app.repo.refresh(); app.notes.sync() } }
 
@@ -66,8 +82,27 @@ class NotesActivity : ComponentActivity() {
         val mic = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { said -> setDraft(if (draft.isBlank()) said else "${draft.trimEnd()} $said") }
         }
+        val today = now.toLocalDate()
+        // «× »: la frase resta com'è scritta, finché il campo non si svuota.
+        var plain by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(draft.isEmpty()) { if (draft.isEmpty()) plain = false }
+        val read = remember(draft, today, plain) { if (plain) null else NotePhrases.note(draft, today) }
+        /** La nota spuntata, com'era e com'è, per «Annulla». */
+        var ticked by remember { mutableStateOf<Triple<String, NoteDate, NoteDate>?>(null) }
+        fun plan(id: String, old: NoteDate, new: NoteDate) { host.ui.launch { withContext(host.writes) { box.plan(id, old, new) } }; hour(new) }
+        val tick = { n: NotesOutbox.Note -> val new = NoteAgenda.tick(n.date, today); plan(n.id, n.date, new); gone = null; ticked = if (new.done.size > n.date.done.size) Triple(n.id, n.date, new) else null }
+        val undo = { gone?.let { g -> host.ui.launch { withContext(host.writes) { box.restore(g) } } } ?: ticked?.let { (id, old, new) -> plan(id, new, old) }; gone = null; ticked = null }
+        val done = if (gone != null) R.string.notes_deleted else if (ticked != null) R.string.notes_ticked else null
+        ticked?.let { LaunchedEffect(it) { delay(NotesOutbox.UNDO_S * 1_000); ticked = null } }
+        // Con un foglio già aperto l'avviso ne apre un altro: se ne fa uno nuovo.
+        var jump by remember { mutableStateOf(0) }
+        asked?.let { a -> LaunchedEffect(a, notes) { if (notes.any { it.id == a }) { fresh = false; open = a; jump++ }; asked = null } }
         /** Il testo del campo diventa una nota; il campo si svuota solo dopo che la nota è su disco. */
-        fun create(text: String, then: (String) -> Unit) { host.ui.launch { val id = withContext(host.writes) { box.create(text).also { box.draft = "" } }; draft = ""; then(id) } }
+        val saved = read?.let { stringResource(R.string.notes_upcoming_saved, whenWords(it.date, today)) }
+        fun create(then: (String) -> Unit) {
+            val text = read?.text ?: draft.trim(); val date = read?.date ?: NoteDate()
+            host.ui.launch { val id = withContext(host.writes) { box.create(text.trimEnd(), date = date).also { box.draft = "" } }; draft = ""; hour(date); then(id) }
+        }
 
         gone?.let { id -> LaunchedEffect(id) { delay(NotesOutbox.UNDO_S * 1_000 + 500); gone = null; host.ui.launch { host.sync() } } }
         val id = open
@@ -75,20 +110,26 @@ class NotesActivity : ComponentActivity() {
             BackHandler(query != null) { query = null }
             NotesListScreen(
                 notes, now, query, { query = it }, draft, setDraft,
-                onSave = { create(draft.trim()) {} }, onNew = { create(draft.trim()) { fresh = true; open = it } },
+                onSave = { create { if (saved != null) Toast.makeText(this@NotesActivity, saved, Toast.LENGTH_SHORT).show() } }, onNew = { create { fresh = true; open = it } },
                 onMic = {
                     val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     try { mic.launch(ask) } catch (_: ActivityNotFoundException) { say(R.string.notes_mic_none) }
                 },
                 onOpen = { fresh = false; open = it },
-                undo = gone != null, onUndo = { gone?.let { g -> host.ui.launch { withContext(host.writes) { box.restore(g) } } }; gone = null },
+                undo = done, onUndo = undo, onTick = tick, read = read, onPlain = { plain = true },
             )
-        } else Sheet(box, id, notes, now, fresh, onMove = { open = it }, onClose = { deleted -> open = null; if (deleted != null) gone = deleted })
+        } else key(jump) {
+            Sheet(box, id, notes, now, fresh, done, undo, tick, ::plan, onMove = { open = it }, onClose = { deleted -> open = null; if (deleted != null) { ticked = null; gone = deleted } })
+        }
     }
 
     @Composable
-    private fun Sheet(box: NotesOutbox, id: String, notes: List<NotesOutbox.Note>, now: OffsetDateTime, fresh: Boolean, onMove: (String) -> Unit, onClose: (String?) -> Unit) {
+    private fun Sheet(
+        box: NotesOutbox, id: String, notes: List<NotesOutbox.Note>, now: OffsetDateTime, fresh: Boolean, undo: Int?, onUndo: () -> Unit, onTick: (NotesOutbox.Note) -> Unit,
+        onPlan: (String, NoteDate, NoteDate) -> Unit, onMove: (String) -> Unit, onClose: (String?) -> Unit,
+    ) {
         val host = app.notes
+        var dating by rememberSaveable { mutableStateOf(false) }
         val editor = remember { NoteEditor(box, id, host.ui, host.writes) }
         val close = { host.ui.launch { val at = editor.id; withContext(host.writes) { box.closed(at) } }; onClose(null) }
         BackHandler { close() }
@@ -103,8 +144,11 @@ class NotesActivity : ComponentActivity() {
             onDelete = { val at = editor.id; host.ui.launch { withContext(host.writes) { box.delete(at) } }; onClose(at) },
             // Un file dello Yoga dal telefono non si apre: resta il nome.
             onLink = if (note.from?.startsWith("http") == true) ({ u -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }.onFailure { say(R.string.notes_link_none) } }) else null,
-            focusTitle = fresh && note.text.isEmpty(),
+            focusTitle = fresh && note.text.isEmpty(), onTick = { onTick(note) }, onDate = { dating = true }, undo = undo, onUndo = onUndo,
         )
+        if (dating) ModalBottomSheet({ dating = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            NoteDatePanel(note.date, now.toLocalDate(), { onPlan(editor.id, note.date, it) })
+        }
     }
 
     private fun addImages(uris: List<Uri>, editor: NoteEditor) {
@@ -124,6 +168,14 @@ class NotesActivity : ComponentActivity() {
         }
         return p
     }
+
+    /** Un impegno con l'ora avvisa: senza il permesso delle notifiche non potrebbe. */
+    private fun hour(d: NoteDate) {
+        val needs = NoteAgenda.read(d.on)?.time != null && d.done.isEmpty()
+        if (needs && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    companion object { /** L'id della nota da aprire, da un avviso. */ const val NOTE = "nota" }
 
     private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 }

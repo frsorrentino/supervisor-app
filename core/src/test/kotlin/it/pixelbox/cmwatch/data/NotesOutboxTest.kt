@@ -4,6 +4,7 @@ import it.pixelbox.cmwatch.contract.CmdOp
 import it.pixelbox.cmwatch.contract.CmdResult
 import it.pixelbox.cmwatch.contract.ContractJson
 import it.pixelbox.cmwatch.contract.NoteAck
+import it.pixelbox.cmwatch.contract.NoteDate
 import it.pixelbox.cmwatch.contract.NoteFile
 import it.pixelbox.cmwatch.contract.NoteRow
 import it.pixelbox.cmwatch.contract.NotesPage
@@ -11,6 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -448,6 +450,94 @@ class NotesOutboxTest {
     }
 
     /** Il PC con le regole di `cm-notes.py`. */
+    // ------------------------------------------------------------------ la data (1.199, app-note-date-31-12)
+
+    private val dentist = NoteDate("2027-01-14T15:00", "2027-01-14T16:00")
+    private fun NotesOutbox.date(id: String) = notes.value.first { it.id == id }.date
+    private fun puts() = pc.log.filter { it.first == CmdOp.NOTE_PUT }.map { ContractJson.json.parseToJsonElement(it.second!!).jsonObject }
+    private val five = setOf("when", "end", "repeat", "amount", "done")
+
+    @Test fun aDateWrittenOfflineStaysAndArrives() = runTest {
+        val dir = File(tmp.root, "note"); val b = box(dir); pc.offline = true
+        val id = b.create("Dentista", date = dentist); b.sync(pc)
+        val again = box(dir)
+        assertEquals(dentist, again.date(id))
+        pc.offline = false; again.sync(pc)
+        assertEquals(dentist, pc.notes.getValue(id).date); assertEquals(dentist, again.date(id)); assertFalse(again.waiting)
+        assertEquals("solo ciò che c'è", setOf("when", "end"), puts().single().keys intersect five)
+    }
+
+    @Test fun changingTheTextDoesNotTouchTheDate() = runTest {
+        val b = box(); pc.edit("7f3a9c21", "Dentista"); pc.date("7f3a9c21", dentist); b.sync(pc)
+        b.write("7f3a9c21", "Dentista", "Dentista\nPortare la lastra"); b.sync(pc)
+        assertEquals(emptySet<String>(), puts().single().keys intersect five)
+        assertEquals(dentist, pc.notes.getValue("7f3a9c21").date)
+    }
+
+    @Test fun onlyWhatChangedIsSentAndNullTakesAway() = runTest {
+        val b = box(); val id = b.create("Dentista", date = dentist.copy(amount = "80 €")); b.sync(pc)
+        later(); b.plan(id, b.date(id), dentist); b.sync(pc)
+        val o = puts().last()
+        assertEquals(setOf("amount"), o.keys intersect five); assertEquals(JsonNull, o["amount"])
+        assertEquals(dentist, pc.notes.getValue(id).date); assertEquals(dentist, b.date(id)); assertFalse(b.waiting)
+    }
+
+    @Test fun aDateMovedOnThePcArrivesHere() = runTest {
+        val b = box(); val id = b.create("Dentista", date = dentist); b.sync(pc)
+        pc.date(id, NoteDate("2027-01-15")); b.sync(pc)
+        assertEquals(NoteDate("2027-01-15"), b.date(id)); assertEquals(1, b.notes.value.size)
+    }
+
+    @Test fun aDateChangedDuringTheSendingGoesAfter() = runTest {
+        val b = box(); val id = b.create("Dentista", date = dentist)
+        pc.during = { pc.during = {}; b.plan(id, dentist, dentist.copy(done = listOf("2027-01-02"))) }
+        b.sync(pc)
+        assertEquals(listOf("2027-01-02"), pc.notes.getValue(id).date.done); assertEquals(1, pc.notes.size)
+        assertEquals(setOf("done"), puts().last().keys intersect five)
+    }
+
+    @Test fun aLostAnswerDoesNotForgetTheDate() = runTest {
+        val b = box(); val id = b.create("Dentista"); b.sync(pc)
+        // Le parole sul PC sono le stesse di qui, la data no: non è la risposta persa.
+        pc.dropBefore = 1; b.plan(id, NoteDate(), dentist); b.sync(pc)
+        pc.failPuts = true; pc.touch(id); b.sync(pc)
+        assertEquals(dentist, b.date(id)); assertTrue(b.waiting)
+        pc.failPuts = false; b.sync(pc)
+        assertEquals(dentist, pc.notes.getValue(id).date); assertFalse(b.waiting)
+    }
+
+    @Test fun bothNotesOfAConflictKeepTheirDate() = runTest {
+        val b = box(); val id = b.create("Dentista", date = dentist); b.sync(pc)
+        pc.date(id, NoteDate("2027-01-20T09:00")); b.plan(id, dentist, NoteDate("2027-01-21T11:00")); b.sync(pc)
+        val second = b.notes.value.single { it.id != id }
+        assertEquals("2027-01-20T09:00", b.date(id).on); assertEquals("2027-01-21T11:00", second.date.on)
+        assertEquals(b.notes.value.associate { it.id to it.date }, pc.notes.mapValues { it.value.date })
+    }
+
+    @Test fun theSecondNoteOfALetterTypedLateKeepsTheDate() = runTest {
+        val b = box(); val id = b.create("base", date = dentist); b.sync(pc); pc.edit(id, "dallo Yoga"); b.sync(pc)
+        val w = b.write(id, "base", "base!"); b.sync(pc)
+        assertNotEquals(id, w.id); assertEquals(dentist, pc.notes.getValue(w.id).date)
+    }
+
+    @Test fun deletedOnThePcWhileMovingItComesBackWithItsDate() = runTest {
+        val b = box(); val id = b.create("Dentista", date = dentist); b.sync(pc)
+        pc.remove(id); pc.failPuts = true; b.plan(id, dentist, dentist.copy(amount = "80 €")); b.sync(pc)
+        pc.failPuts = false; b.sync(pc)
+        assertEquals(dentist.copy(amount = "80 €"), pc.notes.getValue(id).date)
+    }
+
+    /** La 0.2.2756 leggeva le note senza le chiavi nuove e segnava di averle lette: il cursore da solo non le farebbe tornare. */
+    @Test fun theDatesThatTheVersionBeforeDidNotReadArrive() = runTest {
+        val dir = File(tmp.root, "note"); val b = box(dir); pc.edit("7f3a9c21", "Dentista"); b.sync(pc)
+        File(dir, "indice").writeText("{\"cursor\": \"${pc.cursor}\"}")
+        pc.notes["7f3a9c21"] = pc.notes.getValue("7f3a9c21").with(dentist)
+        val now = box(dir); now.sync(pc, pc.cursor)
+        assertEquals(dentist, now.date("7f3a9c21"))
+        val reads = pc.log.size; box(dir).sync(pc, pc.cursor)
+        assertEquals("una volta sola", reads, pc.log.size)
+    }
+
     private class FakePc : NotesOutbox.Link {
         val notes = linkedMapOf<String, NoteRow>()
         val files = mutableMapOf<String, ByteArray>()
@@ -461,7 +551,8 @@ class NotesOutboxTest {
         private val seqs = linkedMapOf<String, Int>(); private val gone = mutableSetOf<String>(); private val puts = mutableMapOf<String, NoteAck>()
         private var seq = 0; private var epoch = "c41f09aa"; private var reads = 0
         val cursor get() = "$epoch.$seq"
-        private fun rev(r: NoteRow) = Integer.toHexString(listOf(r.text, r.color, r.labels, r.from).hashCode())
+        private fun rev(r: NoteRow) = Integer.toHexString((listOf(r.text, r.color, r.labels, r.from) + listOf(r.date).filter { it != NoteDate() }).hashCode())
+        fun date(id: String, d: NoteDate) = save(notes.getValue(id).with(d))
         fun touch(id: String) { seqs[id] = ++seq }
         private fun save(r: NoteRow) { notes[r.id] = r.copy(rev = rev(r)); gone -= r.id; touch(r.id) }
         fun edit(id: String, text: String) = save((notes[id] ?: NoteRow(id, "", created = "2026-12-01T10:00:00+01:00", writtenOn = "yoga")).copy(text = text, modified = "2026-12-31T19:00:00+01:00"))
@@ -516,6 +607,9 @@ class NotesOutboxTest {
             if ("color" in o) row = row.copy(color = o.str("color"))
             if ("from" in o) row = row.copy(from = o.str("from"))
             if ("labels" in o) row = row.copy(labels = o.getValue("labels").jsonArray.map { it.jsonPrimitive.content })
+            val keys = o.filterKeys { it in setOf("when", "end", "repeat", "amount", "done") }
+            if (keys.any { (k, v) -> v !is JsonNull && !(if (v is JsonArray) v.all { fits("day", it.jsonPrimitive.content) } else fits(k, v.jsonPrimitive.content)) }) return CmdResult("x", false, "note: un campo non è nella forma giusta", 0)
+            row = row.with(row.date.with(JsonObject(keys)))
             val conflict = old != null && (old.locked || (old.rev != o.str("base") && old.rev != rev(row)))
             if (conflict) {
                 val second = "e" + "%07x".format(arg.hashCode() and 0xfffffff)
@@ -528,6 +622,14 @@ class NotesOutboxTest {
             if (old == null || conflict || rev(row) != old.rev || pics.isNotEmpty()) save(row)
             return NoteAck(id, notes.getValue(id).rev, conflict).also { puts[arg] = it }.let(::ack)
         }
+
+        /** Le forme che il relay accetta, le sue stesse espressioni. */
+        private fun fits(k: String, v: String) = when (k) {
+            "repeat" -> Regex("ogni (?:giorno|settimana|mese|anno|(?:[2-9]|[1-9][0-9]{1,2}) (?:giorni|settimane|mesi|anni))")
+            "amount" -> Regex("[0-9]{1,9}(?:,[0-9]{2})? €")
+            "day" -> Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+            else -> Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T(?:[01][0-9]|2[0-3]):[0-5][0-9])?" + if (k == "when") "|[0-9]{4}-W[0-9]{2}" else "")
+        }.matches(v)
 
         private fun changes(c: String?): NotesPage {
             val full = c == null || c.substringBefore('.') != epoch

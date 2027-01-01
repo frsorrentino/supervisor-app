@@ -2738,4 +2738,40 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="notes_shared_empty">Non c\'è niente da salvare in una nota</string>
     <!-- Dopo il titolo della seconda nota di un conflitto: «Caldaia (dal Pixel)», come la scrive il PC. -->
     <string name="notes_copy_words">dal Pixel</string>
+    <!-- app-note-date-31-12: gli impegni nelle note -->
+    <string name="notes_upcoming">Prossimi</string>
+    <string name="notes_upcoming_open">Mostra tutti i prossimi</string>
+    <string name="notes_upcoming_close">Mostra solo i primi tre</string>
+    <string name="notes_upcoming_saved">Nei prossimi: %1$s</string>
+    <string name="notes_tick">Spunta: %1$s</string>
+    <string name="notes_ticked">Spuntata</string>
+    <string name="notes_date">Quando</string>
+    <string name="notes_date_remove">Togli la data</string>
+    <string name="notes_as_text">Lascia com\'è scritto, senza data</string>
+    <string name="notes_today">oggi</string>
+    <string name="notes_tomorrow">domani</string>
+    <string name="notes_this_week">in settimana</string>
+    <string name="notes_next_week">la prossima settimana</string>
+    <string name="notes_week_of">settimana del %1$s</string>
+    <string name="notes_late_one">da ieri</string>
+    <plurals name="notes_late"><item quantity="one">da %1$d giorno</item><item quantity="many">da %1$d giorni</item><item quantity="other">da %1$d giorni</item></plurals>
+    <string name="notes_hour">Ora</string>
+    <string name="notes_no_hour">nessuna</string>
+    <string name="notes_none_m">nessuno</string>
+    <string name="notes_hour_ok">Va bene</string>
+    <string name="notes_end">Fine</string>
+    <string name="notes_last_day">Ultimo giorno</string>
+    <string name="notes_last_day_pick">toccalo qui sopra</string>
+    <string name="notes_repeat">Si ripete</string>
+    <string name="notes_repeat_never">mai</string>
+    <string name="notes_repeat_day">ogni giorno</string>
+    <string name="notes_repeat_week">ogni settimana</string>
+    <string name="notes_repeat_two_weeks">ogni 2 settimane</string>
+    <string name="notes_repeat_month">ogni mese</string>
+    <string name="notes_repeat_year">ogni anno</string>
+    <string name="notes_amount">Importo</string>
+    <string name="notes_clear">Togli: %1$s</string>
+    <string name="notes_month_before">Mese prima</string>
+    <string name="notes_month_after">Mese dopo</string>
+    <string name="notes_channel">Avvisi delle note</string>
 </resources>

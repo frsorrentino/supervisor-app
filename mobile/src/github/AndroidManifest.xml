@@ -3,4 +3,6 @@
      scaricato e verificato. La build di Play non lo dichiara: le norme di Play lo vietano a un'app che si aggiorna da sé. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- app-note-date-31-12: gli avvisi delle note all'ora esatta. Play la ammette solo a sveglie e calendari: là vale SCHEDULE_EXACT_ALARM. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

@@ -25,6 +25,18 @@ object NoteDates {
         }
     }
 
+    // ------------------------------------------------------------------ gli impegni (app-note-date-31-12)
+
+    fun time(t: java.time.LocalTime): String = TIME.format(t)
+
+    /** «gio 14 gennaio», con l'anno se è un altro; [name] il giorno della settimana davanti. */
+    fun day(d: LocalDate, today: LocalDate, l: Locale, name: Boolean = true): String =
+        DateTimeFormatter.ofPattern((if (name) "EEE " else "") + "d MMMM" + if (d.year == today.year) "" else " yyyy", l).format(d)
+
+    /** «19–21 gennaio», «30 gennaio – 2 febbraio». */
+    fun range(a: LocalDate, b: LocalDate, today: LocalDate, l: Locale): String =
+        if (a.year == b.year && a.month == b.month) "${a.dayOfMonth}–${day(b, today, l, name = false)}" else "${day(a, today, l, name = false)} – ${day(b, today, l, name = false)}"
+
     fun long(iso: String, now: OffsetDateTime, l: Locale): Full? {
         val t = read(iso, now) ?: return null; val d = t.toLocalDate(); val today = now.toLocalDate()
         val day = when (d) { today -> Day.TODAY; today.minusDays(1) -> Day.YESTERDAY; else -> Day.OTHER }

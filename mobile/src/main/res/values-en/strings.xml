@@ -2667,4 +2667,40 @@ It starts at your last message to the master.</string>
     <string name="notes_shared">Saved in your notes</string>
     <string name="notes_shared_empty">There is nothing to save in a note</string>
     <string name="notes_copy_words">from the Pixel</string>
+    <!-- app-note-date-31-12: gli impegni nelle note -->
+    <string name="notes_upcoming">Upcoming</string>
+    <string name="notes_upcoming_open">Show everything upcoming</string>
+    <string name="notes_upcoming_close">Show only the first three</string>
+    <string name="notes_upcoming_saved">In Upcoming: %1$s</string>
+    <string name="notes_tick">Tick: %1$s</string>
+    <string name="notes_ticked">Ticked</string>
+    <string name="notes_date">When</string>
+    <string name="notes_date_remove">Remove the date</string>
+    <string name="notes_as_text">Keep it as written, with no date</string>
+    <string name="notes_today">today</string>
+    <string name="notes_tomorrow">tomorrow</string>
+    <string name="notes_this_week">this week</string>
+    <string name="notes_next_week">next week</string>
+    <string name="notes_week_of">week of %1$s</string>
+    <string name="notes_late_one">since yesterday</string>
+    <plurals name="notes_late"><item quantity="one">for %1$d day</item><item quantity="other">for %1$d days</item></plurals>
+    <string name="notes_hour">Time</string>
+    <string name="notes_no_hour">none</string>
+    <string name="notes_none_m">none</string>
+    <string name="notes_hour_ok">OK</string>
+    <string name="notes_end">End</string>
+    <string name="notes_last_day">Last day</string>
+    <string name="notes_last_day_pick">tap it above</string>
+    <string name="notes_repeat">Repeats</string>
+    <string name="notes_repeat_never">never</string>
+    <string name="notes_repeat_day">every day</string>
+    <string name="notes_repeat_week">every week</string>
+    <string name="notes_repeat_two_weeks">every 2 weeks</string>
+    <string name="notes_repeat_month">every month</string>
+    <string name="notes_repeat_year">every year</string>
+    <string name="notes_amount">Amount</string>
+    <string name="notes_clear">Clear: %1$s</string>
+    <string name="notes_month_before">Previous month</string>
+    <string name="notes_month_after">Next month</string>
+    <string name="notes_channel">Note reminders</string>
 </resources>

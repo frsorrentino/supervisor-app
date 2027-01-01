@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters
 import it.pixelbox.cmwatch.contract.CmdOp
 import it.pixelbox.cmwatch.contract.CmdResult
 import it.pixelbox.cmwatch.contract.Freshness
+import it.pixelbox.cmwatch.data.NoteReminders
 import it.pixelbox.cmwatch.data.NotesOutbox
 import it.pixelbox.cmwatch.data.Repo
 import it.pixelbox.cmwatch.mobile.PhoneApp
@@ -59,9 +60,15 @@ class NotesHost(private val app: PhoneApp, private val scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
             val box = box()
             launch { app.repo.snapshot.map { it.state?.notes?.cursor to (it.freshness is Freshness.Stale) }.distinctUntilChanged().collect { sync() } }
+            launch { box.notes.map { l -> l.map { it.id to it.date } }.distinctUntilChanged().collect { remind() } }
             launch { box.notes.debounce(1_500).collect { if (box.waiting) sync() } }
         }
     }
+
+    private val reminders by lazy { NoteReminders(File(app.filesDir, "avvisi-note"), java.time.ZonedDateTime::now, NoteBell(app)) }
+
+    /** Gli avvisi degli impegni (app-note-date-31-12), con le note che sono qui: suona ciò che è arrivato e mette la prossima sveglia. */
+    suspend fun remind() { val box = box(); withContext(writes) { reminders.check(if (guest()) emptyList() else box.notes.value) } }
 
     private fun guest() = FirebaseBoot.active?.gid != null
 

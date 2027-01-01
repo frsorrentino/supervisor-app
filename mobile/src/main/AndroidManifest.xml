@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- app-note-date-31-12: l'avviso di un impegno all'ora giusta, anche dopo un riavvio. La build GitHub ha la sveglia esatta senza chiederla. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Il permesso di installare app sta solo nel flavor github (src/github): Play non lo ammette (26/10). -->
 
     <application
@@ -53,6 +56,15 @@
             </intent-filter>
         </activity>
         <!-- «Condividi» di Android → «Nota»: testo, collegamenti, immagini. -->
+        <receiver android:name=".notes.NoteAlarmReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".notes.NoteShareActivity" android:exported="true" android:label="@string/notes_share" android:icon="@mipmap/ic_note"
             android:theme="@style/Theme.CmPhone.Sheet" android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
