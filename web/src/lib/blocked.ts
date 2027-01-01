@@ -25,7 +25,7 @@ export function waited(s: number): string {
 // Franz 16/12 (via master): una sessione è un solo elemento e sta solo in Sessioni. Chi aspetta Franz (ferma su di lui, al lavoro con una
 // domanda MCP o con una reply aperta) va in cima alla lista col segno NEEDS YOU e le sue domande sotto la riga; una al lavoro con una
 // domanda ci si sposta dal suo posto (`moved`, che la lista salta). Le domande di una sessione che non c'è restano voci loro.
-type Ask = { id: string; session?: string | null; asked_at: number; expires_at: number | null }
+type Ask = { id: string; session?: string | null; asked_at: number; expires_at: number | null; where?: string }
 export type ServeItem<R, E extends Ask, W> =
   | (Blocked & { kind: 'session'; name: string; r: R; es: E[] })
   | (Blocked & { kind: 'elicitation'; e: E })
@@ -44,17 +44,19 @@ export function servePile<R, E extends Ask, W>(x: {
   const moved = new Set<string>()
   const items: ServeItem<R, E, W>[] = []
   for (const e of x.elicitations) {
+    // Contratto 1.200: una domanda rimasta nel terminale non scade.
+    const expires = e.where === 'terminal' ? null : e.expires_at
     const n = e.session ?? null
     let s = n ? by.get(n) : undefined
     if (!s && n && restOf.has(n)) {
-      s = { kind: 'session', key: `s:${n}`, name: n, since: e.asked_at, expires: e.expires_at, r: restOf.get(n)!, es: [] }
+      s = { kind: 'session', key: `s:${n}`, name: n, since: e.asked_at, expires, r: restOf.get(n)!, es: [] }
       by.set(n, s)
       moved.add(n)
     }
-    if (!s) { items.push({ kind: 'elicitation', key: `e:${e.id}`, since: e.asked_at, expires: e.expires_at, e }); continue }
+    if (!s) { items.push({ kind: 'elicitation', key: `e:${e.id}`, since: e.asked_at, expires, e }); continue }
     s.es.push(e)
     s.since = Math.min(s.since, e.asked_at)
-    s.expires = min(s.expires, e.expires_at)
+    s.expires = min(s.expires, expires)
   }
   items.push(...by.values())
   for (const o of x.oks) items.push({ kind: 'ok', key: o.key, since: o.since, expires: null, w: o.w })

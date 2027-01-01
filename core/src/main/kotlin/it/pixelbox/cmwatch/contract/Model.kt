@@ -280,9 +280,13 @@ enum class CmdOp {
     val urgent: Boolean = false,
     /** Contratto 1.181: il relay non riconosce il dialogo: `text` lo dice, `options` è vuoto, nessun tasto di risposta. */
     val unreadable: Boolean = false,
+    /** Contratto 1.200: nel terminale una domanda di un server MCP copre questo permesso; `text` lo dice, `options` è vuoto. */
+    @SerialName("covered_by") val coveredBy: CoveredBy? = null,
 ) {
-    /** Contratto 1.101: cosa si approva, se è un permesso e il relay lo sa. */
-    val approves: String? get() = what?.trim()?.takeIf { kind == QuestionKind.PERMISSION && it.isNotEmpty() }
+    /** Contratto 1.101: cosa si approva, se è un permesso e il relay lo sa. Coperto da una domanda MCP (1.200) non si può dare: vale la frase. */
+    val approves: String? get() = whatAsked.takeIf { coveredBy == null }
+    /** Cosa chiede il permesso, anche quando è coperto: per la sua scheda, che mostra tutt'e due. */
+    val whatAsked: String? get() = what?.trim()?.takeIf { kind == QuestionKind.PERMISSION && it.isNotEmpty() }
     /** Il testo per una notifica o la schermata di blocco (contratto 1.56); per un permesso, cosa si approva (1.101). */
     val shareable: String get() = approves ?: preview ?: text
 }
@@ -460,14 +464,18 @@ enum class CmdOp {
 )
 
 /** Contratto 1.37: un compito del registro che aspetta l'ok; `deploy` = esce in produzione. */
+/** Contratto 1.200: chi copre un permesso; `id` è la sua scheda in `elicitations`, assente se il telefono non ne ha una. */
+@Serializable data class CoveredBy(val server: String, val id: String? = null)
+
 /**
  * Contratto 1.83: una domanda di un server MCP a metà di uno strumento (elicitation). `mode` form = un modulo di `fields`;
- * url = un link da aprire (accesso nel browser), a cui il telefono non risponde. Dopo `expires_at` torna al terminale.
+ * url = un link da aprire (accesso nel browser), a cui il telefono non risponde. Dopo `expires_at` resta nel terminale: contratto 1.200,
+ * `where` «terminal» ed `expires_at` a 24 ore, che non è un conto alla rovescia.
  */
 @Serializable data class Elicitation(
     val id: String, val session: String, val server: String, val message: String, val mode: String,
     @SerialName("asked_at") val askedAt: Long, @SerialName("expires_at") val expiresAt: Long,
-    val url: String? = null, val fields: List<ElicitField>? = null,
+    val url: String? = null, val fields: List<ElicitField>? = null, val where: String? = null,
 )
 
 /** Un campo del modulo: `kind` choice (`options`), boolean, text (lunghezze e `format`), number o integer (`min`, `max`). */

@@ -42,6 +42,18 @@ object StrongAlert {
         return prev?.attention.orEmpty().filter { (it.kind to it.ref) !in now }
     }
 
+    /**
+     * I nomi degli avvisi del telefono da togliere quando la voce [kind] con questo [ref] si chiude: il suo promemoria e il suo avviso.
+     * `elicitation` (supervisor-avviso-domanda-chiusa-01-01): una domanda MCP non sta in `attention`, ma la sua chiusura arriva uguale.
+     */
+    fun tags(kind: String, ref: String): List<String> = listOfNotNull("reminder-$ref", when (kind) {
+        "needs_you", "turn_blocking" -> "stop-$ref"
+        "turn_failed" -> "turn-failed-$ref"
+        "quota_limit" -> "quota-limit-$ref"
+        "elicitation" -> Elicit.alertTag(ref)
+        else -> null
+    })
+
     /** Il banner nella casa della master: le voci delle altre sessioni, non le sue. */
     fun forMaster(state: State): List<Attention> = state.attention.orEmpty().filter { it.session != ContextActions.MASTER }
 }

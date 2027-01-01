@@ -24,7 +24,9 @@ export type Question = { id: string; kind: 'permission' | 'ask' | 'plan'; text: 
   /** Contratto 1.181: quando Claude Code blocca da solo la richiesta (epoch s), e che per questo è urgente; assenti senza conto alla rovescia. */
   expires_at?: number | null; urgent?: boolean | null
   /** Contratto 1.181: la sessione aspetta ma il relay non riconosce il dialogo: `text` lo dice, `options` è vuoto, nessun tasto di risposta. */
-  unreadable?: boolean | null }
+  unreadable?: boolean | null
+  /** Contratto 1.200: nel terminale una domanda di un server MCP copre questo permesso; `id` è la sua scheda in `elicitations`, assente se non ce n'è una. */
+  covered_by?: { server: string; id?: string | null } | null }
 /** Contratto 1.55: una domanda risolta al terminale, nello stato per 5 minuti. */
 /** Contratto 1.66: question | turn_failed | quota_limit | task_red. */
 /** Contratto 1.80: `closes` = come si chiude da sola (answer | prompt | check); `expires_at` per needs_you (epoch s). */
@@ -648,11 +650,12 @@ export type Cmd = {
 }
 /**
  * Contratto 1.83: una domanda di un server MCP a metà di uno strumento (elicitation). `mode` form = un modulo di `fields`;
- * url = un link da aprire, a cui la web app non risponde. Dopo `expires_at` torna al terminale.
+ * url = un link da aprire, a cui la web app non risponde. Dopo `expires_at` resta nel terminale: contratto 1.200, `where` «terminal»
+ * ed `expires_at` a 24 ore, che non è un conto alla rovescia.
  */
 export type Elicitation = {
   id: string; session: string; server: string; message: string; mode: 'form' | 'url' | string
-  asked_at: number; expires_at: number; url?: string; fields?: ElicitField[]
+  asked_at: number; expires_at: number; where?: 'terminal' | string; url?: string; fields?: ElicitField[]
 }
 export type ElicitField = {
   key: string; title: string; required: boolean; kind: 'choice' | 'boolean' | 'text' | 'number' | 'integer' | string

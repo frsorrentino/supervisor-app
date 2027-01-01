@@ -1,4 +1,5 @@
-import type { ElicitField, Elicitation, State } from './contract'
+import type { ElicitField, Elicitation, Question, State } from './contract'
+import { t } from './t'
 
 // Contratto 1.83 (lavoro mcp-elicitation-lavoro-24-10, approvato da Franz): le domande dei server MCP, come Elicit.kt.
 // I valori del modulo stanno come testo (choice = il value, boolean = "true"/"false", numeri come digitati) e diventano
@@ -8,8 +9,24 @@ export type Problem =
   | { kind: 'range'; min?: number; max?: number } | { kind: 'not_option' }
 export type Values = Record<string, string | null | undefined>
 
-/** Le domande ancora aperte: dopo `expires_at` la domanda è tornata al terminale e la scheda va via. */
-export const openElicitations = (st: Pick<State, 'elicitations'> | null | undefined, now: number) => (st?.elicitations ?? []).filter(e => e.expires_at > now)
+/** Contratto 1.200: nessuno ha risposto in tempo e la domanda è rimasta aperta nel terminale; `expires_at` non è più un conto. */
+export const inTerminal = (e: Pick<Elicitation, 'where'>): boolean => e.where === 'terminal'
+
+/** Le domande ancora aperte: fino a `expires_at`, o finché il relay le manda se sono rimaste nel terminale. */
+export const openElicitations = (st: Pick<State, 'elicitations'> | null | undefined, now: number) => (st?.elicitations ?? []).filter(e => inTerminal(e) || e.expires_at > now)
+
+/** Contratto 1.200: la domanda che copre questo permesso, se la sua scheda c'è. */
+export const coverer = (q: Pick<Question, 'covered_by'>, open: Elicitation[]): Elicitation | null =>
+  (q.covered_by?.id && open.find(e => e.id === q.covered_by!.id)) || null
+
+/** Un rifiuto dell'op `elicit` in parole (i due del contratto 1.200), senza l'id della domanda; null = il PC non ha risposto. */
+export function refusal(id: string, text: string | null): string {
+  if (text == null) return t.elicitNoAnswer
+  const s = text.startsWith(`${id}: `) ? text.slice(id.length + 2) : text
+  if (s.startsWith('another question covers it in the terminal')) return t.elicitCovered
+  const why = /^the terminal did not take the answer \((.*)\), the question is still open$/s.exec(s)?.[1]
+  return why ? t.elicitNotTaken(why) : s
+}
 
 /** Il valore di partenza: il `default` del server, se c'è; mai inventato. */
 export const initial = (f: ElicitField): string | null => (f.default == null ? null : String(f.default))

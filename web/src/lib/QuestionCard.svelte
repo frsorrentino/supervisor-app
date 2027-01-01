@@ -9,6 +9,9 @@
   import Options from './Options.svelte'
   import StateGlyph from './StateGlyph.svelte'
   import ContoRovescia from './ContoRovescia.svelte'
+  import ElicitationCard from './ElicitationCard.svelte'
+  import { coverer } from './elicit'
+  import { elicits } from './elicits.svelte'
   // La domanda in fondo alla chat (QuestionCard dell'app) nella forma delle schede di «Ti aspettano» (Franz 30/10 21:19): fondo
   // neutro, il colore solo nel glifo di stato, rosso col rischio alto; il testo con ▶, le opzioni con la consigliata a bordo
   // chiaro e numero pieno, sotto «Parliamone» e, per i permessi, «Consenti tutto».
@@ -19,6 +22,9 @@
   // Contratto 1.101: cosa si approva; un testo lungo si piega con il tasto per aprirlo, mai tagliato senza poterlo aprire.
   const card = $derived(permissionCard(q))
   let open = $state(false)
+  // Contratto 1.200: nel terminale una domanda MCP copre il permesso. Il tasto la apre qui dentro; senza la sua scheda resta la frase.
+  const cover = $derived(coverer(q, elicits.open))
+  let coverOpen = $state(false)
 </script>
 
 <div class="qcard v3">
@@ -43,6 +49,8 @@
   {#if q.expires_at}<ContoRovescia at={q.expires_at} />{/if}
   <!-- Contratto 1.181: un dialogo che il relay non riconosce non ha opzioni, e nessun tasto di risposta. -->
   {#if !q.unreadable}<Options {q} {onAnswer} />{/if}
+  {#if cover && coverOpen}<ElicitationCard e={cover} now={elicits.now} onAnswer={elicits.answer} dentro />
+  {:else if cover}<div class="more"><button class="outl" data-testid="apri-domanda" onclick={() => (coverOpen = true)}>{t.elicitOpenCover(cover.server)}</button></div>{/if}
   <!-- Contratto 1.161 (issue #4): «Parliamone» e «Consenti sempre» solo se il dialogo li ha davvero. -->
   {#if chat(q) || allowAllVisible(q)}<div class="more">
     {#if chat(q)}<button class="outl" onclick={onChat}>{t.chatAboutThis}</button>{/if}

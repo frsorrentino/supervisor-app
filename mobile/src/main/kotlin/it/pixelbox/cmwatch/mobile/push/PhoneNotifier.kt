@@ -218,13 +218,22 @@ class PhoneNotifier(private val ctx: Context) {
     }
 
     /**
-     * Contratto 1.83: un server MCP chiede qualcosa a metà di uno strumento (titolo il server, testo la domanda). Avviso forte:
-     * dopo 120 s la domanda torna al terminale, e la notifica sparisce con lei.
+     * Contratto 1.83: un server MCP chiede qualcosa a metà di uno strumento (titolo il server, testo la domanda). Avviso forte.
+     * Contratto 1.200: la domanda può restare aperta nel terminale per ore, e l'avviso resta con lei: lo toglie
+     * l'`attention_closed` della domanda, o [closeElicits] con un relay che non lo manda.
      */
     fun elicitation(e: it.pixelbox.cmwatch.contract.Event, mode: PhoneAlert.Mode) {
-        post(("elicit-" + (e.ref ?: e.key)).hashCode(), NotificationCompat.Builder(ctx, if (e.quiet) CH_QUIET else strong(mode)).setSmallIcon(icon(e.kind))
+        post(it.pixelbox.cmwatch.rules.Elicit.alertTag(e.ref ?: e.key).hashCode(), NotificationCompat.Builder(ctx, if (e.quiet) CH_QUIET else strong(mode)).setSmallIcon(icon(e.kind))
             .setContentTitle(ctx.getString(R.string.notif_elicit, e.shareTitle)).setContentText(e.shareBody).setStyle(NotificationCompat.BigTextStyle().bigText(e.shareBody))
-            .setTimeoutAfter(ELICIT_TIMEOUT_MS).setContentIntent(openSession(null)).setAutoCancel(true))
+            .setTimeoutAfter(ELICIT_TIMEOUT_MS).setContentIntent(openSession(null)).setAutoCancel(true)
+            .addExtras(android.os.Bundle().apply { putString(EXTRA_ELICIT, e.ref); putLong(EXTRA_ELICIT_AT, e.ts) }))
+    }
+
+    /** Via gli avvisi delle domande MCP che non sono più nello stato. Si leggono da quelli a schermo: valgono anche dopo un riavvio dell'app. */
+    fun closeElicits(state: it.pixelbox.cmwatch.contract.State) {
+        val shown = ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications
+            .mapNotNull { n -> n.notification.extras.getString(EXTRA_ELICIT)?.let { it to n.notification.extras.getLong(EXTRA_ELICIT_AT) } }.toMap()
+        if (shown.isNotEmpty()) it.pixelbox.cmwatch.rules.Elicit.alertsToClose(shown, state).forEach { id -> nm.cancel(it.pixelbox.cmwatch.rules.Elicit.alertTag(id).hashCode()) }
     }
 
     /**
@@ -252,12 +261,7 @@ class PhoneNotifier(private val ctx: Context) {
     /** Contratto 1.68: la voce è uscita da `state.attention`, la sua notifica e il suo promemoria si chiudono. */
     fun closeAttention(a: it.pixelbox.cmwatch.contract.Attention) {
         val ref = a.ref ?: return
-        nm.cancel(("reminder-$ref").hashCode())
-        when (a.kind) {
-            "needs_you", "turn_blocking" -> nm.cancel(("stop-$ref").hashCode())
-            "turn_failed" -> closeTurnFailed(ref)
-            "quota_limit" -> closeQuotaLimit(ref)
-        }
+        it.pixelbox.cmwatch.rules.StrongAlert.tags(a.kind, ref).forEach { nm.cancel(it.hashCode()) }
     }
 
     /** Contratto 1.160 (app-per-te-ordine-23-11): `attention_closed`, la voce ha avuto risposta altrove: via la sua notifica, per ref e wid. */
@@ -312,8 +316,10 @@ class PhoneNotifier(private val ctx: Context) {
         /** Il tag della notifica fissa: l'identificatore stabile della proposta 16. */
         const val PINNED_TAG = "kpi-16"
         const val PINNED_ID = 16
-        /** Contratto 1.83: la domanda di un server MCP aspetta il telefono 120 s, poi torna al terminale. */
-        const val ELICIT_TIMEOUT_MS = 125_000L
+        /** Solo un tetto, se non arriva più nessuno stato: le 24 ore che il relay dà a una domanda rimasta nel terminale (1.200). */
+        const val ELICIT_TIMEOUT_MS = 86_400_000L
+        private const val EXTRA_ELICIT = "cm.elicit"
+        private const val EXTRA_ELICIT_AT = "cm.elicit_at"
 
         /** Il codice del tocco: la domanda (apre la coda) e l'esito della stessa sessione hanno PendingIntent distinti. */
         fun openCode(session: String, queue: Boolean): Int = session.hashCode() * 2 + if (queue) 1 else 0

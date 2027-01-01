@@ -355,7 +355,7 @@ class MainActivity : ComponentActivity() {
             // app-download-fuori-scheda-04-11: i link a file (APK, video, archivi) vanno al gestore dei download, non al browser.
             val baseUri = androidx.compose.ui.platform.LocalUriHandler.current
             val uriHandler = remember { DownloadLinks(this@MainActivity, baseUri) }
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides uriHandler, it.pixelbox.cmwatch.mobile.ui.LocalFavicons provides favicons, it.pixelbox.cmwatch.mobile.ui.LocalFilmati provides app.filmati) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides uriHandler, it.pixelbox.cmwatch.mobile.ui.LocalFavicons provides favicons, it.pixelbox.cmwatch.mobile.ui.LocalFilmati provides app.filmati, it.pixelbox.cmwatch.mobile.ui.LocalElicits provides app.elicits) {
             CmPhoneTheme {
                 val settings by app.prefs.flow.collectAsStateWithLifecycle(initialValue = null)
                 val ui by app.pairing.ui.collectAsStateWithLifecycle()
@@ -2495,14 +2495,6 @@ class MainActivity : ComponentActivity() {
             it.pixelbox.cmwatch.mobile.ui.PageBackHandler { decisionsOpen = false }
             return
         }
-        // Contratto 1.83: la risposta a un server MCP. La scheda sparisce subito e torna solo se il relay rifiuta, col motivo.
-        val elicitSent = remember { mutableStateListOf<String>() }
-        val answerElicit: (it.pixelbox.cmwatch.contract.Elicitation, String, Map<String, String?>) -> Unit = { e, action, values -> elicitSent.add(e.id); scope.launch {
-            val id = runCatching { app.repo.elicit(e, action, values) }.getOrNull()
-            val r = id?.let { kotlinx.coroutines.withTimeoutOrNull(60_000) { app.repo.resultsById.first { m -> m.containsKey(it) }[it] } }
-            if (r?.ok == true) android.widget.Toast.makeText(this@MainActivity, getString(R.string.elicit_answered), android.widget.Toast.LENGTH_SHORT).show()
-            else { elicitSent.remove(e.id); android.widget.Toast.makeText(this@MainActivity, r?.text ?: getString(R.string.elicit_refused), android.widget.Toast.LENGTH_LONG).show() }
-        } }
         // Contratto 1.84 (scheda A): la voce sparisce subito e torna solo se il relay rifiuta.
         val sugDone = remember { mutableStateListOf<String>() }
         // «Parliamone» (Franz 25/10 07:36; contratto 1.88): l'op suggestion con discuss, così il registro la vede; la voce resta
@@ -3157,7 +3149,7 @@ class MainActivity : ComponentActivity() {
                     closeSave = state?.ops?.contains("close") == true,
                     closing = leaving?.takeIf { l -> l.refused == null && failedClose == null }?.name,
                     closeRefused = leaving?.let { l -> l.refused?.let { why -> l.name to why } } ?: failedClose, closeArmable = leaving?.armable == true, onCloseSeen = { leaving = null }, onCloseArm = armClose,
-                    elicitations = it.pixelbox.cmwatch.rules.Elicit.open(state, now).filter { e -> e.id !in elicitSent }, onElicit = answerElicit,
+                    elicitations = app.elicits.visible(state, now), onElicit = app.elicits::answer,
                     suggestions = state?.let { st -> it.pixelbox.cmwatch.rules.Suggestions.visible(st, sugDone.toSet(), now) }, onSuggestion = answerSuggestion,
                     monitors = monitorsNow, conti = contiPage.takeIf { contiOn }, onMonitor = { id -> monitorOpen = id }, onNewMonitor = { talkDraft = getString(R.string.monitors_new_draft) },
                     closePreview = if (state?.ops?.contains("close_preview") == true && state.ops?.contains("close") == true) ({ names ->

@@ -167,7 +167,8 @@
   import ColumnTab from './lib/ColumnTab.svelte'
   import { alert as elsewhereOf, away as awayOf, key as alertKey, keys as alertKeys, type Alert } from './lib/elsewhere'
   import { settled, withoutApproved } from './lib/approvals'
-  import { content as elicitContent, openElicitations, type Values } from './lib/elicit'
+  import { content as elicitContent, inTerminal, openElicitations, type Values } from './lib/elicit'
+  import { answerElicit, elicits, visibleElicits } from './lib/elicits.svelte'
   import type { Elicitation, Suggestion } from './lib/contract'
   import { build as devicesOf, linked as linkedDevices } from './lib/devices'
   import { freshness } from './lib/durations'
@@ -462,14 +463,15 @@
     if (r?.ok) say(`✓ ${t.approvalClosed}`)
     else okPending = new Set([...okPending].filter(x => x !== task))
   }
-  // Contratto 1.83: la risposta a un server MCP. La scheda sparisce subito e torna solo se il relay rifiuta (il motivo in basso).
-  let elicitSent = $state(new Set<string>())
+  // Contratto 1.83: la risposta a un server MCP. La scheda sparisce subito e torna solo se il relay rifiuta (il motivo in basso); rimasta
+  // nel terminale (1.200) resta mentre il relay scrive, e il motivo di un rifiuto lo dice lei (elicits.svelte.ts).
   async function elicit(e: Elicitation, action: 'accept' | 'decline', values: Values) {
-    elicitSent = new Set([...elicitSent, e.id])
-    const r = await run(newCmd('elicit', e.session, e.id, undefined, undefined, { action, ...(action === 'accept' ? { content: elicitContent(e, values) } : {}) }))
-    if (r?.ok) say(`✓ ${t.elicitAnswered}`)
-    else elicitSent = new Set([...elicitSent].filter(x => x !== e.id))
+    const c = newCmd('elicit', e.session, e.id, undefined, undefined, { action, ...(action === 'accept' ? { content: elicitContent(e, values) } : {}) })
+    if (await answerElicit(e, () => run(c, false, () => inTerminal(e)))) say(`✓ ${t.elicitAnswered}`)
   }
+  elicits.answer = (e, action, values) => void elicit(e, action, values)
+  const elicitsNow = $derived(visibleElicits(openElicitations(st, now)))
+  $effect(() => { elicits.open = elicitsNow; elicits.now = now })
   // Contratto 1.84 (scheda A): la risposta a un suggerimento della master; la voce sparisce subito e torna solo se il relay rifiuta.
   let sugDone = $state(new Set<string>())
   async function suggest(x: Suggestion, action: 'accept' | 'later' | 'never' | 'discuss' | 'choose', choice?: string) {
@@ -2406,7 +2408,7 @@
   onAll={() => { watchSession = null; watchOpenId = null; openPage('guardare') }} onOpen={(r) => { watchSession = null; watchOpenId = r.id; openPage('guardare') }} />{/snippet}
 <!-- app-entrata-home-27-11: la home dell'app entra a blocchi alla prima apertura della pagina, col primo stato; le colonne no. -->
 {#snippet homeView(part: 'sessions' | 'you' | 'work' | 'out' | 'tools' | 'top' | null)}<Home st={stShown} {part} entrata={part ? null : ready ? 'via' : 'attesa'} {urgentOpen} onUrgentShut={() => boxToggle(URGENT_BOX, 'perte', urgentKeys)} {perTeRows} {perTeOpen} onPerTeToggle={perTeToggle} {perTeFocus} perTeBySession={Object.fromEntries(perTeG.filter(g => g.session).map(g => [g.session, g.voci.length]))} {perTeWait} perTeReplies={perTeSplit.replies} onWait={openWait} onAgents={(n) => openIn(n, 'dettagli')} perTeTasks={perTeTasks} works={worksOn ? { run, open: openWorks } : null} perTeFirst={perTeG[0]?.voci[0]?.title ?? null} {monitors} conti={st.ops?.includes('conti') ? contiPage : null} monitorsSum={stShown.monitors ?? null} onMonitor={openMonitor} onNewMonitor={() => talk(t.monitorsNewDraft)} onMine={mineGo} onRestart={handoff} onHomeOrder={!part && st.ops?.includes('home_order') ? (a) => saveHomeOrder(a, false) : null} afterSessions={part === 'work' ? deskTasks : undefined} selected={[]} onPick={card} onAnswer={answer} onStep={(n, x) => { pick(n); sendTo(n, x) }} usage={quotaPanels} usageBlock={usageV3}
-        night={nightBoxShown ? nightModel : undefined} {nightTitle} {justClosed} closing={leaving && !leaving.refused && !failedClose ? leaving.name : null} closeRefused={leaving?.refused ? { name: leaving.name, why: leaving.refused, armable: !!leaving.armable } : failedClose} onCloseArm={arm} onCloseSeen={() => (leaving = null)} elicitations={openElicitations(st, now).filter(e => !elicitSent.has(e.id))} onElicit={elicit} newBody={sectionBody} suggestionNames={suggestionNamesOf(sug.all, k => t.sugKind[k] ?? t.sugKindOther)} suggestionsAt={sug.shown[0]?.at} band={sug.shown.length ? bandCard : null} suggestionsN={sug.shown.length} suggestionsTotal={sug.total} onClosePreview={st.ops?.includes('close_preview') && st.ops?.includes('close') ? closePreview : null} onCloseMany={closeMany} onSystem={tr && !demo ? sysAct : null} {kpiPage} {kpiData} {fdRuns} onSubagents={(n) => run(newCmd('subagents', n, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))} onBox={(b) => openPage(`box-${b}`)} onQuota={() => openPage('overview')} pluginsLoad={tr && st.ops?.includes('plugins') ? pluginsLoad : null} pluginsRun={tr && st.ops?.includes('plugin_update') ? pluginsRun : null} onNight={() => openPage('night')}
+        night={nightBoxShown ? nightModel : undefined} {nightTitle} {justClosed} closing={leaving && !leaving.refused && !failedClose ? leaving.name : null} closeRefused={leaving?.refused ? { name: leaving.name, why: leaving.refused, armable: !!leaving.armable } : failedClose} onCloseArm={arm} onCloseSeen={() => (leaving = null)} elicitations={elicitsNow} onElicit={elicit} newBody={sectionBody} suggestionNames={suggestionNamesOf(sug.all, k => t.sugKind[k] ?? t.sugKindOther)} suggestionsAt={sug.shown[0]?.at} band={sug.shown.length ? bandCard : null} suggestionsN={sug.shown.length} suggestionsTotal={sug.total} onClosePreview={st.ops?.includes('close_preview') && st.ops?.includes('close') ? closePreview : null} onCloseMany={closeMany} onSystem={tr && !demo ? sysAct : null} {kpiPage} {kpiData} {fdRuns} onSubagents={(n) => run(newCmd('subagents', n, null)).then(r => (r?.ok ? parseSubagents(r.text) : null))} onBox={(b) => openPage(`box-${b}`)} onQuota={() => openPage('overview')} pluginsLoad={tr && st.ops?.includes('plugins') ? pluginsLoad : null} pluginsRun={tr && st.ops?.includes('plugin_update') ? pluginsRun : null} onNight={() => openPage('night')}
         onApprove={approve} {todo} {sessionTodo} onApprovalClose={closeApproval} onDone={attentionDone} onOk={(n, x) => sendTo(n, x)} onClose={(n, save) => (save ? cmd(n)('close', 'save') : cmd(n)('slash', 'exit'))} closeSave={!!st.ops?.includes('close')} onSessionCmd={(n, op, arg) => cmd(n)(op, arg)} agenda={agenda.page} {donePages} onLavori={() => openPage('lavori')} onEdit={editAgenda} onStart={(a) => sendTo(a.to, a.send)} onDoneForPerson={doneForPerson}
         {usageFocus} onUsageFocused={() => (usageFocus = 0)} onSpeak={(x) => toggle(x)}
         {events} sent={scheduled} {read} {now} onService={service} lastNight={nightModel} onReopen={st.ops?.includes('reopen') ? (n) => cmd(n)('reopen') : null} onJump={(n, entry) => { openPage(null); pick(n); void jumpTo(n, entry) }} />{/snippet}

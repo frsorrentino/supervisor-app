@@ -1752,6 +1752,7 @@ internal fun QuestionCard(
             q.expiresAt?.let { Countdown(it) }
             // Contratto 1.181: un dialogo che il relay non riconosce non ha opzioni, e nessun tasto di risposta.
             if (!q.unreadable) QuestionOptions(q, firstFilled = false, holdHint, onHold, actions.answer, tonal = V3.S3, v3 = true)
+            CoveringQuestion(q)
             val allowAll = QuestionRules.allowAllVisible(q)
             // Contratto 1.161 (issue #4): «Parliamone» solo se il dialogo l'ha davvero.
             val chatOk = it.pixelbox.cmwatch.rules.VociAssenti.chat(q)
@@ -1776,6 +1777,24 @@ internal fun QuestionCard(
                 )
             }
         }
+    }
+}
+
+/**
+ * Contratto 1.200: nel terminale una domanda MCP copre il permesso. Il tasto la apre qui dentro, dove si risponde; senza la sua scheda
+ * resta la frase, e nessun tasto che non fa niente.
+ */
+@Composable
+private fun CoveringQuestion(q: it.pixelbox.cmwatch.contract.Question) {
+    val answers = LocalElicits.current ?: return
+    if (q.coveredBy?.id == null) return
+    var now by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
+    val e = answers.coverer(q, now) ?: return
+    LaunchedEffect(e.id) { while (true) { now = System.currentTimeMillis() / 1000; kotlinx.coroutines.delay(1000) } }
+    var open by rememberSaveable(e.id) { mutableStateOf(false) }
+    if (open) ElicitationCard(e, now, answers::answer, inside = true)
+    else OutlinedButton(onClick = { open = true }, border = BorderStroke(1.dp, V3.Tx3.copy(alpha = .5f)), modifier = Modifier.fillMaxWidth().testTag("apri-domanda")) {
+        Text(stringResource(R.string.elicit_open_cover, e.server), color = V3.Tx, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

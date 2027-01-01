@@ -26,8 +26,9 @@ export function optionNote(o: Option, recommendedWord: string): string | null {
 /** Il tasto pieno: l'opzione consigliata, altrimenti la prima. */
 export const primaryIndex = (options: Option[]) => Math.max(0, options.findIndex(o => o.recommended))
 
-/** Contratto 1.101: cosa si approva, se è un permesso e il relay lo sa. */
-export const approves = (q: Question): string | null => (q.kind === 'permission' && q.what?.trim()) || null
+const whatOf = (q: Question): string | null => (q.kind === 'permission' && q.what?.trim()) || null
+/** Contratto 1.101: cosa si approva, se è un permesso e il relay lo sa. Coperto da una domanda MCP (1.200) non si può dare: vale la frase. */
+export const approves = (q: Question): string | null => (q.covered_by ? null : whatOf(q))
 /** Il testo per una notifica o la schermata di blocco: cosa si approva, altrimenti il testo senza segreti (1.56). */
 export const shareable = (q: Question): string => approves(q) ?? q.preview ?? q.text
 
@@ -41,7 +42,7 @@ const words = (s: string) => [...s].filter(c => /[\p{L}\p{N}]/u.test(c)).join(''
  */
 export function permissionCard(q: Question): { main: string; question: string | null; more: string | null; folds: boolean } | null {
   if (q.kind !== 'permission') return null
-  const what = approves(q)
+  const what = whatOf(q)
   const main = what ?? q.text
   const body = q.body?.trim()
   const more = body && what && words(body) !== words(main) ? body : null

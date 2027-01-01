@@ -1747,6 +1747,12 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="elicit_range_max">Al massimo %1$s</string>
     <string name="elicit_answered">Risposta mandata</string>
     <string name="elicit_refused">Risposta non accettata</string>
+    <string name="elicit_terminal">%1$s · aperta nel terminale da %2$s</string>
+    <string name="elicit_writing">Scrivo la risposta nel terminale: ci vogliono fino a 20 secondi</string>
+    <string name="elicit_not_taken">Il terminale non ha preso la risposta: %1$s. La domanda è ancora aperta</string>
+    <string name="elicit_covered">Nel terminale c\'è un\'altra domanda sopra questa: rispondi prima a quella</string>
+    <string name="elicit_no_answer">Il PC non ha risposto: la domanda può essere ancora aperta</string>
+    <string name="elicit_open_cover">Apri la domanda di %1$s</string>
     <string name="notif_elicit">%1$s chiede</string>
     <string name="notif_root">Comando di root da %1$s</string>
     <!-- I box della home aperti (app-box-cliccabili-29-10). -->

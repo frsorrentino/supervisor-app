@@ -82,6 +82,23 @@ class PhoneApp : Application() {
             read = { id -> repo.filmWords(id) },
         )
     }
+    /**
+     * Contratti 1.83 e 1.200: le risposte alle domande MCP; nell'app perché ruotare il telefono non perda un invio. Il relay ci mette fino
+     * a 20 s se scrive nel terminale: si aspetta un minuto. Il rifiuto di una domanda nel terminale lo dice la scheda, che è rimasta.
+     */
+    val elicits by lazy {
+        it.pixelbox.cmwatch.mobile.ui.ElicitAnswers(
+            scope, repo.snapshot.map { it.state },
+            send = { e, action, values ->
+                val id = repo.elicit(e, action, values)
+                kotlinx.coroutines.withTimeoutOrNull(60_000) { repo.resultsById.first { m -> m.containsKey(id) }[id] }
+            },
+            told = { e, r ->
+                val text = if (r?.ok == true) getString(R.string.elicit_answered) else if (it.pixelbox.cmwatch.rules.Elicit.inTerminal(e)) null else r?.text ?: getString(R.string.elicit_refused)
+                if (text != null) mainExecutor.execute { android.widget.Toast.makeText(this, text, if (r?.ok == true) android.widget.Toast.LENGTH_SHORT else android.widget.Toast.LENGTH_LONG).show() }
+            },
+        )
+    }
     fun filmMime(uri: android.net.Uri): String = contentResolver.getType(uri)?.takeIf { it.startsWith("video/") } ?: "video/mp4"
     fun fileName(uri: android.net.Uri): String = runCatching {
         contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -207,6 +224,8 @@ class PhoneApp : Application() {
                 val prev = lastState; lastState = cur
                 // I passaggi dei messaggi della chat (in coda, in lavorazione, elaborato) si vedono a ogni stato.
                 chatLog.advance(cur)
+                // Anche al primo stato dopo un riavvio, quando non c'è un «prima» da confrontare.
+                runCatching { notifier.closeElicits(cur) }
                 if (prev != null) react(prev, cur)
             }
         }

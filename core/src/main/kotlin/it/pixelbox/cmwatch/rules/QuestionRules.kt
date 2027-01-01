@@ -62,9 +62,9 @@ object QuestionRules {
 
     fun permissionCard(q: Question): PermissionCard? {
         if (q.kind != QuestionKind.PERMISSION) return null
-        val main = q.approves ?: q.text
-        val more = q.body?.trim()?.takeIf { it.isNotEmpty() && q.approves != null && words(it) != words(main) }
-        return PermissionCard(main, q.text.takeIf { q.approves != null && words(it) != words(main) && words(it).isNotEmpty() }, more, main.length > FOLD_CHARS || more != null)
+        val main = q.whatAsked ?: q.text
+        val more = q.body?.trim()?.takeIf { it.isNotEmpty() && q.whatAsked != null && words(it) != words(main) }
+        return PermissionCard(main, q.text.takeIf { q.whatAsked != null && words(it) != words(main) && words(it).isNotEmpty() }, more, main.length > FOLD_CHARS || more != null)
     }
 
     private fun words(s: String) = s.filter { it.isLetterOrDigit() }

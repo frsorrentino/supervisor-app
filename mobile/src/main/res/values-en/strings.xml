@@ -1652,6 +1652,12 @@ It starts at your last message to the master.</string>
     <string name="elicit_range_max">At most %1$s</string>
     <string name="elicit_answered">Answer sent</string>
     <string name="elicit_refused">Answer not accepted</string>
+    <string name="elicit_terminal">%1$s · open in the terminal for %2$s</string>
+    <string name="elicit_writing">Writing the answer in the terminal: it takes up to 20 seconds</string>
+    <string name="elicit_not_taken">The terminal did not take the answer: %1$s. The question is still open</string>
+    <string name="elicit_covered">Another question covers this one in the terminal: answer that one first</string>
+    <string name="elicit_no_answer">The PC did not answer: the question may still be open</string>
+    <string name="elicit_open_cover">Open the question of %1$s</string>
     <string name="notif_elicit">%1$s asks</string>
     <string name="notif_root">Root command from %1$s</string>
     <!-- The five-hour pace (proposals 1A and 1B, 25/10). -->

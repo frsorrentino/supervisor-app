@@ -74,6 +74,10 @@ const it = {
   elicitLength: (a?: number, b?: number) => a != null && b != null ? `Da ${a} a ${b} caratteri` : a != null ? `Almeno ${a} caratteri` : `Al massimo ${b} caratteri`,
   elicitRange: (a?: number, b?: number) => a != null && b != null ? `Fra ${a} e ${b}` : a != null ? `Almeno ${a}` : `Al massimo ${b}`,
   elicitAnswered: 'Risposta mandata',
+  // Contratto 1.200: una domanda rimasta nel terminale e il permesso che ci sta sotto.
+  elicitTerminal: (s: string, age: string) => `${s} · aperta nel terminale da ${age}`, elicitWriting: 'Scrivo la risposta nel terminale: ci vogliono fino a 20 secondi',
+  elicitNotTaken: (why: string) => `Il terminale non ha preso la risposta: ${why}. La domanda è ancora aperta`, elicitCovered: "Nel terminale c'è un'altra domanda sopra questa: rispondi prima a quella",
+  elicitNoAnswer: 'Il PC non ha risposto: la domanda può essere ancora aperta', elicitOpenCover: (server: string) => `Apri la domanda di ${server}`,
   approvalsGroup: (n: number) => `Da approvare · ${n}`, approvalProd: 'Produzione', approvalWhat: 'Esce', approvalWhere: 'Dove',
   approvalAsked: 'Chiesto', approve: 'Approva', approveProdTitle: "Approvi l'uscita in produzione?", approveTitle: (x: string) => `Approvi «${x}»?`, chooseTitle: (o: string, x: string) => `Scegli «${o}» per «${x}»?`, chooseShort: (o: string) => `Scegli «${o}»?`, approveShort: 'Approvi?', approveWhere: (w: string) => `Dove: ${w}`,
   approveText: (title: string, what: string, where: string) => `${title}: ${what}, verso ${where}.`, approveNote: 'Nota per la sessione (facoltativa)',
@@ -757,6 +761,10 @@ const en: typeof it = {
   elicitLength: (a?: number, b?: number) => a != null && b != null ? `${a} to ${b} characters` : a != null ? `At least ${a} characters` : `At most ${b} characters`,
   elicitRange: (a?: number, b?: number) => a != null && b != null ? `Between ${a} and ${b}` : a != null ? `At least ${a}` : `At most ${b}`,
   elicitAnswered: 'Answer sent',
+  // Contract 1.200: a question left in the terminal and the permission under it.
+  elicitTerminal: (s: string, age: string) => `${s} · open in the terminal for ${age}`, elicitWriting: 'Writing the answer in the terminal: it takes up to 20 seconds',
+  elicitNotTaken: (why: string) => `The terminal did not take the answer: ${why}. The question is still open`, elicitCovered: 'Another question covers this one in the terminal: answer that one first',
+  elicitNoAnswer: 'The PC did not answer: the question may still be open', elicitOpenCover: (server: string) => `Open the question of ${server}`,
   approvalsGroup: (n: number) => `To approve · ${n}`, approvalProd: 'Production', approvalWhat: 'Ships', approvalWhere: 'Where',
   approvalAsked: 'Asked', approve: 'Approve', approveProdTitle: 'Approve the release to production?', approveTitle: (x: string) => `Approve «${x}»?`, chooseTitle: (o: string, x: string) => `Choose «${o}» for «${x}»?`, chooseShort: (o: string) => `Choose «${o}»?`, approveShort: 'Approve?', approveWhere: (w: string) => `Where: ${w}`,
   approveText: (title: string, what: string, where: string) => `${title}: ${what}, to ${where}.`, approveNote: 'Note for the session (optional)',

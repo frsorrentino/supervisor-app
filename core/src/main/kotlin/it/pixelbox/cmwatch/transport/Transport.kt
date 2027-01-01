@@ -75,7 +75,8 @@ interface Transport {
             // Anche `done` (1.77): col PC sotto carico il registro risponde in 14-23 s (dal vivo 23/10 14:00) e a 20 s la
             // home restava a «fatto oggi 0» fino al cambio di scheda.
             // Le parole di un filmato (1.194): fino a 20 s di lettura, più la fila.
-            CmdOp.SLASH, CmdOp.DONE, CmdOp.FILM_WORDS -> SLASH_RESULT_TIMEOUT_MS
+            // La risposta a una domanda MCP rimasta nel terminale (1.200): il relay la scrive campo per campo, fino a 20 s.
+            CmdOp.SLASH, CmdOp.DONE, CmdOp.FILM_WORDS, CmdOp.ELICIT -> SLASH_RESULT_TIMEOUT_MS
             CmdOp.FILE -> FILE_RESULT_TIMEOUT_MS
             // Un allegato grande: il relay ricompone i pezzi prima di rispondere (dal vivo 31/10 15:50: 19 s per 10 MB).
             CmdOp.REPORT -> FILE_RESULT_TIMEOUT_MS
