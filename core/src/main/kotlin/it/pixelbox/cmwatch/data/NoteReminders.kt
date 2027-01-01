@@ -5,6 +5,7 @@ import it.pixelbox.cmwatch.contract.NoteDate
 import it.pixelbox.cmwatch.rules.NoteAgenda
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 
@@ -18,6 +19,8 @@ class NoteReminders(private val file: File, private val now: () -> ZonedDateTime
     interface Bell {
         /** [of] è quando comincia l'impegno, non quando suona. */
         fun ring(note: NotesOutbox.Note, of: NoteAgenda.At)
+        /** È cambiato il giorno: se l'avviso è ancora lì si riscrive, senza suono e al suo posto; se è stato tolto non torna. */
+        fun rewrite(note: NotesOutbox.Note, of: NoteAgenda.At)
         /** L'avviso già mostrato non vale più: spuntato, spostato o cancellato. */
         fun hush(id: String)
         /** L'unica sveglia da tenere, la prossima; null = nessuna. */
@@ -25,8 +28,8 @@ class NoteReminders(private val file: File, private val now: () -> ZonedDateTime
     }
 
     @Serializable private data class Wait(val at: String, val of: String)
-    /** Per id: [waiting] chi si aspetta, [rung] l'ultima volta già suonata (resta anche se la si spunta), [up] gli avvisi ancora mostrati. */
-    @Serializable private data class Kept(val waiting: Map<String, Wait> = emptyMap(), val rung: Map<String, String> = emptyMap(), val up: Set<String> = emptySet())
+    /** Per id: [waiting] chi si aspetta, [rung] l'ultima volta già suonata (resta anche se la si spunta), [up] gli avvisi ancora mostrati, scritti com'era giusto il giorno [day]. */
+    @Serializable private data class Kept(val waiting: Map<String, Wait> = emptyMap(), val rung: Map<String, String> = emptyMap(), val up: Set<String> = emptySet(), val day: String? = null)
     private var kept = runCatching { ContractJson.json.decodeFromString(Kept.serializer(), file.readText()) }.getOrDefault(Kept())
 
     @Synchronized fun check(notes: List<NotesOutbox.Note>) {
@@ -42,9 +45,14 @@ class NoteReminders(private val file: File, private val now: () -> ZonedDateTime
         val waiting = notes.mapNotNull { n -> NoteAgenda.bell(n.date, t, NoteAgenda.read(rung[n.id]))?.let { n.id to Wait(it.at.toString(), it.of.text()) } }.toMap()
         over.forEach(bell::hush)
         due.entries.sortedBy { it.value.at }.forEach { (id, r) -> bell.ring(byId.getValue(id), r.of) }
-        val next = Kept(waiting, rung, kept.up - over.toSet() + due.keys)
+        val up = kept.up - over.toSet() + due.keys; val today = t.toLocalDate(); val wrote = kept.day?.let(LocalDate::parse) ?: today
+        val open = up.associateWith { NoteAgenda.read(rung.getValue(it))!! }
+        open.filter { (id, of) -> id !in due && NoteAgenda.away(of, wrote) != NoteAgenda.away(of, today) }.forEach { (id, of) -> bell.rewrite(byId.getValue(id), of) }
+        // A mezzanotte «Domani» diventa «Oggi»: ci si sveglia solo se c'è un avviso aperto che cambia.
+        val midnight = today.plusDays(1).takeIf { d -> open.values.any { NoteAgenda.away(it, today) != NoteAgenda.away(it, d) } }?.atStartOfDay()
+        val next = Kept(waiting, rung, up, today.toString())
         if (next != kept) { kept = next; save() }
-        bell.wake(waiting.values.minOfOrNull { it.at }?.let { LocalDateTime.parse(it).atZone(zoned.zone) })
+        bell.wake((waiting.values.map { LocalDateTime.parse(it.at) } + listOfNotNull(midnight)).minOrNull()?.atZone(zoned.zone))
     }
 
     private fun save() {

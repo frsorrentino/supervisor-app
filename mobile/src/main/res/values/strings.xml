@@ -2735,7 +2735,10 @@ Parte dal tuo ultimo messaggio alla master.</string>
     <string name="notes_tomorrow_at">Domani alle %1$s</string>
     <string name="notes_today_pay">Oggi, %1$s</string>
     <string name="notes_tomorrow_pay">Domani, %1$s</string>
-    <string name="notes_yesterday_pay">Ieri, %1$s</string>
+    <string name="notes_was_yesterday_at">Era ieri alle %1$s</string>
+    <string name="notes_was_day_at">Era %1$s alle %2$s</string>
+    <string name="notes_was_yesterday_pay">Era per ieri, %1$s</string>
+    <string name="notes_was_day_pay">Era per %1$s, %2$s</string>
     <string name="notes_day_at">%1$s alle %2$s</string>
     <string name="notes_link_none">Nessuna app apre questo collegamento</string>
     <string name="notes_shared">Salvata nelle note</string>

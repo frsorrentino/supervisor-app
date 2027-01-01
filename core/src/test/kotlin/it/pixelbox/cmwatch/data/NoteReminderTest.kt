@@ -27,7 +27,7 @@ class NoteReminderTest {
     @get:Rule val tmp = TemporaryFolder()
     private val rome = ZoneId.of("Europe/Rome")
     private var clock = ZonedDateTime.of(2027, 1, 7, 9, 0, 0, 0, rome)
-    private val rung = mutableListOf<String>(); private val hushed = mutableListOf<String>(); private var alarm: ZonedDateTime? = null
+    private val rung = mutableListOf<String>(); private val hushed = mutableListOf<String>(); private val rewritten = mutableListOf<String>(); private var alarm: ZonedDateTime? = null
     private var notes = listOf(note(NoteDate("2027-01-07T15:00")))
     private lateinit var phone: NoteReminders
     @Before fun on() { phone = turnedOn() }
@@ -35,6 +35,7 @@ class NoteReminderTest {
     private fun note(d: NoteDate, id: String = "7f3a9c21", text: String = "# Dentista") = Note(id, text, "", "", date = d)
     private fun turnedOn() = NoteReminders(File(tmp.root, "avvisi"), { clock }, object : NoteReminders.Bell {
         override fun ring(note: Note, of: NoteAgenda.At) { rung += "${note.id} ${of.text()}" }
+        override fun rewrite(note: Note, of: NoteAgenda.At) { rewritten += "${note.id} ${of.text()}" }
         override fun hush(id: String) { hushed += id }
         override fun wake(at: ZonedDateTime?) { alarm = at }
     })
@@ -63,15 +64,16 @@ class NoteReminderTest {
 
     @Test fun itRingsHalfAnHourBeforeAndOnlyOnce() {
         at(9); assertEquals("2027-01-07T14:30", local()); assertEquals(emptyList<String>(), rung)
-        at(14, 30); assertEquals(listOf("7f3a9c21 2027-01-07T15:00"), rung); assertEquals("all'ora non suona di nuovo", null, alarm)
+        at(14, 30); assertEquals(listOf("7f3a9c21 2027-01-07T15:00"), rung); assertEquals("all'ora non suona di nuovo: resta solo la mezzanotte, che cambia il testo", "2027-01-08T00:00", local())
         at(14, 30); at(14, 31); at(15); at(15, 1); at(16); at(9, day = 8)
-        assertEquals("una volta sola", 1, rung.size); assertEquals("niente altro in attesa", null, alarm)
+        assertEquals("una volta sola", 1, rung.size); assertEquals("2027-01-09T00:00", local())
+        at(0, day = 9); assertEquals("niente altro in attesa", null, alarm); assertEquals(1, rung.size)
     }
 
     @Test fun afterARestartTheAlarmIsSetAgainAndDoesNotRingTwice() {
         at(9); alarm = null
         phone = turnedOn(); at(10); assertEquals("2027-01-07T14:30", local())
-        at(14, 30); phone = turnedOn(); at(14, 35); assertEquals(null, alarm); at(15, 5)
+        at(14, 30); phone = turnedOn(); at(14, 35); assertEquals("2027-01-08T00:00", local()); at(15, 5)
         assertEquals(1, rung.size)
     }
 
@@ -112,17 +114,30 @@ class NoteReminderTest {
     /** L'avviso è delle 9 del giorno prima; a telefono spento arriva anche il giorno del pagamento. */
     @Test fun aPaymentMissedTheDayBeforeStillArrives() {
         notes = listOf(note(NoteDate("2027-01-09", amount = "54,30 €"))); at(9); assertEquals("2027-01-08T09:00", local())
-        phone = turnedOn(); at(11, day = 9); assertEquals(listOf("7f3a9c21 2027-01-09"), rung); assertEquals(null, alarm)
+        phone = turnedOn(); at(11, day = 9); assertEquals(listOf("7f3a9c21 2027-01-09"), rung); assertEquals("2027-01-10T00:00", local())
         notes = listOf(note(NoteDate("2027-01-09"))); at(12, day = 9)
         assertEquals("senza importo non è più un pagamento", listOf("7f3a9c21"), hushed)
+    }
+
+    /** «Domani, 54,30 €» lasciato lì direbbe ancora «Domani» il giorno della scadenza (app-note-avviso-giorno-01-01). */
+    @Test fun afterMidnightWhatIsStillOpenIsWrittenAgain() {
+        notes = listOf(note(NoteDate("2027-01-09", amount = "54,30 €")), note(NoteDate("2027-01-08T00:15"), "00000002"))
+        at(9); at(23, 45); assertEquals("c'è un avviso aperto: si sveglia a mezzanotte", "2027-01-08T00:00", local()); assertEquals(emptyList<String>(), rewritten)
+        at(0, day = 8); assertEquals(listOf("00000002 2027-01-08T00:15"), rewritten)
+        at(0, 1, day = 8); assertEquals("una volta al giorno", 1, rewritten.size); assertEquals("prima quello che suona", "2027-01-08T09:00", local())
+        at(9, day = 8); assertEquals(1, rewritten.size); rewritten.clear()
+        notes = notes.dropLast(1); at(10, day = 8); assertEquals(listOf("00000002"), hushed)
+        phone = turnedOn(); at(7, day = 9); assertEquals("acceso dopo mezzanotte", listOf("7f3a9c21 2027-01-09"), rewritten)
+        assertEquals("riscriverlo non è suonare di nuovo", 2, rung.size)
+        at(0, day = 10); at(0, day = 11); assertEquals(3, rewritten.size)
+        assertEquals("da due giorni dopo c'è la data, che non invecchia", null, alarm); at(0, day = 12); assertEquals(3, rewritten.size)
     }
 
     @Test fun deletedItDoesNotRing() { at(9); notes = emptyList(); at(15); assertEquals(emptyList<String>(), rung); assertEquals(null, alarm) }
 
     @Test fun whatRepeatsRingsEveryTimeExceptTheOnesDone() {
         notes = listOf(note(NoteDate("2027-01-04T15:00", repeat = "ogni giorno", done = listOf("2027-01-08"))))
-        at(9); at(14, 30); assertEquals("2027-01-09T14:30", local())
-        at(14, 30, day = 8); at(14, 30, day = 9)
+        at(9); at(14, 30); at(0, day = 8); at(0, day = 9); assertEquals("2027-01-09T14:30", local()); at(14, 30, day = 9)
         assertEquals(listOf("7f3a9c21 2027-01-07T15:00", "7f3a9c21 2027-01-09T15:00"), rung)
     }
 
@@ -142,12 +157,12 @@ class NoteReminderTest {
     @Test fun whenTheClockGoesBackItDoesNotRingAgain() {
         at(9); at(14, 30)
         clock = clock.plusMinutes(5).withZoneSameInstant(ZoneId.of("Europe/London")); phone.check(notes)
-        assertEquals(null, alarm)
+        assertEquals("2027-01-08T00:00", local())
         clock = clock.plusHours(1); phone.check(notes)
         assertEquals(1, rung.size)
         // Ciò che si ripete va alla volta dopo; spostato, suona.
-        notes = listOf(note(NoteDate("2027-01-07T15:00", repeat = "ogni giorno"))); phone.check(notes); assertEquals("2027-01-08T14:30", local())
-        notes = listOf(note(NoteDate("2027-01-07T15:30"))); phone.check(notes); assertEquals("2027-01-07T15:00", local())
+        notes = listOf(note(NoteDate("2027-01-07T15:00", repeat = "ogni giorno"))); phone.check(notes); assertEquals("2027-01-08T00:00", local()); at(0, day = 8); assertEquals("2027-01-08T14:30", local())
+        notes = listOf(note(NoteDate("2027-01-08T15:30"))); phone.check(notes); assertEquals("2027-01-08T15:00", local())
     }
 
     @Test fun aBrokenFileDoesNotStopTheWarnings() {

@@ -2665,7 +2665,10 @@ It starts at your last message to the master.</string>
     <string name="notes_tomorrow_at">Tomorrow at %1$s</string>
     <string name="notes_today_pay">Today, %1$s</string>
     <string name="notes_tomorrow_pay">Tomorrow, %1$s</string>
-    <string name="notes_yesterday_pay">Yesterday, %1$s</string>
+    <string name="notes_was_yesterday_at">It was yesterday at %1$s</string>
+    <string name="notes_was_day_at">It was on %1$s at %2$s</string>
+    <string name="notes_was_yesterday_pay">It was due yesterday, %1$s</string>
+    <string name="notes_was_day_pay">It was due on %1$s, %2$s</string>
     <string name="notes_day_at">%1$s at %2$s</string>
     <string name="notes_link_none">No app opens this link</string>
     <string name="notes_shared">Saved in your notes</string>

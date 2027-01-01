@@ -111,6 +111,9 @@ object NoteAgenda {
         return of.day in turns(d, on, of.day).takeWhile { it <= of.day }
     }
 
+    /** Quanto è lontano il giorno [of] per il testo di un avviso: 1 domani, 0 oggi, -1 ieri; più indietro -2, che si scrive con la data e non cambia più. */
+    fun away(of: At, today: LocalDate): Int = ChronoUnit.DAYS.between(today, of.day).coerceIn(-2, 1).toInt()
+
     /** L'ultimo momento buono per avvisare della volta [of]: l'ora dell'impegno, o le 9 del giorno del pagamento. */
     fun lastMoment(d: NoteDate, of: At): LocalDateTime? = moments(d, of).lastOrNull()
 
