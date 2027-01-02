@@ -19,5 +19,5 @@ export function ring(a: Ask): void {
     }
   } catch { /* senza audio restano avviso e vibrazione */ }
   if (document.hidden && 'Notification' in globalThis && Notification.permission === 'granted')
-    void navigator.serviceWorker?.getRegistration().then(r => r?.showNotification(t.pinFrom(a.session), { body: a.text, tag: `needs-${a.session}`, requireInteraction: true, icon: '/icon-192.png', badge: '/icon-192.png', data: { url: `/#${encodeURIComponent(a.session)}`, ref: a.session } }))
+    void navigator.serviceWorker?.getRegistration().then(r => r?.showNotification(t.pinFrom(a.session), { body: a.text, tag: `needs-${a.session}`, requireInteraction: true, icon: '/icon-192.png', badge: '/icon-192.png', data: { url: `/#${encodeURIComponent(a.session)}`, ref: a.session, at: a.at } }))
 }

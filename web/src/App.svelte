@@ -161,6 +161,7 @@
   import AvvisoRichiesta from './lib/AvvisoRichiesta.svelte'
   import { arrived, outOfSight, type Ask } from './lib/inVista'
   import { ring } from './lib/suona'
+  import { closeLeft } from './lib/notices'
   import QuotaPanel from './lib/QuotaPanel.svelte'
   import { dataAge } from './lib/utilizzo'
   import Inspector from './lib/Inspector.svelte'
@@ -236,7 +237,7 @@
   let marks: Record<string, Answered> = {}
   // app-richiesta-in-vista-22-12: le richieste nuove suonano una volta a pagina aperta; l'avviso resta finché la richiesta è aperta e la sua chat non è a schermo.
   let asks = $state<Ask[]>([]), lastSt: State | null = null
-  const seen = (s: State): State => { for (const a of arrived(lastSt, s)) { asks = [...asks.filter(x => x.session !== a.session), a]; ring(a) } lastSt = s; rawSt = s; marks = liveMarks(marks, s); return applyAnswered(s, marks) }
+  const seen = (s: State): State => { for (const a of arrived(lastSt, s)) { asks = [...asks.filter(x => x.session !== a.session), a]; ring(a) } closeLeft(lastSt, s); lastSt = s; rawSt = s; marks = liveMarks(marks, s); return applyAnswered(s, marks) }
   /** Una risposta a `name` parte: la voce che aspettava sparisce subito; l'esito del PC dice fino a quando. */
   function answering(name: string): (r: CmdResult | null) => void {
     const m = markAnswer(rawSt, name)

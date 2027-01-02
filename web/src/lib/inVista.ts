@@ -52,6 +52,10 @@ export function arrived(prev: State | null, cur: State): Ask[] {
   return cur.sessions.flatMap(s => alerting(s).filter(a => (a.always || !s.at_pc) && !before.some(b => same(a, b))).map(({ always: _, ...a }) => a))
 }
 
+/** Le sessioni che avvisavano nello stato di prima e adesso non aspettano più niente: il loro avviso se ne va. */
+export const settled = (prev: State, cur: State): string[] =>
+  prev.sessions.filter(s => alerting(s).length && !cur.sessions.some(x => x.name === s.name && alerting(x).length)).map(s => s.name)
+
 /** Dove guarda la persona: una pagina sopra, la chat aperta sul telefono, le colonne del largo con quelle ridotte a striscia. */
 export type View = { page: boolean; wide: boolean; open: string | null; cols: string[]; strips: Set<string> }
 

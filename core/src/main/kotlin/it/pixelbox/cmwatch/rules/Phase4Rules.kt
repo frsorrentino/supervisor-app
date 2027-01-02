@@ -36,7 +36,7 @@ object TimelineText {
     fun groups(events: List<Event>, zone: ZoneId, session: String? = null, locale: Locale = Locale.ITALIAN): List<Group> {
         val dayFmt = DateTimeFormatter.ofPattern("d MMM", locale)
         // Contratto 1.18: diario e resoconto della notte sono testi lunghi, per la scheda Diario del telefono.
-        return events.filter { it.kind != EventKind.RECAP && it.kind != EventKind.NIGHT_REPORT }
+        return events.filter { it.kind != EventKind.RECAP && it.kind != EventKind.NIGHT_REPORT && it.kind != EventKind.ATTENTION_CLOSED }
             .filter { session == null || it.session == session }
             .sortedByDescending { it.ts }
             .groupBy { Instant.ofEpochSecond(it.ts).atZone(zone).toLocalDate() }

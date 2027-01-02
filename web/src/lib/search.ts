@@ -36,7 +36,8 @@ export function find(query: string, sent: Sent[], events: Event[]): Hit[] {
     scan(m.text, m.session, m.sentAt, 'sent', m.id)
     scan(m.outcomeFull, m.session, m.doneAt ?? m.sentAt, 'outcome', m.id)
   }
-  events.forEach((e, i) => scan([e.title, e.body ?? ''].filter(x => x.trim()).join('\n'), e.session, e.ts, 'event', `${e.key}-${i}`))
+  // app-risolto-altrove-02-01: la chiusura di una voce toglie il suo avviso e basta, non è una riga da leggere.
+  events.forEach((e, i) => e.kind !== 'attention_closed' && scan([e.title, e.body ?? ''].filter(x => x.trim()).join('\n'), e.session, e.ts, 'event', `${e.key}-${i}`))
   return hits.sort((a, b) => b.at - a.at)
 }
 

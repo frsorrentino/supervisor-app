@@ -73,4 +73,11 @@ class ChatSearchTest {
         val h = ChatSearch.withConversations(emptyList(), page).single()
         assertEquals(2, h.start); assertEquals(3, h.end)
     }
+
+    /** app-risolto-altrove-02-01: la chiusura di una voce toglie il suo avviso e basta, non è una riga da leggere. */
+    @Test fun closedElsewhereIsNotARow() {
+        val closed = Event("e3", EventKind.ATTENTION_CLOSED, ts = 500, title = "Risolto altrove", ref = "w1")
+        assertTrue(ChatSearch.find("risolto", emptyList(), listOf(closed)).isEmpty())
+        assertTrue(TimelineText.groups(listOf(closed), java.time.ZoneId.of("Europe/Rome")).isEmpty())
+    }
 }

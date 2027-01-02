@@ -52,7 +52,8 @@ object ChatSearch {
             scan(m.text, m.session, m.sentAt, Kind.SENT, m.id)
             scan(m.outcomeFull, m.session, m.doneAt ?: m.sentAt, Kind.OUTCOME, m.id)
         }
-        events.forEachIndexed { i, e -> scan(listOf(e.title, e.body).filter { it.isNotBlank() }.joinToString("\n"), e.session, e.ts, Kind.EVENT, "${e.key}-$i") }
+        // app-risolto-altrove-02-01: la chiusura di una voce toglie il suo avviso e basta, non è una riga da leggere.
+        events.forEachIndexed { i, e -> if (e.kind != it.pixelbox.cmwatch.contract.EventKind.ATTENTION_CLOSED) scan(listOf(e.title, e.body).filter { it.isNotBlank() }.joinToString("\n"), e.session, e.ts, Kind.EVENT, "${e.key}-$i") }
         return hits.sortedByDescending { it.at }
     }
 
